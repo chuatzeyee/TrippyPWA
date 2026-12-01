@@ -35,7 +35,7 @@ export function parkBlockHtml(key, g) {
             data-park-map-img>
         </a>
         <p class="td-park-credit">Map from <a href="${esc(source)}" target="_blank" rel="noopener noreferrer">${esc(g.image.domain || 'the web')}</a>. Tap to open it full size.</p>` : ''}
-      ${pageUrl ? `<a class="td-park-official btn btn--sm btn--pill" href="${esc(pageUrl)}" target="_blank" rel="noopener noreferrer">Official park map</a>` : ''}
+      ${pageUrl ? `<a class="td-park-official btn btn--sm btn--pill" href="${esc(pageUrl)}" target="_blank" rel="noopener noreferrer">Park map${/\.pdf(\?|$)/i.test(pageUrl) ? ' (PDF)' : ''}${g.page.domain ? ` on ${esc(g.page.domain)}` : ''}</a>` : ''}
       ${route.length ? `<h4 class="td-park-head">Suggested route</h4><ol class="td-park-route">${route.map(s => `<li>${esc(to12h(s))}</li>`).join('')}</ol>` : ''}
       ${crowds.length ? `<h4 class="td-park-head">Beat the crowds</h4>${crowds.map(s => `<p class="td-park-line">${esc(to12h(s))}</p>`).join('')}` : ''}
       ${guide.express ? `<h4 class="td-park-head">Express pass</h4><p class="td-park-line">${esc(to12h(guide.express))}</p>` : ''}

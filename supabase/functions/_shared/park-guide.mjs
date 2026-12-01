@@ -14,7 +14,7 @@ const THEME_PARK = new RegExp([
   "legoland", "six flags", "lotte world", "everland", "ocean park", "sea ?world", "europa-?park", "efteling", "port ?aventura",
   "tivoli gardens", "liseberg", "cedar point", "knott'?s berry farm", "busch gardens", "dreamworld", "movie world",
   "fuji-?q highland", "nagashima spa land", "sanrio puroland", "adventure cove", "wild wild wet", "sunway lagoon",
-  "skyworlds", "vinwonders", "dunia fantasi", "trans studio", "chimelong", "happy valley", "fantawild", "ferrari world",
+  "skyworlds", "vinwonders", "dunia fantasi", "trans studio", "chimelong (?:ocean kingdom|paradise|safari park|water park|spaceship)", "happy valley", "fantawild", "ferrari world",
   "warner bros\\.? world", "yas waterworld", "wet'?n'?wild", "puy du fou", "phantasialand", "gardaland", "alton towers",
   "thorpe park", "lagoon amusement", "kings island", "dollywood", "siam park", "aquaventure", "thrill park",
 ].join("|"), "i");

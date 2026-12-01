@@ -1,4 +1,4 @@
-// Theme park guides for a trip the caller owns. For each theme park stop not
+// Theme park guides for a trip the caller owns (or any trip, for the service-role backfill). For each theme park stop not
 // yet in trips.extras.parkGuides (three at most per call):
 //   - Serper /search: the park's official map page or PDF (linked, not copied)
 //   - Serper /images + a Gemini vision check: a map image of the park (linked
@@ -10,7 +10,7 @@
 // their keys. Pure parts: ../_shared/park-guide.mjs.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { bearerToken, corsHeadersFor, json, overDailyLimit } from "../_shared/http.ts";
+import { bearerToken, corsHeadersFor, isServiceRoleRequest, json, overDailyLimit } from "../_shared/http.ts";
 import { callGemini, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "../_shared/generation.ts";
 import { canCheckDns, imageDims, readCapped, safeFetch } from "../_shared/photo-resolver.mjs";
 import { updateRowVersioned } from "../_shared/trip-row.mjs";
@@ -22,6 +22,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const SERPER_API_KEY = Deno.env.get("SERPER_API_KEY") || "";
+const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY") || "";
 const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
 
 const PARKS_PER_CALL = 3;
@@ -42,8 +43,11 @@ async function isTripOwner(token: string, tripId: string): Promise<boolean> {
   return trip?.user_id === data.user.id;
 }
 
+// Why the last search failed, for the backfill script's report (never shown to travellers).
+let searchProblem = "";
+
 async function serper(path: "search" | "images", q: string): Promise<any> {
-  if (!SERPER_API_KEY) return null;
+  if (!SERPER_API_KEY) { searchProblem = "SERPER_API_KEY not set"; return null; }
   try {
     const res = await fetch(`https://google.serper.dev/${path}`, {
       method: "POST",
@@ -51,8 +55,41 @@ async function serper(path: "search" | "images", q: string): Promise<any> {
       body: JSON.stringify({ q, num: 10 }),
       signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
-    return res.ok ? await res.json() : (res.body?.cancel(), null);
-  } catch { return null; }
+    if (res.ok) return await res.json();
+    searchProblem = `serper ${path} ${res.status}: ${(await res.text()).slice(0, 120)}`;
+    return null;
+  } catch (err: any) { searchProblem = `serper ${path}: ${err?.message}`; return null; }
+}
+
+// Tavily, when Serper has no credits left: one search gives pages and images,
+// reshaped like Serper's answers. Image sizes are unknown here (the preview
+// download checks them), and the image description stands in for its title.
+async function tavily(q: string): Promise<{ organic: any[]; images: any[] } | null> {
+  if (!TAVILY_API_KEY) return null;
+  try {
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${TAVILY_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: q, max_results: 10, include_images: true, include_image_descriptions: true }),
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+    });
+    if (!res.ok) { searchProblem += `; tavily ${res.status}`; res.body?.cancel(); return null; }
+    const j = await res.json();
+    return {
+      organic: (j.results || []).map((r: any) => ({ title: r.title, link: r.url })),
+      images: (j.images || []).map((im: any) => (typeof im === "string" ? { imageUrl: im } : { imageUrl: im?.url, title: im?.description }))
+        .map((im: any) => ({ ...im, imageWidth: 800, link: "" })),
+    };
+  } catch (err: any) { searchProblem += `; tavily: ${err?.message}`; return null; }
+}
+
+// Search answers for a park's map: Serper's two searches, else one Tavily search for both.
+async function mapSearches(name: string) {
+  const q = `${name} park map`;
+  const [search, images] = await Promise.all([serper("search", q), serper("images", q)]);
+  if (search && images) return { search, images };
+  const t = await tavily(q);
+  return { search: search || t, images: images || t };
 }
 
 // A link the app will open must still answer.
@@ -86,8 +123,8 @@ const VISION_SCHEMA = {
 };
 
 // The first candidate the vision check confirms is this park's own map. Any failure rejects.
-async function confirmedMap(name: string) {
-  const cands = mapImageCandidates(await serper("images", `${name} park map`), name);
+async function confirmedMap(name: string, images: any) {
+  const cands = mapImageCandidates(images, name);
   const previews = await Promise.all(cands.map((c) => mapPreview(c.url)));
   const sent = cands.map((c, i) => ({ ...c, preview: previews[i] })).filter((c) => c.preview);
   if (!sent.length || !GEMINI_API_KEY) return null;
@@ -108,8 +145,8 @@ async function confirmedMap(name: string) {
   } catch { return null; }
 }
 
-async function officialMapPage(name: string) {
-  const page = pickMapPage(await serper("search", `${name} park map`), name);
+async function officialMapPage(name: string, search: any) {
+  const page = pickMapPage(search, name);
   return page && await stillThere(page.url) ? page : null;
 }
 
@@ -125,24 +162,30 @@ serve(async (req: Request) => {
   const cors = corsHeadersFor(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const { tripId } = await req.json().catch(() => ({}));
+    const { tripId, retryNoMap } = await req.json().catch(() => ({}));
     if (typeof tripId !== "string" || !/^[0-9a-f-]{36}$/i.test(tripId)) return json({ ok: false, error: "tripId required" }, 400, cors);
-    if (!(await isTripOwner(bearerToken(req), tripId))) return json({ ok: false, error: "Unauthorized" }, 401, cors);
+    // The trip owner (JWT verified by GoTrue), or the backfill script with the
+    // exact service-role key (scripts/backfill-park-guides.mjs).
+    const service = await isServiceRoleRequest(req);
+    if (!service && !(await isTripOwner(bearerToken(req), tripId))) return json({ ok: false, error: "Unauthorized" }, 401, cors);
     if (!GEMINI_API_KEY || !canCheckDns()) return json({ ok: false, error: "unavailable" }, 503, cors);
 
     const { data: trip } = await admin.from("trips")
       .select("extras, wizard_state, itinerary_days(date, day_number, activities(title, venue_name, category))").eq("id", tripId).single();
     const done = trip?.extras?.parkGuides || {};
     const days = [...(trip?.itinerary_days || [])].sort((a: any, b: any) => a.day_number - b.day_number);
-    const todo = themeParks(days).filter((p) => !done[p.key]).slice(0, PARKS_PER_CALL);
+    // The backfill may look again for parks stored without any map (a search that failed).
+    const retry = service && retryNoMap === true;
+    const todo = themeParks(days).filter((p) => !done[p.key] || (retry && !done[p.key].page && !done[p.key].image)).slice(0, PARKS_PER_CALL);
     if (!todo.length) return json({ ok: true, parkGuides: done, remaining: 0 }, 200, cors);
-    if (await overDailyLimit(req, "alternatives", DAILY_LIMIT)) return json({ ok: false, error: "limit" }, 429, cors);
+    if (!service && await overDailyLimit(req, "alternatives", DAILY_LIMIT)) return json({ ok: false, error: "limit" }, 429, cors);
 
     const ws = trip?.wizard_state || {};
     const city = String((ws.multiCity ? ws.destinations?.[0]?.name : ws.destination?.name) || "");
     const at = new Date().toISOString().slice(0, 10);
     const found = await Promise.all(todo.map(async (p) => {
-      const [page, image, guide] = await Promise.all([officialMapPage(p.name), confirmedMap(p.name), parkAdvice(p, city)]);
+      const [{ search, images }, guide] = await Promise.all([mapSearches(p.name), parkAdvice(p, city)]);
+      const [page, image] = await Promise.all([officialMapPage(p.name, search), confirmedMap(p.name, images)]);
       return [p.key, { name: p.name, page, image, guide, at }] as const;
     }));
 
@@ -153,7 +196,8 @@ serve(async (req: Request) => {
     });
     const parkGuides = { ...(row?.extras?.parkGuides || done), ...Object.fromEntries(found) };
     const remaining = themeParks(days).filter((p) => !parkGuides[p.key]).length;
-    return json({ ok: written, parkGuides, remaining, ...(written ? {} : { error: "failed" }) }, written ? 200 : 500, cors);
+    const debug = service && searchProblem ? { searchProblem } : {};
+    return json({ ok: written, parkGuides, remaining, ...debug, ...(written ? {} : { error: "failed" }) }, written ? 200 : 500, cors);
   } catch (err: any) {
     console.error("park-guide failed", err?.message);
     return json({ ok: false, error: "failed" }, 500, cors);

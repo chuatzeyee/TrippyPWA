@@ -18,6 +18,7 @@ describe('parkGuideHtml', () => {
     expect(html).toContain('Map from <a href="https://a.example/p"');
     expect(html).toContain('Start at The Dragon at 10:00 AM &lt;b&gt;');
     expect(html).toContain('Park guide: map, route, crowds, Express');
+    expect(html).toContain('>Park map (PDF) on legoland.com.my</a>');
     expect(html.replace(/<[^>]*>/g, '')).not.toMatch(BANNED);
   });
 

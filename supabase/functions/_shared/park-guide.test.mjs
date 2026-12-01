@@ -8,6 +8,8 @@ describe('isThemePark and themeParks', () => {
     expect(isThemePark({ title: 'Splash at Desaru Coast Adventure Waterpark' })).toBe(true);
     expect(isThemePark({ title: "Tokyo DisneySea" })).toBe(true);
     expect(isThemePark({ title: 'Lunch', venue_name: 'Restoran Hua Mui' })).toBe(false);
+    expect(isThemePark({ title: 'Evening show', venue_name: 'Zhuhai Chimelong Circus' })).toBe(false);
+    expect(isThemePark({ title: 'Rides', venue_name: 'Zhuhai Chimelong Ocean Kingdom' })).toBe(true);
     expect(isThemePark({ title: 'Bus to Legoland', venue_name: 'LEGOLAND Malaysia', category: 'transport' })).toBe(false);
   });
 
