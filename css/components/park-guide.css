@@ -1,0 +1,77 @@
+/* The park guide on a theme park stop (js/components/park-guide.js). No
+   coloured side borders (owner's rule): an inset panel like the stop note. */
+.td-park {
+  margin-top: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-inset);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.td-park-summary {
+  padding: var(--sp-2) var(--sp-3);
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.td-park[open] .td-park-summary {
+  color: var(--ink);
+}
+
+.td-park > :not(summary) {
+  margin-left: var(--sp-3);
+  margin-right: var(--sp-3);
+}
+
+.td-park > :last-child {
+  margin-bottom: var(--sp-3);
+}
+
+.td-park-map {
+  display: block;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.td-park-map img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: contain;
+}
+
+.td-park-credit {
+  margin-top: var(--sp-2);
+  font-size: 0.75rem;
+  color: var(--ink-ghost);
+}
+
+.td-park-credit a {
+  color: inherit;
+}
+
+.td-park-official {
+  display: inline-flex;
+  margin-top: var(--sp-2);
+}
+
+.td-park-head {
+  margin-top: var(--sp-3);
+  margin-bottom: var(--sp-1);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.td-park-route {
+  padding-left: 1.4em;
+}
+
+.td-park-route li + li,
+.td-park-line + .td-park-line {
+  margin-top: var(--sp-1);
+}

@@ -21,6 +21,8 @@ import {
   resolveTripPhotos, isResolvingPhotos, getPhotoProgress, isPhotoOnlyChange, fetchTripPhotos, PHOTO_FIELDS,
   wantsActivityPhoto, isPendingPhoto,
 } from '../services/trip-photos.js';
+import { souvenirsHtml } from './souvenirs.js';
+import { parkGuideHtml, parkBlockHtml, bindParkMapImages, needsParkGuides, fetchParkGuides } from './park-guide.js';
 import { heroCover, coverNeedsPick } from '../lib/trip-cover.js';
 import { requestTripCover } from '../services/trip-cover.js';
 import { heroHtml, swapHeroCover } from './trip-hero.js';
@@ -606,6 +608,7 @@ const NO_COST_CATEGORIES = new Set(['departure', 'arrival', 'flight', 'check-in'
 
 // Photo credits for the trip being rendered (extras.photoCredits[activityId]).
 let _photoCredits = {};
+let _parkGuides = {}; // extras.parkGuides of the trip on screen
 
 // Visible attribution for a Creative Commons photo ("Photo: creator, licence,
 // via"). Formatted here so the separator follows the app's copy rules.
@@ -656,6 +659,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
         ${activity.tips ? `<div class="td-activity-tip"><span class="td-tip-icon">${ICONS.info}</span> ${esc(to12h(activity.tips))}</div>` : ''}
         ${activity.notes ? `<div class="td-activity-note"><span class="td-note-label">Your note</span> ${esc(to12h(activity.notes))}</div>` : ''}
         ${wantsActivityPhoto(activity) ? `<div class="td-activity-photo" data-venue="${esc(activity.venue_name)}" data-category="${esc(activity.category || '')}" ${activity.photo_url ? `data-photo="${esc(activity.photo_url)}"` : ''} ${activity.photo_source ? `data-photo-source="${esc(activity.photo_source)}"` : ''} ${credit ? `data-photo-credit="${esc(credit)}"` : ''} ${safeUrl(_photoCredits[activity.id]?.link || '') ? `data-photo-link="${esc(safeUrl(_photoCredits[activity.id].link))}"` : ''} ${lat ? `data-lat="${lat}"` : ''} ${lng ? `data-lng="${lng}"` : ''}></div>` : ''}
+        ${parkGuideHtml(activity, _parkGuides)}
         ${activity.id ? `<button type="button" class="td-alt-btn" data-alt-for="${esc(activity.id)}" title="Suggest alternatives" aria-expanded="false">${mdIcon(MD.travelExplore, 13)} Alternatives</button>` : ''}
       </div>
     </div>
@@ -1951,6 +1955,7 @@ function renderSpendingTab(trip, days, sym, totalCost, dayCount, totalActivities
         )}
       </div>
     </div>
+    ${souvenirsHtml(trip, sym)}
   `;
 }
 
@@ -2477,6 +2482,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   const animate = !restore;
 
   _photoCredits = trip.extras?.photoCredits || {};
+  _parkGuides = trip.extras?.parkGuides || {};
   const { days, dayCount, sym, tripCode, shortTitle, totalCost, totalActivities, excludedCosts, flag, hero, dateRange } = tripHeader(trip);
   const heroFlag = flagImg(flag, 32);
   const countdownHtml = tripCountdownHtml(trip);
@@ -2693,6 +2699,8 @@ function renderDayPicker(app, loaded, opts = {}) {
   observeHeroStrip(app.querySelector('#td-hero'));
   bindCoverUpdates(view);
   if (!restore) maybeRequestCover(trip, { stale });
+  bindParkMapImages(app);
+  if (!restore) maybeLoadParkGuides(view, app, { stale });
 
   // Square mode: render the no-scroll, one-stop-per-card itinerary into its
   // host. Built lazily so the scroll view stays the default on normal screens.
@@ -3139,6 +3147,30 @@ function maybeRequestCover(trip, { stale = false } = {}) {
   requestTripCover(trip.id).then((result) => {
     if (result && !result.ok) logger.warn('data', 'Cover request failed', { tripId: trip.id, error: result.error });
   });
+}
+
+// Theme park stops get a park guide (map, route, crowds, Express) from the
+// server, once per park. The owner's first open of such a trip asks for the
+// missing ones (once per trip per session) and fills the slots in place.
+const _parkGuidesTried = new Set();
+
+function maybeLoadParkGuides(view, app, { stale = false } = {}) {
+  const trip = view.trip;
+  if (stale || !trip?.id || trip.status === 'generating' || _parkGuidesTried.has(trip.id)) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!trip.user_id || trip.user_id !== getUser()?.id || !needsParkGuides(trip)) return;
+  _parkGuidesTried.add(trip.id);
+  fetchParkGuides(trip.id).then((guides) => {
+    if (!guides) { logger.warn('data', 'Park guides failed', { tripId: trip.id }); return; }
+    if (_view !== view) return;
+    _parkGuides = guides;
+    view.trip = { ...view.trip, extras: { ...(view.trip.extras || {}), parkGuides: guides } };
+    for (const slot of app.querySelectorAll('.td-park--pending[data-park-key]')) {
+      const g = guides[slot.dataset.parkKey];
+      if (g) slot.outerHTML = parkBlockHtml(slot.dataset.parkKey, g);
+    }
+    bindParkMapImages(app);
+  }).catch((err) => logger.warn('data', 'Park guides failed', { tripId: trip.id, error: err?.message }));
 }
 
 // Imported trips get real photos from the server worker, driven by the client.
