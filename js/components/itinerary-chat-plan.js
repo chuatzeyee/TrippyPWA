@@ -138,6 +138,12 @@ export function applyExtrasEdit(extras, edit) {
       const next = { ...Object.fromEntries(LEG_KEYS.map(k => [k, ''])), ...kept, ...flight, booked: true };
       return { ...base, flights: { outbound: null, inbound: null, ...(base.flights || {}), [leg]: next } };
     }
+    case 'journey-ground': {
+      // A ground journey booked since the proposal was made is left alone.
+      const now = base.transport || {};
+      if ([now.outbound, now.inbound].some(l => l && typeof l === 'object' && isBookedLeg(l))) return null;
+      return { ...base, transport: edit.transport, flights: null };
+    }
     default:
       return null;
   }
@@ -228,10 +234,20 @@ export function proposalText(edit, trip) {
       return list([`Mark the ${f.leg === 'inbound' ? 'return' : 'outbound'} flight${f.flightNumber ? ` ${f.flightNumber}` : ''} as booked`,
         f.bookingRef && `reference ${f.bookingRef}`, f.depart && `departs ${formatClock(f.depart)}`]);
     }
+    case 'journey-ground': {
+      const { outbound: o = {}, inbound: i = {} } = edit.transport || {};
+      const ride = list([[o.operator, o.service].filter(Boolean).join(' ') || MODE_WORDS[o.mode], `${o.from} to ${o.to}`]);
+      const back = i.mode === o.mode ? 'and back the same way' : `back by ${MODE_WORDS[i.mode] || 'ground'}`;
+      const lead = edit.replacesBooked ? `Remove your booked flights and go by ${MODE_WORDS[o.mode]}`
+        : trip.extras?.flights?.outbound || trip.extras?.flights?.inbound ? `Go by ${MODE_WORDS[o.mode]} instead of flying` : `Go by ${MODE_WORDS[o.mode]}`;
+      return `${lead}: ${ride}, ${back}`;
+    }
     default:
       return '';
   }
 }
+
+const MODE_WORDS = { bus: 'bus', train: 'train', ferry: 'ferry', car: 'car', taxi: 'taxi' };
 
 /** What a tappable choice says (and sends when tapped): "Nishiki Market on day 3 at 10:00 AM". */
 export function choiceText(choice, trip) {

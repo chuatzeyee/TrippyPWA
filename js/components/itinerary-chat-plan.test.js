@@ -161,6 +161,17 @@ describe('applyExtrasEdit: stays and flights', () => {
     expect(fresh.flights.outbound.flightNumber).toBe('SQ 622');
   });
 
+  const busLeg = (from, to) => ({ mode: 'bus', operator: 'Causeway Link', service: 'CW2', from, to, duration: '1h 15m', steps: [] });
+  const ground = { kind: 'journey-ground', reason: 'r', transport: { outbound: busLeg('Kranji MRT', 'JB Sentral'), inbound: busLeg('JB Sentral', 'Kranji MRT') } };
+
+  it('swaps flights for a ground journey, unless one was booked meanwhile', () => {
+    const after = applyExtrasEdit(trip().extras, valid(ground));
+    expect(after.flights).toBeNull();
+    expect(after.transport.outbound).toMatchObject({ mode: 'bus', from: 'Kranji MRT', to: 'JB Sentral' });
+    expect(after.accommodation).toHaveLength(2);
+    expect(applyExtrasEdit({ transport: { outbound: { mode: 'bus', booked: true } } }, valid(ground))).toBeNull();
+  });
+
   it('runs through editWrite as a change on fresh extras', () => {
     const w = editWrite(trip(), valid({ kind: 'stay-note', stayIndex: 0, note: 'ask for a high floor' }));
     expect(w.type).toBe('extras');
@@ -192,6 +203,17 @@ describe('proposalText and choiceText', () => {
     expect(say({ kind: 'stay-note', stayIndex: 1, note: 'check-in is after 3 PM' })).toBe('Add note to Ryokan Yoshida: check-in is after 3 PM');
     expect(say({ kind: 'flight-book', flight: { leg: 'outbound', flightNumber: 'SQ 622', bookingRef: 'ABC123', depart: '1 Mar 2027, 01:25' } }))
       .toBe('Mark the outbound flight SQ 622 as booked, reference ABC123, departs 1 Mar 2027, 1:25 AM');
+  });
+
+  it('says a ground journey swap', () => {
+    const edit = { kind: 'journey-ground', transport: {
+      outbound: { mode: 'bus', operator: 'Causeway Link', service: 'CW2', from: 'Kranji MRT', to: 'JB Sentral' },
+      inbound: { mode: 'train', operator: 'KTMB', from: 'JB Sentral', to: 'Woodlands' },
+    } };
+    expect(say(edit)).toBe('Go by bus instead of flying: Causeway Link CW2, Kranji MRT to JB Sentral, back by train');
+    const booked = trip();
+    booked.extras.flights.outbound.booked = true;
+    expect(proposalText(valid(edit, booked), booked)).toMatch(/^Remove your booked flights and go by bus: /);
   });
 
   it('keeps every sentence free of dashes, middle dots, bullets and ellipses', () => {

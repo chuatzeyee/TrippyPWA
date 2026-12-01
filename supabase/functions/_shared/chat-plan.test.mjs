@@ -173,6 +173,34 @@ describe('validateEdits', () => {
     expect(validateEdits([{ kind: 'flight-book', flight: { leg: 'outbound', flightNumber: 'SQ 1' } }], ground).edits).toHaveLength(0);
   });
 
+  const busLeg = (from, to) => ({
+    mode: 'bus', operator: 'Causeway Link', service: 'CW2', from, to, duration: '1h 15m', priceRange: 'S$4',
+    border: 'Woodlands Checkpoint, then Sultan Iskandar CIQ', steps: [{ mode: 'mrt', text: 'MRT to Kranji', duration: '30m' }], extra: 'x',
+  });
+  const ground = (extra = {}) => ({
+    kind: 'journey-ground', reason: 'public transport',
+    transport: { outbound: busLeg('Kranji MRT, Singapore', 'JB Sentral'), inbound: busLeg('JB Sentral', 'Kranji MRT, Singapore') }, ...extra,
+  });
+
+  it('swaps the journey to ground transport, cleaned, saying when booked flights go', () => {
+    const e = one(ground()).edits[0];
+    expect(e.transport.outbound).toEqual({
+      mode: 'bus', operator: 'Causeway Link', service: 'CW2', from: 'Kranji MRT, Singapore', to: 'JB Sentral', duration: '1h 15m',
+      priceRange: 'S$4', border: 'Woodlands Checkpoint, then Sultan Iskandar CIQ', steps: [{ mode: 'mrt', text: 'MRT to Kranji', duration: '30m' }],
+    });
+    expect(e.replacesBooked).toBe(false);
+    const booked = boundedPlan({ ...body(), legs: [{ leg: 'outbound', kind: 'flight', number: 'MH 1041', booked: true }] });
+    expect(validateEdits([ground()], booked).edits[0].replacesBooked).toBe(true);
+  });
+
+  it('needs both legs with a mode, a start and an end, and leaves a booked ground journey alone', () => {
+    expect(one(ground({ transport: { outbound: busLeg('A', 'B') } })).edits).toHaveLength(0);
+    expect(one(ground({ transport: { outbound: { ...busLeg('A', 'B'), mode: 'plane' }, inbound: busLeg('B', 'A') } })).edits).toHaveLength(0);
+    expect(one(ground({ transport: { outbound: busLeg('', 'B'), inbound: busLeg('B', 'A') } })).edits).toHaveLength(0);
+    const bookedBus = boundedPlan({ ...body(), legs: [{ leg: 'outbound', kind: 'transport', carrier: 'bus', booked: true }] });
+    expect(validateEdits([ground()], bookedBus).edits).toHaveLength(0);
+  });
+
   it('validating again changes nothing', () => {
     const { edits } = validateEdits([
       { kind: 'activity-add', dayNumber: 2, activity: { title: 'Tea', startTime: '09:30' } },
@@ -181,8 +209,9 @@ describe('validateEdits', () => {
       { kind: 'stay-replace', stayIndex: 1, overrideBooked: true, stay: { name: 'P' } },
       { kind: 'stay-add', stay: { name: 'A', booked: true } },
       { kind: 'flight-book', flight: { leg: 'outbound', bookingRef: 'R' } },
+      ground(),
     ], plan());
-    expect(edits).toHaveLength(6);
+    expect(edits).toHaveLength(7);
     expect(validateEdits(edits, plan())).toEqual({ edits, dropped: 0 });
   });
 });
