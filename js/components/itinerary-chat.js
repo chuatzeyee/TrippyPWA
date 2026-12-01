@@ -35,9 +35,11 @@ async function applyEdit(trip, edit) {
 
 // One request to the itinerary-chat edge function: its answer, or the HTTP
 // status it failed with (null when no answer came back at all).
+// Longer than both server model timeouts together, so the server answers first when it can.
+const CHAT_TIMEOUT_MS = 80_000;
 async function askConcierge(trip, message, history) {
   try {
-    const res = await supabase.functions.invoke('itinerary-chat', { body: buildChatRequest(trip, message, history) });
+    const res = await supabase.functions.invoke('itinerary-chat', { body: buildChatRequest(trip, message, history), timeout: CHAT_TIMEOUT_MS });
     if (!res.error && res.data && typeof res.data === 'object') return { data: res.data, status: null };
     return { data: null, status: chatErrorStatus(res) };
   } catch (err) {

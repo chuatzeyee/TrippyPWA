@@ -15,6 +15,9 @@ import {
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const DAILY_LIMIT = 60;             // chat requests per user per day
+// ponytail: a chat reply is small; a model that takes longer than this is stuck, so fall back fast.
+const PRIMARY_TIMEOUT_MS = 40_000;
+const FALLBACK_TIMEOUT_MS = 30_000;
 
 serve(async (req: Request) => {
   const corsHeaders = corsHeadersFor(req);
@@ -38,9 +41,9 @@ serve(async (req: Request) => {
 
     // The free tier's quota is per model: when the main model refuses or fails, the lighter one answers.
     const prompt = buildChatPrompt(plan, boundedHistory(body.history), message);
-    let { data, error } = await callGemini(prompt, CHAT_SYSTEM_PROMPT, CHAT_REPLY_SCHEMA, GEMINI_API_KEY, GEMINI_PRIMARY_MODEL, 8_000, false);
+    let { data, error } = await callGemini(prompt, CHAT_SYSTEM_PROMPT, CHAT_REPLY_SCHEMA, GEMINI_API_KEY, GEMINI_PRIMARY_MODEL, 8_000, false, PRIMARY_TIMEOUT_MS);
     if (error || !data) {
-      ({ data, error } = await callGemini(prompt, CHAT_SYSTEM_PROMPT, CHAT_REPLY_SCHEMA, GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, 8_000, false));
+      ({ data, error } = await callGemini(prompt, CHAT_SYSTEM_PROMPT, CHAT_REPLY_SCHEMA, GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, 8_000, false, FALLBACK_TIMEOUT_MS));
     }
     if (error || !data) {
       console.error("itinerary-chat: both models failed", String(error).slice(0, 300));
