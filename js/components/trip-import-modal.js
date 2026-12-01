@@ -1,4 +1,4 @@
-// Trip import. First a Word document or pasted plan text, which the server
+// Trip import. First a Word document, PDF or pasted plan text, which the server
 // turns into a Trippy file (trip-import-doc.js). Under "Advanced", the guided
 // JSON route: gather details, turn them into a Trippy file with an AI
 // assistant, paste or choose the file, check a preview, then save. Nothing is
@@ -95,12 +95,12 @@ function docHtml() {
   return `
     <section class="ti-step" data-step="doc" hidden>
       ${stepHeading('Add your plan')}
-      <p class="ti-intro">Planned a trip with Gemini, ChatGPT or another assistant? Save the answer as a Word document and add it here. Trippy turns it into a trip you can check before it is saved.</p>
+      <p class="ti-intro">Planned a trip with Gemini, ChatGPT or another assistant? Save the answer as a Word document or a PDF and add it here. Trippy turns it into a trip you can check before it is saved.</p>
       <label class="ti-doc-drop" data-ref="doc-drop">
         <input type="file" class="ti-doc-file" data-ref="doc-file"
-          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
-        <strong>Drop a Word document here, or choose a file</strong>
-        <span>A .docx file up to 20 MB. The file stays on your device. Only its text is sent to make the plan.</span>
+          accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf">
+        <strong>Drop a Word document or PDF here, or choose a file</strong>
+        <span>A .docx or .pdf file up to 20 MB. The file stays on your device. Only its text is sent to make the plan.</span>
       </label>
       <label class="trip-edit-label" for="ti-doc-text">or paste the plan text</label>
       <textarea class="trip-edit-textarea" id="ti-doc-text" data-ref="doc-text" rows="6"
@@ -114,7 +114,7 @@ function step1Html() {
   return `
     <section class="ti-step" data-step="1" hidden>
       ${stepHeading('Gather your trip details')}
-      <button type="button" class="ti-link ti-link--tall" data-act="goto-doc">Import a Word document or plan text instead</button>
+      <button type="button" class="ti-link ti-link--tall" data-act="goto-doc">Import a Word document, PDF or plan text instead</button>
       <p class="ti-intro">Already planned or booked your trip somewhere else? Bring it into Trippy in about five minutes. Collect your bookings and notes, let an AI assistant turn them into a Trippy file, then check everything before it is saved.</p>
       <h4 class="trip-edit-label">What to collect</h4>
       ${listHtml(GATHER_ITEMS, CHECK_ICON)}

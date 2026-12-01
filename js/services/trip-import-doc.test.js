@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
+import { jsPDF } from 'jspdf';
 import { DOC_LIMITS, DOC_MESSAGES, readDocumentFile, importDocumentText, withDates } from './trip-import-doc.js';
 import { validateTripImport } from './trip-import.js';
 
@@ -23,9 +24,17 @@ describe('readDocumentFile', () => {
     expect(await readDocumentFile(file('Plan.DOCX', bytes))).toEqual({ text: 'Day 1 Porto' });
   });
 
+  it('returns the text of a .pdf', async () => {
+    const doc = new jsPDF();
+    doc.text('Day 1 Porto', 20, 20);
+    expect(await readDocumentFile(file('Plan.PDF', new Uint8Array(doc.output('arraybuffer'))))).toEqual({ text: 'Day 1 Porto' });
+  });
+
   it('explains what to do with other files', async () => {
     const bytes = strToU8('x');
-    for (const name of ['plan.doc', 'plan.pdf', 'plan.txt']) {
+    expect(await readDocumentFile(file('broken.pdf', bytes))).toEqual({ error: DOC_MESSAGES.unreadable });
+    expect(await readDocumentFile(file('scan.pdf', new Uint8Array(new jsPDF().output('arraybuffer'))))).toEqual({ error: DOC_MESSAGES.empty });
+    for (const name of ['plan.doc', 'plan.pages', 'plan.txt']) {
       expect(await readDocumentFile(file(name, bytes))).toEqual({ error: DOC_MESSAGES.wrongType });
     }
     expect(await readDocumentFile(file('big.docx', bytes, DOC_LIMITS.maxFileBytes + 1))).toEqual({ error: DOC_MESSAGES.tooBig });

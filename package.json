@@ -19,6 +19,7 @@
     "@supabase/supabase-js": "^2.105.4",
     "fflate": "^0.8.3",
     "jspdf": "^4.2.1",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "pdfjs-dist": "^6.5.438"
   }
 }

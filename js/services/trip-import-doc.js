@@ -1,12 +1,12 @@
-// Import a trip from a Word document or pasted plan text. The file is read on
-// the device (docx-text.js); only its text goes to the import-document edge
+// Import a trip from a Word document, a PDF or pasted plan text. The file is
+// read on the device (docx-text.js, pdf-text.js); only its text goes to the import-document edge
 // function, which answers with a trip in the import format that
 // validateTripImport (trip-import.js) checks before anything is saved.
 
 export const DOC_LIMITS = { maxFileBytes: 20_000_000, maxChars: 60_000 };
 
 export const DOC_MESSAGES = {
-  wrongType: 'Trippy reads Word files that end in .docx. Save your file as .docx, or copy its text and paste it below.',
+  wrongType: 'Trippy reads Word files (.docx) and PDFs. Save your file as one of those, or copy its text and paste it below.',
   tooBig: 'This file is larger than 20 MB. Copy its text and paste it below.',
   unreadable: "We couldn't read this file. Open it, copy the text and paste it below.",
   empty: 'This document has no text. If the plan is a picture, type or paste it below.',
@@ -24,11 +24,14 @@ export const DOC_MESSAGES = {
  * @returns {Promise<{ text: string } | { error: string }>}
  */
 export async function readDocumentFile(file) {
-  if (!/\.docx$/i.test(file.name || '')) return { error: DOC_MESSAGES.wrongType };
+  const kind = /\.(docx|pdf)$/i.exec(file.name || '')?.[1].toLowerCase();
+  if (!kind) return { error: DOC_MESSAGES.wrongType };
   if (file.size > DOC_LIMITS.maxFileBytes) return { error: DOC_MESSAGES.tooBig };
   try {
-    const { docxToText } = await import('./docx-text.js');
-    const text = await docxToText(new Uint8Array(await file.arrayBuffer()));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const text = kind === 'pdf'
+      ? await (await import('./pdf-text.js')).pdfToText(bytes)
+      : await (await import('./docx-text.js')).docxToText(bytes);
     return text.trim() ? { text } : { error: DOC_MESSAGES.empty };
   } catch {
     return { error: DOC_MESSAGES.unreadable };
