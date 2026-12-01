@@ -4780,3 +4780,10 @@ a.td-activity-photo-credit:hover { text-decoration: underline; }
   .cmp-entry-btn { flex: 1 1 100%; }
 }
 
+
+/* Souvenir ideas (js/components/souvenirs.js) reuse the savings tip rows. */
+.td-souvenirs-budget {
+  margin: 0 0 var(--sp-3);
+  font: var(--text-caption);
+  color: var(--ink-secondary);
+}

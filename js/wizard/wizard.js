@@ -895,7 +895,20 @@ function renderTravelerStepper(el) {
       </div>
       <button class="budget-stepper-btn" data-traveler-step="1" ${count >= 20 ? 'disabled' : ''} aria-label="More travelers">+</button>
     </div>
+    <div class="wizard-section-label">Travelling with elders?</div>
+    <div class="elders-toggle" role="group" aria-label="Travelling with elders">
+      <button type="button" class="chip ${!state.elders ? 'chip--active' : ''}" data-elders="no" aria-pressed="${!state.elders}">No</button>
+      <button type="button" class="chip ${state.elders ? 'chip--active' : ''}" data-elders="yes" aria-pressed="${Boolean(state.elders)}">Yes, someone 65 or older</button>
+    </div>
+    ${state.elders ? '<p class="elders-hint">We will plan a gentler pace with rest breaks, short walks, fewer stairs and step-free places where we can.</p>' : ''}
   `;
+
+  el.querySelectorAll('[data-elders]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state = updateWizardField(state, 'elders', btn.dataset.elders === 'yes');
+      renderTravelerStepper(el);
+    });
+  });
 
   el.querySelectorAll('[data-traveler-step]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1076,6 +1089,9 @@ function renderStep2(el) {
   }
 }
 
+// Any real daily budget fits under this in every currency (KRW, IDR, VND included).
+const MAX_DAILY_BUDGET = 1_000_000_000;
+
 function budgetStepSize(destCode) {
   const raw = convert(5, 'USD', destCode);
   if (raw >= 50000) return 50000;
@@ -1112,6 +1128,8 @@ function renderStep3(el) {
   const travelers = state.travelers || 1;
   const totalDest = currentAmount * days * travelers;
   const totalHome = showHome ? convert(totalDest, destCode, homeCode) : 0;
+  const souvenirHome = showHome && state.budget.souvenirs > 0
+    ? `${homeSym}${formatNumber(convert(state.budget.souvenirs, destCode, homeCode))} ${homeCode}` : '';
 
   el.innerHTML = `
     <h2 class="wizard-step-title">What's your comfort level?</h2>
@@ -1134,7 +1152,8 @@ function renderStep3(el) {
     <div class="budget-stepper">
       <button class="budget-stepper-btn" data-budget-step="-${stepSize}" aria-label="Decrease budget">−</button>
       <div class="budget-stepper-value">
-        <div class="budget-stepper-amount">${destSym}${formatNumber(currentAmount)}</div>
+        <label class="budget-stepper-amount">${destSym}<input class="budget-stepper-input" type="text" inputmode="numeric"
+          value="${Math.round(currentAmount)}" aria-label="Daily budget per person in ${escapeHtml(destCode)}" data-ref="budget-input"></label>
         <div class="budget-stepper-currency">per day in ${escapeHtml(destCode)}</div>
         ${showHome ? `<div class="budget-stepper-home">${homeSym}${formatNumber(homeEquiv)} ${homeCode}</div>` : ''}
       </div>
@@ -1143,7 +1162,26 @@ function renderStep3(el) {
     <p class="budget-stepper-label">
       ${days} days x ${travelers} traveler${travelers > 1 ? 's' : ''} = <strong>${destSym}${formatNumber(totalDest)}</strong>${showHome ? ` (${homeSym}${formatNumber(totalHome)})` : ''} total
     </p>
+
+    <div class="wizard-section-label">Souvenirs</div>
+    <label class="souvenir-budget">
+      <span class="souvenir-budget-text">Souvenir budget for the whole trip</span>
+      <span class="souvenir-budget-field">${destSym}<input class="souvenir-budget-input" type="text" inputmode="numeric"
+        value="${Math.round(state.budget.souvenirs || 0)}" data-ref="souvenir-input" aria-describedby="souvenir-hint"> ${escapeHtml(destCode)}</span>
+    </label>
+    <p class="souvenir-budget-hint" id="souvenir-hint">We will suggest souvenir ideas that fit it. Leave it at 0 for ideas at every price.${souvenirHome ? ` About ${souvenirHome}.` : ''}</p>
   `;
+
+  const souvenirInput = el.querySelector('[data-ref="souvenir-input"]');
+  souvenirInput.addEventListener('focus', () => souvenirInput.select());
+  souvenirInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') souvenirInput.blur(); });
+  souvenirInput.addEventListener('change', () => {
+    const typed = Math.round(Number(souvenirInput.value.replace(/\D/g, '')));
+    const souvenirs = Number.isFinite(typed) ? Math.min(typed, MAX_DAILY_BUDGET) : 0;
+    state.budget = { ...state.budget, souvenirs };
+    state = updateWizardField(state, 'budget', state.budget);
+    renderStep3(el);
+  });
 
   el.querySelectorAll('[data-preset]').forEach(card => {
     card.addEventListener('click', () => {
@@ -1153,6 +1191,22 @@ function renderStep3(el) {
       renderStep3(el);
       updateNextButton();
     });
+  });
+
+  // Typing an amount is quicker than many taps. Whole units, digits only (the
+  // field shows no separators, so no locale guessing). Committed on blur or
+  // Enter; anything that is not a positive number puts the old amount back.
+  const input = el.querySelector('[data-ref="budget-input"]');
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  input.addEventListener('change', () => {
+    const typed = Math.round(Number(input.value.replace(/\D/g, '')));
+    if (Number.isFinite(typed) && typed > 0) {
+      state.budget = { ...state.budget, preset: null, dailyAmount: Math.min(typed, MAX_DAILY_BUDGET) };
+      state = updateWizardField(state, 'budget', state.budget);
+    }
+    renderStep3(el);
+    updateNextButton();
   });
 
   el.querySelectorAll('[data-budget-step]').forEach(btn => {

@@ -169,6 +169,8 @@ export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number;
   const currencySymbol = wizardState.destination?.currencySymbol || "$";
   const budget = wizardState.budget?.dailyAmount || 100;
   const travelers = wizardState.travelers || 1;
+  const elders = wizardState.elders === true;
+  const souvenirBudget = Math.max(0, Math.round(Number(wizardState.budget?.souvenirs) || 0));
 
   const homeCity = wizardState.profile?.homeCity || "";
   const homeCountry = wizardState.profile?.homeCountry || "";
@@ -315,7 +317,8 @@ ${isSameCity
   : flightsSettled && booked
   ? `${bookedLines}${booked.inbound ? "" : "\n- The return flight is not booked yet: suggest a realistic one from the same airline."}`
   : `- Flights: ${fareClass} class, ${connectionPref} connections`}${startsAtHome ? `\n- The trip starts in the traveller's home city (${departureCity}): the outbound journey is from ${departureCity} to the next city on the route, and the return is from the last city back to ${departureCity}.` : ""}
-- Travel pace: ${pace} — plan ${activityGuidance}${brevityNote}
+- Travel pace: ${pace} — plan ${activityGuidance}${brevityNote}${elders ? `
+- TRAVELLING WITH ELDERS (someone 65 or older): whatever the pace above, keep each day gentle. At most 3 or 4 main activities a day, a sit-down rest break every afternoon (a cafe or back at the hotel), and early dinners. Prefer step-free places with lifts, seating and toilets; avoid long walks, steep climbs, many stairs and long queues in the sun. Between venues, prefer taxi, ride-share or a direct ride over any walk longer than 10 minutes. In tips, mention senior concessions, wheelchair or buggy hire and priority entry where the venue really offers them.` : ""}
 - Interests: ${interests}
 ${/unesco/i.test(interests) ? "- UNESCO World Heritage: the traveller wants UNESCO World Heritage Sites. Include the inscribed sites in and within day-trip reach of the destination (at least one, and more on a longer trip), give each enough time, and say in its description that it is a UNESCO World Heritage Site and why. Only call a place a UNESCO site when it really is inscribed on the World Heritage List; if there is none within reach, say so in the day theme instead of inventing one.\n" : ""}- ${foodStyle}
 - ${exploration}
@@ -339,7 +342,7 @@ CRITICAL REQUIREMENTS:
 10. The timeSlot field should still categorize as morning/afternoon/evening for grouping.
 10b. Each day's "title" is a SHORT headline: 2 to 4 words and at most 28 characters, like "Arrival and ryokan night", "Old Sapporo and vinyl" or "Otaru canal day". Never list everything that happens that day in the title. Put a one-sentence description of the day in "theme".
 11. For EVERY day, include a "weather" object with the expected weather conditions for that day based on the destination, season, and travel dates. Include condition (e.g. "sunny", "partly cloudy", "rainy"), highC and lowC temperatures in Celsius.
-${!includeExtras ? `12. Output ONLY the "days" array for days ${dayFrom}..${dayTo}. Do NOT include flights, transport, accommodation, bookingChecklist, or savingsTips — those are generated separately.` : `${isNearbyTrip
+${!includeExtras ? `12. Output ONLY the "days" array for days ${dayFrom}..${dayTo}. Do NOT include flights, transport, accommodation, bookingChecklist, savingsTips or souvenirs — those are generated separately.` : `${isNearbyTrip
   ? `12. ${transportInstruction(transportMode ? (transportLabel[transportMode] || transportMode) : "the most common ground or sea option for this route (bus, train, ferry, car or taxi)")}`
   : flightsSettled && booked
   ? `12. Include "flights". The traveller's booked flights are listed above and are added to the trip as given; still return an "outbound" and "inbound" entry (repeat the booked ones as they are, and suggest any direction that is not booked). ${FLIGHT_ROUTE_RULE}`
@@ -352,7 +355,8 @@ ${includeExtras ? `15. Include "savingsTips" — an array of 4-6 REAL, SPECIFIC 
    a) REAL programs, passes, discounts, or free services that actually exist (not generic advice)
    b) SPECIFIC to ${dest} and relevant to the travel dates/season
    c) Safe and legal for tourists to use
-   d) Each tip needs: icon (emoji), title (the specific program/pass/offer name), description (what it is, how much it saves, eligibility, how to get it), and estimatedSaving (approximate savings in ${currency}, e.g. "${currencySymbol}50-80")` : ""}`;
+   d) Each tip needs: icon (emoji), title (the specific program/pass/offer name), description (what it is, how much it saves, eligibility, how to get it), and estimatedSaving (approximate savings in ${currency}, e.g. "${currencySymbol}50-80")${elders ? "\n   e) Include senior concessions that really exist here, if any." : ""}
+16. Include "souvenirs": 4 to 6 ideas of REAL local things worth bringing home from ${dest} (local food, crafts, brands the place is known for). Each needs: icon (emoji), name, where (a REAL shop, market or mall to buy it, ideally one in an area the itinerary already visits, with its area), priceRange (realistic, in ${currency}, e.g. "${currencySymbol}20 to 40"), and description (why it is special, and practical notes such as how well it travels or packs, and any customs limits for food or drink). ${souvenirBudget ? `The traveller's souvenir budget is ${currencySymbol}${souvenirBudget} for the whole trip: choose ideas so a sensible selection fits within it, mostly well under it.` : "Cover a range of prices, from small gifts to one special buy."}` : ""}`;
 
   const systemPrompt = `You are a world-class travel planner who creates incredibly detailed, practical itineraries. Your itineraries read like a knowledgeable local friend guiding someone through the city hour by hour.
 
@@ -405,6 +409,7 @@ Respond ONLY with valid JSON. No markdown fences, no explanation — raw JSON on
     jsonSchema.accommodation = [{ name: "string", area: "string", city: "string", priceRange: "string", type: "string", highlights: "string", badge: "string" }];
     jsonSchema.bookingChecklist = [{ group: "string", items: [{ label: "string", day: "integer", note: "string", url: "string (optional)" }] }];
     jsonSchema.savingsTips = [{ icon: "string (emoji)", title: "string", description: "string", estimatedSaving: "string" }];
+    jsonSchema.souvenirs = [{ icon: "string (emoji)", name: "string", where: "string", priceRange: "string", description: "string" }];
     if (isNearbyTrip) {
       jsonSchema.transport = TRANSPORT_EXAMPLE;
     } else if (!isSameCity) {
@@ -503,6 +508,20 @@ Respond ONLY with valid JSON. No markdown fences, no explanation — raw JSON on
               estimatedSaving: { type: "string", description: "Approximate savings in local currency" }
             },
             required: ["icon", "title", "description", "estimatedSaving"]
+          }
+        },
+        souvenirs: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              icon: { type: "string", description: "Emoji icon" },
+              name: { type: "string" },
+              where: { type: "string", description: "A real shop, market or mall, with its area" },
+              priceRange: { type: "string", description: "In local currency" },
+              description: { type: "string" }
+            },
+            required: ["icon", "name", "where", "priceRange", "description"]
           }
         }
       } : {})
@@ -847,6 +866,7 @@ export function buildExtras(itinerary: any, provider: string, wizardState: any =
   if (itinerary.accommodation) extras.accommodation = itinerary.accommodation;
   if (itinerary.bookingChecklist) extras.bookingChecklist = itinerary.bookingChecklist;
   if (itinerary.savingsTips) extras.savingsTips = itinerary.savingsTips;
+  if (Array.isArray(itinerary.souvenirs)) extras.souvenirs = itinerary.souvenirs.slice(0, 8);
   extras.provider = provider;
   return extras;
 }

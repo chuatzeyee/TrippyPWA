@@ -964,6 +964,33 @@
   letter-spacing: -0.02em;
 }
 
+.budget-stepper-amount {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  cursor: text;
+}
+
+/* Looks like the amount; the underline says it can be typed into. */
+.budget-stepper-input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: none;
+  border-bottom: 2px dashed var(--ink-ghost);
+  padding: 0 2px;
+  width: 6ch;
+  field-sizing: content;
+  min-width: 3ch;
+  text-align: center;
+}
+
+.budget-stepper-input:focus {
+  outline: none;
+  border-bottom: 2px solid var(--terracotta);
+}
+
 .budget-stepper-currency {
   font: var(--text-caption);
   color: var(--ink-ghost);
@@ -2439,3 +2466,56 @@
 .wizard-preview-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wizard-preview-dest { font: var(--text-small); font-weight: 600; color: var(--ink); }
 .wizard-preview-lean { font: var(--text-caption); color: var(--ink-secondary); text-transform: capitalize; }
+
+/* Travelling with elders: a two-choice row under the traveller count. */
+.elders-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.elders-toggle .chip {
+  min-height: 44px;
+}
+
+.elders-hint,
+.souvenir-budget-hint {
+  margin-top: var(--sp-2);
+  font: var(--text-caption);
+  color: var(--ink-secondary);
+}
+
+/* Souvenir budget: one typed amount for the whole trip. */
+.souvenir-budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  color: var(--ink);
+}
+
+.souvenir-budget-field {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 1.25rem;
+  white-space: nowrap;
+}
+
+.souvenir-budget-input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-bottom: 2px dashed var(--ink-ghost);
+  padding: 0 2px;
+  width: 6ch;
+  field-sizing: content;
+  min-width: 2ch;
+  text-align: center;
+}
+
+.souvenir-budget-input:focus {
+  outline: none;
+  border-bottom: 2px solid var(--terracotta);
+}

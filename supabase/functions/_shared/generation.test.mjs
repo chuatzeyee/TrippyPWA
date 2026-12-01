@@ -190,3 +190,24 @@ describe('shortDayTitle', () => {
     expect(shortDayTitle('Subterranean Tunnels Underneath The Whole City Centre').length).toBeLessThanOrEqual(30);
   });
 });
+
+describe('elders and souvenirs in the prompt', () => {
+  const ws = { destination: { name: 'Johor Bahru', currencyCode: 'MYR', currencySymbol: 'RM' }, dates: { start: '2026-12-04', end: '2026-12-05' }, travelers: 2 };
+
+  it('plans gently for elders and asks for souvenirs within the budget', async () => {
+    const { buildPromptAndSchema, buildExtras } = await import('./generation.ts');
+    const { prompt, geminiSchema } = buildPromptAndSchema({ ...ws, elders: true, budget: { dailyAmount: 200, souvenirs: 150 } }, { includeExtras: true });
+    expect(prompt).toContain('TRAVELLING WITH ELDERS');
+    expect(prompt).toContain('souvenir budget is RM150 for the whole trip');
+    expect(geminiSchema.properties.souvenirs.items.required).toContain('where');
+    expect(buildExtras({ souvenirs: [{ name: 'Kaya' }] }, 'gemini').souvenirs).toEqual([{ name: 'Kaya' }]);
+  });
+
+  it('leaves elders out when not asked, and asks for a range of prices without a budget', async () => {
+    const { buildPromptAndSchema } = await import('./generation.ts');
+    const { prompt } = buildPromptAndSchema(ws, { includeExtras: true });
+    expect(prompt).not.toContain('TRAVELLING WITH ELDERS');
+    expect(prompt).toContain('Cover a range of prices');
+    expect(buildPromptAndSchema(ws, { dayFrom: 2, dayTo: 2, includeExtras: false }).prompt).not.toContain('Include "souvenirs"');
+  });
+});
