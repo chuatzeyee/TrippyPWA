@@ -14,6 +14,7 @@ import { bearerToken, corsHeadersFor, isServiceRoleRequest, json, overDailyLimit
 import { callGemini, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "../_shared/generation.ts";
 import { canCheckDns, imageDims, readCapped, safeFetch } from "../_shared/photo-resolver.mjs";
 import { updateRowVersioned } from "../_shared/trip-row.mjs";
+import { serperPost } from "../_shared/serper.mjs";
 import {
   cleanGuide, GUIDE_SCHEMA, GUIDE_SYSTEM_PROMPT, guidePrompt, mapImageCandidates, mapVisionPrompt, pickMapPage, themeParks,
 } from "../_shared/park-guide.mjs";
@@ -21,7 +22,7 @@ import {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
-const SERPER_API_KEY = Deno.env.get("SERPER_API_KEY") || "";
+const SERPER_API_KEY = Deno.env.get("SERPER_API_KEY") || ""; // one key or several, comma separated
 const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY") || "";
 const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -47,18 +48,9 @@ async function isTripOwner(token: string, tripId: string): Promise<boolean> {
 let searchProblem = "";
 
 async function serper(path: "search" | "images", q: string): Promise<any> {
-  if (!SERPER_API_KEY) { searchProblem = "SERPER_API_KEY not set"; return null; }
-  try {
-    const res = await fetch(`https://google.serper.dev/${path}`, {
-      method: "POST",
-      headers: { "X-API-KEY": SERPER_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ q, num: 10 }),
-      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
-    });
-    if (res.ok) return await res.json();
-    searchProblem = `serper ${path} ${res.status}: ${(await res.text()).slice(0, 120)}`;
-    return null;
-  } catch (err: any) { searchProblem = `serper ${path}: ${err?.message}`; return null; }
+  const { data, problem } = await serperPost(path, { q, num: 10 }, SERPER_API_KEY, { timeoutMs: SEARCH_TIMEOUT_MS });
+  if (problem) searchProblem = problem;
+  return data;
 }
 
 // Tavily, when Serper has no credits left: one search gives pages and images,

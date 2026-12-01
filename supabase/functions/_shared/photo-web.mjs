@@ -8,9 +8,9 @@
 // These photos belong to their owners and are NOT copied into Storage: the
 // app links them with a credit and a link to the source page. A broken link
 // falls back to the placeholder in the app.
+import { serperPost } from "./serper.mjs";
 import { nameMatches, safeFetch, readCapped, imageDims, looksLikePhoto, MAX_IMAGE_BYTES } from "./photo-resolver.mjs";
 
-const SERPER_MAPS = "https://google.serper.dev/maps";
 const TAVILY_SEARCH = "https://api.tavily.com/search";
 const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
 const TIMEOUT_MS = 10_000;
@@ -71,18 +71,13 @@ export function pickSerperPlace(places, { names, lat, lng }) {
   return scored[0]?.p || null;
 }
 
-/** Google Maps place photo via Serper, or null. */
+/** Google Maps place photo via Serper, or null. `key`: one key or several, comma separated (serper.mjs). */
 export async function serperMapsPhoto({ query, names, lat, lng }, key, fetchImpl = fetch) {
   if (!key || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   try {
-    const res = await fetchImpl(SERPER_MAPS, {
-      method: "POST",
-      headers: { "X-API-KEY": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ q: query, ll: `@${lat},${lng},17z` }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!res.ok) { res.body?.cancel(); return null; }
-    const place = pickSerperPlace((await res.json()).places, { names: names?.length ? names : [query], lat, lng });
+    const { data } = await serperPost("maps", { q: query, ll: `@${lat},${lng},17z` }, key, { fetchImpl, timeoutMs: TIMEOUT_MS });
+    if (!data) return null;
+    const place = pickSerperPlace(data.places, { names: names?.length ? names : [query], lat, lng });
     if (!place) return null;
     const link = place.cid ? `https://maps.google.com/?cid=${place.cid}` : place.placeId ? `https://www.google.com/maps/place/?q=place_id:${place.placeId}` : "";
     return { url: upsizeGoogleThumb(place.thumbnailUrl), source: "maps", hotlink: true, credit: { via: "Google Maps", link } };
