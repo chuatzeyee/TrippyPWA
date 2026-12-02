@@ -113,9 +113,15 @@ async function generateRange(prompt: string, systemPrompt: string, schema: unkno
     const budget = Math.min(FETCH_TIMEOUT, deadline - Date.now() - reserve);
     if (budget < MIN_CALL_MS) continue;
     const started = Date.now();
-    const result: ProviderResult = await callGemini(prompt, systemPrompt, schema, GEMINI_API_KEY, models[i], MAX_OUTPUT_TOKENS, true, budget);
+    let result: ProviderResult = await callGemini(prompt, systemPrompt, schema, GEMINI_API_KEY, models[i], MAX_OUTPUT_TOKENS, true, budget);
+    // A busy or briefly unavailable model (429, 503) gets one more try after a short wait.
+    if (!result.data && /\b(429|503)\b/.test(String(result.error)) && deadline - Date.now() - reserve > MIN_CALL_MS + 3000) {
+      await new Promise((r) => setTimeout(r, 2000));
+      result = await callGemini(prompt, systemPrompt, schema, GEMINI_API_KEY, models[i], MAX_OUTPUT_TOKENS, true, Math.min(FETCH_TIMEOUT, deadline - Date.now() - reserve));
+    }
     const ms = Date.now() - started;
-    if (!result.data) { log("warn", "model failed", { model: models[i], ms }); continue; }
+    // The provider's error text (status, reason) says why; it never holds the key or the prompt.
+    if (!result.data) { log("warn", "model failed", { model: models[i], ms, error: String(result.error || "").slice(0, 160) }); continue; }
     const { fatal } = validateItinerary(result.data, expectedDays);
     if (fatal || result.data.days.length < expectedDays) { log("warn", "model reply incomplete", { model: models[i], ms }); continue; }
     log("info", "model ok", { model: models[i], ms, days: result.data.days.length });
@@ -123,6 +129,9 @@ async function generateRange(prompt: string, systemPrompt: string, schema: unkno
   }
   return null;
 }
+
+// Splitting a failed range into single days needs this much time left.
+const SPLIT_MIN_MS = 30_000;
 
 async function replanRange(trip: any, cleanWizard: any, days: any[], requested: Set<number>, range: { from: number; to: number }, deadline: number) {
   const byNumber = new Map(days.map((d) => [d.day_number, d]));
@@ -133,6 +142,17 @@ async function replanRange(trip: any, cleanWizard: any, days: any[], requested: 
     replan: replanBlock({ ...trip, itinerary_days: days }, range),
   });
   const data = await generateRange(prompt, systemPrompt, geminiSchema, expectedDays, deadline);
+  if (!data && range.to > range.from && deadline - Date.now() > SPLIT_MIN_MS) {
+    // Several days in one reply failed on both models: plan them one day at a time (smaller, faster
+    // replies), each continuing from the days before it.
+    log("info", "splitting range", { from: range.from, to: range.to });
+    const out: any[] = [];
+    for (let n = range.from; n <= range.to; n++) {
+      const day = await replanRange(trip, cleanWizard, days, requested, { from: n, to: n }, deadline);
+      out.push(...day);
+    }
+    return out;
+  }
   if (!data) throw new HttpError(502, "Could not update these days right now. Your plan has not changed. Please try again.");
 
   // Meals must not repeat a venue on any day kept as it is; the hotel and the
