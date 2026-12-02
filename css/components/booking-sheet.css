@@ -177,3 +177,8 @@ select.bk-input { padding-right: var(--sp-2); }
 @media (prefers-reduced-motion: reduce) {
   .bk-sheet, .bk-sheet.modal--closing { animation: none; }
 }
+
+/* A booking button wearing its neighbours' class: booked shows in teal like other booked states. */
+.td-alt-btn.bk-action--booked, .td-accom-link.bk-action--booked { color: var(--teal); border-color: var(--teal); }
+/* "Alternatives" carries an icon and "I booked this" does not: align the pair by their tops, not their text. */
+.td-alt-btn { vertical-align: top; }

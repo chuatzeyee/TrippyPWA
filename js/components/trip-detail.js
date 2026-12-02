@@ -673,7 +673,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
         ${wantsActivityPhoto(activity) ? `<div class="td-activity-photo" data-venue="${esc(activity.venue_name)}" data-category="${esc(activity.category || '')}" ${activity.photo_url ? `data-photo="${esc(activity.photo_url)}"` : ''} ${activity.photo_source ? `data-photo-source="${esc(activity.photo_source)}"` : ''} ${credit ? `data-photo-credit="${esc(credit)}"` : ''} ${safeUrl(_photoCredits[activity.id]?.link || '') ? `data-photo-link="${esc(safeUrl(_photoCredits[activity.id].link))}"` : ''} ${lat ? `data-lat="${lat}"` : ''} ${lng ? `data-lng="${lng}"` : ''}${areaPhotoAttrs(_areaPhotos[activity.id])}></div>` : ''}
         ${parkGuideHtml(activity, _parkGuides)}
         ${activity.id ? `<button type="button" class="td-alt-btn" data-alt-for="${esc(activity.id)}" title="Suggest alternatives" aria-expanded="false">${mdIcon(MD.travelExplore, 13)} Alternatives</button>` : ''}
-        ${_canBook && activity.id ? bookingActionHtml({ kind: 'stop', activityId: activity.id, booked: Boolean(activity.booking?.booked) }) : ''}
+        ${_canBook && activity.id ? bookingActionHtml({ kind: 'stop', activityId: activity.id, booked: Boolean(activity.booking?.booked), look: 'td-alt-btn' }) : ''}
       </div>
     </div>
   `;
@@ -1204,6 +1204,9 @@ function renderFlightContent(extras, trip) {
     const booked = isBookedLeg(leg);
     const manageUrl = safeUrl(leg.manageUrl);
     const priceHtml = flightPriceHtml(leg.priceRange);
+    // The booking button lives in the price row: the leg is a fixed six-row grid
+    // (see .td-flight-legs--flights), so a seventh child would land on the tip.
+    const bookBtn = _canBook ? bookingActionHtml({ kind: 'flight', way: label === 'Outbound' ? 'outbound' : 'inbound', booked }) : '';
     let bottomHtml = '';
     if (!booked) {
       bottomHtml = `
@@ -1218,14 +1221,18 @@ function renderFlightContent(extras, trip) {
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               Google Flights
             </a>
+            ${bookBtn}
           </div>
         </div>`;
-    } else if (priceHtml || manageUrl) {
-      // A booked leg with neither a price nor a manage link gets no empty strip.
+    } else if (priceHtml || manageUrl || bookBtn) {
+      // A booked leg with no price, manage link or button gets no empty strip.
       bottomHtml = `
         <div class="td-flight-bottom">
           <div class="td-flight-price">${priceHtml}</div>
-          ${manageUrl ? `<a class="td-flight-book" href="${esc(manageUrl)}" target="_blank" rel="noopener noreferrer">Manage booking ${ICONS.openInNew}</a>` : ''}
+          <div class="td-flight-book-group">
+            ${manageUrl ? `<a class="td-flight-book" href="${esc(manageUrl)}" target="_blank" rel="noopener noreferrer">Manage booking ${ICONS.openInNew}</a>` : ''}
+            ${bookBtn}
+          </div>
         </div>`;
     }
 
@@ -1244,7 +1251,6 @@ function renderFlightContent(extras, trip) {
         </div>
         ${flightDetailsHtml(leg)}
         ${bottomHtml}
-        ${_canBook ? `<div class="bk-actions">${bookingActionHtml({ kind: 'flight', way: label === 'Outbound' ? 'outbound' : 'inbound', booked })}</div>` : ''}
         ${leg.tips ? `<div class="td-flight-tip"><span class="td-tip-icon">${ICONS.info}</span> ${esc(to12h(leg.tips))}</div>` : ''}
       </div>
     `;
@@ -1340,7 +1346,7 @@ function renderAccommodationContent(extras, trip) {
           ${links.map(l => `
             <a class="td-accom-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-booking-click="${esc(l.label.toLowerCase())}" data-booking-kind="hotel">${l.icon} ${esc(l.label)}</a>
           `).join('')}
-          ${_canBook ? bookingActionHtml({ kind: 'stay', index, booked: Boolean(a.booked) }) : ''}
+          ${_canBook ? bookingActionHtml({ kind: 'stay', index, booked: Boolean(a.booked), look: 'td-accom-link' }) : ''}
         </div>
       </div>
     `;

@@ -14,7 +14,7 @@ const HEADINGS = ['h2', 'h3', 'h4'];
 const stateOf = (item) => (Object.hasOwn(STATE_WORDS, item.state) ? item.state : 'todo');
 const slug = (value) => String(value ?? '').replace(/[^\w-]+/g, '-');
 const countAttrs = (readiness) => `${attr('data-ready-done', readiness.done)}${attr('data-ready-total', readiness.total)}`;
-const deviceNote = (readiness, name, key = '') => (readiness.perDevice ? `<p class="${name}"${attr('data-key', key || null)}>${icon('device', 16)}<span>${DEVICE_NOTE}</span></p>` : '');
+const deviceNote = (readiness, name, key = '') => (readiness.perDevice ? `<p class="${name}"${attr('data-key', key || null)}>${icon('cloud', 16)}<span>${DEVICE_NOTE}</span></p>` : '');
 
 /** The control that opens a row's section card or the Prep tab; the controller keeps aria-expanded in step. */
 function jumpButton(item, focusKey, label = item.actionLabel, key = '') {

@@ -318,9 +318,11 @@ const ACTION_WORDS = { stop: 'I booked this', 'stop-new': 'Book', prep: 'Add det
  * @param {{ kind: string, index?: number, way?: string, activityId?: string, label?: string, day?: number,
  *   checkKey?: string, target?: string, booked?: boolean, words?: string }} opts
  */
-export function bookingActionHtml({ kind, index, way, activityId, label, day, checkKey, target, booked = false, words } = {}) {
+export function bookingActionHtml({ kind, index, way, activityId, label, day, checkKey, target, booked = false, words, look = '' } = {}) {
   const said = words || (booked ? 'Edit booking' : ACTION_WORDS[kind] || 'Booked?');
-  return `<button type="button" class="${cls('bk-action', { 'bk-action--booked': booked })}"${attr('data-book', kind)}${attr('data-book-index', Number.isInteger(index) ? index : null)}${attr('data-book-way', way || null)}${attr('data-book-activity', activityId || null)}${attr('data-book-label', label || null)}${attr('data-book-day', Number.isInteger(Number(day)) && day ? day : null)}${attr('data-book-check', checkKey || null)}${attr('data-book-target', target || null)}>${esc(said)}</button>`;
+  // `look`: the class of the buttons beside it (a stop's "Alternatives", a stay's links), so the row
+  // stays one family; clicks are bound by data-book, not by class.
+  return `<button type="button" class="${look ? cls(look, { 'bk-action--booked': booked }) : cls('bk-action', { 'bk-action--booked': booked })}"${attr('data-book', kind)}${attr('data-book-index', Number.isInteger(index) ? index : null)}${attr('data-book-way', way || null)}${attr('data-book-activity', activityId || null)}${attr('data-book-label', label || null)}${attr('data-book-day', Number.isInteger(Number(day)) && day ? day : null)}${attr('data-book-check', checkKey || null)}${attr('data-book-target', target || null)}>${esc(said)}</button>`;
 }
 
 /** The "Booked" line on a booked stop: the badge, its time, the party and the reference. */
