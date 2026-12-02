@@ -532,6 +532,53 @@ describe('updateActivityById', () => {
     expect(await repo.updateActivityById('x1', {})).toEqual({ error: null, photoReset: false });
     expect(fake.calls).toHaveLength(0);
   });
+
+  it('writes origin and booking (spec 003)', async () => {
+    const booking = { booked: true, time: '19:30', party: 2, ref: 'Q1', url: '', name: '' };
+    const out = await repo.updateActivityById('x1', { origin: 'user', booking, startTime: '19:30' }, { previous: {} });
+    expect(out.error).toBeNull();
+    expect(op(fake.calls[0], 'update')[1]).toEqual({ origin: 'user', booking, start_time: '19:30' });
+  });
+
+  it('retries without origin and booking when the database does not have them yet, and says so', async () => {
+    fake.respond = (call) => {
+      const payload = op(call, 'update')?.[1] || {};
+      return 'origin' in payload ? { data: null, error: { code: '42703', message: 'column "origin" does not exist' } } : { data: null, error: null };
+    };
+    const out = await repo.updateActivityById('x1', { origin: 'user', booking: { booked: true }, startTime: '10:00' }, { previous: {} });
+    expect(out).toMatchObject({ error: null, dropped: ['origin', 'booking'] });
+    expect(op(fake.calls[1], 'update')[1]).toEqual({ start_time: '10:00' });
+  });
+
+  it('an update of only the new columns on an old database changes nothing and says so', async () => {
+    fake.respond = () => ({ data: null, error: { code: 'PGRST204', message: 'no column' } });
+    const out = await repo.updateActivityById('x1', { origin: 'user' }, { previous: {} });
+    expect(out).toMatchObject({ error: null, dropped: ['origin'] });
+    expect(fake.calls).toHaveLength(1);
+  });
+});
+
+describe('addActivityToDay (spec 003 columns)', () => {
+  it('inserts origin and booking when given', async () => {
+    fake.respond = () => ({ data: { id: 'n1' }, error: null });
+    const booking = { booked: true, time: '19:30' };
+    const out = await repo.addActivityToDay('d1', { title: 'Show', origin: 'user', booking });
+    expect(out).toEqual({ data: { id: 'n1' }, error: null });
+    expect(op(fake.calls[0], 'insert')[1]).toMatchObject({ day_id: 'd1', title: 'Show', origin: 'user', booking });
+  });
+
+  it('leaves them out when not given', async () => {
+    fake.respond = () => ({ data: { id: 'n1' }, error: null });
+    await repo.addActivityToDay('d1', { title: 'Show' });
+    expect(op(fake.calls[0], 'insert')[1]).not.toHaveProperty('origin');
+  });
+
+  it('retries without them on a database without the columns', async () => {
+    fake.respond = (call) => ('origin' in (op(call, 'insert')?.[1] || {}) ? { data: null, error: { code: '42703', message: 'x' } } : { data: { id: 'n2' }, error: null });
+    const out = await repo.addActivityToDay('d1', { title: 'Show', origin: 'user', booking: { booked: true } });
+    expect(out).toEqual({ data: { id: 'n2' }, error: null, dropped: ['origin', 'booking'] });
+    expect(op(fake.calls[1], 'insert')[1]).not.toHaveProperty('booking');
+  });
 });
 
 // ===== Redesign data layer (task F2) =====

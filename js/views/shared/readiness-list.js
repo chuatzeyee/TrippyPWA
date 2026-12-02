@@ -5,7 +5,7 @@ import { attr, cls, esc, safeHref, visuallyHidden } from './html.js';
 import { icon } from './icons.js';
 
 const TITLE = 'Before you go';
-const DEVICE_NOTE = 'Ticks are saved on this device.';
+const DEVICE_NOTE = 'Ticks are saved with the trip.';
 const STATE_WORDS = { done: 'Done:', todo: 'To do:', checking: 'Checking:' };
 const STATE_ICONS = { done: 'check', todo: '', checking: 'clock' };
 const DUE_STATES = ['overdue', 'soon', 'later'];
@@ -120,9 +120,19 @@ export function readinessListHtml(readiness, { region = false, heading = 'h2', i
   </${tag}>`;
 }
 
-function prepRowHtml(item) {
+// Spec 003: the rows the owner or an editor can record a booking on, and the section each opens.
+const BOOKABLE = new Set(['flights', 'transport', 'accommodation', 'checklist']);
+
+/** The button that opens the booking sheet (js/components/booking-sheet.js binds every [data-book]). */
+function bookButton(item) {
+  if (!BOOKABLE.has(item.target)) return '';
+  const words = item.target === 'checklist' ? 'Add a booking' : stateOf(item) === 'done' && item.source !== 'device' ? 'Edit booking' : 'Add details';
+  return `<button type="button" class="ui-prep-book" data-book="prep"${attr('data-book-target', item.target)}>${esc(words)}</button>`;
+}
+
+function prepRowHtml(item, canBook = false) {
   const state = stateOf(item);
-  const status = `<span class="ui-prep-status">${esc(item.status)}</span>`;
+  const status = `<span class="ui-prep-status">${esc(item.status)}</span>${canBook ? bookButton(item) : ''}`;
   const open = `<li class="ui-prep-row"${attr('data-key', item.area)}${attr('data-area', item.area)} data-state="${state}">`;
   if (!item.tickKey) {
     return `${open}<span class="ui-prep-label">${esc(item.label)}</span>${status}${jumpButton(item, `prep-${item.area}`)}</li>`;
@@ -138,13 +148,14 @@ function prepRowHtml(item) {
  * already settled is checked and disabled; a row with no tick key (the entry row, and a part-booked
  * travel or stay row, which a tick could not settle) has no box and a button that opens its card.
  * @param {import('../contract.js').Readiness|null} readiness
- * @param {{ cls?: any }} [opts]
+ * @param {{ cls?: any, canBook?: boolean }} [opts] canBook: the owner or an editor, who get a button per
+ *   bookable row (travel, stay, reservations) that opens the booking sheet
  */
-export function prepCardHtml(readiness, { cls: extra } = {}) {
+export function prepCardHtml(readiness, { cls: extra, canBook = false } = {}) {
   if (!readiness) return '';
   return `<div class="${cls('ui-prep', { 'is-ready': readiness.done >= readiness.total }, extra)}"${countAttrs(readiness)}>
     <div class="ui-prep-head"><h3 class="ui-prep-title">Trip prep</h3><span class="ui-prep-count">${esc(readiness.headline)}</span>${readinessMeterHtml(readiness)}</div>
-    <ul class="ui-prep-list">${readiness.items.map(prepRowHtml).join('')}</ul>
+    <ul class="ui-prep-list">${readiness.items.map((item) => prepRowHtml(item, canBook)).join('')}</ul>
     ${deviceNote(readiness, 'ui-prep-note')}
   </div>`;
 }

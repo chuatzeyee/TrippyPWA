@@ -29,6 +29,7 @@ import { heroHtml, swapHeroCover } from './trip-hero.js';
 import { bindModalA11y } from '../lib/modal-a11y.js';
 import { groundJourney, journeyMode, transportJourneyHtml, transportIcon as journeyIcon } from './transport-card.js';
 import { mountEntryCard, ENTRY_ICON } from './entry-card.js';
+import { bookingActionHtml, stopBookingHtml } from './booking-sheet-html.js';
 import { hasEntryCard, countSectionCards, findActivity } from '../lib/trip-shape.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from '../lib/tick-keys.js';
 import { tripCurrencyCode, foreignCurrency, costInTripCurrency, sumCosts } from '../lib/cost-sum.js';
@@ -38,6 +39,7 @@ import { effectiveTheme } from '../lib/theme.js';
 import { normaliseTransportExtras } from '../lib/journey.js';
 import { tripPhase } from '../lib/trip-status.js';
 import { TICKS_EVENT, readTicks } from '../data/tick-store.js';
+import { mountReplanOffers, renderReplanReminders } from './replan-preview.js';
 import { getPrefs, prefsReady } from '../data/prefs-store.js';
 import { activeViewId, loadView } from '../views/registry.js';
 import { confirmDialog } from '../views/shared/confirm-dialog.js';
@@ -613,6 +615,10 @@ let _areaPhotos = {};
 // The trip on screen, for reporting a linked photo that stopped loading (owner only).
 let _photoTripId = '';
 let _photoOwner = false;
+// Owner or editor (spec 003): the booking buttons are drawn. Set per render, from the cached role.
+let _canBook = false;
+/** Trips this user was found to edit (fetchMyRole), so a redraw keeps the buttons. */
+const _editorTrips = new Set();
 let _parkGuides = {}; // extras.parkGuides of the trip on screen
 
 // Visible attribution for a Creative Commons photo ("Photo: creator, licence,
@@ -659,6 +665,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
           </div>
         </div>
         <div class="td-activity-title">${esc(activity.title)}</div>
+        ${stopBookingHtml(activity)}
         ${activity.venue_name ? `<div class="td-activity-venue">${esc(activity.venue_name)}${mapsUrl ? ` <a href="${mapsUrl}" target="_blank" rel="noopener" class="td-maps-link">Map ${ICONS.openInNew}</a>` : ''}</div>` : ''}
         ${activity.description ? `<div class="td-activity-desc">${esc(to12h(activity.description))}</div>` : ''}
         ${activity.tips ? `<div class="td-activity-tip"><span class="td-tip-icon">${ICONS.info}</span> ${esc(to12h(activity.tips))}</div>` : ''}
@@ -666,6 +673,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
         ${wantsActivityPhoto(activity) ? `<div class="td-activity-photo" data-venue="${esc(activity.venue_name)}" data-category="${esc(activity.category || '')}" ${activity.photo_url ? `data-photo="${esc(activity.photo_url)}"` : ''} ${activity.photo_source ? `data-photo-source="${esc(activity.photo_source)}"` : ''} ${credit ? `data-photo-credit="${esc(credit)}"` : ''} ${safeUrl(_photoCredits[activity.id]?.link || '') ? `data-photo-link="${esc(safeUrl(_photoCredits[activity.id].link))}"` : ''} ${lat ? `data-lat="${lat}"` : ''} ${lng ? `data-lng="${lng}"` : ''}${areaPhotoAttrs(_areaPhotos[activity.id])}></div>` : ''}
         ${parkGuideHtml(activity, _parkGuides)}
         ${activity.id ? `<button type="button" class="td-alt-btn" data-alt-for="${esc(activity.id)}" title="Suggest alternatives" aria-expanded="false">${mdIcon(MD.travelExplore, 13)} Alternatives</button>` : ''}
+        ${_canBook && activity.id ? bookingActionHtml({ kind: 'stop', activityId: activity.id, booked: Boolean(activity.booking?.booked) }) : ''}
       </div>
     </div>
   `;
@@ -1236,6 +1244,7 @@ function renderFlightContent(extras, trip) {
         </div>
         ${flightDetailsHtml(leg)}
         ${bottomHtml}
+        ${_canBook ? `<div class="bk-actions">${bookingActionHtml({ kind: 'flight', way: label === 'Outbound' ? 'outbound' : 'inbound', booked })}</div>` : ''}
         ${leg.tips ? `<div class="td-flight-tip"><span class="td-tip-icon">${ICONS.info}</span> ${esc(to12h(leg.tips))}</div>` : ''}
       </div>
     `;
@@ -1303,6 +1312,7 @@ function renderAccommodationContent(extras, trip) {
   };
 
   const renderOption = (a) => {
+    const index = accom.indexOf(a);
     const features = parseFeatures(a.highlights);
     const stay = stayLabel(a);
     const ref = String(a.bookingRef || '').trim().slice(0, 40);
@@ -1330,6 +1340,7 @@ function renderAccommodationContent(extras, trip) {
           ${links.map(l => `
             <a class="td-accom-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-booking-click="${esc(l.label.toLowerCase())}" data-booking-kind="hotel">${l.icon} ${esc(l.label)}</a>
           `).join('')}
+          ${_canBook ? bookingActionHtml({ kind: 'stay', index, booked: Boolean(a.booked) }) : ''}
         </div>
       </div>
     `;
@@ -1389,6 +1400,7 @@ function renderBookingChecklist(extras, tripId) {
                     ${meta ? `<span class="td-check-meta">${esc(meta)}</span>` : ''}
                   </span>
                   ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="td-check-link">Book ${ICONS.openInNew}</a>` : ''}
+                  ${_canBook && !done ? bookingActionHtml({ kind: 'stop-new', label: it.label, day: Number(it.day) || undefined, checkKey: key, words: url ? 'Booked' : 'Book' }) : ''}
                 </label>
               `;
             }).join('')}
@@ -1445,6 +1457,7 @@ function renderTripQuickChecklist(extras, tripId) {
             <div class="td-quick-check ${done ? 'td-quick-check--done' : ''}" data-scroll-to="${item.target}">
               <div class="td-quick-check-icon ${done ? 'td-quick-check-icon--done' : ''}">${done ? mdIcon(MD.checkCircle, 20) : mdIcon(item.icon, 20)}</div>
               <span class="td-quick-check-label">${item.label}</span>
+              ${_canBook ? bookingActionHtml({ kind: 'prep', target: item.target, words: item.target === 'checklist' ? 'Add a booking' : 'Add details' }) : ''}
               <input type="checkbox" data-quick-key="${item.key}" ${done ? 'checked' : ''}>
             </div>
           `;
@@ -1643,6 +1656,7 @@ function buildSectionCards(extras, totalCards, trip, animate = true, inView = fa
         </div>
         <div class="td-day-card-body">
           ${transportJourneyHtml(ground)}
+          ${_canBook ? `<div class="bk-actions">${['outbound', 'inbound'].filter(way => ground[way]).map(way => bookingActionHtml({ kind: 'ground', way, booked: isBookedLeg(extras?.transport?.[way]), words: isBookedLeg(extras?.transport?.[way]) ? `Edit ${way === 'outbound' ? 'outbound' : 'return'} booking` : `${way === 'outbound' ? 'Outbound' : 'Return'} booked?` })).join('')}</div>` : ''}
         </div>
       </div>
     `);
@@ -2402,7 +2416,8 @@ async function toggleEdit(view) {
       const card = delBtnEl.closest('.td-activity-card');
       const actId = card?.dataset.activityId;
       if (!actId) return;
-      if (!confirm('Delete this activity?')) return;
+      const isBooked = Boolean(findActivity(trip, actId)?.activity?.booking?.booked);
+      if (!confirm(isBooked ? 'This stop is booked. Delete it anyway? Your booking itself is not cancelled.' : 'Delete this activity?')) return;
       await deleteActivityInPlace(wrap, trip, actId, card);
       return;
     }
@@ -2490,6 +2505,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   _areaPhotos = trip.extras?.areaPhotos || {};
   _photoTripId = trip.id || '';
   _photoOwner = Boolean(trip.user_id && trip.user_id === getUser()?.id);
+  _canBook = _photoOwner || _editorTrips.has(trip.id) || (carry ? carry.role : cachedListRole(trip.id)) === 'editor';
   _parkGuides = trip.extras?.parkGuides || {};
   const { days, dayCount, sym, tripCode, shortTitle, totalCost, totalActivities, excludedCosts, flag, hero, dateRange } = tripHeader(trip);
   const heroFlag = flagImg(flag, 32);
@@ -2630,6 +2646,15 @@ function renderDayPicker(app, loaded, opts = {}) {
   bindAirlineLogos(wrap, signal);
   const unpublishFooter = publishFooterHeight(app);
   if (unpublishFooter) view.cleanups.push(unpublishFooter);
+  // Bookings that change days offer a re-plan of those days (spec 003, US2).
+  // Only owners and editors can save a booking, and replace_days checks again.
+  view.cleanups.push(mountReplanOffers({
+    root: wrap, signal, canEdit: true,
+    getTrip: () => (_view === view ? view.trip : null),
+    refresh: () => refreshTripInPlace({ force: true }),
+    restartPhotos: restartPhotoResolution,
+  }));
+  renderReplanReminders(wrap, trip);
 
   // One listener for every action, day jump and section jump, wherever its control is drawn.
   wrap.addEventListener('click', (e) => {
@@ -2658,6 +2683,24 @@ function renderDayPicker(app, loaded, opts = {}) {
   bindCollapsibleSections(app);
   bindSidebar(app);
 
+  // Bookings (spec 003): every [data-book] button opens the booking sheet; a save redraws the page.
+  import('./booking-sheet.js').then(({ bindBookingActions }) => {
+    if (_view !== view) return;
+    bindBookingActions(wrap, {
+      getTrip: () => (_view === view ? view.trip : null),
+      canEdit: () => _canBook,
+      onSaved: () => { if (_view === view) refreshTripInPlace({ force: true }); },
+      signal,
+    });
+    // An editor whose role was not cached yet: draw the buttons once the role is known.
+    if (_canBook || !userId || trip.user_id === userId) return;
+    import('../data/collab-repository.js').then(m => m.fetchMyRole(trip.id)).then(({ data }) => {
+      if (data !== 'editor' || _view !== view) return;
+      _editorTrips.add(trip.id);
+      refreshTripInPlace({ force: true });
+    }).catch(() => { /* viewer by default */ });
+  }).catch(err => logger.warn('ui', 'Booking sheet unavailable', { tripId: trip.id, error: err?.message }));
+
   // Trippy Concierge (the chat panel): carried over from the previous render
   // on a refresh, so an open conversation survives; otherwise mounted fresh.
   if (chat) {
@@ -2684,6 +2727,24 @@ function renderDayPicker(app, loaded, opts = {}) {
     const unsub = onRemoteActivityChanges(dayIds, (payload) => handleActivityChange(view, payload, isLocalWrite));
     view.cleanups.push(unsub);
   }).catch(err => logger.warn('data', 'Realtime unavailable', { tripId: trip.id, error: err?.message }));
+
+  // Prep ticks live with the trip (spec 003): mirror the trip's ticks on this
+  // device, then save every tick a writer announces. Owner and editors write;
+  // anyone else only mirrors. The mirror's own recount carries source 'sync'.
+  import('../data/prep-repository.js').then(async ({ syncTicksOnOpen, pushTick }) => {
+    if (_view !== view) return;
+    let canEdit = trip.user_id === userId;
+    if (!canEdit && userId) canEdit = (await import('../data/collab-repository.js').then(m => m.fetchMyRole(trip.id)).catch(() => ({}))).data === 'editor';
+    await syncTicksOnOpen(trip, { canEdit });
+    if (_view !== view) return;
+    wrap.dispatchEvent(new CustomEvent(TICKS_EVENT, { bubbles: true, detail: { tripId: trip.id, source: 'sync' } }));
+    if (!canEdit) return;
+    document.addEventListener(TICKS_EVENT, (e) => {
+      const d = e.detail || {};
+      if (d.source === 'sync' || d.tripId !== trip.id) return;
+      pushTick(trip.id, d).catch(err => logger.warn('data', 'Prep tick not saved to the trip', { tripId: trip.id, error: err?.message }));
+    }, { signal: view.controller.signal });
+  }).catch(err => logger.warn('data', 'Prep sync unavailable', { tripId: trip.id, error: err?.message }));
 
   bindAlternatives(wrap, trip, async (activity) => {
     // Rebuild the whole activity wrapper (card + its getting-there block) from

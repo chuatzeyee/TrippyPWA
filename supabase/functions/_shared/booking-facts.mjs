@@ -1,0 +1,108 @@
+// The fixed points the traveller has booked, per day (spec 003): booked
+// flights and ground legs (arrival and departure), booked stays (check-in day
+// to check-out day) and booked stops (a table, a ticket, a train at a time).
+// Shared by the app (which days a change touches, D4) and the replan-days
+// function (the BOOKED FACTS block of the prompt). Personal details
+// (confirmation numbers, links, seats, bags) are never part of a fact.
+// Plain JS, no runtime APIs: Deno and Node.
+
+const DAY_MS = 86_400_000;
+const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const text = (v) => (typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "");
+const isBooked = (x) => isObject(x) && Boolean(x.booked || text(x.bookingRef));
+
+/** 1-based day number of a 'YYYY-MM-DD...' date in a trip starting `start`, or null. */
+export function dayOfDate(date, start) {
+  const d = /^(\d{4}-\d{2}-\d{2})/.exec(text(date))?.[1];
+  const s = /^(\d{4}-\d{2}-\d{2})/.exec(text(start))?.[1];
+  if (!d || !s) return null;
+  const n = Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${s}T00:00:00Z`)) / DAY_MS) + 1;
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 'HH:MM' from "2026-05-25T18:05, MEL" or "18:05"; '' otherwise. */
+const timeOf = (v) => /(?:T|^|\s)(\d{1,2}:\d{2})/.exec(text(v))?.[1]?.padStart(5, "0") || "";
+/** The airport or station after the comma: "2026-05-25T18:05, MEL" -> "MEL". */
+const placeOf = (v) => text(v).split(",").slice(1).join(",").trim();
+
+function legFacts(extras, start) {
+  const out = [];
+  for (const [kind, source] of [["flights", extras.flights], ["transport", extras.transport]]) {
+    if (!isObject(source)) continue;
+    const label = (leg) => kind === "flights"
+      ? `flight ${text(leg.flightNumber) || text(leg.airline)}`.trim()
+      : [text(leg.operator), text(leg.service), text(leg.mode)].filter(Boolean).join(" ") || "the booked journey";
+    const o = source.outbound;
+    if (isBooked(o) && dayOfDate(o.arrive || o.depart, start)) {
+      out.push({ kind: "arrival", day: dayOfDate(o.arrive || o.depart, start), time: timeOf(o.arrive) || timeOf(o.depart), label: label(o), place: placeOf(o.arrive) || text(o.to) });
+    }
+    const i = source.inbound;
+    if (isBooked(i) && dayOfDate(i.depart, start)) {
+      out.push({ kind: "departure", day: dayOfDate(i.depart, start), time: timeOf(i.depart), label: label(i), place: placeOf(i.depart) || text(i.from) });
+    }
+  }
+  return out;
+}
+
+function stayFacts(extras, start) {
+  return (Array.isArray(extras.accommodation) ? extras.accommodation : [])
+    .filter((s) => isBooked(s) && text(s.name))
+    .map((s) => ({ s, day: dayOfDate(s.checkIn, start), lastDay: dayOfDate(s.checkOut, start) }))
+    .filter(({ day, lastDay }) => day && lastDay && lastDay >= day)
+    .map(({ s, day, lastDay }) => ({ kind: "stay", day, lastDay, label: text(s.name), place: [text(s.address) || text(s.area), text(s.city)].filter(Boolean).join(", ") }));
+}
+
+function stopFacts(days) {
+  const out = [];
+  for (const d of Array.isArray(days) ? days : []) {
+    for (const a of Array.isArray(d?.activities) ? d.activities : []) {
+      if (!isObject(a.booking) || !a.booking.booked) continue;
+      out.push({ kind: "booking", day: Number(d.day_number), time: timeOf(a.booking.time) || timeOf(a.start_time), label: text(a.booking.name) || text(a.venue_name) || text(a.title), place: text(a.venue_address), activityId: a.id });
+    }
+  }
+  return out;
+}
+
+/** Every booked fixed point of a trip. */
+export function bookingFacts(trip) {
+  const extras = isObject(trip?.extras) ? trip.extras : {};
+  const start = trip?.start_date;
+  return [...legFacts(extras, start), ...stayFacts(extras, start), ...stopFacts(trip?.itinerary_days)];
+}
+
+/** Facts grouped by each day they touch: a stay touches every day from check-in to check-out. */
+export function factsByDay(facts) {
+  const map = new Map();
+  const add = (day, f) => map.set(day, [...(map.get(day) || []), f]);
+  for (const f of facts) {
+    if (f.kind === "stay") for (let d = f.day; d <= f.lastDay; d++) add(d, { ...f, role: d === f.day ? "checkin" : d === f.lastDay ? "checkout" : "night" });
+    else add(f.day, f);
+  }
+  return map;
+}
+
+/** Day numbers whose booked facts differ between two versions of a trip, ascending. */
+export function affectedDays(before, after) {
+  const a = factsByDay(bookingFacts(before));
+  const b = factsByDay(bookingFacts(after));
+  const key = (list) => JSON.stringify((list || []).map(({ activityId, ...f }) => f).sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y))));
+  return [...new Set([...a.keys(), ...b.keys()])].filter((d) => key(a.get(d)) !== key(b.get(d))).sort((x, y) => x - y);
+}
+
+function line(day, f) {
+  const at = f.place ? ` (${f.place})` : "";
+  switch (f.kind) {
+    case "arrival": return `Day ${day}: ${f.label} lands at ${f.time || "an unknown time"}${at}. Nothing before landing plus about 90 minutes for immigration, bags and the transfer.`;
+    case "departure": return `Day ${day}: ${f.label} leaves at ${f.time || "an unknown time"}${at}. Leave for it in good time (3 hours before a flight) and make the transfer the last stop.`;
+    case "stay":
+      if (f.role === "checkin") return `Day ${day}: check in at ${f.label}${f.place ? `, ${f.place}` : ""}. The day ends there.`;
+      if (f.role === "checkout") return `Day ${day}: check out of ${f.label} in the morning; the day starts there.`;
+      return `Day ${day}: the night is at ${f.label}${f.place ? `, ${f.place}` : ""}. Start and end the day there.`;
+    default: return `Day ${day}: booked ${f.label}${f.place ? `, ${f.place}` : ""} at ${f.time || "the booked time"}. Keep it at exactly that time.`;
+  }
+}
+
+/** The BOOKED FACTS lines for the given days, for the re-plan prompt. */
+export function factsPrompt(byDay, days) {
+  return days.flatMap((d) => (byDay.get(d) || []).map((f) => `- ${line(d, f)}`)).join("\n");
+}

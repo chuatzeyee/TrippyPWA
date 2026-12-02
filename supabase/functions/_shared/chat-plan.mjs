@@ -60,7 +60,8 @@ function boundedStay(s) {
     name: clip(a.name, L.field), area: clip(a.area, L.field), city: clip(a.city, 80), type: clip(a.type, 60),
     priceRange: clip(a.priceRange, 80), checkIn: isoDate(a.checkIn), checkOut: isoDate(a.checkOut),
     // Booked as the rest of the app reads it (readiness.js): the flag, or a confirmation.
-    booked: Boolean(a.booked || clip(a.bookingRef, L.bookingRef)), bookingRef: clip(a.bookingRef, L.bookingRef), address: clip(a.address, 200),
+    // The confirmation itself never goes to the AI (spec 003, FR-019).
+    booked: Boolean(a.booked || clip(a.bookingRef, L.bookingRef)), address: clip(a.address, 200),
     note: clip(a.note, L.note),
   };
 }
@@ -71,7 +72,7 @@ function boundedLeg(l) {
     kind: l.kind === 'transport' ? 'transport' : 'flight',
     carrier: clip(l.carrier, 80), number: clip(l.number, 40), route: clip(l.route, L.field),
     depart: clip(l.depart, 80), arrive: clip(l.arrive, 80), duration: clip(l.duration, 80),
-    booked: Boolean(l.booked), bookingRef: clip(l.bookingRef, L.bookingRef),
+    booked: Boolean(l.booked || clip(l.bookingRef, L.bookingRef)),
   };
 }
 

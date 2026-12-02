@@ -155,7 +155,7 @@ describe.each(KEYS)('departures trip landing, fixture %s', (key) => {
         .toEqual([[item.target, `td-section-${item.target}`, 'false', item.actionLabel]]);
       if (item.due) expect(textOf(row)).toContain(`Due ${item.due.text}`);
     });
-    expect(textOf(board[0]).includes('Ticks are saved on this device.')).toBe(model.readiness.perDevice);
+    expect(textOf(board[0]).includes('Ticks are saved with the trip.')).toBe(model.readiness.perDevice);
     // A tick is announced: the count is said in a polite status, and every child of the region is keyed so a patch keeps it.
     expect(find(board[0], 'p.ui-vh[role="status"][data-key="said"]').map(textOf)).toEqual([`Before you go: ${model.readiness.headline}`]);
     expect(board[0].children.filter((child) => child.tag).every((child) => attr(child, 'data-key'))).toBe(true);

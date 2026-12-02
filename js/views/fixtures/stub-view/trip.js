@@ -97,7 +97,7 @@ function readiness(model) {
     <h2 id="${P}-ready-h">Before you go</h2>
     <p>${esc(state.headline)}</p>
     <ul>${rows}</ul>
-    ${state.perDevice ? '<p>Ticks are saved on this device.</p>' : ''}
+    ${state.perDevice ? '<p>Ticks are saved with the trip.</p>' : ''}
   </section>`;
 }
 

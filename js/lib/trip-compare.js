@@ -263,5 +263,6 @@ export function activityCopy(activity, trip) {
     durationMinutes: activity.duration_minutes, costAmount: activity.cost_amount,
     costCurrency: text(activity.cost_currency) || tripCurrencyCode(trip),
     latitude: activity.latitude, longitude: activity.longitude, tips: activity.tips,
+    origin: 'user', // the traveller chose to add it (spec 003)
   };
 }

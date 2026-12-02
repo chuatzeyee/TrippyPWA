@@ -81,7 +81,7 @@ describe('planContext and buildChatPrompt', () => {
     expect(text).toContain('Day 1 (Mon 1 Mar 2027): Arrival, day total 10500');
     expect(text).toContain('  [a1] 10:00 Market walk @ Nishiki Market (food, 1500) | Stalls | TRAVELLER NOTE: buy tea');
     expect(text).toContain('  [stay 0] Hotel Granvia, Kyoto Station, Kyoto, not booked, JPY 30,000');
-    expect(text).toContain('  [stay 1] Ryokan Yoshida, Kyoto, 2027-03-01 to 2027-03-04, BOOKED ref RY-1');
+    expect(text).toContain('  [stay 1] Ryokan Yoshida, Kyoto, 2027-03-01 to 2027-03-04, BOOKED');
     expect(text).toContain('  [outbound flight] Singapore Airlines, SQ 622, SIN > KIX, departs 1 Mar, 01:25, not booked');
     expect(text).toContain('  Day 1: Gion Karyo dinner (book by 2027-02-01)');
   });

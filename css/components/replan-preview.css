@@ -1,0 +1,179 @@
+/* Re-plan offer, preview sheet and day reminders (js/components/replan-preview.js, spec 003 US2).
+   Colours are tokens only, so light and dark themes need no rules of their own. No coloured
+   side borders: state shows through a tinted background and text. */
+
+.rp-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  background: color-mix(in srgb, var(--teal) 14%, var(--surface-solid));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  color: var(--ink);
+}
+
+.rp-offer-text {
+  margin: 0;
+  flex: 1 1 220px;
+  font: var(--text-small);
+  font-weight: 600;
+}
+
+.rp-offer-more {
+  display: block;
+  font: var(--text-caption);
+  color: var(--ink-secondary);
+}
+
+.rp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.rp-btn { min-height: 44px; }
+
+/* The sheet: the shared modal, wider for a day by day list. */
+.modal.rp-sheet {
+  width: min(92vw, 560px);
+  max-width: 560px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.rp-sheet .modal-title { color: var(--ink); }
+.rp-sheet-body { overflow-y: auto; }
+.rp-sheet-body .modal-footer { padding: var(--sp-4) 0 0; flex-wrap: wrap; }
+
+.rp-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) 0;
+  text-align: center;
+}
+
+.rp-loading-title { margin: 0; font: var(--text-h3); color: var(--ink); }
+
+.rp-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--teal);
+  border-radius: 50%;
+  animation: rp-spin 0.9s linear infinite;
+}
+
+@keyframes rp-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-spinner { animation-duration: 3s; }
+}
+
+.rp-note { margin: 0; font: var(--text-small); font-weight: 400; color: var(--ink-secondary); }
+
+.rp-days { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+.rp-day {
+  padding: var(--sp-3);
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.rp-day-title {
+  margin: 0 0 var(--sp-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font: var(--text-h3);
+  color: var(--ink);
+}
+
+.rp-day-sub { font: var(--text-small); font-weight: 400; color: var(--ink-secondary); }
+
+.rp-group + .rp-group { margin-top: var(--sp-3); }
+
+.rp-group-title {
+  margin: 0 0 var(--sp-1);
+  font: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.rp-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); }
+
+.rp-stop {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-md);
+  font: var(--text-small);
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.rp-time { font-variant-numeric: tabular-nums; color: var(--ink-secondary); white-space: nowrap; }
+.rp-name { overflow-wrap: anywhere; }
+
+.rp-stop--clash { background: var(--amber-light); }
+
+.rp-clash {
+  grid-column: 2;
+  font: var(--text-caption);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rp-clash-summary {
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--amber-light);
+  border-radius: var(--r-md);
+  font: var(--text-caption);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rp-error { margin: 0; font: var(--text-body); color: var(--ink); }
+
+/* Reminder chip at the top of a day whose re-plan was put off. */
+.rp-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: var(--sp-2) var(--td-card-inset, var(--sp-4));
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  background: var(--amber-light);
+  border-radius: var(--r-pill);
+  font: var(--text-caption);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rp-reminder .rp-btn { min-height: 36px; padding-block: 0; }
+
+/* Phones: full width sheet from the bottom edge, buttons fill the row. */
+@media (max-width: 599px) {
+  .modal.rp-sheet { width: 100vw; max-width: none; max-height: 90vh; }
+  .rp-offer .rp-actions, .rp-sheet-body .modal-footer { width: 100%; }
+  .rp-offer .rp-btn, .rp-sheet-body .modal-footer .rp-btn { flex: 1 1 0; }
+}
+
+/* Square 1440x1440 screens: a larger type step and a taller sheet. */
+:root[data-square-mode="on"] .modal.rp-sheet { width: min(80vw, 720px); max-width: 720px; max-height: 80vh; }
+:root[data-square-mode="on"] .rp-stop,
+:root[data-square-mode="on"] .rp-offer-text { font-size: 1rem; }
+:root[data-square-mode="on"] .rp-btn { min-height: 48px; }

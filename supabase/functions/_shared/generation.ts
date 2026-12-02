@@ -144,7 +144,9 @@ export function summarizePriorDays(priorDays: any[]): string {
 // opts.includeExtras=false drops trip-level sections (flights, accommodation,
 // bookingChecklist, savingsTips) so non-first chunks only emit days.
 // opts.priorDays: already-generated days (db shape) for continuity context.
-export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number; dayTo?: number; includeExtras?: boolean; priorDays?: any[] } = {}) {
+// opts.replan: re-plan blocks (BOOKED FACTS, KEEP, DAYS AFTER from replan.mjs)
+// appended to the prompt. Absent or empty, the prompt is unchanged.
+export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number; dayTo?: number; includeExtras?: boolean; priorDays?: any[]; replan?: string } = {}) {
   const dest = wizardState.multiCity && wizardState.destinations?.length > 0
     ? wizardState.destinations.map((d: any) => d.name).join(", ")
     : wizardState.destination?.name;
@@ -301,7 +303,7 @@ CONTINUITY RULES (CRITICAL):
 3. Do NOT repeat venues, restaurants, or experiences already listed above — plan NEW ones.` : ` Maintain continuity with the rest of the trip (do not repeat venues a traveler would have seen on earlier days; assume earlier days covered the major highlights first).`}`
     : "";
 
-  const prompt = `Create a comprehensive hour-by-hour travel itinerary for ${dest}.${chunkScope}
+  const basePrompt = `Create a comprehensive hour-by-hour travel itinerary for ${dest}.${chunkScope}
 
 TRIP DETAILS:
 - ${dateInfo}
@@ -357,6 +359,7 @@ ${includeExtras ? `15. Include "savingsTips" — an array of 4-6 REAL, SPECIFIC 
    c) Safe and legal for tourists to use
    d) Each tip needs: icon (emoji), title (the specific program/pass/offer name), description (what it is, how much it saves, eligibility, how to get it), and estimatedSaving (approximate savings in ${currency}, e.g. "${currencySymbol}50-80")${elders ? "\n   e) Include senior concessions that really exist here, if any." : ""}
 16. Include "souvenirs": 4 to 6 ideas of REAL local things worth bringing home from ${dest} (local food, crafts, brands the place is known for). Each needs: icon (emoji), name, where (a REAL shop, market or mall to buy it, ideally one in an area the itinerary already visits, with its area), priceRange (realistic, in ${currency}, e.g. "${currencySymbol}20 to 40"), and description (why it is special, and practical notes such as how well it travels or packs, and any customs limits for food or drink). ${souvenirBudget ? `The traveller's souvenir budget is ${currencySymbol}${souvenirBudget} for the whole trip: choose ideas so a sensible selection fits within it, mostly well under it.` : "Cover a range of prices, from small gifts to one special buy."}` : ""}`;
+  const prompt = opts.replan ? `${basePrompt}\n\n${opts.replan}` : basePrompt;
 
   const systemPrompt = `You are a world-class travel planner who creates incredibly detailed, practical itineraries. Your itineraries read like a knowledgeable local friend guiding someone through the city hour by hour.
 

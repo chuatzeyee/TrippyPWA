@@ -22,7 +22,7 @@ const AREAS = {
 const NOT_PLANNED = new Set(['generating', 'failed', 'empty']);
 /** Nothing is booked ahead for these. */
 const DRIVEN = new Set(['car', 'taxi']);
-const TICKED = 'Marked as booked on this device';
+const TICKED = 'Marked as booked';
 const SORTED_DETAIL = 'Already arranged, as you said when planning.';
 const VEHICLE_WORD = /\b(?:bus|coach|train|rail|railway|ferry|boat|car|taxi|shuttle)\b/i;
 const APPROXIMATELY = /^(?:about|approx(?:imately)?\.?|around|roughly|circa|~)\s*/i;
@@ -186,7 +186,10 @@ function stayArea({ extras, settled, quick, destinations, homeCity }) {
   }
   if (booked.length) {                                                                                     // row 4
     const names = open.map((group) => (isSequence ? '' : text(group[0].city)) || text(group[0].name) || 'one more stay');
-    return settledByData(item('stay', 'todo', `${booked.length} of ${groups.length} stays booked`, `Still open: ${listText(names, 3)}.`, { ...compare, tickKey: null }));
+    // A multi-city plan's alternatives grouped by city count cities (spec 003, FR-005).
+    const byCity = !isSequence && groups.length > 1 && groups.every((group) => text(group[0].city));
+    const status = `${booked.length} of ${groups.length} ${byCity ? 'cities' : 'stays'} booked`;
+    return settledByData(item('stay', 'todo', status, `Still open: ${listText(names, 3)}.`, { ...compare, tickKey: null }));
   }
   if (settled.accommodation) {                                                                             // row 5
     const only = groups.length === 1 && groups[0].length === 1 ? text(groups[0][0].name) : '';
@@ -316,7 +319,7 @@ function reservationsArea({ extras, quick, checklist, days, today }) {
   const entries = reservationItems(extras.bookingChecklist);
   if (!entries.length) return null;                                                                        // row 1
   const done = (detail) => settledByTicks(item('reservations', 'done', 'All booked', detail, { source: 'device' }));
-  if (isOn(quick, AREAS.reservations.tickKey)) return done('Marked as booked on this device.');            // row 2, the one tick
+  if (isOn(quick, AREAS.reservations.tickKey)) return done('Marked as booked.');            // row 2, the one tick
   const open = entries.filter((entry) => !isTicked(checklist, entry));
   if (!open.length) {                                                                                      // row 2, every item
     const count = entries.length;

@@ -165,7 +165,7 @@ describe('buildComparison', () => {
     expect(alone.plans.theirs).toBeNull();
   });
   it('copies a stop into the fields of the activity create path', () => {
-    expect(activityCopy(theirs.itinerary_days[0].activities[1], theirs)).toMatchObject({ title: 'Palácio da Bolsa', venueName: 'Palácio da Bolsa', startTime: '15:00:00', costAmount: 14, costCurrency: 'EUR' });
+    expect(activityCopy(theirs.itinerary_days[0].activities[1], theirs)).toMatchObject({ title: 'Palácio da Bolsa', venueName: 'Palácio da Bolsa', startTime: '15:00:00', costAmount: 14, costCurrency: 'EUR', origin: 'user' });
   });
 });
 

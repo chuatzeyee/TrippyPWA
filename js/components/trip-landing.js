@@ -586,10 +586,11 @@ export function budgetRingHtml({ spent, budget, spentHtml, budgetHtml = '', home
  * The "Trip prep" card of the Prep tab in view mode, in a region of its own so a tick patches it in
  * place: the same areas, states and headline as "Before you go", from the same Readiness object.
  * @param {import('../views/contract.js').Readiness|null} readiness
+ * @param {{ canBook?: boolean }} [opts] the owner or an editor: the rows get booking buttons (spec 003)
  * @returns {string} the region is there even with nothing to prepare, so a later answer has a place
  */
-export function prepSlotHtml(readiness) {
-  return `<div class="td-prep-slot" data-region="prep-card">${prepCardHtml(readiness)}</div>`;
+export function prepSlotHtml(readiness, { canBook = false } = {}) {
+  return `<div class="td-prep-slot" data-region="prep-card">${prepCardHtml(readiness, { canBook })}</div>`;
 }
 
 // ===== The model, and the view's parts for it =====
@@ -607,7 +608,7 @@ function drawLanding(viewMod, trip, input, ctx) {
     dayExtras: model.days.map((row) => dayCardExtrasHtml(row, { animate: ctx.animate })),
     // The day panel of each day card ('' for a day without stops), only for a view that asks for it.
     dayAsides: parts.dayAside === true ? dayAsideModels({ trip, model, ticks: input.ticks }).map(dayAsideHtml) : model.days.map(() => ''),
-    prepHtml: prepSlotHtml(model.readiness),
+    prepHtml: prepSlotHtml(model.readiness, { canBook: model.role === 'owner' || model.role === 'editor' }),
     footHtml: tripFootHtml(model.credits, { map: model.map.points.length > 0 }),
   };
 }

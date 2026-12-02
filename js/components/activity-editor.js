@@ -21,7 +21,7 @@ export async function fetchDirections(origin, destination) {
   }
 }
 
-async function searchPlaces(query, location) {
+export async function searchPlaces(query, location) {
   if (!query || query.length < 2) return [];
   try {
     const body = { query, maxResults: 5 };
@@ -187,6 +187,9 @@ export function makeActivityEditable(cardEl, activity, tripLocation) {
       durationMinutes: parseInt(form.querySelector('[data-field="duration"]').value, 10) || 60,
       costAmount: parseInt(form.querySelector('[data-field="cost"]').value, 10) || 0,
       tips: form.querySelector('[data-field="tips"]').value.trim(),
+      // The traveller's own stop from now on (spec 003): a re-plan keeps it.
+      // Left out again by the repository on a database without the column.
+      origin: 'user',
     };
 
     if (selectedPlace) {
@@ -226,6 +229,7 @@ export function makeActivityEditable(cardEl, activity, tripLocation) {
       duration_minutes: updates.durationMinutes,
       cost_amount: updates.costAmount,
       tips: updates.tips,
+      origin: 'user',
     });
     if (selectedPlace) {
       activity.venue_address = updates.venueAddress;

@@ -1,0 +1,179 @@
+/* ===== Booking sheet (js/components/booking-sheet.js, spec 003) =====
+   Mounted on <body> on top of modal.css (.modal, .modal-backdrop). Colours are tokens only, so the
+   light and dark themes need no rules of their own. The sheet fills a phone; on a square or a
+   wide screen it is a centred panel that scrolls inside itself. */
+.bk-sheet {
+  max-width: 520px;
+  width: min(92vw, 520px);
+  max-height: min(88vh, 880px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bk-sheet .modal-title { color: var(--ink); overflow-wrap: anywhere; }
+.bk-sheet .modal-footer { flex-wrap: wrap; border-top: 1px solid var(--border); }
+
+.bk-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bk-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.bk-field { display: flex; flex-direction: column; gap: var(--sp-1); position: relative; min-width: 0; flex: 1 1 100%; }
+.bk-field--half { flex: 1 1 calc(50% - var(--sp-3)); min-width: 140px; }
+
+.bk-label {
+  font: var(--text-small);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bk-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-inset);
+  color: var(--ink);
+  font: var(--text-body);
+}
+.bk-input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+select.bk-input { padding-right: var(--sp-2); }
+
+.bk-when {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.bk-when legend { padding: 0 var(--sp-1); }
+
+.bk-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  font: var(--text-body);
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.bk-check input { width: 20px; height: 20px; accent-color: var(--teal); }
+
+.bk-link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--teal);
+  font: var(--text-small);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.bk-warning,
+.bk-error {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--surface-inset);
+  font: var(--text-small);
+}
+.bk-warning { color: var(--warning); }
+.bk-error { color: var(--error); font-weight: 600; }
+.bk-warning[hidden], .bk-error[hidden], .bk-places[hidden] { display: none; }
+
+/* Place search results under the address field */
+.bk-places {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  margin-top: var(--sp-1);
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-md);
+}
+.bk-place {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.bk-place:hover, .bk-place:focus-visible { background: var(--surface-inset); }
+.bk-place-name { font: var(--text-small); font-weight: 600; }
+.bk-place-addr, .bk-place-none { font: var(--text-caption); color: var(--ink-secondary); }
+.bk-place-none { margin: 0; padding: var(--sp-2) var(--sp-3); }
+
+/* Entry buttons on the cards, the stops and the Prep rows */
+.bk-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.bk-action,
+.ui-prep-book {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin-top: var(--sp-2);
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-secondary);
+  font: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-interactive);
+  white-space: nowrap;
+}
+.bk-actions .bk-action { margin-top: 0; }
+.bk-action:hover, .ui-prep-book:hover { border-color: var(--teal); color: var(--teal); }
+.bk-action:focus-visible, .ui-prep-book:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.bk-action--booked { color: var(--teal); border-color: var(--teal); }
+/* The Prep card's rows are a label | status grid (css/views/shared/common.css): the button gets its own line. */
+.ui-prep-row > .ui-prep-book { grid-column: 1 / -1; justify-self: start; margin: 0 0 var(--sp-2) calc(20px + var(--sp-3)); }
+
+/* A booked stop: the shared Booked badge, the time and the reference */
+.bk-stop-booked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
+.bk-stop-when { font: var(--text-caption); font-weight: 600; color: var(--ink-secondary); }
+
+@media (max-width: 600px) {
+  .bk-sheet {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100vw;
+    max-width: none;
+    max-height: 92vh;
+    transform: none;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    animation: bkSheetUp var(--duration-normal) var(--ease-out);
+  }
+  .bk-sheet.modal--closing { animation: bkSheetDown var(--duration-fast) ease both; }
+  .bk-sheet .modal-footer { padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px)); }
+}
+@keyframes bkSheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bkSheetDown { from { transform: none; opacity: 1; } to { transform: translateY(16px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-sheet, .bk-sheet.modal--closing { animation: none; }
+}

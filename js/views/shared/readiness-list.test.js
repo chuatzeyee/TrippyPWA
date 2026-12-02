@@ -67,7 +67,7 @@ describe('readinessListHtml', () => {
     expect(textOf(all(rowsOf(tree(readinessListHtml(SOME)))[0], '.ui-vh')[0])).toBe('Done:');
   });
   it('prints the device note only when ticks decide a state', () => {
-    expect(textOf(tree(readinessListHtml(SOME)))).toContain('Ticks are saved on this device.');
+    expect(textOf(tree(readinessListHtml(SOME)))).toContain('Ticks are saved with the trip.');
     expect(textOf(tree(readinessListHtml(ALL_DONE)))).not.toContain('Ticks are saved');
     const deviceRow = rowsOf(tree(readinessListHtml(SOME))).find((row) => attr(row, 'data-source') === 'device');
     expect(attr(deviceRow, 'data-key')).toBe('entry');
@@ -286,7 +286,7 @@ describe('prepCardHtml', () => {
     expect(counts(prep)).toEqual(counts(all(tree(readinessListHtml(readiness)), '.ui-ready')[0]));
   });
   it('prints the device note under the same rule as the list', () => {
-    expect(textOf(tree(prepCardHtml(SOME)))).toContain('Ticks are saved on this device.');
+    expect(textOf(tree(prepCardHtml(SOME)))).toContain('Ticks are saved with the trip.');
     expect(textOf(tree(prepCardHtml(ALL_DONE)))).not.toContain('Ticks are saved');
   });
   it('escapes hostile text and draws nothing without readiness', () => {

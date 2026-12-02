@@ -47,7 +47,7 @@ describe('buildChatRequest', () => {
     expect(body.days[0].activities[0]).toMatchObject({
       id: 'a1', start_time: '10:00:00', title: 'Market walk', venue_name: 'Nishiki Market', category: 'food', cost_amount: 1500, description: '', notes: 'buy tea',
     });
-    expect(body.stays.map(s => [s.name, s.booked, s.bookingRef])).toEqual([['Hotel Granvia', false, ''], ['Ryokan Yoshida', true, 'RY-1']]);
+    expect(body.stays.map(s => [s.name, s.booked, s.bookingRef])).toEqual([['Hotel Granvia', false, undefined], ['Ryokan Yoshida', true, undefined]]); // the confirmation stays with the trip, never sent to the AI (spec 003)
     expect(body.legs).toEqual([expect.objectContaining({ leg: 'outbound', kind: 'flight', carrier: 'Singapore Airlines', number: 'SQ 622', route: 'SIN > KIX', booked: false })]);
     expect(body.toBook).toEqual([{ label: 'Gion Karyo dinner', day: 1, by: '2027-02-01', note: '' }]);
     expect(JSON.stringify(body)).not.toContain('photo');

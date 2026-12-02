@@ -162,7 +162,7 @@ describe('what a briefing adds to a card', () => {
     const ticks = { 't-marrakech': { quick: { flights: true }, checklist: {}, entryDone: {} } };
     const named = build({ entries: { 't-marrakech': VISA_FREE }, ticks, countryName: (code) => ({ PT: 'Portuguese' })[code] }).cardsById['t-marrakech'].readiness;
     expect(named).toMatchObject({ headline: '2 of 4 ready', pending: 0, perDevice: true });
-    expect(named.items[0]).toMatchObject({ state: 'done', status: 'Marked as booked on this device', source: 'device' });
+    expect(named.items[0]).toMatchObject({ state: 'done', status: 'Marked as booked', source: 'device' });
     expect(named.items[2]).toMatchObject({ state: 'done', status: 'Nothing to file', detail: 'Portuguese passport: visa-free.' });
     expect(build({ entries: { 't-marrakech': { reason: 'failed' } } }).cardsById['t-marrakech'].readiness.items[2].status).toBe('Could not check');
   });

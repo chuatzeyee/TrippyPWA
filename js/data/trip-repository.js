@@ -967,16 +967,26 @@ export async function addActivityToDay(dayId, activity = {}) {
     latitude: activity.latitude ?? null,
     longitude: activity.longitude ?? null,
     tips: activity.tips || '',
+    ...(activity.origin ? { origin: activity.origin } : {}),
+    ...(activity.booking ? { booking: activity.booking } : {}),
   };
 
-  const { data, error } = await supabase
-    .from('activities')
-    .insert(payload)
-    .select()
-    .single();
-
+  const insert = (row) => supabase.from('activities').insert(row).select().single();
+  const { data, error } = await insert(payload);
+  const dropped = NEW_COLUMNS.filter(c => c in payload);
+  if (error && COLUMN_MISSING.has(error.code) && dropped.length) {
+    const retry = await insert(withoutNewColumns(payload));
+    return { data: retry.data, error: retry.error?.message || null, ...(retry.error ? {} : { dropped }) };
+  }
   return { data, error: error?.message || null };
 }
+
+// Columns of migration 027 (spec 003): who made the stop, and what was booked
+// on it. Until it is applied, a write naming them fails with one of these codes
+// and is repeated without them.
+const NEW_COLUMNS = ['origin', 'booking'];
+const COLUMN_MISSING = new Set(['42703', 'PGRST204']);
+const withoutNewColumns = (payload) => Object.fromEntries(Object.entries(payload).filter(([c]) => !NEW_COLUMNS.includes(c)));
 
 const ACTIVITY_FIELDS = [
   ['title', 'title'], ['venueName', 'venue_name'], ['venueAddress', 'venue_address'],
@@ -986,7 +996,7 @@ const ACTIVITY_FIELDS = [
   ['latitude', 'latitude'], ['longitude', 'longitude'], ['tips', 'tips'],
   ['gettingThere', 'getting_there'], ['transportMode', 'transport_mode'],
   ['transportDuration', 'transport_duration'], ['transportCost', 'transport_cost'],
-  ['transportOptions', 'transport_options'],
+  ['transportOptions', 'transport_options'], ['origin', 'origin'], ['booking', 'booking'],
 ];
 
 // Columns that identify the place an activity's stored photo shows.
@@ -1024,17 +1034,27 @@ async function venueChanged(activityId, payload, previous) {
  * changes, photo_url and photo_source are cleared so a photo of the new venue
  * gets resolved. Pass the activity row as it was before the edit in
  * `opts.previous` to skip the lookup used for that comparison.
- * @returns {Promise<{ error: string|null, photoReset: boolean }>}
+ * `origin` and `booking` (migration 027) are left out again when the database
+ * does not have them yet; `dropped` then names them.
+ * @returns {Promise<{ error: string|null, photoReset: boolean, dropped?: string[] }>}
  */
 export async function updateActivityById(activityId, updates, { previous } = {}) {
   const payload = buildActivityUpdate(updates || {});
   if (Object.keys(payload).length === 0) return { error: null, photoReset: false };
 
   const resetPhoto = await venueChanged(activityId, payload, previous);
-  const { error } = await supabase
+  const write = (row) => supabase
     .from('activities')
-    .update(resetPhoto ? { ...payload, photo_url: '', photo_source: '' } : payload)
+    .update(resetPhoto ? { ...row, photo_url: '', photo_source: '' } : row)
     .eq('id', activityId);
+  const { error } = await write(payload);
+  const dropped = NEW_COLUMNS.filter(c => c in payload);
+  if (error && COLUMN_MISSING.has(error.code) && dropped.length) {
+    const rest = withoutNewColumns(payload);
+    if (Object.keys(rest).length === 0) return { error: null, photoReset: false, dropped };
+    const retry = await write(rest);
+    return { error: retry.error?.message || null, photoReset: !retry.error && resetPhoto, ...(retry.error ? {} : { dropped }) };
+  }
 
   return { error: error?.message || null, photoReset: !error && resetPhoto };
 }

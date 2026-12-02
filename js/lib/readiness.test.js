@@ -71,13 +71,13 @@ describe('Travel', () => {
     // Settled with no leg stored at all still counts: the area applies and reads as sorted.
     expect(area('travel', { extras: {}, settled: { flights: true } })).toMatchObject({ label: 'Flights', target: 'flights', state: 'done', status: 'Sorted' });
   });
-  it('row 6: ticked on this device: done, "Marked as booked on this device", from the device', () => {
+  it('row 6: ticked on this device: done, "Marked as booked", from the device', () => {
     expect(area('travel', { extras: flights(), ticks: quick('flights') })).toMatchObject({
-      label: 'Flights', state: 'done', status: 'Marked as booked on this device', source: 'device', tickKey: 'flights',
+      label: 'Flights', state: 'done', status: 'Marked as booked', source: 'device', tickKey: 'flights',
       detail: 'Suggested TG412 out and TG415 back, about 1h 35m each way.',
     });
     expect(area('travel', { extras: ground(), ticks: quick('transport') })).toMatchObject({
-      label: 'Transport', state: 'done', status: 'Marked as booked on this device', source: 'device', tickKey: 'transport',
+      label: 'Transport', state: 'done', status: 'Marked as booked', source: 'device', tickKey: 'transport',
     });
     // Each kind of journey reads its own tick, the one its Prep row writes.
     expect(area('travel', { extras: flights(), ticks: quick('transport') }).state).toBe('todo');
@@ -152,7 +152,7 @@ describe('Stay', () => {
     // A booking, the settled flag or a tick each bring the area back.
     expect(stay([option('Riad Dar Zitoun', { booked: true }), ...THREE.slice(1)], home)).toMatchObject({ status: 'Booked' });
     expect(stay(THREE, { ...home, settled: { accommodation: true } })).toMatchObject({ status: 'Sorted' });
-    expect(stay(THREE, { ...home, ticks: quick('accommodation') })).toMatchObject({ status: 'Marked as booked on this device' });
+    expect(stay(THREE, { ...home, ticks: quick('accommodation') })).toMatchObject({ status: 'Marked as booked' });
     // Not the home city, no home city on the profile, or more than one city: the area applies.
     expect(stay(THREE, { ...home, homeCity: 'Porto' })).toMatchObject({ status: 'None booked' });
     expect(stay(THREE, { ...home, homeCity: '' })).toMatchObject({ status: 'None booked' });
@@ -174,13 +174,13 @@ describe('Stay', () => {
     expect(stay(IMPORTED({ first: booked, second: booked }).slice(0, 2))).toMatchObject({ status: 'Both stays booked' });
     expect(stay(THREE_CITIES('none').map((entry) => (entry.badge === 'Recommended' ? { ...entry, booked: true } : entry)))).toMatchObject({ status: 'All 3 stays booked' });
   });
-  it('row 4: some groups are booked: to do, "1 of 3 stays booked", from data', () => {
+  it('row 4: some groups are booked: to do, "1 of 3 cities booked" (by city) or "stays", from data', () => {
     expect(stay(THREE_CITIES('Vienna'))).toEqual({
-      area: 'stay', target: 'accommodation', label: 'Stay', state: 'todo', status: '1 of 3 stays booked', detail: 'Still open: Bratislava and Budapest.',
+      area: 'stay', target: 'accommodation', label: 'Stay', state: 'todo', status: '1 of 3 cities booked', detail: 'Still open: Bratislava and Budapest.',
       actionLabel: 'Compare stays', source: 'data', tickKey: null, due: null,
     });
     // The settled flag and a tick come later in the table: neither turns a part-booked plan into a done one.
-    expect(stay(THREE_CITIES('Vienna'), { settled: { accommodation: true }, ticks: quick('accommodation') })).toMatchObject({ state: 'todo', status: '1 of 3 stays booked' });
+    expect(stay(THREE_CITIES('Vienna'), { settled: { accommodation: true }, ticks: quick('accommodation') })).toMatchObject({ state: 'todo', status: '1 of 3 cities booked' });
   });
   it('row 5: the wizard marked the stay as settled: done, "Sorted", from data', () => {
     expect(stay([option('Garden Flat', { badge: 'Pre-booked' })], { settled: { accommodation: true } })).toMatchObject({
@@ -189,9 +189,9 @@ describe('Stay', () => {
     expect(stay(THREE, { settled: { accommodation: true } })).toMatchObject({ status: 'Sorted', detail: 'Already arranged, as you said when planning.' });
     expect(area('stay', { extras: {}, settled: { accommodation: true } })).toMatchObject({ state: 'done', status: 'Sorted' });
   });
-  it('row 6: ticked on this device: done, "Marked as booked on this device", from the device', () => {
+  it('row 6: ticked on this device: done, "Marked as booked", from the device', () => {
     expect(stay(THREE, { ticks: quick('accommodation') })).toMatchObject({
-      state: 'done', status: 'Marked as booked on this device', source: 'device', tickKey: 'accommodation',
+      state: 'done', status: 'Marked as booked', source: 'device', tickKey: 'accommodation',
     });
   });
   it('row 7: otherwise: to do, "None booked", from data', () => {
@@ -214,7 +214,7 @@ describe('Stay: the detail says only what is stored', () => {
     const mixed = [option('A', { city: 'Porto', booked: true }), option('B', { city: 'Braga' }), option('C', { city: '' })];
     expect(stay(mixed)).toMatchObject({ status: '1 of 3 stays booked', detail: 'Still open: Braga and C.' });
     const four = ['Porto', 'Braga', 'Coimbra', 'Faro', 'Evora'].map((city, i) => option(`${city} Hotel`, { city, booked: i === 0 }));
-    expect(stay(four)).toMatchObject({ status: '1 of 5 stays booked', detail: 'Still open: Braga, Coimbra, Faro and 1 more.' });
+    expect(stay(four)).toMatchObject({ status: '1 of 5 cities booked', detail: 'Still open: Braga, Coimbra, Faro and 1 more.' });
   });
   it('copes with entries that have no name', () => {
     expect(stay([option('', { area: '' })])).toMatchObject({ status: 'None booked', detail: '1 option to look at.' });
@@ -422,7 +422,7 @@ describe('Reservations', () => {
   });
   it('row 2: the reservations tick is on, or every item is ticked: done, "All booked", from the device', () => {
     expect(reservations(CHECKLIST, { ticks: quick('reservations') })).toEqual({
-      area: 'reservations', target: 'checklist', label: 'Reservations', state: 'done', status: 'All booked', detail: 'Marked as booked on this device.',
+      area: 'reservations', target: 'checklist', label: 'Reservations', state: 'done', status: 'All booked', detail: 'Marked as booked.',
       actionLabel: 'Open the checklist', source: 'device', tickKey: 'reservations', due: null,
     });
     expect(reservations(CHECKLIST, { ticks: ticked([MUST, HAMMAM], [MUST, VALLEY]) })).toMatchObject({
@@ -508,8 +508,8 @@ describe('named cases', () => {
   it('no passport reads "Add your passport"', () => {
     expect(area('entry', { ...TO_PERTH, entry: { reason: 'no-passport' } })).toMatchObject({ state: 'todo', status: 'Add your passport', actionLabel: 'Add passport' });
   });
-  it('three cities with one booked: "1 of 3 stays booked", not done', () => {
-    expect(stay(THREE_CITIES('Vienna'))).toMatchObject({ state: 'todo', status: '1 of 3 stays booked' });
+  it('three cities with one booked: "1 of 3 cities booked", not done', () => {
+    expect(stay(THREE_CITIES('Vienna'))).toMatchObject({ state: 'todo', status: '1 of 3 cities booked' });
   });
   it('three imported stays with one booked: "1 of 3 stays booked"', () => {
     expect(stay(IMPORTED({ second: { booked: true, bookingRef: 'OURIKA-22' } }))).toMatchObject({

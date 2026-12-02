@@ -67,6 +67,7 @@ export async function applyAlternative(activity, alt, currency) {
     costCurrency: currency,
     durationMinutes: alt.durationMinutes ?? activity.duration_minutes,
     latitude: alt.latitude, longitude: alt.longitude, tips: alt.tips || '',
+    origin: 'user', // the traveller picked it (spec 003); dropped on a database without the column
   };
   // Marked as our own write so the realtime echo doesn't reload the trip.
   const { error } = await withLocalWrite([activity.id], () => updateActivityById(activity.id, updates));

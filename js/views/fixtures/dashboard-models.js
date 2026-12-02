@@ -16,7 +16,7 @@ const seville = card('s-seville', 'Seville and the south', [P.seville], '2027-03
   cost: cost({ local: money(640, 'EUR'), budget: money(1500, 'EUR') }), savedOffline: true,
   weather: weather(11, 22, 'Sunny', 'typical for early March'),
   readiness: readinessOf([
-    ready('transport', 'done', 'Marked as booked on this device', 'Coach from Lisbon, about 6h 30m.', { source: 'device' }),
+    ready('transport', 'done', 'Marked as booked', 'Coach from Lisbon, about 6h 30m.', { source: 'device' }),
     ready('stay', 'done', 'Booked', 'Casa del Rey Moro, 9 nights.'),
     ready('reservations', 'todo', '2 to book', 'Flamenco night in Triana and the cathedral rooftop tour.', { source: 'device' }),
   ], { collapsed: true }),
