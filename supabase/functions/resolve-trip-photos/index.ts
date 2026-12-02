@@ -34,15 +34,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  resolvePhotoCandidates, geocodeVenue, isOfficialSite, imageDims, looksLikePhoto, safeFetch, readCapped, MAX_IMAGE_BYTES,
+  resolvePhotoCandidates, isOfficialSite, imageDims, looksLikePhoto, safeFetch, readCapped, MAX_IMAGE_BYTES,
   canCheckDns, coverNeedsPick, coverSizes, coverRecord, noCoverRecord, mergeCoverExtras, coverLandmarks, isCoverHost, coverCopyPath,
   COVER_MAX_BYTES, COVER_MIN_BPP, COVER_RELAXED_MIN_WIDTH,
 } from "../_shared/photo-resolver.mjs";
 import { findCoverCandidates } from "../_shared/cover-resolver.mjs";
-import { resolveWebPhoto, visionPick } from "../_shared/photo-web.mjs";
+import { resolveVenuePhoto, photoOutcome } from "../_shared/photo-venue.mjs";
+import { resolveAreaPhoto } from "../_shared/photo-area.mjs";
 import { GEMINI_FALLBACK_MODEL } from "../_shared/generation.ts";
 import { updateRowVersioned } from "../_shared/trip-row.mjs";
-import { CORS_MAX_AGE, bearerToken, isServiceRoleRequest } from "../_shared/http.ts";
+import { CORS_MAX_AGE, bearerToken, isServiceRoleRequest, timingSafeEqual } from "../_shared/http.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -52,6 +53,28 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 // skipped while its key is unset.
 const SERPER_API_KEY = Deno.env.get("SERPER_API_KEY") || "";
 const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY") || "";
+const GOOGLE_PLACES_API_KEY = Deno.env.get("GOOGLE_PLACES_API_KEY") || "";
+const BRAVE_API_KEY = Deno.env.get("BRAVE_API_KEY") || "";
+// Comma list of map and web sources to use (places, serper, tavily, brave);
+// unset means every source with a key. Lets a source be switched off without a deploy.
+// Operator and scheduled runs (backfill script, hourly retry sweep) authenticate
+// with this secret in the x-photo-worker-secret header: the platform-managed
+// service key cannot be read from outside the function. At least 32 characters.
+const PHOTO_WORKER_SECRET = Deno.env.get("PHOTO_WORKER_SECRET") || "";
+async function isWorkerSecretRequest(req: Request): Promise<boolean> {
+  const given = req.headers.get("x-photo-worker-secret") || "";
+  return PHOTO_WORKER_SECRET.length >= 32 && given.length > 0 && await timingSafeEqual(given, PHOTO_WORKER_SECRET);
+}
+const PHOTO_SOURCES_ENABLED = (Deno.env.get("PHOTO_SOURCES_ENABLED") || "").split(",").map((s) => s.trim()).filter(Boolean);
+const WEB_KEYS = {
+  serper: SERPER_API_KEY, places: GOOGLE_PLACES_API_KEY, tavily: TAVILY_API_KEY, brave: BRAVE_API_KEY,
+  gemini: { geminiKey: GEMINI_API_KEY, model: GEMINI_FALLBACK_MODEL },
+};
+// Monthly call caps, each below the source's free allowance (spec 002: US$0).
+// Serper's free credits are one-off and its keys rotate, so its cap only counts.
+const PHOTO_CAPS: Record<string, number> = {
+  "places-search": 4500, "places-photo": 950, tavily: 950, brave: 950, serper: 100000,
+};
 // Cover judge: a quick vision check, so the fast Flash-Lite model.
 const GEMINI_MODEL = GEMINI_FALLBACK_MODEL;
 const BUCKET = "trip-photos";
@@ -109,6 +132,28 @@ async function isRealPhoto(url: string): Promise<boolean> {
     return !!bytes && looksLikePhoto(imageDims(bytes), bytes.byteLength, contentType);
   } catch {
     return false;
+  }
+}
+
+// One call against a source's monthly cap (take_photo_call, migration 025).
+// Any database error counts as "over the cap": the venue is retried later,
+// never billed and never marked "no photo".
+async function takePhotoCall(counter: string): Promise<boolean> {
+  const cap = PHOTO_CAPS[counter];
+  if (cap === undefined) return true;
+  const { data, error } = await admin.rpc("take_photo_call", { p_source: counter, p_cap: cap });
+  if (error) { console.error("resolve-trip-photos: take_photo_call", error.message); return false; }
+  return data === true;
+}
+
+// A source that says its credits are gone or its key is refused: flag it for
+// the daily health check (spec 002 FR-018).
+async function flagSources(reasons: string[]) {
+  for (const r of reasons) {
+    const m = /^(places|serper|tavily|brave): (.*)$/.exec(r);
+    if (!m) continue;
+    const state = /credits|cap/i.test(m[2]) ? "exhausted" : /http (400|401|403)/.test(m[2]) ? "failing" : "";
+    if (state) await admin.rpc("mark_photo_source", { p_source: m[1], p_state: state });
   }
 }
 
@@ -321,66 +366,61 @@ async function resolveTrip(tripId: string, ownerCall = false) {
     .select("id, activities(id, venue_name, venue_address, category, booking_url, latitude, longitude, photo_url, photo_source)")
     .eq("trip_id", tripId);
 
-  const pending: any[] = [];
+  const candidates: any[] = [];
   for (const d of (days || [])) {
     for (const a of (d.activities || [])) {
       if (a.venue_name && !a.photo_url && a.photo_source !== "none"
-        && !NO_PHOTO_CATEGORIES.has(String(a.category || "").toLowerCase())) pending.push(a);
+        && !NO_PHOTO_CATEGORIES.has(String(a.category || "").toLowerCase())) candidates.push(a);
     }
   }
+  // 'retry' venues wait for their next_try_at (photo_attempts, migration 025).
+  const attemptsById = new Map<string, any>();
+  const retryIds = candidates.filter((a) => a.photo_source === "retry").map((a) => a.id);
+  if (retryIds.length) {
+    const { data: rows, error } = await admin.from("photo_attempts").select("activity_id, attempts, next_try_at").in("activity_id", retryIds);
+    if (error) console.error("resolve-trip-photos: photo_attempts read", error.message);
+    for (const r of (rows || [])) attemptsById.set(r.activity_id, r);
+  }
+  const nowMs = Date.now();
+  const pending = candidates.filter((a) => {
+    if (a.photo_source !== "retry") return true;
+    const due = attemptsById.get(a.id)?.next_try_at;
+    return !due || Date.parse(due) <= nowMs;
+  });
   const eligible = ownerCall ? pending.slice(0, OWNER_MAX_VENUES) : pending;
   const acts = eligible.slice(0, ACT_BATCH);
   const remaining = Math.max(0, eligible.length - acts.length);
   const credits: Record<string, Credit> = {};
+  // Venues that end with no photo get a labelled photo of the area instead.
+  const areaPhotos: Record<string, { url: string; label: string; credit: Credit }> = {};
 
   let actDone = 0;
   await pool(acts, 4, async (a) => {
-    let lat = Number(a.latitude), lng = Number(a.longitude);
-    const city = String(a.venue_address || "").split(",").pop()?.trim() || "";
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
-      const geo = await geocodeVenue(a.venue_name, { address: a.venue_address || "", bias });
-      if (geo) {
-        lat = geo.lat; lng = geo.lng;
-        await admin.from("activities").update({ latitude: lat, longitude: lng }).eq("id", a.id);
-      }
-    }
-    const cands = await resolvePhotoCandidates({
-      query: a.venue_name, kind: "venue", category: a.category, city,
+    const result = await resolveVenuePhoto({
+      name: a.venue_name, address: a.venue_address || "", category: a.category || "",
       website: isOfficialSite(a.booking_url) ? a.booking_url : "",
-      lat, lng, maxWidth: ACT_WIDTH,
+      lat: a.latitude, lng: a.longitude, dest: dest ? { name: dest.name, lat: bias?.lat, lng: bias?.lng } : null,
+    }, {
+      keys: WEB_KEYS, enabled: PHOTO_SOURCES_ENABLED.length ? PHOTO_SOURCES_ENABLED : null, take: takePhotoCall,
+      keepLicensed: (c: Candidate) => storeImage(c.url, `${tripId}/act-${a.id}`),
+      realPhoto: isRealPhoto,
     });
-    // Photos tied to the venue by an id or its own site are trusted. Commons and
-    // Openverse matches only share the venue's name in a file title, which in a
-    // dense city often shows something else (a bus at the "Peak Tram Lower
-    // Terminus", hoardings at "M+"), so they must pass the vision check.
-    const NAME_MATCHED = new Set(["commons", "openverse"]);
-    const place = { query: a.venue_name, city, category: a.category, lat, lng };
-    let hit = await storeFirst(cands.filter((c: Candidate) => !NAME_MATCHED.has(c.source)), `${tripId}/act-${a.id}`);
-    const fuzzy = cands.filter((c: Candidate) => NAME_MATCHED.has(c.source)).slice(0, 3);
-    if (!hit && fuzzy.length && GEMINI_API_KEY) {
-      const ok = await visionPick(fuzzy, place, { geminiKey: GEMINI_API_KEY, model: GEMINI_FALLBACK_MODEL });
-      if (ok) hit = await storeFirst([ok], `${tripId}/act-${a.id}`);
+    const { activity, attempts } = photoOutcome(result, a, Number(attemptsById.get(a.id)?.attempts) || 0);
+    const { error } = await admin.from("activities").update(activity).eq("id", a.id);
+    if (error) { console.error("resolve-trip-photos: activity update", error.message); return; }
+    const { error: attemptsError } = attempts
+      ? await admin.from("photo_attempts").upsert({ activity_id: a.id, ...attempts })
+      : await admin.from("photo_attempts").delete().eq("activity_id", a.id);
+    if (attemptsError) console.error("resolve-trip-photos: photo_attempts write", attemptsError.message);
+    if (result.status === "retry") await flagSources(result.reasons);
+    if (activity.photo_source === "none") {
+      const lat = Number(activity.latitude ?? a.latitude), lng = Number(activity.longitude ?? a.longitude);
+      const area = await resolveAreaPhoto({ lat, lng });
+      if (area) areaPhotos[a.id] = area;
     }
-    if (!hit && (SERPER_API_KEY || TAVILY_API_KEY)) {
-      // Nothing licensed: a Google Maps place photo (Serper) or a vision-checked
-      // web photo (Tavily), linked with its source rather than copied.
-      const web = await resolveWebPhoto(
-        place,
-        { serperKey: SERPER_API_KEY, tavilyKey: TAVILY_API_KEY, geminiKey: GEMINI_API_KEY, model: GEMINI_FALLBACK_MODEL },
-      );
-      if (web && (web.source !== "maps" || await isRealPhoto(web.url))) hit = { stored: web.url, cand: web };
-    }
-    if (!hit) {
-      // Tried and found nothing trustworthy: remember, so neither this worker
-      // nor the client's legacy live-resolve retries it with a generic image.
-      await admin.from("activities").update({ photo_source: "none" }).eq("id", a.id);
-      return;
-    }
-    const { error } = await admin.from("activities")
-      .update({ photo_url: hit.stored, photo_source: hit.cand.source }).eq("id", a.id);
-    if (!error) {
+    if (result.status === "found") {
       actDone++;
-      if (hit.cand.credit) credits[a.id] = hit.cand.credit;
+      if (result.photo.credit) credits[a.id] = result.photo.credit;
     }
   });
 
@@ -409,13 +449,14 @@ async function resolveTrip(tripId: string, ownerCall = false) {
     }
   }
 
-  if (townDone > 0 || Object.keys(credits).length > 0) {
+  if (townDone > 0 || Object.keys(credits).length > 0 || Object.keys(areaPhotos).length > 0) {
     // Merged into a fresh read (compare-and-swap) so a concurrent cover pick
     // or credit write is never clobbered.
     await updateTripRow(tripId, "extras", (fresh) => {
       const merged = { ...(fresh.extras || {}) };
       if (townDone > 0) merged.towns = extras.towns;
       merged.photoCredits = { ...(merged.photoCredits || {}), ...credits };
+      if (Object.keys(areaPhotos).length) merged.areaPhotos = { ...(merged.areaPhotos || {}), ...areaPhotos };
       return { extras: merged };
     });
   }
@@ -443,7 +484,7 @@ serve(async (req: Request) => {
     // service-role key; everyone else must be the trip owner with a JWT that
     // GoTrue verifies. A JWT's role claim is never trusted on its own: with
     // --no-verify-jwt nothing upstream has checked its signature.
-    const service = await isServiceRoleRequest(req);
+    const service = await isServiceRoleRequest(req) || await isWorkerSecretRequest(req);
     if (!service && !(await isTripOwner(token, tripId))) return json({ error: "Unauthorized" }, 401);
     // The SSRF guard fails closed without DNS: without a resolver every fetch
     // would be refused and each venue wrongly marked 'none'. Stop instead.

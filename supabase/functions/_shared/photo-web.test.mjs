@@ -23,8 +23,8 @@ describe('Serper place photo', () => {
     expect(pickSerperPlace([onTop], { names: ['Daruma Honten'], ...at })).toBe(onTop);
   });
   it('asks Google for a usable size', () => {
-    expect(upsizeGoogleThumb('https://lh3.googleusercontent.com/p/abc=w80-h106-k-no')).toBe('https://lh3.googleusercontent.com/p/abc=w960-h720-k-no');
-    expect(upsizeGoogleThumb('https://lh3.googleusercontent.com/p/abc')).toBe('https://lh3.googleusercontent.com/p/abc=w960-h720-k-no');
+    expect(upsizeGoogleThumb('https://lh3.googleusercontent.com/p/abc=w80-h106-k-no')).toBe('https://lh3.googleusercontent.com/p/abc=w960-h720-p-k-no');
+    expect(upsizeGoogleThumb('https://lh3.googleusercontent.com/p/abc')).toBe('https://lh3.googleusercontent.com/p/abc=w960-h720-p-k-no');
     expect(upsizeGoogleThumb('https://example.com/a.jpg')).toBe('https://example.com/a.jpg');
   });
 });

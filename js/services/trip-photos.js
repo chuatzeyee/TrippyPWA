@@ -34,12 +34,14 @@ export function wantsActivityPhoto(activity) {
 
 /**
  * An activity the photo worker has not handled yet: it wants a photo and has
- * neither a stored photo nor a verdict (photo_source).
+ * neither a stored photo nor a verdict (photo_source), or its last lookup could
+ * not finish ('retry': a source was out of credits or down). The worker decides
+ * whether a 'retry' venue is due again, so asking is cheap.
  * @param {{ venue_name?: string, category?: string, photo_url?: string, photo_source?: string }} activity
  * @returns {boolean}
  */
 export function isPendingPhoto(activity) {
-  return wantsActivityPhoto(activity) && !activity.photo_url && !activity.photo_source;
+  return wantsActivityPhoto(activity) && !activity.photo_url && (!activity.photo_source || activity.photo_source === 'retry');
 }
 
 // tripId -> { promise, done, total, added } for resolutions in flight.

@@ -4661,28 +4661,78 @@ a.td-town-venue-chip:hover { border-color: var(--terracotta); color: var(--terra
   cursor: pointer;
 }
 
-/* Photo placeholders: --pending shimmers (the base ::before) while the server
-   finds photos. --none (nothing found, or no lookup running) collapses the
-   block entirely: an empty box reads as a broken image. */
-/* No trustworthy photo: a quiet placeholder with the category icon, shorter
-   than a photo so it doesn't pretend to be one. */
-.td-activity-photo--none { height: 96px; }
+/* No photo of the venue (spec 002). Two looks, both in the category colour:
+   - with an area photo (.td-activity-photo--area): a real photo of the
+     surroundings under a colour wash, labelled "Near X" so it never passes
+     for the venue itself;
+   - without: a designed card (deep colour field, soft dot texture, the
+     category icon in a disc), shorter than a photo so it does not pretend. */
+.td-activity-photo--none { height: 140px; }
+.td-activity-photo--area { height: 180px; }
+.td-photo-ph { --ph: var(--teal); }
+.td-photo-ph--eat { --ph: var(--terracotta); }
+.td-photo-ph--culture { --ph: var(--plum); }
+.td-photo-ph--nature { --ph: var(--sage); }
+.td-photo-ph--shop { --ph: var(--amber); }
 .td-photo-ph {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ph) 22%, transparent), transparent 60%),
-    linear-gradient(135deg, color-mix(in srgb, var(--ph) 10%, var(--surface-inset)), var(--surface-inset));
-  color: color-mix(in srgb, var(--ph) 70%, var(--ink-secondary));
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, #fff 16%, transparent) 1px, transparent 1.5px) 0 0 / 14px 14px,
+    radial-gradient(110% 130% at 0% 0%, color-mix(in srgb, var(--ph) 70%, transparent), transparent 62%),
+    radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--ph) 45%, #000 20%), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--ph) 55%, var(--surface-inset)), color-mix(in srgb, var(--ph) 30%, var(--surface-inset)));
+  color: #fff;
 }
-.td-photo-ph svg { width: 36px; height: 36px; opacity: 0.85; }
-.td-photo-ph { --ph: var(--teal); }
-.td-photo-ph--eat { --ph: var(--terracotta); }
-.td-photo-ph--culture { --ph: var(--plum); }
-.td-photo-ph--nature { --ph: var(--sage); }
-.td-photo-ph--shop { --ph: var(--amber); }
+.td-photo-ph-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #fff 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 28%, transparent);
+}
+.td-photo-ph-icon svg { width: 30px; height: 30px; }
+.td-photo-ph--area { display: block; background: var(--surface-inset); }
+.td-photo-area-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.7);
+}
+.td-photo-ph--area::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ph) 18%, transparent), color-mix(in srgb, var(--ph) 50%, transparent) 70%, color-mix(in srgb, var(--ph) 60%, #000 25%));
+  pointer-events: none;
+}
+.td-photo-area-label {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  right: 8px;
+  width: fit-content;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  font: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.td-photo-area-label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.td-photo-area-label svg { flex: none; width: 14px; height: 14px; }
+.td-photo-ph--area .td-activity-photo-credit { top: 6px; bottom: auto; z-index: 1; pointer-events: auto; }
 
 .td-spending-note {
   margin: var(--sp-2) 0 0;

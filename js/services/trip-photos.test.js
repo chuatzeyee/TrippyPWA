@@ -207,6 +207,8 @@ describe('wantsActivityPhoto / isPendingPhoto', () => {
   it('is pending only until the worker stores a photo or a verdict', () => {
     expect(isPendingPhoto(venue)).toBe(true);
     expect(isPendingPhoto({ ...venue, photo_url: 'https://x/p.jpg', photo_source: 'wikimedia' })).toBe(false);
+    expect(isPendingPhoto({ ...venue, photo_source: 'retry' })).toBe(true);
+    expect(isPendingPhoto({ ...venue, photo_source: 'none' })).toBe(false);
     expect(isPendingPhoto({ ...venue, photo_source: 'none' })).toBe(false);
   });
 });

@@ -23,37 +23,15 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// Words that name a kind of place, not a particular one: sharing "records" or
-// "coffee" does not make "Beat Records" the same shop as "Beatnik Records".
-const GENERIC = new Set(["records", "record", "coffee", "cafe", "café", "restaurant", "store", "shop", "main", "branch",
-  "bar", "bakery", "hotel", "market", "museum", "park", "garden", "shrine", "temple", "station", "house", "kitchen",
-  "ramen", "sushi", "curry", "izakaya", "the", "and", "street", "center", "centre", "city", "tower", "building"]);
-const tokens = (s) => String(s || "").normalize("NFKC").toLowerCase().split(/[^\p{L}\p{N}]+/u)
-  .filter((t) => t.length >= 3 && !GENERIC.has(t));
+// Name matching lives in photo-identity.mjs; re-exported for older callers and tests.
+import { looseNameMatch } from "./photo-identity.mjs";
+export { looseNameMatch };
 
-// Latin letters and digits only, no spaces: "FreshAir（フレッシュエアー）" -> "freshair".
-const compact = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "");
-
-/**
- * Loose name match: a shared distinctive word, one name inside the other, or
- * the same letters once spaces go ("Fresh Air Records" / "FreshAir", "Robata
- * Oosuke" / "Osuke").
- */
-export function looseNameMatch(a, b) {
-  if (nameMatches(String(a || ""), [String(b || "")]) || nameMatches(String(b || ""), [String(a || "")])) return true;
-  const tb = new Set(tokens(b));
-  if (tokens(a).some((t) => t.length >= 4 && tb.has(t))) return true;
-  const ca = compact(a), cb = compact(b);
-  const shorter = ca.length <= cb.length ? ca : cb;
-  const longer = ca.length <= cb.length ? cb : ca;
-  return shorter.length >= 5 && longer.includes(shorter.slice(0, Math.min(shorter.length, 8)));
-}
-
-/** A Google user-content thumbnail at a usable size (960 x 720). */
+/** A Google user-content thumbnail at a usable size: exactly 960 x 720, cropped ("-p"), so a portrait photo is not 504 px wide. */
 export function upsizeGoogleThumb(url) {
   const u = String(url || "");
   if (!/googleusercontent\.com\//.test(u)) return u;
-  return /=([wsh]\d|[wh]\d+-)/.test(u) ? u.replace(/=[^=/]*$/, "=w960-h720-k-no") : `${u}=w960-h720-k-no`;
+  return /=([wsh]\d|[wh]\d+-)/.test(u) ? u.replace(/=[^=/]*$/, "=w960-h720-p-k-no") : `${u}=w960-h720-p-k-no`;
 }
 
 /**
@@ -143,29 +121,39 @@ const VISION_SCHEMA = {
 
 /**
  * First candidate a Gemini vision check confirms shows this venue (outside,
- * inside or its own food and drinks) as a real photo. Any failure rejects:
- * never a confident wrong picture.
+ * inside or its own food and drinks) as a real photo. Tri-state, so a failed
+ * check is never mistaken for "no good image":
+ *   { status: 'found', photo } | { status: 'nothing' } | { status: 'unavailable', reason }
  */
-export async function visionPick(cands, { query, category, city }, { geminiKey, model }) {
-  if (!cands.length || !geminiKey) return null;
+export async function visionCheck(cands, { query, category, city }, { geminiKey, model }, fetchImpl = fetch) {
+  if (!cands.length) return { status: "nothing" };
+  if (!geminiKey) return { status: "unavailable", reason: "vision: no key" };
   const previews = await Promise.all(cands.map((c) => preview(c.url)));
   const sent = cands.filter((_, i) => previews[i]);
-  if (!sent.length) return null;
-  const parts = [{ text: `These images were found on web pages about "${query}", a ${category || "place"} in ${city || "the destination"}. For each image, ok = true only if it is a real photo of this venue: its outside, its inside, or its own food, drinks or products. ok = false for a logo, menu, map, screenshot, text graphic, a portrait of a person, a generic stock photo, a different place, a vehicle (bus, tram, boat) as the main subject, a construction site or hoarding, a sign on its own, or a close-up of an object or detail that does not show what the place looks like.` }];
+  if (!sent.length) return { status: "nothing" };
+  const parts = [{ text: `These images were found on web pages about "${query}", a ${category || "place"} in ${city || "the destination"}. For each image, ok = true only if it is a real photo of this venue: its outside, its inside, or its own food, drinks or products. ok = false for: a logo, menu, map, screenshot or text graphic; people posing or any person as the main subject; a stock photo, or any image with a watermark or stock-site text; a sign, storefront or building showing a DIFFERENT business name than this venue; a different place; a generic dish or scene that could be anywhere and gives no sense of this venue; a vehicle (bus, tram, boat) as the main subject; a construction site or hoarding; a sign on its own; or a close-up of an object or detail that does not show what the place looks like. When unsure, ok = false.` }];
   previews.filter(Boolean).forEach((inlineData, i) => parts.push({ text: `Image ${i}:` }, { inlineData }));
   try {
-    const res = await fetch(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
+    const res = await fetchImpl(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseJsonSchema: VISION_SCHEMA, maxOutputTokens: 512 } }),
       signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
     });
-    if (!res.ok) { res.body?.cancel(); return null; }
+    if (!res.ok) { res.body?.cancel(); return { status: "unavailable", reason: `vision: http ${res.status}` }; }
     const text = ((await res.json()).candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
     const verdicts = JSON.parse(text).images || [];
     const okIndex = verdicts.filter((v) => v.ok).map((v) => v.index).sort((a, b) => a - b)[0];
-    return Number.isInteger(okIndex) && sent[okIndex] ? sent[okIndex] : null;
-  } catch { return null; }
+    return Number.isInteger(okIndex) && sent[okIndex] ? { status: "found", photo: sent[okIndex] } : { status: "nothing" };
+  } catch (err) {
+    return { status: "unavailable", reason: `vision: ${err?.name === "TimeoutError" ? "timeout" : "bad answer"}` };
+  }
+}
+
+/** visionCheck as a plain pick: the photo, or null for any other outcome. */
+export async function visionPick(cands, place, opts) {
+  const r = await visionCheck(cands, place, opts);
+  return r.status === "found" ? r.photo : null;
 }
 
 /**

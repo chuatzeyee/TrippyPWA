@@ -608,6 +608,8 @@ const NO_COST_CATEGORIES = new Set(['departure', 'arrival', 'flight', 'check-in'
 
 // Photo credits for the trip being rendered (extras.photoCredits[activityId]).
 let _photoCredits = {};
+// Labelled area photos for venues with no photo of their own (extras.areaPhotos[activityId]).
+let _areaPhotos = {};
 let _parkGuides = {}; // extras.parkGuides of the trip on screen
 
 // Visible attribution for a Creative Commons photo ("Photo: creator, licence,
@@ -658,7 +660,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
         ${activity.description ? `<div class="td-activity-desc">${esc(to12h(activity.description))}</div>` : ''}
         ${activity.tips ? `<div class="td-activity-tip"><span class="td-tip-icon">${ICONS.info}</span> ${esc(to12h(activity.tips))}</div>` : ''}
         ${activity.notes ? `<div class="td-activity-note"><span class="td-note-label">Your note</span> ${esc(to12h(activity.notes))}</div>` : ''}
-        ${wantsActivityPhoto(activity) ? `<div class="td-activity-photo" data-venue="${esc(activity.venue_name)}" data-category="${esc(activity.category || '')}" ${activity.photo_url ? `data-photo="${esc(activity.photo_url)}"` : ''} ${activity.photo_source ? `data-photo-source="${esc(activity.photo_source)}"` : ''} ${credit ? `data-photo-credit="${esc(credit)}"` : ''} ${safeUrl(_photoCredits[activity.id]?.link || '') ? `data-photo-link="${esc(safeUrl(_photoCredits[activity.id].link))}"` : ''} ${lat ? `data-lat="${lat}"` : ''} ${lng ? `data-lng="${lng}"` : ''}></div>` : ''}
+        ${wantsActivityPhoto(activity) ? `<div class="td-activity-photo" data-venue="${esc(activity.venue_name)}" data-category="${esc(activity.category || '')}" ${activity.photo_url ? `data-photo="${esc(activity.photo_url)}"` : ''} ${activity.photo_source ? `data-photo-source="${esc(activity.photo_source)}"` : ''} ${credit ? `data-photo-credit="${esc(credit)}"` : ''} ${safeUrl(_photoCredits[activity.id]?.link || '') ? `data-photo-link="${esc(safeUrl(_photoCredits[activity.id].link))}"` : ''} ${lat ? `data-lat="${lat}"` : ''} ${lng ? `data-lng="${lng}"` : ''}${areaPhotoAttrs(_areaPhotos[activity.id])}></div>` : ''}
         ${parkGuideHtml(activity, _parkGuides)}
         ${activity.id ? `<button type="button" class="td-alt-btn" data-alt-for="${esc(activity.id)}" title="Suggest alternatives" aria-expanded="false">${mdIcon(MD.travelExplore, 13)} Alternatives</button>` : ''}
       </div>
@@ -2482,6 +2484,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   const animate = !restore;
 
   _photoCredits = trip.extras?.photoCredits || {};
+  _areaPhotos = trip.extras?.areaPhotos || {};
   _parkGuides = trip.extras?.parkGuides || {};
   const { days, dayCount, sym, tripCode, shortTitle, totalCost, totalActivities, excludedCosts, flag, hero, dateRange } = tripHeader(trip);
   const heroFlag = flagImg(flag, 32);
@@ -2914,15 +2917,45 @@ function placeholderTint(category) {
   return 'other';
 }
 
-// No trustworthy photo (or an old street-level view, which users found ugly):
-// a designed placeholder with the activity's category icon instead.
+// The labelled area photo of a venue with no photo of its own, as data
+// attributes on the photo block; '' when there is none or it is unsafe.
+function areaPhotoAttrs(area) {
+  const url = safeUrl(area?.url || '');
+  const label = String(area?.label || '').trim();
+  if (!url || !label) return '';
+  const link = safeUrl(area?.credit?.link || '');
+  return ` data-area-url="${esc(url)}" data-area-label="${esc(label)}"${link ? ` data-area-link="${esc(link)}"` : ''}`;
+}
+
+// No trustworthy photo (or an old street-level view, which users found ugly).
+// With an area photo: that photo under a colour wash, labelled "Near X" so it
+// never passes for the venue. Without: a designed card in the category colour.
 function showPhotoPlaceholder(el) {
   el.querySelectorAll('.td-activity-photo-img, .td-activity-photo-badge, .td-activity-photo-credit').forEach(n => n.remove());
   el.classList.remove('td-activity-photo--loaded', 'td-activity-photo--failed', 'td-activity-photo--pending');
   el.classList.add('td-activity-photo--none');
-  if (!el.querySelector('.td-photo-ph')) {
-    el.insertAdjacentHTML('beforeend', `<div class="td-photo-ph td-photo-ph--${placeholderTint(el.dataset.category)}" aria-hidden="true">${catIcon(el.dataset.category || '')}</div>`);
+  if (el.querySelector('.td-photo-ph')) return;
+  const tint = placeholderTint(el.dataset.category);
+  const areaUrl = safeUrl(el.dataset.areaUrl || '');
+  const label = el.dataset.areaLabel || '';
+  if (!areaUrl || !label) {
+    el.insertAdjacentHTML('beforeend', `<div class="td-photo-ph td-photo-ph--${tint}" aria-hidden="true"><span class="td-photo-ph-icon">${catIcon(el.dataset.category || '')}</span></div>`);
+    return;
   }
+  el.classList.add('td-activity-photo--area');
+  const link = safeUrl(el.dataset.areaLink || '');
+  el.insertAdjacentHTML('beforeend', `<div class="td-photo-ph td-photo-ph--area td-photo-ph--${tint}">`
+    + `<img class="td-photo-area-img" src="${esc(areaUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
+    + `<span class="td-photo-area-label">${catIcon(el.dataset.category || '')}<span>${esc(label)}</span></span>`
+    + (link ? `<a class="td-activity-photo-credit" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Wikipedia</a>` : '')
+    + '</div>');
+  // A dead area photo leaves the designed card, never a broken image.
+  el.querySelector('.td-photo-area-img')?.addEventListener('error', () => {
+    el.querySelector('.td-photo-ph')?.remove();
+    el.classList.remove('td-activity-photo--area');
+    delete el.dataset.areaUrl;
+    showPhotoPlaceholder(el);
+  }, { once: true });
 }
 
 function attachActivityImg(el, url, venue, source, credit = '') {

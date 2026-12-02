@@ -12,6 +12,9 @@
 //   SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
 //   node scripts/backfill-photos.mjs [limit]
 //
+//   ... node scripts/backfill-photos.mjs --live [limit]
+//   Only trips that are live or upcoming (end_date today or later), spec 002.
+//
 //   ... node scripts/backfill-photos.mjs --covers [limit]
 //   Covers only ({ coverOnly: true }): trips whose cover is empty or the old
 //   automatic pick, a v2 copy whose extras.cover was lost, and "nothing found"
@@ -23,7 +26,9 @@ const PROJECT = 'hrbhwnscjeokaovoivmn';
 const TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!TOKEN) { console.error('SUPABASE_ACCESS_TOKEN required (Management API)'); process.exit(1); }
-if (!SERVICE_KEY) { console.error('SUPABASE_SERVICE_ROLE_KEY required (to invoke resolve-trip-photos)'); process.exit(1); }
+// PHOTO_WORKER_SECRET (same value as the function secret) works where the rotated service key cannot be read.
+const WORKER_SECRET = process.env.PHOTO_WORKER_SECRET || '';
+if (!SERVICE_KEY && !WORKER_SECRET) { console.error('PHOTO_WORKER_SECRET or SUPABASE_SERVICE_ROLE_KEY required (to invoke resolve-trip-photos)'); process.exit(1); }
 
 const FN_URL = `https://${PROJECT}.supabase.co/functions/v1/resolve-trip-photos`;
 
@@ -38,7 +43,8 @@ async function sql(query) {
 }
 
 const coversOnly = process.argv.includes('--covers');
-const limit = parseInt(process.argv.filter(a => a !== '--covers')[2] || '100', 10);
+const liveOnly = process.argv.includes('--live');
+const limit = parseInt(process.argv.filter(a => a !== '--covers' && a !== '--live')[2] || '100', 10);
 
 if (coversOnly) {
   await backfillCovers();
@@ -50,7 +56,9 @@ const trips = await sql(`
   select distinct d.trip_id as id
   from itinerary_days d
   join activities a on a.day_id = d.id
+  join trips t on t.id = d.trip_id
   where a.venue_name <> '' and coalesce(a.photo_url, '') = ''
+    ${liveOnly ? 'and t.end_date >= current_date' : ''}
   order by d.trip_id
   limit ${limit}`);
 
@@ -61,11 +69,11 @@ for (const { id } of trips) {
   // The function resolves a capped batch per call (compute budget) and reports
   // `remaining`; loop until the trip is fully done. inline:true waits for each.
   let totalActs = 0, totalTowns = 0, tripFailed = false;
-  for (let pass = 0; pass < 12; pass++) {
+  for (let pass = 0; pass < 25; pass++) { // 25 x 8 venues: the longest trips
     try {
       const res = await fetch(FN_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+        headers: { 'Content-Type': 'application/json', ...(WORKER_SECRET ? { 'x-photo-worker-secret': WORKER_SECRET } : { Authorization: `Bearer ${SERVICE_KEY}` }) },
         body: JSON.stringify({ tripId: id, inline: true }),
         signal: AbortSignal.timeout(180_000),
       });
@@ -105,7 +113,7 @@ async function backfillCovers() {
     try {
       const res = await fetch(FN_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+        headers: { 'Content-Type': 'application/json', ...(WORKER_SECRET ? { 'x-photo-worker-secret': WORKER_SECRET } : { Authorization: `Bearer ${SERVICE_KEY}` }) },
         body: JSON.stringify({ tripId: id, coverOnly: true, inline: true }),
         signal: AbortSignal.timeout(120_000),
       });
