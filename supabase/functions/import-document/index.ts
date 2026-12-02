@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { clip, corsHeadersFor, getCallerUserId, json, overDailyLimit, readJsonBody } from "../_shared/http.ts";
-import { callGemini, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "../_shared/generation.ts";
+import { callGeminiChain, GEMINI_MODEL_CHAIN } from "../_shared/generation.ts";
 
 // Turns the text of a plan written elsewhere (a Word document from Gemini,
 // ChatGPT or Qwen, or pasted text) into the Trippy import format that
@@ -14,8 +14,10 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const MAX_TEXT = 60_000;            // characters, same cap as the client
 const MAX_BODY_BYTES = 260_000;     // 60,000 characters of any script, plus the envelope
 const MAX_OUTPUT_TOKENS = 24_000;
-const PRIMARY_TIMEOUT_MS = 55_000;
-const FALLBACK_TIMEOUT_MS = 40_000;
+// One model call is capped at 55s and the whole chain at 95s (the old
+// primary 55s plus fallback 40s), well inside the 150s wall clock.
+const CALL_TIMEOUT_MS = 55_000;
+const CHAIN_BUDGET_MS = 95_000;
 // bump_llm_usage (migration 020) only knows the buckets "chat" and
 // "alternatives", and fails open on any other. Until a migration adds an
 // "import" bucket, document imports count against the chat allowance.
@@ -122,16 +124,18 @@ serve(async (req: Request) => {
     if (await overDailyLimit(req, USAGE_BUCKET, DAILY_LIMIT)) return fail("limit", 429);
 
     const prompt = buildPrompt(text, homeCity, currency);
-    let { data, error } = await callGemini(
-      prompt, SYSTEM, SCHEMA, GEMINI_API_KEY, GEMINI_PRIMARY_MODEL, MAX_OUTPUT_TOKENS, false, PRIMARY_TIMEOUT_MS,
-    );
+    const { data, error } = await callGeminiChain(prompt, SYSTEM, SCHEMA, GEMINI_API_KEY, {
+      models: GEMINI_MODEL_CHAIN,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      requireDays: false,
+      timeoutMs: CALL_TIMEOUT_MS,
+      deadline: Date.now() + CHAIN_BUDGET_MS,
+      onAttempt: ({ model, ms, ok, error }) => {
+        if (!ok) console.warn("import-document: model failed", model, `${ms}ms`, clip(error, 160));
+      },
+    });
     if (error || !data) {
-      ({ data, error } = await callGemini(
-        prompt, SYSTEM, SCHEMA, GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, MAX_OUTPUT_TOKENS, false, FALLBACK_TIMEOUT_MS,
-      ));
-    }
-    if (error || !data) {
-      console.error("import-document: both models failed", clip(error, 300));
+      console.error("import-document: all models failed", clip(error, 300));
       return fail("failed", 502);
     }
 

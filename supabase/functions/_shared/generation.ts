@@ -693,6 +693,68 @@ export async function callGemini(
   }
 }
 
+// ----- One resilient caller for every Gemini feature -----
+// Flash models can all be "high demand" (503) at once (2026-12-02: 3.5, 3.6, 3.7 and 3.8 Flash
+// all refused for hours while every Flash-Lite answered in under a second). So: Flash first for
+// quality, then two Flash-Lite generations (separate capacity). A model that is busy, over quota
+// or timing out is tried last for a few minutes, so later calls do not wait on its 503 first.
+
+/** Generation, chat, re-plan, import, alternatives and park guides use this order. */
+export const GEMINI_MODEL_CHAIN = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL, "gemini-2.5-flash-lite"];
+/** Quick checks (photo vision) where speed beats depth: Lite first. */
+export const GEMINI_LITE_CHAIN = [GEMINI_FALLBACK_MODEL, "gemini-2.5-flash-lite"];
+const MODEL_COOLDOWN_MS = 5 * 60_000;
+const coolingUntil = new Map<string, number>();
+const TRANSIENT = /\b(429|500|502|503|504)\b|high demand|overloaded|timed out|RESOURCE_EXHAUSTED|UNAVAILABLE/i;
+
+/** Test hook: forget which models are cooling down. */
+export function resetModelCooldowns() { coolingUntil.clear(); }
+
+/**
+ * callGemini down a chain of models: the first good reply wins.
+ * @param opts.models     order to try (default GEMINI_MODEL_CHAIN); models cooling down go last
+ * @param opts.deadline   epoch ms by which a reply is needed; a model is only tried with minCallMs left
+ * @param opts.accept     extra check on a reply (e.g. every day present); a rejected reply moves on
+ * @param opts.onAttempt  called after each try with { model, ms, ok, error } (for logs; no prompt, no key)
+ * @returns ProviderResult plus `model` (the one that answered) and `errors` (one per failed try)
+ */
+export async function callGeminiChain(
+  prompt: string, systemPrompt: string, geminiSchema: any, apiKey: string,
+  {
+    models = GEMINI_MODEL_CHAIN, maxOutputTokens = 40_000, requireDays = true, timeoutMs = FETCH_TIMEOUT,
+    deadline = Infinity, minCallMs = 10_000, accept, onAttempt, call = callGemini,
+  }: {
+    models?: string[]; maxOutputTokens?: number; requireDays?: boolean; timeoutMs?: number; deadline?: number; minCallMs?: number;
+    accept?: (data: any) => boolean; onAttempt?: (a: { model: string; ms: number; ok: boolean; error: string }) => void; call?: typeof callGemini;
+  } = {},
+): Promise<ProviderResult & { model: string; errors: string[] }> {
+  const now = Date.now();
+  const cooling = (m: string) => (coolingUntil.get(m) || 0) > now;
+  const order = [...models.filter((m) => !cooling(m)), ...models.filter(cooling)];
+  const errors: string[] = [];
+  for (const [i, model] of order.entries()) {
+    const left = deadline - Date.now();
+    if (left < minCallMs) break;
+    // A model that hangs (2026-12-02: Flash-Lite took 121 s to send its 503) must not eat the time
+    // the models after it need: each attempt leaves minCallMs for every later one.
+    const later = order.length - 1 - i;
+    const cap = Math.max(minCallMs, left - later * minCallMs);
+    const started = Date.now();
+    const result = await call(prompt, systemPrompt, geminiSchema, apiKey, model, maxOutputTokens, requireDays, Math.min(timeoutMs, cap));
+    const ms = Date.now() - started;
+    if (result.data && (!accept || accept(result.data))) {
+      coolingUntil.delete(model);
+      onAttempt?.({ model, ms, ok: true, error: "" });
+      return { ...result, model, errors };
+    }
+    const error = result.data ? `Gemini ${model} reply rejected` : String(result.error || `Gemini ${model} failed`);
+    if (TRANSIENT.test(error)) coolingUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
+    errors.push(error.slice(0, 200));
+    onAttempt?.({ model, ms, ok: false, error: error.slice(0, 160) });
+  }
+  return { data: null, error: errors.join(" | ") || "No Gemini model could be tried in the time left", model: "", errors };
+}
+
 // mistral-small-latest and mistral-medium-latest are capped at 0 requests per
 // minute on this project's Mistral plan (429 code 1300 on every call, checked
 // 2026-11-15 from the x-ratelimit headers), while the Ministral models answer.

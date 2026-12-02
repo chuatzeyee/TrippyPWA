@@ -11,7 +11,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { bearerToken, corsHeadersFor, isServiceRoleRequest, json, overDailyLimit } from "../_shared/http.ts";
-import { callGemini, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "../_shared/generation.ts";
+import { callGeminiChain, GEMINI_LITE_CHAIN, GEMINI_MODEL_CHAIN } from "../_shared/generation.ts";
 import { canCheckDns, imageDims, readCapped, safeFetch } from "../_shared/photo-resolver.mjs";
 import { updateRowVersioned } from "../_shared/trip-row.mjs";
 import { serperPost } from "../_shared/serper.mjs";
@@ -31,6 +31,8 @@ const DAILY_LIMIT = 30;              // counted in the "alternatives" bucket (mi
 const SEARCH_TIMEOUT_MS = 10_000;
 const VISION_TIMEOUT_MS = 30_000;
 const GUIDE_TIMEOUT_MS = 40_000;
+const GUIDE_BUDGET_MS = 2 * GUIDE_TIMEOUT_MS; // the old primary plus fallback worst case
+const VISION_MIN_CALL_MS = 5_000;    // not worth starting a vision call with less left
 const MAP_PREVIEW_BYTES = 4_000_000; // park maps are big, detailed images
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -122,19 +124,43 @@ async function confirmedMap(name: string, images: any) {
   if (!sent.length || !GEMINI_API_KEY) return null;
   const parts: any[] = [{ text: mapVisionPrompt(name) }];
   sent.forEach((c, i) => parts.push({ text: `Image ${i}:` }, { inlineData: c.preview!.inlineData }));
+  const text = await visionReply(parts);
+  if (!text) return null;
   try {
-    const res = await fetch(`${GEMINI_API}/${GEMINI_FALLBACK_MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseJsonSchema: VISION_SCHEMA, maxOutputTokens: 512 } }),
-      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
-    });
-    if (!res.ok) { res.body?.cancel(); return null; }
-    const text = ((await res.json()).candidates?.[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || "").join("");
     const ok = (JSON.parse(text).images || []).filter((v: any) => v.ok).map((v: any) => v.index).sort((a: number, b: number) => a - b)[0];
     const pick = Number.isInteger(ok) ? sent[ok] : null;
     return pick ? { url: pick.url, page: pick.page, domain: pick.domain, width: pick.preview!.width, height: pick.preview!.height } : null;
   } catch { return null; }
+}
+
+// One vision request. callGemini sends text only, so the image parts go through this raw fetch.
+async function visionAttempt(model: string, parts: any[], timeoutMs: number): Promise<string | null> {
+  try {
+    const res = await fetch(`${GEMINI_API}/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseJsonSchema: VISION_SCHEMA, maxOutputTokens: 512 } }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) { res.body?.cancel(); console.error("park-guide: vision", model, res.status); return null; }
+    const text = ((await res.json()).candidates?.[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || "").join("");
+    return text || null;
+  } catch (err: any) {
+    console.error("park-guide: vision", model, err?.name === "TimeoutError" ? "timed out" : err?.message);
+    return null;
+  }
+}
+
+// The Lite models in order, all inside the old single-call budget: a busy model fails fast and the next one answers.
+async function visionReply(parts: any[]): Promise<string | null> {
+  const deadline = Date.now() + VISION_TIMEOUT_MS;
+  for (const model of GEMINI_LITE_CHAIN) {
+    const left = deadline - Date.now();
+    if (left < VISION_MIN_CALL_MS) return null;
+    const text = await visionAttempt(model, parts, left);
+    if (text) return text;
+  }
+  return null;
 }
 
 async function officialMapPage(name: string, search: any) {
@@ -145,8 +171,11 @@ async function officialMapPage(name: string, search: any) {
 async function parkAdvice(park: { name: string; date: string }, city: string) {
   const weekday = park.date ? WEEKDAYS[new Date(`${park.date}T00:00:00Z`).getUTCDay()] : "";
   const prompt = guidePrompt({ name: park.name, city, date: park.date, weekday });
-  let { data } = await callGemini(prompt, GUIDE_SYSTEM_PROMPT, GUIDE_SCHEMA, GEMINI_API_KEY, GEMINI_PRIMARY_MODEL, 4_000, false, GUIDE_TIMEOUT_MS);
-  if (!data) ({ data } = await callGemini(prompt, GUIDE_SYSTEM_PROMPT, GUIDE_SCHEMA, GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, 4_000, false, GUIDE_TIMEOUT_MS));
+  const { data } = await callGeminiChain(prompt, GUIDE_SYSTEM_PROMPT, GUIDE_SCHEMA, GEMINI_API_KEY, {
+    models: GEMINI_MODEL_CHAIN, maxOutputTokens: 4_000, requireDays: false, timeoutMs: GUIDE_TIMEOUT_MS,
+    deadline: Date.now() + GUIDE_BUDGET_MS,
+    onAttempt: ({ model, ms, ok, error }) => { if (!ok) console.error("park-guide: guide", model, `${ms}ms`, error); },
+  });
   return cleanGuide(data);
 }
 

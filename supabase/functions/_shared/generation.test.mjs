@@ -1,7 +1,7 @@
 // callGemini is shared by itinerary generation (needs `days`) and by chat edits /
 // alternatives (other shapes). Regression: chat replies were rejected as an
 // "incomplete itinerary", so chat never worked.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callGemini } from './generation.ts';
 
 const geminiReply = (obj) => new Response(JSON.stringify({
@@ -209,5 +209,67 @@ describe('elders and souvenirs in the prompt', () => {
     expect(prompt).not.toContain('TRAVELLING WITH ELDERS');
     expect(prompt).toContain('Cover a range of prices');
     expect(buildPromptAndSchema(ws, { dayFrom: 2, dayTo: 2, includeExtras: false }).prompt).not.toContain('Include "souvenirs"');
+  });
+});
+
+import { callGeminiChain, GEMINI_MODEL_CHAIN, resetModelCooldowns } from './generation.ts';
+describe('callGeminiChain (one resilient caller for every Gemini feature)', () => {
+  const ok = (model) => ({ data: { model }, error: null });
+  const busy = (model) => ({ data: null, error: `Gemini ${model} 503: This model is currently experiencing high demand` });
+  const make = (answers) => { const seen = []; return { seen, call: async (_p, _s, _sc, _k, model) => { seen.push(model); return answers[model]?.(model) ?? ok(model); } }; };
+  beforeEach(() => resetModelCooldowns());
+
+  it('the chain is Flash, then two Flash-Lite generations', () => {
+    expect(GEMINI_MODEL_CHAIN).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']);
+  });
+  it('uses the first model that answers', async () => {
+    const { seen, call } = make({ 'gemini-3.6-flash': busy });
+    const r = await callGeminiChain('p', 's', {}, 'k', { call });
+    expect(r).toMatchObject({ data: { model: 'gemini-3.5-flash-lite' }, model: 'gemini-3.5-flash-lite' });
+    expect(seen).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+  });
+  it('a busy model goes to the back of the line for a while, so the next call does not wait on it', async () => {
+    const first = make({ 'gemini-3.6-flash': busy });
+    await callGeminiChain('p', 's', {}, 'k', { call: first.call });
+    const next = make({});
+    await callGeminiChain('p', 's', {}, 'k', { call: next.call });
+    expect(next.seen[0]).toBe('gemini-3.5-flash-lite');
+  });
+  it('every model failing gives every reason, and a quota or timeout also cools a model down', async () => {
+    const { call } = make({
+      'gemini-3.6-flash': () => ({ data: null, error: 'Gemini gemini-3.6-flash request timed out' }),
+      'gemini-3.5-flash-lite': () => ({ data: null, error: 'Gemini gemini-3.5-flash-lite 429: quota' }),
+      'gemini-2.5-flash-lite': () => ({ data: null, error: 'Gemini gemini-2.5-flash-lite returned unparseable JSON' }),
+    });
+    const r = await callGeminiChain('p', 's', {}, 'k', { call });
+    expect(r.data).toBeNull();
+    expect(r.error).toMatch(/timed out.*429.*unparseable/s);
+  });
+  it('stops trying when the caller runs out of time', async () => {
+    const { seen, call } = make({ 'gemini-3.6-flash': busy });
+    const r = await callGeminiChain('p', 's', {}, 'k', { call, deadline: Date.now() + 1000, minCallMs: 5000 });
+    expect(seen).toEqual([]);
+    expect(r.data).toBeNull();
+  });
+  it('a reply the caller rejects (accept) moves on to the next model', async () => {
+    const { seen, call } = make({});
+    const r = await callGeminiChain('p', 's', {}, 'k', { call, accept: (data) => data.model !== 'gemini-3.6-flash' });
+    expect(r.model).toBe('gemini-3.5-flash-lite');
+    expect(seen).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+  });
+});
+
+describe('callGeminiChain keeps time for the models after a hanging one', () => {
+  beforeEach(() => resetModelCooldowns());
+  it('caps an attempt so every later model still gets minCallMs', async () => {
+    const caps = [];
+    const call = async (_p, _s, _sc, _k, model, _t, _r, timeoutMs) => { caps.push([model, timeoutMs]); return { data: null, error: `Gemini ${model} 503: high demand` }; };
+    const start = Date.now();
+    await callGeminiChain('p', 's', {}, 'k', { call, deadline: start + 120_000, minCallMs: 30_000, timeoutMs: 125_000 });
+    // 3 models, 120 s: the first may use at most 120 - 2 x 30 = 60 s, the second 120 - 30 = 90 s.
+    expect(caps[0][1]).toBeLessThanOrEqual(60_000);
+    expect(caps[0][1]).toBeGreaterThan(55_000);
+    expect(caps[1][1]).toBeLessThanOrEqual(90_000);
+    expect(caps.map((c) => c[0])).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']);
   });
 });

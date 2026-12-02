@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeadersFor, getCallerUserId, json, overDailyLimit, readJsonBody } from "../_shared/http.ts";
-import { callGemini, GEMINI_FALLBACK_MODEL, GEMINI_PRIMARY_MODEL } from "../_shared/generation.ts";
+import { callGeminiChain, GEMINI_MODEL_CHAIN } from "../_shared/generation.ts";
 import {
   boundedHistory, boundedPlan, buildChatPrompt, CHAT_LIMITS, CHAT_REPLY_SCHEMA, CHAT_SYSTEM_PROMPT, chatReply, clip,
 } from "../_shared/chat-plan.mjs";
@@ -15,9 +15,9 @@ import {
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const DAILY_LIMIT = 60;             // chat requests per user per day
-// ponytail: a chat reply is small; a model that takes longer than this is stuck, so fall back fast.
-const PRIMARY_TIMEOUT_MS = 40_000;
-const FALLBACK_TIMEOUT_MS = 30_000;
+// ponytail: a chat reply is small; a model that takes longer than this is stuck, so move on fast.
+const PER_MODEL_TIMEOUT_MS = 40_000;
+const CHAT_BUDGET_MS = 70_000;      // whole chain (was 40s primary + 30s fallback)
 
 serve(async (req: Request) => {
   const corsHeaders = corsHeadersFor(req);
@@ -39,14 +39,15 @@ serve(async (req: Request) => {
       return json({ error: "Daily chat limit reached. Try again tomorrow." }, 429, corsHeaders);
     }
 
-    // The free tier's quota is per model: when the main model refuses or fails, the lighter one answers.
+    // Flash first, then two Flash-Lite generations (separate capacity); busy models go last for a while.
     const prompt = buildChatPrompt(plan, boundedHistory(body.history), message);
-    let { data, error } = await callGemini(prompt, CHAT_SYSTEM_PROMPT, CHAT_REPLY_SCHEMA, GEMINI_API_KEY, GEMINI_PRIMARY_MODEL, 8_000, false, PRIMARY_TIMEOUT_MS);
+    const { data, error } = await callGeminiChain(prompt, CHAT_SYSTEM_PROMPT, CHAT_REPLY_SCHEMA, GEMINI_API_KEY, {
+      models: GEMINI_MODEL_CHAIN, maxOutputTokens: 8_000, requireDays: false,
+      timeoutMs: PER_MODEL_TIMEOUT_MS, deadline: Date.now() + CHAT_BUDGET_MS,
+      onAttempt: ({ model, ms, ok, error: e }) => { if (!ok) console.warn(`itinerary-chat: ${model} failed in ${ms}ms`, e); },
+    });
     if (error || !data) {
-      ({ data, error } = await callGemini(prompt, CHAT_SYSTEM_PROMPT, CHAT_REPLY_SCHEMA, GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, 8_000, false, FALLBACK_TIMEOUT_MS));
-    }
-    if (error || !data) {
-      console.error("itinerary-chat: both models failed", String(error).slice(0, 300));
+      console.error("itinerary-chat: all models failed", String(error).slice(0, 300));
       return json({ error: /\b429\b/.test(String(error)) ? "busy" : "No response" }, 502, corsHeaders);
     }
 

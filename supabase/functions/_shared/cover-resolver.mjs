@@ -13,7 +13,8 @@
 //         lead calls, 1 file-details call).
 //   3. Fewer than 3 candidates passed: Commons scenic and landmark searches,
 //      while the Wikimedia call budget lasts (7 per cover in total).
-//   4. Optional vision check (GEMINI_API_KEY): one generateContent call.
+//   4. Optional vision check (GEMINI_API_KEY): one generateContent call, on
+//      the next model in the list only when one is busy, down or times out.
 //
 // Every Wikimedia call goes through the shared rate gate in photo-resolver.mjs.
 // Pexels is skipped while its rate headers say fewer than 10 requests remain.
@@ -23,12 +24,12 @@ import {
   parseWikidataCity, parseLeadImage, wikidataCandidates, rankCoverCandidates, coverGateReason, fileTitle,
   isCoverHost, readPexelsQuota, pexelsAllowed,
 } from "./cover-rank.mjs";
+import { geminiFirstAnswer, visionModels } from "./photo-web.mjs";
 import { judgeSet, judgeThumbUrl, judgePrompt, JUDGE_SCHEMA, parseJudgeReply, applyJudge } from "./cover-judge.mjs";
 
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const PEXELS_SEARCH = "https://api.pexels.com/v1/search";
-const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
 const WIKIMEDIA_CALLS_PER_COVER = 7;
 const API_TIMEOUT_MS = 8000;
 const JUDGE_TIMEOUT_MS = 10_000;
@@ -156,10 +157,11 @@ async function fetchPreview(url) {
 }
 
 /**
- * One generateContent call over the top candidates' 500px previews. Returns
- * the reordered list (bad ones removed), or the heuristic order on any failure.
+ * One vision check over the top candidates' 500px previews, on each model in
+ * turn until one answers usably. Returns the reordered list (bad ones
+ * removed), or the heuristic order when every model failed.
  */
-async function judgeCovers(ranked, ctx, { geminiKey, geminiModel }) {
+async function judgeCovers(ranked, ctx, { geminiKey, geminiModels }) {
   try {
     const picks = judgeSet(ranked);
     const previews = await Promise.all(picks.map((c) => fetchPreview(judgeThumbUrl(c))));
@@ -167,23 +169,18 @@ async function judgeCovers(ranked, ctx, { geminiKey, geminiModel }) {
     if (!sent.length) return ranked;
     const parts = [{ text: judgePrompt(ctx, sent.length) }];
     previews.filter(Boolean).forEach((inlineData, i) => parts.push({ text: `Image ${i}:` }, { inlineData }));
-    const res = await fetch(`${GEMINI_API}/${encodeURIComponent(geminiModel)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          // Gemini 3.x: no temperature (ignored, later rejected) and no
-          // thinkingBudget; the Flash-Lite judge thinks minimally by default.
-          responseMimeType: "application/json", responseSchema: JUDGE_SCHEMA, maxOutputTokens: 2048,
-        },
-      }),
-      signal: AbortSignal.timeout(JUDGE_TIMEOUT_MS),
+    const body = {
+      contents: [{ role: "user", parts }],
+      generationConfig: {
+        // Gemini 3.x: no temperature (ignored, later rejected) and no
+        // thinkingBudget; the Flash-Lite judge thinks minimally by default.
+        responseMimeType: "application/json", responseSchema: JUDGE_SCHEMA, maxOutputTokens: 2048,
+      },
+    };
+    const answer = await geminiFirstAnswer(geminiModels, geminiKey, body, {
+      timeoutMs: JUDGE_TIMEOUT_MS, parse: (text) => parseJudgeReply(text, sent.length), fetchImpl: fetch,
     });
-    if (!res.ok) { res.body?.cancel(); return ranked; }
-    const data = await res.json();
-    const text = (data?.candidates?.[0]?.content?.parts || []).find((p) => typeof p?.text === "string" && !p.thought)?.text;
-    return applyJudge(ranked, sent, parseJudgeReply(text, sent.length));
+    return answer.ok ? applyJudge(ranked, sent, answer.value) : ranked;
   } catch {
     return ranked;
   }
@@ -192,7 +189,8 @@ async function judgeCovers(ranked, ctx, { geminiKey, geminiModel }) {
 /**
  * Ranked cover candidates for a trip, best first.
  * @param {{ dest: object, startDate?: string, endDate?: string, landmarks?: string[] }} trip
- * @param {{ pexelsKey?: string, geminiKey?: string, geminiModel?: string }} [opts]
+ * @param {{ pexelsKey?: string, geminiKey?: string, geminiModels?: string[], geminiModel?: string }} [opts]
+ *   geminiModels: vision models tried in order (geminiModel: a single one; neither: Flash-Lite)
  * @returns {Promise<{ ranked: object[], ctx: object, complete: boolean }>} complete: the main
  *   sources answered (Wikidata, the Commons search and Pexels when a key is set), so an
  *   empty result really means "nothing usable" rather than "a source was down"
@@ -224,7 +222,8 @@ export async function findCoverCandidates(trip, opts = {}) {
     if (extra.length) ranked = rankCoverCandidates([...pool, ...extra], ctx);
   }
   if (opts.geminiKey && ranked.length) {
-    ranked = await judgeCovers(ranked, ctx, { geminiKey: opts.geminiKey, geminiModel: opts.geminiModel || "gemini-3.5-flash-lite" });
+    const geminiModels = visionModels({ models: opts.geminiModels, model: opts.geminiModel });
+    ranked = await judgeCovers(ranked, ctx, { geminiKey: opts.geminiKey, geminiModels });
   }
   const complete = answered.has("item") && answered.has("assessed") && (!opts.pexelsKey || answered.has("pexels"));
   return { ranked, ctx, complete };

@@ -42,7 +42,7 @@ import { findCoverCandidates } from "../_shared/cover-resolver.mjs";
 import { resolveVenuePhoto, photoOutcome } from "../_shared/photo-venue.mjs";
 import { resolveAreaPhoto } from "../_shared/photo-area.mjs";
 import { photoHealthVerdict } from "../_shared/photo-health.mjs";
-import { GEMINI_FALLBACK_MODEL } from "../_shared/generation.ts";
+import { GEMINI_LITE_CHAIN } from "../_shared/generation.ts";
 import { updateRowVersioned } from "../_shared/trip-row.mjs";
 import { CORS_MAX_AGE, bearerToken, isServiceRoleRequest, timingSafeEqual } from "../_shared/http.ts";
 
@@ -74,17 +74,18 @@ async function isHealthRequest(req: Request): Promise<boolean> {
   return PHOTO_HEALTH_SECRET.length >= 32 && given.length > 0 && await timingSafeEqual(given, PHOTO_HEALTH_SECRET);
 }
 const PHOTO_SOURCES_ENABLED = (Deno.env.get("PHOTO_SOURCES_ENABLED") || "").split(",").map((s) => s.trim()).filter(Boolean);
+// Vision checks (venue photos and the cover judge) are quick, so the fast
+// Flash-Lite models, each tried in turn when one is busy or down.
+const GEMINI_VISION_MODELS = GEMINI_LITE_CHAIN;
 const WEB_KEYS = {
   serper: SERPER_API_KEY, places: GOOGLE_PLACES_API_KEY, tavily: TAVILY_API_KEY, brave: BRAVE_API_KEY,
-  gemini: { geminiKey: GEMINI_API_KEY, model: GEMINI_FALLBACK_MODEL },
+  gemini: { geminiKey: GEMINI_API_KEY, models: GEMINI_VISION_MODELS },
 };
 // Monthly call caps, each below the source's free allowance (spec 002: US$0).
 // Serper's free credits are one-off and its keys rotate, so its cap only counts.
 const PHOTO_CAPS: Record<string, number> = {
   "places-search": 4500, "places-photo": 950, tavily: 950, brave: 950, serper: 100000,
 };
-// Cover judge: a quick vision check, so the fast Flash-Lite model.
-const GEMINI_MODEL = GEMINI_FALLBACK_MODEL;
 const BUCKET = "trip-photos";
 const ACT_WIDTH = 960;   // Wikimedia standard thumbnail width
 const COVER_TRIES = 4;   // ranked cover candidates to try downloading
@@ -320,7 +321,7 @@ async function saveCover(tripId: string, record: Record<string, unknown>, image:
 async function pickCover(tripId: string, row: any, dest: any, activities: any[]): Promise<CoverOutcome | null> {
   const found = await findCoverCandidates(
     { dest, startDate: row?.start_date, endDate: row?.end_date, landmarks: coverLandmarks(activities, dest) },
-    { pexelsKey: PEXELS_API_KEY, geminiKey: GEMINI_API_KEY, geminiModel: GEMINI_MODEL },
+    { pexelsKey: PEXELS_API_KEY, geminiKey: GEMINI_API_KEY, geminiModels: GEMINI_VISION_MODELS },
   );
   const tag = newPickTag();
   for (const cand of found.ranked.slice(0, COVER_TRIES)) {

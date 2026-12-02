@@ -22,9 +22,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  buildPromptAndSchema, validateItinerary, dedupeFoodVenues, callGemini, callMistral,
+  buildPromptAndSchema, validateItinerary, dedupeFoodVenues, callGeminiChain, callMistral,
   toDbDays, buildExtras, planChunks, tripDayCount, dateForDay, sanitizeDbDays,
-  accommodationVenues, FETCH_TIMEOUT, GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL,
+  accommodationVenues, FETCH_TIMEOUT, GEMINI_MODEL_CHAIN, GEMINI_LITE_CHAIN,
   type ProviderResult,
 } from "../_shared/generation.ts";
 import { computeTownGroups } from "../_shared/towns.ts";
@@ -50,10 +50,14 @@ const MAX_TRIP_DAYS = 60;            // same ceiling as trip import
 const MIN_CHUNK_SIZE = 2;
 const MAX_CHUNK_SIZE = 6;
 const DEFAULT_CHUNK_SIZE = 4;
-// Server-chosen order; the job row's provider_order is ignored. Two Gemini
-// models with separate capacity come first: Mistral's key has been rate
-// limited (429 on every call since 2026-11-15) and is kept only as a last try.
+// Server-chosen order; the job row's provider_order is ignored, provider_idx
+// indexes this list. "gemini" walks the whole shared model chain (Flash, then
+// two Flash-Lite generations) in one invocation. "gemini-lite" walks only the
+// Lite models in a fresh invocation, so a Flash call that hangs until the wall
+// clock cannot starve them. Mistral's key has been rate limited (429 on every
+// call since 2026-11-15) and is kept only as a last try.
 const PROVIDERS = ["gemini", "gemini-lite", "mistral"];
+const GEMINI_CHAINS: Record<string, string[]> = { "gemini": GEMINI_MODEL_CHAIN, "gemini-lite": GEMINI_LITE_CHAIN };
 const MAX_JOB_FAILURES = 24;         // provider failures across the whole job
 const LEASE_MS = 160_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,6 +70,7 @@ const ACTIVE = ["queued", "processing"];
 const BUDGET_MS = 140_000;
 const SAVE_RESERVE_MS = 15_000;
 const MIN_CALL_MS = 45_000;          // a packed chunk rarely finishes faster
+const CHAIN_MIN_CALL_MS = 30_000;    // Flash-Lite does a packed 4-day chunk in about 30s
 const ROUND_TWO_PAUSE_MS = 15_000;
 const RETRY_PAUSE_MS = 5_000;
 const RESUME_WINDOW_MS = 48 * 3600_000;
@@ -330,12 +335,18 @@ async function runChunk(jobId: string, continuation: boolean, startedAt: number,
   const { prompt, systemPrompt, jsonSchema, geminiSchema, expectedDays, currency } =
     buildPromptAndSchema(wizardState, { dayFrom: from, dayTo: to, includeExtras: needExtras, priorDays });
 
+  // Each Gemini model may use the whole call budget, but the chain stops at the
+  // same absolute deadline, so the save reserve is never touched. A model that
+  // fails is logged on its own; the chain then moves on to the next one.
+  const logAttempt = (a: { model: string; ms: number; ok: boolean; error: string }) => {
+    if (!a.ok) logDb("info", `${a.model} failed on chunk ${chunkIdx + 1} after ${a.ms}ms`, { ...meta, provider, model: a.model, error: a.error });
+  };
   const callProvider = (timeoutMs: number): Promise<ProviderResult> => {
-    if (provider === "gemini" && GEMINI_API_KEY) {
-      return callGemini(prompt, systemPrompt, geminiSchema, GEMINI_API_KEY, GEMINI_PRIMARY_MODEL, undefined, true, timeoutMs);
-    }
-    if (provider === "gemini-lite" && GEMINI_API_KEY) {
-      return callGemini(prompt, systemPrompt, geminiSchema, GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, undefined, true, timeoutMs);
+    const chain = GEMINI_CHAINS[provider];
+    if (chain && GEMINI_API_KEY) {
+      return callGeminiChain(prompt, systemPrompt, geminiSchema, GEMINI_API_KEY, {
+        models: chain, timeoutMs, deadline: Date.now() + timeoutMs, minCallMs: CHAIN_MIN_CALL_MS, onAttempt: logAttempt,
+      });
     }
     if (provider === "mistral" && MISTRAL_API_KEY) {
       return callMistral(prompt, systemPrompt, jsonSchema, MISTRAL_API_KEY, timeoutMs);
@@ -417,7 +428,8 @@ async function runChunk(jobId: string, continuation: boolean, startedAt: number,
       update.result_title = result.data.tripTitle || "";
     }
     const partial = newDays.length < (to - from + 1) ? ` (partial, ${to - (from + newDays.length - 1)} day(s) regenerate next pass)` : "";
-    logDb("info", `Days ${from}-${from + newDays.length - 1}/${totalDays} done via ${provider}${partial}`, { ...meta, provider });
+    const model = (result as { model?: string }).model || undefined;
+    logDb("info", `Days ${from}-${from + newDays.length - 1}/${totalDays} done via ${model || provider}${partial}`, { ...meta, provider, model });
     await handOff(job, token, update);
     return;
   }

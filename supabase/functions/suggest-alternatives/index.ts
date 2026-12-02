@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { clip, corsHeadersFor, getCallerUserId, json, overDailyLimit, readJsonBody } from "../_shared/http.ts";
-import { callGemini, GEMINI_PRIMARY_MODEL } from "../_shared/generation.ts";
+import { callGeminiChain, FETCH_TIMEOUT, GEMINI_MODEL_CHAIN } from "../_shared/generation.ts";
 
 // Tap-for-alternatives (feedback: "mango sticky rice was suggested — let me
 // click for 1-2 alternatives like pho or toast and pick one lazily").
@@ -8,7 +8,9 @@ import { callGemini, GEMINI_PRIMARY_MODEL } from "../_shared/generation.ts";
 // activities near the original, same budget band, different style.
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
-const GEMINI_MODEL = GEMINI_PRIMARY_MODEL;
+// Whole model chain shares the single call's old budget (FETCH_TIMEOUT).
+const CHAIN_BUDGET_MS = FETCH_TIMEOUT;
+const SYSTEM_PROMPT = "You are a precise local travel guide. Only real venues. Respond in the given JSON schema.";
 
 // Input bounds: everything below is interpolated into the prompt.
 const MAX_BODY_BYTES = 64_000;
@@ -40,6 +42,14 @@ const SCHEMA = {
   },
   required: ["alternatives"],
 };
+
+function hasAlternatives(data: any): boolean {
+  return Array.isArray(data?.alternatives) && data.alternatives.length > 0;
+}
+
+function logFailedAttempt(a: { model: string; ms: number; ok: boolean; error: string }): void {
+  if (!a.ok) console.warn(`suggest-alternatives: ${a.model} failed after ${a.ms}ms: ${a.error}`);
+}
 
 serve(async (req: Request) => {
   const corsHeaders = corsHeadersFor(req);
@@ -88,11 +98,14 @@ Suggest exactly 3 REAL alternative venues/activities ${near} for the same time s
 - Do NOT suggest the original venue.
 - Keep descriptions to 1-2 sentences; include one practical tip each.`;
 
-    const { data, error } = await callGemini(
-      prompt,
-      "You are a precise local travel guide. Only real venues. Respond in the given JSON schema.",
-      SCHEMA, GEMINI_API_KEY, GEMINI_MODEL, 4_000, false,
-    );
+    const { data, error } = await callGeminiChain(prompt, SYSTEM_PROMPT, SCHEMA, GEMINI_API_KEY, {
+      models: GEMINI_MODEL_CHAIN,
+      maxOutputTokens: 4_000,
+      requireDays: false,
+      deadline: Date.now() + CHAIN_BUDGET_MS,
+      accept: hasAlternatives,
+      onAttempt: logFailedAttempt,
+    });
     if (error || !data?.alternatives?.length) {
       return json({ error: error || "No alternatives found" }, 502, corsHeaders);
     }

@@ -13,9 +13,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  buildPromptAndSchema, callGemini, validateItinerary, dedupeFoodVenues, toDbDays,
-  accommodationVenues, FETCH_TIMEOUT, GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL,
-  type ProviderResult,
+  buildPromptAndSchema, callGemini, callGeminiChain, validateItinerary, dedupeFoodVenues, toDbDays,
+  accommodationVenues, FETCH_TIMEOUT, GEMINI_MODEL_CHAIN, GEMINI_PRIMARY_MODEL,
 } from "../_shared/generation.ts";
 import { bearerToken, corsHeadersFor, json, readJsonBody } from "../_shared/http.ts";
 import { updateRowVersioned } from "../_shared/trip-row.mjs";
@@ -33,8 +32,8 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
 const MAX_BODY_BYTES = 2048;
-// Wall clock is 150s; stop the AI in time to answer. The fallback model is
-// faster (about 30s for a packed 4-day range), so the primary leaves it room.
+// Wall clock is 150s; stop the AI in time to answer. The Flash-Lite models are
+// faster (about 30s for a packed 4-day range), so the first try leaves them room.
 const AI_DEADLINE_MS = 140_000;
 const FALLBACK_RESERVE_MS = 35_000;
 const MIN_CALL_MS = 15_000;
@@ -104,30 +103,46 @@ async function overBudget(tripId: string, today: string): Promise<boolean> {
   return exceeded;
 }
 
-// Primary model, then the faster fallback, inside the wall clock. A reply must
-// hold every requested day complete.
+// Every model in the shared chain in turn, inside the wall clock. A reply must
+// hold every requested day complete; a busy model (429, 503) is skipped at once.
 async function generateRange(prompt: string, systemPrompt: string, schema: unknown, expectedDays: number, deadline: number) {
-  const models = [GEMINI_PRIMARY_MODEL, GEMINI_FALLBACK_MODEL];
-  for (let i = 0; i < models.length; i++) {
-    const reserve = i === 0 ? FALLBACK_RESERVE_MS : 0;
-    const budget = Math.min(FETCH_TIMEOUT, deadline - Date.now() - reserve);
-    if (budget < MIN_CALL_MS) continue;
-    const started = Date.now();
-    let result: ProviderResult = await callGemini(prompt, systemPrompt, schema, GEMINI_API_KEY, models[i], MAX_OUTPUT_TOKENS, true, budget);
-    // A busy or briefly unavailable model (429, 503) gets one more try after a short wait.
-    if (!result.data && /\b(429|503)\b/.test(String(result.error)) && deadline - Date.now() - reserve > MIN_CALL_MS + 3000) {
-      await new Promise((r) => setTimeout(r, 2000));
-      result = await callGemini(prompt, systemPrompt, schema, GEMINI_API_KEY, models[i], MAX_OUTPUT_TOKENS, true, Math.min(FETCH_TIMEOUT, deadline - Date.now() - reserve));
-    }
-    const ms = Date.now() - started;
-    // The provider's error text (status, reason) says why; it never holds the key or the prompt.
-    if (!result.data) { log("warn", "model failed", { model: models[i], ms, error: String(result.error || "").slice(0, 160) }); continue; }
-    const { fatal } = validateItinerary(result.data, expectedDays);
-    if (fatal || result.data.days.length < expectedDays) { log("warn", "model reply incomplete", { model: models[i], ms }); continue; }
-    log("info", "model ok", { model: models[i], ms, days: result.data.days.length });
-    return result.data;
-  }
-  return null;
+  const result = await callGeminiChain(prompt, systemPrompt, schema, GEMINI_API_KEY, {
+    models: chainFor(deadline), maxOutputTokens: MAX_OUTPUT_TOKENS, requireDays: true,
+    timeoutMs: FETCH_TIMEOUT, deadline, minCallMs: MIN_CALL_MS,
+    accept: (data) => completeReply(data, expectedDays),
+    onAttempt: logAttempt,
+    call: reservingCall(deadline),
+  });
+  return result.data || null;
+}
+
+// The Flash model is skipped when it cannot have its minimum time and still
+// leave the faster Lite models their reserve.
+function chainFor(deadline: number): string[] {
+  const fits = deadline - Date.now() - FALLBACK_RESERVE_MS >= MIN_CALL_MS;
+  return fits ? GEMINI_MODEL_CHAIN : GEMINI_MODEL_CHAIN.filter((m) => m !== GEMINI_PRIMARY_MODEL);
+}
+
+// The Flash model stops early enough to leave the reserve; the Lite models get all the time left.
+function reservingCall(deadline: number): typeof callGemini {
+  return (prompt, systemPrompt, schema, apiKey, model, maxOutputTokens, requireDays, timeoutMs) => {
+    const capped = model === GEMINI_PRIMARY_MODEL
+      ? Math.max(MIN_CALL_MS, Math.min(timeoutMs ?? FETCH_TIMEOUT, deadline - Date.now() - FALLBACK_RESERVE_MS))
+      : timeoutMs;
+    return callGemini(prompt, systemPrompt, schema, apiKey, model, maxOutputTokens, requireDays, capped);
+  };
+}
+
+function completeReply(data: any, expectedDays: number): boolean {
+  const { fatal } = validateItinerary(data, expectedDays);
+  return !fatal && Array.isArray(data?.days) && data.days.length >= expectedDays;
+}
+
+// The provider's error text (status, reason) says why; it never holds the key or the prompt.
+function logAttempt({ model, ms, ok, error }: { model: string; ms: number; ok: boolean; error: string }) {
+  if (ok) log("info", "model ok", { model, ms });
+  else if (/reply rejected/.test(error)) log("warn", "model reply incomplete", { model, ms });
+  else log("warn", "model failed", { model, ms, error });
 }
 
 // Splitting a failed range into single days needs this much time left.
@@ -143,7 +158,7 @@ async function replanRange(trip: any, cleanWizard: any, days: any[], requested: 
   });
   const data = await generateRange(prompt, systemPrompt, geminiSchema, expectedDays, deadline);
   if (!data && range.to > range.from && deadline - Date.now() > SPLIT_MIN_MS) {
-    // Several days in one reply failed on both models: plan them one day at a time (smaller, faster
+    // Several days in one reply failed on every model: plan them one day at a time (smaller, faster
     // replies), each continuing from the days before it.
     log("info", "splitting range", { from: range.from, to: range.to });
     const out: any[] = [];

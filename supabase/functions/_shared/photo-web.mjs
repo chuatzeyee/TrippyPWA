@@ -119,35 +119,97 @@ const VISION_SCHEMA = {
   required: ["images"],
 };
 
+// Used when a caller names no model. Flash-Lite answers in about a second and
+// stayed up on 2026-12-02 while every Flash model returned 503 for hours.
+export const VISION_DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];
+
+/** Models to try, in order: `models` when given, else `model`, else the default list. Blanks and repeats removed. */
+export function visionModels({ models, model } = {}, fallback = VISION_DEFAULT_MODELS) {
+  const list = Array.isArray(models) && models.length ? models : model ? [model] : fallback;
+  return [...new Set(list.filter((m) => typeof m === "string" && m.trim()))];
+}
+
+// Least time worth giving a further model inside one check's time limit.
+const MIN_CALL_MS = 3000;
+
+// Busy, over quota or down: another model may well answer.
+const tryNextModel = (status) => status === 429 || status >= 500;
+const replyText = (json) => (json?.candidates?.[0]?.content?.parts || []).filter((p) => !p?.thought).map((p) => p?.text || "").join("");
+
+function safeParse(parse, text) {
+  try { return parse(text) ?? null; } catch { return null; }
+}
+
+/** One generateContent call on one model: { ok, value } or { ok: false, final, reason }. */
+async function geminiAttempt(model, geminiKey, body, { timeoutMs, parse, fetchImpl }) {
+  try {
+    const res = await fetchImpl(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) { res.body?.cancel(); return { ok: false, final: !tryNextModel(res.status), reason: `http ${res.status}` }; }
+    const value = safeParse(parse, replyText(await res.json()));
+    return value === null ? { ok: false, final: false, reason: "bad answer" } : { ok: true, value };
+  } catch (err) {
+    return { ok: false, final: false, reason: err?.name === "TimeoutError" ? "timeout" : "bad answer" };
+  }
+}
+
+/**
+ * The same generateContent request on each model in turn, until one gives an
+ * answer `parse` accepts (anything but null). Moves on after HTTP 429 or 5xx,
+ * a timeout, a network error or an unusable reply; any other HTTP error
+ * (a bad request) would fail on every model, so it stops there. timeoutMs is
+ * the limit for all models together; a further model is tried only while at
+ * least minCallMs of it is left. Node and Deno.
+ * @returns {Promise<{ ok: true, value: any, model: string } | { ok: false, reason: string }>}
+ */
+export async function geminiFirstAnswer(models, geminiKey, body, { timeoutMs, parse, fetchImpl = fetch, minCallMs = MIN_CALL_MS, now = Date.now }) {
+  // timeoutMs bounds the whole check, not each model, so a slow model never
+  // makes a check (or a resolve-trip-photos run) take longer than before.
+  const deadline = now() + timeoutMs;
+  let reason = "no model";
+  for (const model of models) {
+    const left = deadline - now();
+    if (left < minCallMs && reason !== "no model") break;
+    const r = await geminiAttempt(model, geminiKey, body, { timeoutMs: Math.max(left, 1), parse, fetchImpl });
+    if (r.ok) return { ok: true, value: r.value, model };
+    reason = r.reason;
+    if (r.final) break;
+  }
+  return { ok: false, reason };
+}
+
+const VISION_PROMPT = (query, category, city) => `These images were found on web pages about "${query}", a ${category || "place"} in ${city || "the destination"}. For each image, ok = true only if it is a real photo of this venue: its outside, its inside, or its own food, drinks or products. ok = false for: a logo, menu, map, screenshot or text graphic; people posing or any person as the main subject; a stock photo, or any image with a watermark or stock-site text; a sign, storefront or building showing a DIFFERENT business name than this venue; a different place; a generic dish or scene that could be anywhere and gives no sense of this venue; a vehicle (bus, tram, boat) as the main subject; a construction site or hoarding; a sign on its own; or a close-up of an object or detail that does not show what the place looks like. When unsure, ok = false.`;
+
+// A parsed verdict list, even an empty one, is a clean answer: no next model.
+const parseVerdicts = (text) => {
+  const images = JSON.parse(text)?.images;
+  return Array.isArray(images) ? images : [];
+};
+
 /**
  * First candidate a Gemini vision check confirms shows this venue (outside,
  * inside or its own food and drinks) as a real photo. Tri-state, so a failed
  * check is never mistaken for "no good image":
  *   { status: 'found', photo } | { status: 'nothing' } | { status: 'unavailable', reason }
+ * `models` (or one `model`) are tried in order; 'unavailable' only when every one failed.
  */
-export async function visionCheck(cands, { query, category, city }, { geminiKey, model }, fetchImpl = fetch) {
+export async function visionCheck(cands, { query, category, city }, { geminiKey, models, model } = {}, fetchImpl = fetch) {
   if (!cands.length) return { status: "nothing" };
   if (!geminiKey) return { status: "unavailable", reason: "vision: no key" };
   const previews = await Promise.all(cands.map((c) => preview(c.url)));
   const sent = cands.filter((_, i) => previews[i]);
   if (!sent.length) return { status: "nothing" };
-  const parts = [{ text: `These images were found on web pages about "${query}", a ${category || "place"} in ${city || "the destination"}. For each image, ok = true only if it is a real photo of this venue: its outside, its inside, or its own food, drinks or products. ok = false for: a logo, menu, map, screenshot or text graphic; people posing or any person as the main subject; a stock photo, or any image with a watermark or stock-site text; a sign, storefront or building showing a DIFFERENT business name than this venue; a different place; a generic dish or scene that could be anywhere and gives no sense of this venue; a vehicle (bus, tram, boat) as the main subject; a construction site or hoarding; a sign on its own; or a close-up of an object or detail that does not show what the place looks like. When unsure, ok = false.` }];
+  const parts = [{ text: VISION_PROMPT(query, category, city) }];
   previews.filter(Boolean).forEach((inlineData, i) => parts.push({ text: `Image ${i}:` }, { inlineData }));
-  try {
-    const res = await fetchImpl(`${GEMINI_API}/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
-      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseJsonSchema: VISION_SCHEMA, maxOutputTokens: 512 } }),
-      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
-    });
-    if (!res.ok) { res.body?.cancel(); return { status: "unavailable", reason: `vision: http ${res.status}` }; }
-    const text = ((await res.json()).candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
-    const verdicts = JSON.parse(text).images || [];
-    const okIndex = verdicts.filter((v) => v.ok).map((v) => v.index).sort((a, b) => a - b)[0];
-    return Number.isInteger(okIndex) && sent[okIndex] ? { status: "found", photo: sent[okIndex] } : { status: "nothing" };
-  } catch (err) {
-    return { status: "unavailable", reason: `vision: ${err?.name === "TimeoutError" ? "timeout" : "bad answer"}` };
-  }
+  const body = { contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", responseJsonSchema: VISION_SCHEMA, maxOutputTokens: 512 } };
+  const answer = await geminiFirstAnswer(visionModels({ models, model }), geminiKey, body, { timeoutMs: VISION_TIMEOUT_MS, parse: parseVerdicts, fetchImpl });
+  if (!answer.ok) return { status: "unavailable", reason: `vision: ${answer.reason}` };
+  const okIndex = answer.value.filter((v) => v?.ok).map((v) => v.index).sort((a, b) => a - b)[0];
+  return Number.isInteger(okIndex) && sent[okIndex] ? { status: "found", photo: sent[okIndex] } : { status: "nothing" };
 }
 
 /** visionCheck as a plain pick: the photo, or null for any other outcome. */
@@ -160,10 +222,10 @@ export async function visionPick(cands, place, opts) {
  * Best web photo for a venue, or null: Serper first (exact place), then Tavily
  * with the vision check. Each source runs only if its key is set.
  */
-export async function resolveWebPhoto(place, { serperKey = "", tavilyKey = "", geminiKey = "", model = "" } = {}) {
+export async function resolveWebPhoto(place, { serperKey = "", tavilyKey = "", geminiKey = "", models, model = "" } = {}) {
   const names = [...new Set([place.query, ...(place.names || [])].filter(Boolean))];
   const maps = await serperMapsPhoto({ ...place, names }, serperKey);
   if (maps) return maps;
   const web = await tavilyPhotos({ ...place, names }, tavilyKey);
-  return web.length ? visionPick(web, place, { geminiKey, model }) : null;
+  return web.length ? visionPick(web, place, { geminiKey, models, model }) : null;
 }
