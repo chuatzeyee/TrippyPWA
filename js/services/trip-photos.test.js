@@ -289,3 +289,23 @@ describe('fetchTripPhotos', () => {
     expect(out).toEqual({ data: null, error: 'boom' });
   });
 });
+
+describe('reportBrokenPhoto', () => {
+  it('tells the worker once per photo, for linked photos only', async () => {
+    const { reportBrokenPhoto } = await import('./trip-photos.js');
+    const invoke = vi.fn(() => Promise.resolve({ data: { ok: true } }));
+    const trip = '11111111-1111-1111-1111-111111111111';
+    const act = '22222222-2222-2222-2222-222222222222';
+    expect(await reportBrokenPhoto(trip, act, 'https://lh3.googleusercontent.com/p/x', 'places', { invoke })).toBe(true);
+    expect(await reportBrokenPhoto(trip, act, 'https://lh3.googleusercontent.com/p/x', 'places', { invoke })).toBe(false);
+    expect(await reportBrokenPhoto(trip, act, 'https://stored/x.jpg', 'wikidata', { invoke })).toBe(false);
+    expect(await reportBrokenPhoto(trip, act, 'javascript:alert(1)', 'web', { invoke })).toBe(false);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith('resolve-trip-photos', { body: { tripId: trip, brokenActivityId: act, brokenUrl: 'https://lh3.googleusercontent.com/p/x' } });
+  });
+  it('a failed report does not throw', async () => {
+    const { reportBrokenPhoto } = await import('./trip-photos.js');
+    const invoke = vi.fn(() => Promise.reject(new Error('offline')));
+    await expect(reportBrokenPhoto('t', 'a2', 'https://x/y.jpg', 'web', { invoke })).resolves.toBe(true);
+  });
+});

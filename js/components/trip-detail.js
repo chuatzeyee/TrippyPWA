@@ -19,7 +19,7 @@ import { bindAlternatives } from './alternatives.js';
 import { mountItineraryChat } from './itinerary-chat.js';
 import {
   resolveTripPhotos, isResolvingPhotos, getPhotoProgress, isPhotoOnlyChange, fetchTripPhotos, PHOTO_FIELDS,
-  wantsActivityPhoto, isPendingPhoto,
+  wantsActivityPhoto, isPendingPhoto, reportBrokenPhoto,
 } from '../services/trip-photos.js';
 import { souvenirsHtml } from './souvenirs.js';
 import { parkGuideHtml, parkBlockHtml, bindParkMapImages, needsParkGuides, fetchParkGuides } from './park-guide.js';
@@ -610,6 +610,9 @@ const NO_COST_CATEGORIES = new Set(['departure', 'arrival', 'flight', 'check-in'
 let _photoCredits = {};
 // Labelled area photos for venues with no photo of their own (extras.areaPhotos[activityId]).
 let _areaPhotos = {};
+// The trip on screen, for reporting a linked photo that stopped loading (owner only).
+let _photoTripId = '';
+let _photoOwner = false;
 let _parkGuides = {}; // extras.parkGuides of the trip on screen
 
 // Visible attribution for a Creative Commons photo ("Photo: creator, licence,
@@ -2485,6 +2488,8 @@ function renderDayPicker(app, loaded, opts = {}) {
 
   _photoCredits = trip.extras?.photoCredits || {};
   _areaPhotos = trip.extras?.areaPhotos || {};
+  _photoTripId = trip.id || '';
+  _photoOwner = Boolean(trip.user_id && trip.user_id === getUser()?.id);
   _parkGuides = trip.extras?.parkGuides || {};
   const { days, dayCount, sym, tripCode, shortTitle, totalCost, totalActivities, excludedCosts, flag, hero, dateRange } = tripHeader(trip);
   const heroFlag = flagImg(flag, 32);
@@ -2971,7 +2976,11 @@ function attachActivityImg(el, url, venue, source, credit = '') {
   img.className = 'td-activity-photo-img';
   img.loading = 'lazy';
   img.onload = () => el.classList.add('td-activity-photo--loaded');
-  img.onerror = () => showPhotoPlaceholder(el);
+  img.onerror = () => {
+    showPhotoPlaceholder(el);
+    const activityId = el.closest('.td-activity-card')?.dataset.activityId || '';
+    if (_photoOwner) reportBrokenPhoto(_photoTripId, activityId, url, source);
+  };
   el.querySelector('.td-photo-ph')?.remove();
   el.appendChild(img);
   // Creative Commons photos need visible attribution; web and Google Maps

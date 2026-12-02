@@ -41,6 +41,7 @@ import {
 import { findCoverCandidates } from "../_shared/cover-resolver.mjs";
 import { resolveVenuePhoto, photoOutcome } from "../_shared/photo-venue.mjs";
 import { resolveAreaPhoto } from "../_shared/photo-area.mjs";
+import { photoHealthVerdict } from "../_shared/photo-health.mjs";
 import { GEMINI_FALLBACK_MODEL } from "../_shared/generation.ts";
 import { updateRowVersioned } from "../_shared/trip-row.mjs";
 import { CORS_MAX_AGE, bearerToken, isServiceRoleRequest, timingSafeEqual } from "../_shared/http.ts";
@@ -64,6 +65,13 @@ const PHOTO_WORKER_SECRET = Deno.env.get("PHOTO_WORKER_SECRET") || "";
 async function isWorkerSecretRequest(req: Request): Promise<boolean> {
   const given = req.headers.get("x-photo-worker-secret") || "";
   return PHOTO_WORKER_SECRET.length >= 32 && given.length > 0 && await timingSafeEqual(given, PHOTO_WORKER_SECRET);
+}
+// The daily GitHub health check sends this in x-photo-health-secret. It can
+// only read the health summary, nothing else.
+const PHOTO_HEALTH_SECRET = Deno.env.get("PHOTO_HEALTH_SECRET") || "";
+async function isHealthRequest(req: Request): Promise<boolean> {
+  const given = req.headers.get("x-photo-health-secret") || "";
+  return PHOTO_HEALTH_SECRET.length >= 32 && given.length > 0 && await timingSafeEqual(given, PHOTO_HEALTH_SECRET);
 }
 const PHOTO_SOURCES_ENABLED = (Deno.env.get("PHOTO_SOURCES_ENABLED") || "").split(",").map((s) => s.trim()).filter(Boolean);
 const WEB_KEYS = {
@@ -464,6 +472,51 @@ async function resolveTrip(tripId: string, ownerCall = false) {
   return { activities: actDone, attempted: acts.length, towns: townDone, cover: coverDone, remaining };
 }
 
+// ---------------------------------------------------------------- sweep, health, broken links
+
+// { sweep: true } (hourly cron, migration 026): a few live or upcoming trips
+// with venues never looked up or due for a retry, soonest trips first.
+const SWEEP_TRIPS = 2;
+async function sweepTrips() {
+  const { data, error } = await admin.rpc("photo_sweep_trips", { p_limit: SWEEP_TRIPS });
+  if (error) { console.error("resolve-trip-photos: photo_sweep_trips", error.message); return { trips: 0 }; }
+  const ids: string[] = (data || []).map((r: any) => (typeof r === "string" ? r : r.photo_sweep_trips)).filter(Boolean);
+  let activities = 0;
+  for (const id of ids) {
+    try { activities += (await resolveTrip(id, false)).activities; } catch (err: any) { console.error("resolve-trip-photos: sweep trip", id, err?.message); }
+  }
+  console.log(`resolve-trip-photos: sweep ${ids.length} trips, ${activities} photos`);
+  return { trips: ids.length, activities };
+}
+
+// { health: true }: coverage of the last 7 days and this month's source usage.
+async function photoHealth() {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const month = new Date().toISOString().slice(0, 7) + "-01";
+  const [cov, use] = await Promise.all([
+    admin.from("photo_coverage").select("eligible, found, none, retry, pending").gte("created", since),
+    admin.from("photo_source_usage").select("source, calls, cap, state").eq("month", month),
+  ]);
+  if (cov.error || use.error) return { ok: false, problems: ["health query failed"], warnings: [] };
+  return photoHealthVerdict(cov.data || [], use.data || []);
+}
+
+// { tripId, brokenActivityId, brokenUrl } from the app: a linked photo stopped
+// loading. Only when the activity is in this trip and still holds that exact
+// URL, it goes back to 'retry' for the next lookup (FR-010).
+const LINKED_SOURCES = new Set(["maps", "places", "web"]);
+async function markBrokenPhoto(tripId: string, activityId: string, url: string) {
+  const { data: act } = await admin.from("activities")
+    .select("id, photo_url, photo_source, itinerary_days!inner(trip_id)")
+    .eq("id", activityId).eq("itinerary_days.trip_id", tripId).maybeSingle();
+  if (!act || act.photo_url !== url || !LINKED_SOURCES.has(act.photo_source)) return { reset: false };
+  const { error } = await admin.from("activities").update({ photo_url: "", photo_source: "retry" })
+    .eq("id", activityId).eq("photo_url", url);
+  if (error) { console.error("resolve-trip-photos: broken reset", error.message); return { reset: false }; }
+  await admin.from("photo_attempts").upsert({ activity_id: activityId, attempts: 0, next_try_at: new Date().toISOString(), last_reason: "photo link stopped loading" });
+  return { reset: true };
+}
+
 // The signed-in user owns this trip (token verified by GoTrue, not just decoded).
 async function isTripOwner(token: string, tripId: string): Promise<boolean> {
   if (!token) return false;
@@ -477,15 +530,35 @@ serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const token = bearerToken(req);
-    const { tripId, inline, coverOnly } = await req.json().catch(() => ({}));
-    if (!tripId || typeof tripId !== "string" || !/^[0-9a-f-]{36}$/i.test(tripId)) return json({ error: "tripId required" }, 400);
+    const body = await req.json().catch(() => ({}));
+    const { tripId, inline, coverOnly, brokenActivityId, brokenUrl } = body || {};
 
-    // Service callers (process-generation, backfill script) send the exact
-    // service-role key; everyone else must be the trip owner with a JWT that
-    // GoTrue verifies. A JWT's role claim is never trusted on its own: with
-    // --no-verify-jwt nothing upstream has checked its signature.
+    if (body?.health === true) {
+      if (!(await isHealthRequest(req))) return json({ error: "Unauthorized" }, 401);
+      return json(await photoHealth(), 200);
+    }
+    // Service callers (process-generation) send the exact service-role key;
+    // operator scripts and the hourly cron send PHOTO_WORKER_SECRET; everyone
+    // else must be the trip owner with a JWT that GoTrue verifies. A JWT's role
+    // claim is never trusted on its own: with --no-verify-jwt nothing upstream
+    // has checked its signature.
     const service = await isServiceRoleRequest(req) || await isWorkerSecretRequest(req);
+    if (body?.sweep === true) {
+      if (!service) return json({ error: "Unauthorized" }, 401);
+      if (!canCheckDns()) return json({ error: "Photo fetching is unavailable right now" }, 503);
+      // @ts-ignore EdgeRuntime is provided by the Supabase Deno runtime.
+      if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil && !inline) { EdgeRuntime.waitUntil(sweepTrips()); return json({ accepted: true }, 202); }
+      return json({ ok: true, ...(await sweepTrips()) }, 200);
+    }
+
+    if (!tripId || typeof tripId !== "string" || !/^[0-9a-f-]{36}$/i.test(tripId)) return json({ error: "tripId required" }, 400);
     if (!service && !(await isTripOwner(token, tripId))) return json({ error: "Unauthorized" }, 401);
+    if (brokenActivityId !== undefined) {
+      if (typeof brokenActivityId !== "string" || !/^[0-9a-f-]{36}$/i.test(brokenActivityId)
+        || typeof brokenUrl !== "string" || !/^https:\/\//.test(brokenUrl) || brokenUrl.length > 2048) return json({ error: "bad report" }, 400);
+      if (!service && await ownerBudgetExceeded(tripId)) return json({ error: "Daily photo limit reached for this trip" }, 429);
+      return json({ ok: true, ...(await markBrokenPhoto(tripId, brokenActivityId, brokenUrl)) }, 200);
+    }
     // The SSRF guard fails closed without DNS: without a resolver every fetch
     // would be refused and each venue wrongly marked 'none'. Stop instead.
     if (!canCheckDns()) return json({ error: "Photo fetching is unavailable right now" }, 503);

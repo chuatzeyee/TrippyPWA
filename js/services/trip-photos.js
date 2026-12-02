@@ -249,3 +249,29 @@ export async function fetchTripPhotos(tripId, { client } = {}) {
     return { data: null, error: err?.message || 'Photo refresh failed' };
   }
 }
+
+// Linked photos (Google, web pages) live on other servers and can disappear.
+// When one stops loading on the owner's screen, the worker is told once per
+// page load, and puts that venue back in line for a new lookup (spec 002, FR-010).
+const LINKED_PHOTO_SOURCES = new Set(['maps', 'places', 'web']);
+const reportedBroken = new Set();
+
+/**
+ * @param {string} tripId
+ * @param {string} activityId
+ * @param {string} url the photo address that failed to load
+ * @param {string} source its photo_source
+ * @param {{ invoke?: Function }} [deps]
+ * @returns {Promise<boolean>} true when a report was sent
+ */
+export async function reportBrokenPhoto(tripId, activityId, url, source, { invoke } = {}) {
+  if (!tripId || !activityId || !/^https:\/\//.test(url || '') || !LINKED_PHOTO_SOURCES.has(source)) return false;
+  const key = `${activityId} ${url}`;
+  if (reportedBroken.has(key)) return false;
+  reportedBroken.add(key);
+  const call = invoke || (async (...args) => (await import('../lib/supabase.js')).supabase.functions.invoke(...args));
+  try {
+    await call('resolve-trip-photos', { body: { tripId, brokenActivityId: activityId, brokenUrl: url } });
+  } catch { /* a lost report only means the photo is retried later */ }
+  return true;
+}

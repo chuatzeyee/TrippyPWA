@@ -1,0 +1,33 @@
+# Daily venue photo health check (spec 002, FR-018). Fails, so GitHub emails
+# the owner, when venue photo coverage of the last 7 days drops below the
+# alert line, a photo key is refused, or Serper runs out of credits. A monthly
+# free cap reached shows as a warning only (it resets on the 1st).
+name: Photo health
+
+on:
+  schedule:
+    - cron: '30 0 * * *' # 08:30 Singapore time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the photo worker
+        env:
+          PHOTO_HEALTH_SECRET: ${{ secrets.PHOTO_HEALTH_SECRET }}
+        run: |
+          body=$(curl -sS --fail-with-body --max-time 60 -X POST \
+            https://hrbhwnscjeokaovoivmn.supabase.co/functions/v1/resolve-trip-photos \
+            -H 'Content-Type: application/json' \
+            -H "x-photo-health-secret: ${PHOTO_HEALTH_SECRET}" \
+            -d '{"health":true}') || { echo "::error::photo worker did not answer: ${body}"; exit 1; }
+          echo "$body" | jq .
+          echo "$body" | jq -r '.warnings[]? | "::warning::" + .'
+          if ! echo "$body" | jq -e '.ok == true' > /dev/null; then
+            echo "$body" | jq -r '.problems[]? | "::error::" + .'
+            exit 1
+          fi
