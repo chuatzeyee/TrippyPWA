@@ -5,7 +5,6 @@ import { attr, cls, esc, safeHref, visuallyHidden } from './html.js';
 import { icon } from './icons.js';
 
 const TITLE = 'Before you go';
-const DEVICE_NOTE = 'Ticks are saved with the trip.';
 const STATE_WORDS = { done: 'Done:', todo: 'To do:', checking: 'Checking:' };
 const STATE_ICONS = { done: 'check', todo: '', checking: 'clock' };
 const DUE_STATES = ['overdue', 'soon', 'later'];
@@ -14,7 +13,8 @@ const HEADINGS = ['h2', 'h3', 'h4'];
 const stateOf = (item) => (Object.hasOwn(STATE_WORDS, item.state) ? item.state : 'todo');
 const slug = (value) => String(value ?? '').replace(/[^\w-]+/g, '-');
 const countAttrs = (readiness) => `${attr('data-ready-done', readiness.done)}${attr('data-ready-total', readiness.total)}`;
-const deviceNote = (readiness, name, key = '') => (readiness.perDevice ? `<p class="${name}"${attr('data-key', key || null)}>${icon('cloud', 16)}<span>${DEVICE_NOTE}</span></p>` : '');
+// Ticks are saved with the trip since spec 003, so there is no device note to show any more.
+const deviceNote = () => '';
 
 /** The control that opens a row's section card or the Prep tab; the controller keeps aria-expanded in step. */
 function jumpButton(item, focusKey, label = item.actionLabel, key = '') {
@@ -126,20 +126,28 @@ const BOOKABLE = new Set(['flights', 'transport', 'accommodation', 'checklist'])
 /** The button that opens the booking sheet (js/components/booking-sheet.js binds every [data-book]). */
 function bookButton(item) {
   if (!BOOKABLE.has(item.target)) return '';
-  const words = item.target === 'checklist' ? 'Add a booking' : stateOf(item) === 'done' && item.source !== 'device' ? 'Edit booking' : 'Add details';
+  const words = stateOf(item) === 'done' && item.source !== 'device' && item.target !== 'checklist' ? 'Edit booking' : 'Add a booking';
   return `<button type="button" class="ui-prep-book" data-book="prep"${attr('data-book-target', item.target)}>${esc(words)}</button>`;
 }
 
 function prepRowHtml(item, canBook = false) {
   const state = stateOf(item);
-  const status = `<span class="ui-prep-status">${esc(item.status)}</span>${canBook ? bookButton(item) : ''}`;
+  const jump = item.tickKey ? '' : jumpButton(item, `prep-${item.area}`);
+  // One action per row: a row with its own button ("See stays") does not also get the booking link.
+  const action = canBook && !jump ? bookButton(item) : '';
+  // The status and its booking action share the right column: one quiet stack, no pill on a line of its own.
+  const status = action ? `<span class="ui-prep-side"><span class="ui-prep-status">${esc(item.status)}</span>${action}</span>` : `<span class="ui-prep-status">${esc(item.status)}</span>`;
   const open = `<li class="ui-prep-row"${attr('data-key', item.area)}${attr('data-area', item.area)} data-state="${state}">`;
   if (!item.tickKey) {
-    return `${open}<span class="ui-prep-label">${esc(item.label)}</span>${status}${jumpButton(item, `prep-${item.area}`)}</li>`;
+    return `${open}<span class="ui-prep-label">${esc(item.label)}</span>${status}${jump}</li>`;
   }
   const done = state === 'done';
   const settled = done && item.source !== 'device';
-  return `${open}<label class="ui-prep-check"><input type="checkbox"${attr('data-tick-key', item.tickKey)}${attr('data-focus-key', `prep-${item.area}`)}${attr('checked', done)}${attr('disabled', settled)}><span class="ui-prep-label">${esc(item.label)}</span></label>${status}</li>`;
+  // Settled by the trip's own data (a booked flight): a green tick, not a greyed-out checkbox.
+  if (settled) {
+    return `${open}<span class="ui-prep-check ui-prep-check--settled"><span class="ui-prep-tick" aria-hidden="true">${icon('check', 14)}</span><span class="ui-prep-label">${esc(item.label)}</span></span>${status}</li>`;
+  }
+  return `${open}<label class="ui-prep-check"><input type="checkbox"${attr('data-tick-key', item.tickKey)}${attr('data-focus-key', `prep-${item.area}`)}${attr('checked', done)}><span class="ui-prep-label">${esc(item.label)}</span></label>${status}</li>`;
 }
 
 /**

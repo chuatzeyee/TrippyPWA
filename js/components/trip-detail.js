@@ -9,7 +9,7 @@ import { getHomeCurrency, setHomeCurrency } from '../data/user-prefs.js';
 import { fetchPlacePhotoByQuery } from '../services/generate.js';
 import { shortenTransitName } from '../data/transit-lines.js';
 import { hotelSearchLinks, flightSearchLink, trackBookingClick } from '../services/booking-links.js';
-import { safeUrl, deadlineInfo, stayInfo, sortChecklistItems, isBookedLeg, flightTimeLine } from '../lib/trip-extras.js';
+import { safeUrl, deadlineInfo, stayInfo, sortChecklistItems, isBookedLeg, isBookedStay, flightTimeLine } from '../lib/trip-extras.js';
 import { logger } from '../lib/logger.js';
 import { showToast } from './toast.js';
 import { isSquareMode } from '../lib/square-mode.js';
@@ -29,7 +29,7 @@ import { heroHtml, swapHeroCover } from './trip-hero.js';
 import { bindModalA11y } from '../lib/modal-a11y.js';
 import { groundJourney, journeyMode, transportJourneyHtml, transportIcon as journeyIcon } from './transport-card.js';
 import { mountEntryCard, ENTRY_ICON } from './entry-card.js';
-import { bookingActionHtml, stopBookingHtml } from './booking-sheet-html.js';
+import { bookingActionHtml, stopBookingHtml, BOOK_ICON, EDIT_ICON } from './booking-sheet-html.js';
 import { hasEntryCard, countSectionCards, findActivity } from '../lib/trip-shape.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from '../lib/tick-keys.js';
 import { tripCurrencyCode, foreignCurrency, costInTripCurrency, sumCosts } from '../lib/cost-sum.js';
@@ -612,6 +612,16 @@ const NO_COST_CATEGORIES = new Set(['departure', 'arrival', 'flight', 'check-in'
 let _photoCredits = {};
 // Labelled area photos for venues with no photo of their own (extras.areaPhotos[activityId]).
 let _areaPhotos = {};
+// Booked flight legs of the trip on screen, by flight number ("TR892"), so a stop that is that
+// flight shows as booked and edits the flight, not a separate booking (spec 003).
+let _bookedFlights = new Map();
+const flightKey = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function bookedFlightOf(activity) {
+  if (!_bookedFlights.size) return null;
+  const words = flightKey(`${activity.title || ''} ${activity.venue_name || ''}`);
+  for (const [number, found] of _bookedFlights) if (number.length >= 3 && words.includes(number)) return found;
+  return null;
+}
 // The trip on screen, for reporting a linked photo that stopped loading (owner only).
 let _photoTripId = '';
 let _photoOwner = false;
@@ -665,7 +675,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
           </div>
         </div>
         <div class="td-activity-title">${esc(activity.title)}</div>
-        ${stopBookingHtml(activity)}
+        ${bookedFlightOf(activity) ? stopBookingHtml({ booking: { booked: true, ref: bookedFlightOf(activity).ref } }) : stopBookingHtml(activity)}
         ${activity.venue_name ? `<div class="td-activity-venue">${esc(activity.venue_name)}${mapsUrl ? ` <a href="${mapsUrl}" target="_blank" rel="noopener" class="td-maps-link">Map ${ICONS.openInNew}</a>` : ''}</div>` : ''}
         ${activity.description ? `<div class="td-activity-desc">${esc(to12h(activity.description))}</div>` : ''}
         ${activity.tips ? `<div class="td-activity-tip"><span class="td-tip-icon">${ICONS.info}</span> ${esc(to12h(activity.tips))}</div>` : ''}
@@ -673,7 +683,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
         ${wantsActivityPhoto(activity) ? `<div class="td-activity-photo" data-venue="${esc(activity.venue_name)}" data-category="${esc(activity.category || '')}" ${activity.photo_url ? `data-photo="${esc(activity.photo_url)}"` : ''} ${activity.photo_source ? `data-photo-source="${esc(activity.photo_source)}"` : ''} ${credit ? `data-photo-credit="${esc(credit)}"` : ''} ${safeUrl(_photoCredits[activity.id]?.link || '') ? `data-photo-link="${esc(safeUrl(_photoCredits[activity.id].link))}"` : ''} ${lat ? `data-lat="${lat}"` : ''} ${lng ? `data-lng="${lng}"` : ''}${areaPhotoAttrs(_areaPhotos[activity.id])}></div>` : ''}
         ${parkGuideHtml(activity, _parkGuides)}
         ${activity.id ? `<button type="button" class="td-alt-btn" data-alt-for="${esc(activity.id)}" title="Suggest alternatives" aria-expanded="false">${mdIcon(MD.travelExplore, 13)} Alternatives</button>` : ''}
-        ${_canBook && activity.id ? bookingActionHtml({ kind: 'stop', activityId: activity.id, booked: Boolean(activity.booking?.booked), look: 'td-alt-btn' }) : ''}
+        ${bookedFlightOf(activity) ? (_canBook ? bookingActionHtml({ kind: 'flight', way: bookedFlightOf(activity).way, booked: true, look: 'td-alt-btn', icon: EDIT_ICON, words: 'Edit booking' }) : '') : _canBook && activity.id ? bookingActionHtml({ kind: 'stop', activityId: activity.id, booked: Boolean(activity.booking?.booked), look: 'td-alt-btn', icon: (activity.booking?.booked ? EDIT_ICON : BOOK_ICON), words: activity.booking?.booked ? 'Edit booking' : 'I booked this' }) : ''}
       </div>
     </div>
   `;
@@ -1206,7 +1216,7 @@ function renderFlightContent(extras, trip) {
     const priceHtml = flightPriceHtml(leg.priceRange);
     // The booking button lives in the price row: the leg is a fixed six-row grid
     // (see .td-flight-legs--flights), so a seventh child would land on the tip.
-    const bookBtn = _canBook ? bookingActionHtml({ kind: 'flight', way: label === 'Outbound' ? 'outbound' : 'inbound', booked }) : '';
+    const bookBtn = _canBook ? bookingActionHtml({ kind: 'flight', way: label === 'Outbound' ? 'outbound' : 'inbound', booked, look: 'td-flight-book', icon: (booked ? EDIT_ICON : BOOK_ICON), words: booked ? 'Edit booking' : 'I booked this' }) : '';
     let bottomHtml = '';
     if (!booked) {
       bottomHtml = `
@@ -1324,12 +1334,13 @@ function renderAccommodationContent(extras, trip) {
     const ref = String(a.bookingRef || '').trim().slice(0, 40);
     const address = String(a.address || '').trim().slice(0, 300);
     // A booked stay needs its own page, not hotel search results.
-    const links = accomBookingLinks(a, trip).filter(l => !a.booked || l.label === 'Direct');
+    const booked = isBookedStay(a);
+    const links = accomBookingLinks(a, trip).filter(l => !booked || l.label === 'Direct');
     return `
       <div class="td-accom-option">
         <div class="td-accom-head">
-          ${a.badge ? `<span class="td-accom-badge" style="background: ${BADGE_COLORS[a.badge] || 'var(--terracotta)'}">${esc(a.badge)}</span>` : ''}
-          ${a.booked ? bookingRowHtml(ref) : ''}
+          ${a.badge && !(booked && /booked/i.test(a.badge)) ? `<span class="td-accom-badge" style="background: ${BADGE_COLORS[a.badge] || 'var(--terracotta)'}">${esc(a.badge)}</span>` : ''}
+          ${booked ? bookingRowHtml(ref) : ''}
           <div class="td-accom-name">${esc(a.name)}</div>
           ${a.area || a.type ? `<div class="td-accom-area">${esc([a.area, a.type].filter(Boolean).join(', '))}</div>` : ''}
           ${address ? `<div class="td-accom-address">${esc(address)} <a class="td-maps-link" href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(address)}" target="_blank" rel="noopener noreferrer">Map ${ICONS.openInNew}</a></div>` : ''}
@@ -1343,10 +1354,10 @@ function renderAccommodationContent(extras, trip) {
           </ul>
         ` : ''}
         <div class="td-accom-links">
+          ${_canBook ? bookingActionHtml({ kind: 'stay', index, booked, look: 'td-accom-link', icon: (booked ? EDIT_ICON : BOOK_ICON), words: booked ? 'Edit booking' : 'I booked this' }) : ''}
           ${links.map(l => `
             <a class="td-accom-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" data-booking-click="${esc(l.label.toLowerCase())}" data-booking-kind="hotel">${l.icon} ${esc(l.label)}</a>
           `).join('')}
-          ${_canBook ? bookingActionHtml({ kind: 'stay', index, booked: Boolean(a.booked), look: 'td-accom-link' }) : ''}
         </div>
       </div>
     `;
@@ -1406,7 +1417,6 @@ function renderBookingChecklist(extras, tripId) {
                     ${meta ? `<span class="td-check-meta">${esc(meta)}</span>` : ''}
                   </span>
                   ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="td-check-link">Book ${ICONS.openInNew}</a>` : ''}
-                  ${_canBook && !done ? bookingActionHtml({ kind: 'stop-new', label: it.label, day: Number(it.day) || undefined, checkKey: key, words: url ? 'Booked' : 'Book' }) : ''}
                 </label>
               `;
             }).join('')}
@@ -1661,8 +1671,10 @@ function buildSectionCards(extras, totalCards, trip, animate = true, inView = fa
           <span class="td-day-chevron">›</span>
         </div>
         <div class="td-day-card-body">
-          ${transportJourneyHtml(ground)}
-          ${_canBook ? `<div class="bk-actions">${['outbound', 'inbound'].filter(way => ground[way]).map(way => bookingActionHtml({ kind: 'ground', way, booked: isBookedLeg(extras?.transport?.[way]), words: isBookedLeg(extras?.transport?.[way]) ? `Edit ${way === 'outbound' ? 'outbound' : 'return'} booking` : `${way === 'outbound' ? 'Outbound' : 'Return'} booked?` })).join('')}</div>` : ''}
+          ${transportJourneyHtml(ground, _canBook ? Object.fromEntries(['outbound', 'inbound'].map(way => {
+            const done = isBookedLeg(extras?.transport?.[way]);
+            return [way, bookingActionHtml({ kind: 'ground', way, booked: done, look: 'td-flight-book', icon: (done ? EDIT_ICON : BOOK_ICON), words: done ? 'Edit booking' : 'I booked this' })];
+          })) : {})}
         </div>
       </div>
     `);
@@ -2510,6 +2522,10 @@ function renderDayPicker(app, loaded, opts = {}) {
   _photoCredits = trip.extras?.photoCredits || {};
   _areaPhotos = trip.extras?.areaPhotos || {};
   _photoTripId = trip.id || '';
+  _bookedFlights = new Map(['outbound', 'inbound']
+    .map(way => [way, trip.extras?.flights?.[way]])
+    .filter(([, leg]) => isBookedLeg(leg) && flightKey(leg.flightNumber))
+    .map(([way, leg]) => [flightKey(leg.flightNumber), { way, ref: String(leg.bookingRef || '').trim().slice(0, 40) }]));
   _photoOwner = Boolean(trip.user_id && trip.user_id === getUser()?.id);
   _canBook = _photoOwner || _editorTrips.has(trip.id) || (carry ? carry.role : cachedListRole(trip.id)) === 'editor';
   _parkGuides = trip.extras?.parkGuides || {};

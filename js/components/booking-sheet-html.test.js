@@ -36,16 +36,28 @@ const TRIP = () => ({
 });
 
 describe('leg times', () => {
-  it('splits and joins the stored "YYYY-MM-DDTHH:MM, CODE" format', () => {
-    expect(splitLegTime('2027-03-01T09:05, AAA')).toEqual({ date: '2027-03-01', time: '09:05', place: 'AAA', raw: '2027-03-01T09:05, AAA' });
-    expect(joinLegTime({ date: '2027-03-01', time: '09:05', place: 'AAA' })).toBe('2027-03-01T09:05, AAA');
-    expect(joinLegTime({ date: '2027-03-01', time: '', place: '' })).toBe('2027-03-01');
+  const trip = { start_date: '2027-01-13', end_date: '2027-01-26' };
+  it('reads every stored form: forms, imports ("Wed 13 Jan 06:10, SIN T1"), the chat, ISO', () => {
+    expect(splitLegTime('Wed 13 Jan 06:10, SIN T1', trip)).toEqual({ date: '2027-01-13', time: '06:10', place: 'SIN T1', raw: 'Wed 13 Jan 06:10, SIN T1' });
+    expect(splitLegTime('2027-03-01T09:05, AAA', trip)).toMatchObject({ date: '2027-03-01', time: '09:05', place: 'AAA' });
+    expect(splitLegTime('1 Dec 2026, 09:45', trip)).toMatchObject({ date: '2026-12-01', time: '09:45' });
+    expect(splitLegTime(undefined)).toEqual({ date: '', time: '', place: '', raw: '' });
+  });
+  it('saves in the words the flight card shows, which the reader reads back', () => {
+    expect(joinLegTime({ date: '2027-01-13', time: '06:10', place: 'SIN T1' })).toBe('Wed 13 Jan 06:10, SIN T1');
+    expect(joinLegTime({ date: '2027-03-01', time: '', place: '' })).toBe('Mon 1 Mar');
+    expect(splitLegTime(joinLegTime({ date: '2027-01-26', time: '04:00', place: 'SIN' }), trip)).toMatchObject({ date: '2027-01-26', time: '04:00', place: 'SIN' });
   });
   it('keeps free text it cannot read when nothing new is typed', () => {
-    const parts = splitLegTime('Wed 13 Jan 06:10');
+    const parts = splitLegTime('in the morning', trip);
     expect(parts).toMatchObject({ date: '', time: '', place: '' });
-    expect(joinLegTime({ date: '', time: '', place: '' }, parts.raw)).toBe('Wed 13 Jan 06:10');
-    expect(splitLegTime(undefined)).toEqual({ date: '', time: '', place: '', raw: '' });
+    expect(joinLegTime({ date: '', time: '', place: '' }, parts.raw)).toBe('in the morning');
+  });
+  it('pre-fills an imported flight in full, the arrival on the departure day', () => {
+    const t = { ...trip, extras: { flights: { outbound: { airline: 'Scoot', flightNumber: 'TR892', route: 'SIN → TPE → CTS', depart: 'Wed 13 Jan 06:10, SIN T1', arrive: '17:00, CTS International', booked: true } } } };
+    expect(sheetModel(t, { kind: 'flight', way: 'outbound' }).values).toMatchObject({
+      departDate: '2027-01-13', departTime: '06:10', departCode: 'SIN T1', arriveDate: '2027-01-13', arriveTime: '17:00', arriveCode: 'CTS International',
+    });
   });
 });
 
@@ -140,11 +152,11 @@ describe('readSheetValues', () => {
   });
   it('a flight joins date, time and airport', () => {
     const out = readSheetValues('flight', reader({ airline: 'A', flightNumber: 'SA 1', departDate: '2027-03-01', departTime: '09:00', departCode: 'aaa', arriveDate: '2027-03-01', arriveTime: '18:00', arriveCode: 'BBB', booked: true }), { depart: '', arrive: '' });
-    expect(out).toMatchObject({ airline: 'A', flightNumber: 'SA 1', depart: '2027-03-01T09:00, AAA', arrive: '2027-03-01T18:00, BBB', booked: true });
+    expect(out).toMatchObject({ airline: 'A', flightNumber: 'SA 1', depart: 'Mon 1 Mar 09:00, AAA', arrive: 'Mon 1 Mar 18:00, BBB', booked: true });
   });
   it('a ground leg joins date, time and place', () => {
     const out = readSheetValues('ground', reader({ mode: 'train', departDate: '2027-03-04', departTime: '09:00', departPlace: 'Portvale', booked: false }));
-    expect(out).toMatchObject({ mode: 'train', depart: '2027-03-04T09:00, Portvale', booked: false });
+    expect(out).toMatchObject({ mode: 'train', depart: 'Thu 4 Mar 09:00, Portvale', booked: false });
   });
   it('a stop', () => {
     expect(readSheetValues('stop', reader({ name: 'Lamp', time: '19:30', party: '2', ref: 'Q', url: '', booked: true, day: '2', category: 'food' })))
@@ -167,7 +179,7 @@ describe('entry buttons and badges', () => {
     expect(attr(button, 'type')).toBe('button');
     expect(attr(button, 'data-book')).toBe('stay');
     expect(attr(button, 'data-book-index')).toBe('2');
-    expect(textOf(button)).toBe('Booked?');
+    expect(textOf(button)).toBe('I booked this');
     expect(textOf(all(tree(bookingActionHtml({ kind: 'flight', way: 'inbound', booked: true })), 'button')[0])).toBe('Edit booking');
     expect(textOf(all(tree(bookingActionHtml({ kind: 'stop', activityId: 'a1' })), 'button')[0])).toBe('I booked this');
     const book = all(tree(bookingActionHtml({ kind: 'stop-new', label: HOSTILE, day: 2, checkKey: 'k1' })), 'button')[0];

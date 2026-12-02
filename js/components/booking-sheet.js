@@ -153,7 +153,7 @@ export function openBookingSheet({ trip, request, onSaved }) {
   };
   const values = () => readSheetValues(model.variant, read, raw);
   const showWarning = () => {
-    const words = datesWarningText(trip, sheetDates(model.variant, values()));
+    const words = datesWarningText(trip, sheetDates(model.variant, values(), trip));
     warning.textContent = words;
     warning.hidden = !words;
   };

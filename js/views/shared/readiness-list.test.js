@@ -67,7 +67,7 @@ describe('readinessListHtml', () => {
     expect(textOf(all(rowsOf(tree(readinessListHtml(SOME)))[0], '.ui-vh')[0])).toBe('Done:');
   });
   it('prints the device note only when ticks decide a state', () => {
-    expect(textOf(tree(readinessListHtml(SOME)))).toContain('Ticks are saved with the trip.');
+    expect(textOf(tree(readinessListHtml(SOME)))).not.toContain('Ticks are saved');
     expect(textOf(tree(readinessListHtml(ALL_DONE)))).not.toContain('Ticks are saved');
     const deviceRow = rowsOf(tree(readinessListHtml(SOME))).find((row) => attr(row, 'data-source') === 'device');
     expect(attr(deviceRow, 'data-key')).toBe('entry');
@@ -225,13 +225,10 @@ describe('prepCardHtml', () => {
       expect(all(prep, '.ui-prep-row')).toHaveLength(readiness.items.length);
     }
   });
-  it('checks and locks a row that data already settled, and shows its status', () => {
+  it('marks a row that data already settled with a green tick, not a greyed-out box, and shows its status', () => {
     const rows = all(tree(prepCardHtml(SOME)), '.ui-prep-row');
-    const [box] = all(rows[0], 'input');
-    expect(attr(box, 'type')).toBe('checkbox');
-    expect(attr(box, 'checked')).toBe('');
-    expect(attr(box, 'disabled')).toBe('');
-    expect(attr(box, 'data-tick-key')).toBe('flights');
+    expect(all(rows[0], 'input')).toHaveLength(0);
+    expect(all(rows[0], '.ui-prep-tick')).toHaveLength(1);
     expect(textOf(all(rows[0], '.ui-prep-status')[0])).toBe('Booked');
   });
   it('leaves an open row unticked and writable, with its tick key and focus key', () => {
@@ -279,14 +276,15 @@ describe('prepCardHtml', () => {
     expect(attr(jumps[0], 'aria-expanded')).toBe('false');
     expect(attr(jumps[0], 'data-focus-key')).toBe(`prep-${item.area}`);
     expect(textOf(jumps[0])).toBe(item.actionLabel);
-    // The rows a tick does settle keep their boxes, and the card still counts what the list counts.
+    // The rows a tick can still change keep their boxes (rows data settled show a tick), and the card still counts what the list counts.
     const boxes = all(prep, 'input');
-    expect(boxes.map((box) => attr(box, 'data-tick-key'))).toEqual(readiness.items.filter((other) => other.tickKey).map((other) => other.tickKey));
+    const settled = (other) => (other.state === 'done' || other.state === 'ready') && other.source !== 'device';
+    expect(boxes.map((box) => attr(box, 'data-tick-key'))).toEqual(readiness.items.filter((other) => other.tickKey && !settled(other)).map((other) => other.tickKey));
     expect(counts(prep)).toEqual([readiness.done, readiness.total]);
     expect(counts(prep)).toEqual(counts(all(tree(readinessListHtml(readiness)), '.ui-ready')[0]));
   });
   it('prints the device note under the same rule as the list', () => {
-    expect(textOf(tree(prepCardHtml(SOME)))).toContain('Ticks are saved with the trip.');
+    expect(textOf(tree(prepCardHtml(SOME)))).not.toContain('Ticks are saved');
     expect(textOf(tree(prepCardHtml(ALL_DONE)))).not.toContain('Ticks are saved');
   });
   it('escapes hostile text and draws nothing without readiness', () => {

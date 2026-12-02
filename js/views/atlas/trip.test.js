@@ -171,7 +171,7 @@ describe.each(WITH_DAYS)('fixture %s, a plan with days', (key) => {
       expect(textOf(row)).toContain(model.readiness.items[i].status);
       expect(all(row, '[data-section-jump]')).toHaveLength(1);
     });
-    expect(textOf(before).includes('Ticks are saved with the trip.')).toBe(model.readiness.perDevice);
+    expect(textOf(before).includes('Ticks are saved')).toBe(false);
   });
   it('the in-page links beside the tabs name what is on the page', () => {
     const jump = one(intro, 'nav.atl-jump');

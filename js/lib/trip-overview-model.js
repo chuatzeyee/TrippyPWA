@@ -6,7 +6,7 @@
 // Nothing is invented (blueprint 10): a flight has clock times only when its leg stores them, a
 // route says "suggested" until its leg is booked, and a fact whose data is missing is left out.
 import { formatCityList, formatClock, formatTempRange } from './locale.js';
-import { isoToUtc, safeUrl, isBookedLeg, flightTimeLine, photoCreditText } from './trip-extras.js';
+import { isoToUtc, safeUrl, isBookedLeg, isBookedStay, flightTimeLine, photoCreditText } from './trip-extras.js';
 import { groundJourney, journeyMode, routeEnds } from './journey.js';
 import { sortDayActivities, startMinutes } from './day-order.js';
 import { tripStatus, zonedToday } from './trip-status.js';
@@ -309,7 +309,7 @@ function creditsOf(cover, activities, stored) {
 // The stay by name once it is known: a booked one, or the one entry of a stay arranged before planning.
 function stayFact(ws, extras, arranged) {
   const stays = rows(extras?.accommodation).filter((stay) => text(stay.name));
-  const booked = arranged && stays.length === 1 ? stays : stays.filter((stay) => stay.booked || text(stay.bookingRef));
+  const booked = arranged && stays.length === 1 ? stays : stays.filter(isBookedStay);
   if (booked.length) return { value: text(booked[0].name), note: booked.length > 1 ? `and ${booked.length - 1} more` : '' };
   const type = ws?.accommodation?.type;
   if (!Object.hasOwn(STAY_WORDS, type ?? '')) return null;

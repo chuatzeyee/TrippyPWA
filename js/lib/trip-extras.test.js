@@ -163,3 +163,16 @@ describe('formatDateRange', () => {
     }
   });
 });
+
+import { isBookedStay } from './trip-extras.js';
+describe('isBookedStay (one rule for card, Prep and re-planning)', () => {
+  it('the flag, a confirmation number, or a Booked / Pre-booked badge from an import', () => {
+    expect(isBookedStay({ booked: true })).toBe(true);
+    expect(isBookedStay({ bookingRef: 'X1' })).toBe(true);
+    expect(isBookedStay({ badge: 'Booked' })).toBe(true);
+    expect(isBookedStay({ badge: 'Pre-booked' })).toBe(true);
+    expect(isBookedStay({ badge: 'Recommended' })).toBe(false);
+    expect(isBookedStay({ bookingRef: '  ' })).toBe(false);
+    expect(isBookedStay(null)).toBe(false);
+  });
+});

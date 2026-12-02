@@ -94,12 +94,12 @@ const EXPECTED = {
   'trip-imported-hokkaido.json': {
     status: 'ok', phase: 'upcoming', statusText: 'In 55 days', daysToGo: 55, days: [14, 13, 14, 14], stops: 76, perDay: 'about 5 a day',
     placeLine: true, flags: 1, live: null,
-    readiness: ['2 of 4 ready', 'Flights: Booked', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 10 to book'],
+    readiness: ['2 of 4 ready', 'Flights: Booked', 'Stay: 1 of 6 stays booked', 'Entry requirements: Nothing to file', 'Reservations: 10 to book'],
     cost: '~S$4,228 per person, activities only. ¥485,400', budget: '¥294,000', budgetHome: 'S$2,561',
     route: { kind: 'flight', mode: 'plane', codes: true, booked: true, times: true, suggested: false },
-    glance: 'ready stops cost weather', weather: '-18 to 0°C', pace: '', stay: false, interests: 0, areas: [0, 0], tips: [2, 6],
+    glance: 'ready stops cost weather stay', weather: '-18 to 0°C', pace: '', stay: true, interests: 0, areas: [0, 0], tips: [2, 6],
     map: 43, photos: [13, 42], credits: 33, cover: 'v2', actions: 'share pdf edit tune read-view delete', role: 'owner', imported: true,
-    before: ['In 30 days', '2 of 4 ready', 'Flights: Booked', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 10 to book'],
+    before: ['In 30 days', '2 of 4 ready', 'Flights: Booked', 'Stay: 1 of 6 stays booked', 'Entry requirements: Nothing to file', 'Reservations: 10 to book'],
   },
   // Nine itinerary rows over ten calendar days; flights and stay arranged before planning, so the flight is not called suggested.
   'trip-settled-melbourne.json': {
@@ -110,7 +110,7 @@ const EXPECTED = {
     route: { kind: 'flight', mode: 'plane', codes: true, booked: false, times: false, suggested: false },
     glance: 'stops cost weather pace stay', weather: '10 to 19°C', pace: 'Active', stay: true, interests: 6, areas: [20, 17], tips: [2, 6],
     map: 84, photos: [9, 36], credits: 1, cover: 'v2', actions: 'share pdf edit tune read-view regenerate delete', role: 'owner', imported: false,
-    before: ['In 30 days', '2 of 4 ready', 'Flights: Sorted', 'Stay: Sorted', 'Entry requirements: 2 things to do', 'Reservations: 8 to book'],
+    before: ['In 30 days', '2 of 4 ready', 'Flights: Sorted', 'Stay: Booked', 'Entry requirements: 2 things to do', 'Reservations: 8 to book'],
   },
 };
 

@@ -46,7 +46,7 @@ export function beforeYouGoHtml(model, ctx) {
   if (ready.collapsed) return `<div class="dep-board dep-byg dep-byg--line">${readinessListHtml(ready, { region: true })}</div>`;
   const lead = ready.items.find((item) => item.state === 'todo');
   const progress = `<span class="dep-byg-prog"><span>${figures(ready.headline)}</span>${readinessMeterHtml(ready)}</span>`;
-  const note = ready.perDevice ? `<p class="dep-byg-note" data-key="note">${icon('device', 16)}<span>Ticks are saved with the trip.</span></p>` : '';
+  const note = ''; // ticks are saved with the trip (spec 003): no device note
   // Every child of the region is keyed, so a patch keeps the nodes, and the count is also said in a
   // polite status that stays in the page: a tick is announced when it lands (as readinessListHtml does).
   const said = `<p class="ui-vh" data-key="said" role="status">${esc(`Before you go: ${ready.headline}`)}</p>`;

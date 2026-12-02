@@ -9,7 +9,8 @@
 const DAY_MS = 86_400_000;
 const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const text = (v) => (typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim() : "");
-const isBooked = (x) => isObject(x) && Boolean(x.booked || text(x.bookingRef));
+// Booked: the flag, a confirmation, or a "Booked" / "Pre-booked" badge from an import (as js/lib/trip-extras.js isBookedStay).
+const isBooked = (x) => isObject(x) && Boolean(x.booked || text(x.bookingRef) || /^\s*(pre-?\s*)?booked\s*$/i.test(text(x.badge)));
 
 /** 1-based day number of a 'YYYY-MM-DD...' date in a trip starting `start`, or null. */
 export function dayOfDate(date, start) {
@@ -20,25 +21,103 @@ export function dayOfDate(date, start) {
   return Number.isFinite(n) ? n : null;
 }
 
-/** 'HH:MM' from "2026-05-25T18:05, MEL" or "18:05"; '' otherwise. */
-const timeOf = (v) => /(?:T|^|\s)(\d{1,2}:\d{2})/.exec(text(v))?.[1]?.padStart(5, "0") || "";
-/** The airport or station after the comma: "2026-05-25T18:05, MEL" -> "MEL". */
-const placeOf = (v) => text(v).split(",").slice(1).join(",").trim();
+// ----- Leg times, in every form they are stored -----
+// ISO "2027-01-13T06:10, SIN" (the booking forms), "Wed 13 Jan 06:10, SIN T1" (imports),
+// "1 Dec 2026, 09:45" (the trip chat), 12-hour times, and a time alone ("17:00, CTS") for an
+// arrival on the departure day. A missing year is the one that puts the date nearest the trip.
 
-function legFacts(extras, start) {
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const pad = (n) => String(n).padStart(2, "0");
+const isoOf = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const TIME = /\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?m\.?)?(?![\d:])/i;
+
+function yearFor(month, day, { start, end }) {
+  const anchor = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(start) || text(end));
+  if (!anchor) return null;
+  const base = Number(anchor[1]);
+  const startMs = Date.parse(`${anchor[0]}T00:00:00Z`);
+  // The year putting this day closest to the trip start (a December trip may fly home in January).
+  return [base - 1, base, base + 1].map((y) => ({ y, gap: Math.abs(Date.parse(`${isoOf(y, month, day)}T00:00:00Z`) - startMs) }))
+    .sort((a, b) => a.gap - b.gap)[0].y;
+}
+
+/**
+ * The date ('YYYY-MM-DD' or ''), time ('HH:MM' or '') and place of a stored leg time.
+ * @param {string} value
+ * @param {{ start?: string, end?: string }} [trip] trip dates, for a date written without a year
+ */
+export function parseLegTime(value, trip = {}) {
+  const raw = text(value);
+  const none = { date: "", time: "", place: "" };
+  if (!raw) return none;
+  let date = "";
+  let rest = raw;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/.exec(raw);
+  if (iso) {
+    date = `${iso[1]}-${iso[2]}-${iso[3]}`;
+    rest = raw.slice(10).replace(/^T/, " ");
+  } else {
+    const dm = /(?:^|[\s,])(\d{1,2})\s+([A-Za-z]{3,})\.?(?:\s+(\d{4}))?(?=[\s,]|$)/.exec(raw);
+    const md = dm ? null : /(?:^|[\s,])([A-Za-z]{3,})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?(?=[\s,]|$)/.exec(raw);
+    const hit = dm ? { day: Number(dm[1]), month: MONTHS[dm[2].slice(0, 3).toLowerCase()], year: dm[3], at: dm } :
+      md ? { day: Number(md[2]), month: MONTHS[md[1].slice(0, 3).toLowerCase()], year: md[3], at: md } : null;
+    if (hit?.month && hit.day >= 1 && hit.day <= 31) {
+      const year = hit.year ? Number(hit.year) : yearFor(hit.month, hit.day, trip);
+      if (year) date = isoOf(year, hit.month, hit.day);
+      rest = raw.slice(hit.at.index + hit.at[0].length);
+    }
+  }
+  const t = TIME.exec(rest);
+  let time = "";
+  let place = "";
+  if (t) {
+    let h = Number(t[1]);
+    if (t[3]) h = (h % 12) + (t[3].toLowerCase() === "p" ? 12 : 0);
+    if (h <= 23 && Number(t[2]) <= 59) time = `${pad(h)}:${t[2]}`;
+    place = text(rest.slice(t.index + t[0].length).replace(/^\s*,?\s*/, ""));
+  } else {
+    place = text(rest.replace(/^\s*,\s*/, ""));
+    if (!date) return none; // free text such as "morning": nothing to read
+  }
+  if (!date && !time) return none;
+  return { date, time, place };
+}
+
+/** 'HH:MM' of a stop's time ("19:30", "7:30 PM"), or ''. */
+const timeOf = (v) => parseLegTime(v).time;
+
+/** Depart and arrive of a leg; an arrival with only a time is on the departure day, or the next when it is earlier. */
+export function legTimes(leg, trip = {}) {
+  const depart = parseLegTime(leg?.depart, trip);
+  let arrive = parseLegTime(leg?.arrive, trip);
+  if (!arrive.date && arrive.time && depart.date) {
+    const next = depart.time && arrive.time < depart.time;
+    const d = new Date(Date.parse(`${depart.date}T00:00:00Z`) + (next ? DAY_MS : 0)).toISOString().slice(0, 10);
+    arrive = { ...arrive, date: d };
+  }
+  return { depart, arrive };
+}
+
+function legFacts(extras, start, end) {
   const out = [];
+  const trip = { start, end };
   for (const [kind, source] of [["flights", extras.flights], ["transport", extras.transport]]) {
     if (!isObject(source)) continue;
     const label = (leg) => kind === "flights"
       ? `flight ${text(leg.flightNumber) || text(leg.airline)}`.trim()
       : [text(leg.operator), text(leg.service), text(leg.mode)].filter(Boolean).join(" ") || "the booked journey";
     const o = source.outbound;
-    if (isBooked(o) && dayOfDate(o.arrive || o.depart, start)) {
-      out.push({ kind: "arrival", day: dayOfDate(o.arrive || o.depart, start), time: timeOf(o.arrive) || timeOf(o.depart), label: label(o), place: placeOf(o.arrive) || text(o.to) });
+    if (isBooked(o)) {
+      const { depart, arrive } = legTimes(o, trip);
+      const at = arrive.date ? arrive : depart;
+      const day = dayOfDate(at.date, start);
+      if (day) out.push({ kind: "arrival", day, time: arrive.time || depart.time, label: label(o), place: arrive.place || text(o.to) });
     }
     const i = source.inbound;
-    if (isBooked(i) && dayOfDate(i.depart, start)) {
-      out.push({ kind: "departure", day: dayOfDate(i.depart, start), time: timeOf(i.depart), label: label(i), place: placeOf(i.depart) || text(i.from) });
+    if (isBooked(i)) {
+      const { depart } = legTimes(i, trip);
+      const day = dayOfDate(depart.date, start);
+      if (day) out.push({ kind: "departure", day, time: depart.time, label: label(i), place: depart.place || text(i.from) });
     }
   }
   return out;
@@ -67,7 +146,7 @@ function stopFacts(days) {
 export function bookingFacts(trip) {
   const extras = isObject(trip?.extras) ? trip.extras : {};
   const start = trip?.start_date;
-  return [...legFacts(extras, start), ...stayFacts(extras, start), ...stopFacts(trip?.itinerary_days)];
+  return [...legFacts(extras, start, trip?.end_date), ...stayFacts(extras, start), ...stopFacts(trip?.itinerary_days)];
 }
 
 /** Facts grouped by each day they touch: a stay touches every day from check-in to check-out. */

@@ -183,9 +183,11 @@ describe('Stay', () => {
     expect(stay(THREE_CITIES('Vienna'), { settled: { accommodation: true }, ticks: quick('accommodation') })).toMatchObject({ state: 'todo', status: '1 of 3 cities booked' });
   });
   it('row 5: the wizard marked the stay as settled: done, "Sorted", from data', () => {
-    expect(stay([option('Garden Flat', { badge: 'Pre-booked' })], { settled: { accommodation: true } })).toMatchObject({
+    expect(stay([option('Garden Flat')], { settled: { accommodation: true } })).toMatchObject({
       state: 'done', status: 'Sorted', source: 'data', tickKey: 'accommodation', detail: 'Garden Flat, already arranged.',
     });
+    // A "Pre-booked" badge (an import) is a booking: the stay reads as booked, not merely sorted (spec 003).
+    expect(stay([option('Garden Flat', { badge: 'Pre-booked' })], { settled: { accommodation: true } })).toMatchObject({ state: 'done', status: 'Booked' });
     expect(stay(THREE, { settled: { accommodation: true } })).toMatchObject({ status: 'Sorted', detail: 'Already arranged, as you said when planning.' });
     expect(area('stay', { extras: {}, settled: { accommodation: true } })).toMatchObject({ state: 'done', status: 'Sorted' });
   });

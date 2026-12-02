@@ -5,6 +5,8 @@
 import { esc, attr, cls } from '../views/shared/html.js';
 import { TRANSPORT_MODES } from '../lib/journey.js';
 import { formatWeekdayDate, to12h } from '../lib/locale.js';
+import { isBookedStay } from '../lib/trip-extras.js';
+import { parseLegTime, legTimes } from '../../supabase/functions/_shared/booking-facts.mjs';
 
 export const SHEET_TITLES = Object.freeze({
   stay: 'Your stay', stayNew: 'A stay you booked', flight: 'Your flight', ground: 'Your journey', stop: 'Your booking', stopNew: 'Add a booking',
@@ -15,28 +17,39 @@ const MODES = TRANSPORT_MODES.filter((mode) => mode !== 'car' && mode !== 'taxi'
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const text = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '');
-const LEG_TIME = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?(?:\s*,\s*(.+))?$/;
+/** Outline icons for booking actions, drawn like the outline search icons beside them. */
+const strokeIcon = (inner) => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+export const BOOK_ICON = strokeIcon('<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>');
+export const EDIT_ICON = strokeIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>');
 
-// ===== Leg times: "YYYY-MM-DDTHH:MM, CODE" =====
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_WORDS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The date, time and place of a stored leg time; `raw` is kept for text that is not in the format. */
-export function splitLegTime(value) {
+// ===== Leg times =====
+// Read with the shared reader (booking-facts.mjs: forms, imports, the chat, ISO) and saved in the
+// words the flight card shows and imports write: "Wed 13 Jan 06:10, SIN T1".
+
+const tripRange = (trip) => ({ start: text(trip?.start_date), end: text(trip?.end_date) });
+
+/** The date, time and place of a stored leg time; `raw` is kept for text that is not a time. */
+export function splitLegTime(value, trip) {
   const raw = text(value);
-  const m = LEG_TIME.exec(raw);
-  return m ? { date: m[1], time: m[2] || '', place: text(m[3]), raw } : { date: '', time: '', place: '', raw };
+  return { ...parseLegTime(raw, tripRange(trip)), raw };
 }
 
 /** The stored leg time for what the form holds; with no date the old text stands. */
 export function joinLegTime({ date = '', time = '', place = '' } = {}, raw = '') {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text(date))) return text(raw);
-  const when = text(time) ? `${text(date)}T${text(time)}` : text(date);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(date));
+  if (!m) return text(raw);
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const when = `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTH_WORDS[d.getUTCMonth()]}${text(time) ? ` ${text(time)}` : ''}`;
   return text(place) ? `${when}, ${text(place)}` : when;
 }
 
 // ===== Which item a request opens, and its pre-filled values =====
 
 const routeEnds = (route) => {
-  const stops = text(route).split('>').map((s) => s.trim()).filter(Boolean);
+  const stops = text(route).split(/\s*(?:>|\u2192|->)\s*/).map((s) => s.trim()).filter(Boolean);
   return stops.length > 1 ? [stops[0], stops[stops.length - 1]] : ['', ''];
 };
 const findStop = (trip, activityId) => {
@@ -71,8 +84,10 @@ function legModel(trip, kind, way) {
   if (!WAY_WORDS[way]) return null;
   const legs = kind === 'flight' ? trip?.extras?.flights : trip?.extras?.transport;
   const leg = isObject(legs?.[way]) ? legs[way] : {};
-  const depart = splitLegTime(leg.depart);
-  const arrive = splitLegTime(leg.arrive);
+  // legTimes: an arrival written as a time alone ("17:00, CTS") is on the departure day.
+  const both = legTimes(leg, tripRange(trip));
+  const depart = { ...both.depart, raw: text(leg.depart) };
+  const arrive = { ...both.arrive, raw: text(leg.arrive) };
   const dayOf = way === 'outbound' ? text(trip?.start_date) : text(trip?.end_date);
   const when = { departDate: depart.date || dayOf, departTime: depart.time, arriveDate: arrive.date, arriveTime: arrive.time, departRaw: depart.raw, arriveRaw: arrive.raw };
   const title = `${kind === 'flight' ? SHEET_TITLES.flight : SHEET_TITLES.ground}, ${WAY_WORDS[way].toLowerCase()}`;
@@ -142,7 +157,7 @@ export function prepRequest(trip, target) {
   if (target === 'stay' || target === 'accommodation') {
     const list = Array.isArray(extras.accommodation) ? extras.accommodation : [];
     if (!list.length) return { kind: 'stay', isNew: true, city: '' };
-    const open = list.findIndex((a) => isObject(a) && !(a.booked || text(a.bookingRef)));
+    const open = list.findIndex((a) => isObject(a) && !isBookedStay(a));
     return { kind: 'stay', index: open >= 0 ? open : 0 };
   }
   if (target === 'flights' || target === 'transport') {
@@ -197,9 +212,9 @@ export function datesOutsideTrip(trip, dates) {
 }
 
 /** The dates of a form's values worth checking against the trip. */
-export function sheetDates(variant, values) {
+export function sheetDates(variant, values, trip) {
   if (variant === 'stay') return [values.checkIn, values.checkOut];
-  if (variant === 'flight' || variant === 'ground') return [splitLegTime(values.depart).date, splitLegTime(values.arrive).date];
+  if (variant === 'flight' || variant === 'ground') return [splitLegTime(values.depart, trip).date, splitLegTime(values.arrive, trip).date];
   return [];
 }
 
@@ -214,9 +229,9 @@ export function datesWarningText(trip, dates) {
 
 function field(key, name, label, value, { type = 'text', half = false, extra = '', inputAttrs = '' } = {}) {
   const id = `${key}-${name}`;
+  // The label wraps its input, so the whole field (words and box) is one tap target.
   return `<div class="${cls('bk-field', { 'bk-field--half': half })}">
-      <label class="bk-label" for="${id}">${esc(label)}</label>
-      <input class="bk-input" type="${type}" id="${id}" name="${name}"${attr('value', value ?? '')}${inputAttrs}>${extra}
+      <label class="bk-field-in" for="${id}"><span class="bk-label">${esc(label)}</span><input class="bk-input" type="${type}" id="${id}" name="${name}"${attr('value', value ?? '')}${inputAttrs}></label>${extra}
     </div>`;
 }
 
@@ -224,8 +239,7 @@ function select(key, name, label, value, options, { half = false } = {}) {
   const id = `${key}-${name}`;
   const opts = options.map(([v, words]) => `<option${attr('value', v)}${attr('selected', String(v) === String(value))}>${esc(words)}</option>`).join('');
   return `<div class="${cls('bk-field', { 'bk-field--half': half })}">
-      <label class="bk-label" for="${id}">${esc(label)}</label>
-      <select class="bk-input" id="${id}" name="${name}">${opts}</select>
+      <label class="bk-field-in" for="${id}"><span class="bk-label">${esc(label)}</span><select class="bk-input" id="${id}" name="${name}">${opts}</select></label>
     </div>`;
 }
 
@@ -256,8 +270,8 @@ function whenFields(key, v, side, words, placeName, placeLabel) {
 
 function flightFields(key, { values: v }) {
   return `${row(field(key, 'airline', 'Airline', v.airline, { half: true }), field(key, 'flightNumber', 'Flight number', v.flightNumber, { half: true, inputAttrs: ' maxlength="20" autocapitalize="characters"' }))}
-    ${whenFields(key, v, 'depart', 'Departs', 'departCode', 'Airport code')}
-    ${whenFields(key, v, 'arrive', 'Arrives', 'arriveCode', 'Airport code')}
+    ${whenFields(key, v, 'depart', 'Departs', 'departCode', 'Airport and terminal')}
+    ${whenFields(key, v, 'arrive', 'Arrives', 'arriveCode', 'Airport and terminal')}
     ${row(field(key, 'bookingRef', 'Confirmation number', v.bookingRef, { half: true, inputAttrs: ' maxlength="40" autocomplete="off"' }), field(key, 'seats', 'Seats', v.seats, { half: true }))}
     ${row(field(key, 'baggage', 'Bags', v.baggage, { half: true }), field(key, 'manageUrl', 'Manage booking link', v.manageUrl, { type: 'url', half: true, inputAttrs: ' placeholder="https://"' }))}`;
 }
@@ -318,11 +332,11 @@ const ACTION_WORDS = { stop: 'I booked this', 'stop-new': 'Book', prep: 'Add det
  * @param {{ kind: string, index?: number, way?: string, activityId?: string, label?: string, day?: number,
  *   checkKey?: string, target?: string, booked?: boolean, words?: string }} opts
  */
-export function bookingActionHtml({ kind, index, way, activityId, label, day, checkKey, target, booked = false, words, look = '' } = {}) {
-  const said = words || (booked ? 'Edit booking' : ACTION_WORDS[kind] || 'Booked?');
+export function bookingActionHtml({ kind, index, way, activityId, label, day, checkKey, target, booked = false, words, look = '', icon = '' } = {}) {
+  const said = words || (booked ? 'Edit booking' : ACTION_WORDS[kind] || 'I booked this');
   // `look`: the class of the buttons beside it (a stop's "Alternatives", a stay's links), so the row
   // stays one family; clicks are bound by data-book, not by class.
-  return `<button type="button" class="${look ? cls(look, { 'bk-action--booked': booked }) : cls('bk-action', { 'bk-action--booked': booked })}"${attr('data-book', kind)}${attr('data-book-index', Number.isInteger(index) ? index : null)}${attr('data-book-way', way || null)}${attr('data-book-activity', activityId || null)}${attr('data-book-label', label || null)}${attr('data-book-day', Number.isInteger(Number(day)) && day ? day : null)}${attr('data-book-check', checkKey || null)}${attr('data-book-target', target || null)}>${esc(said)}</button>`;
+  return `<button type="button" class="${look ? cls(look, { 'bk-action--booked': booked }) : cls('bk-action', { 'bk-action--booked': booked })}"${attr('data-book', kind)}${attr('data-book-index', Number.isInteger(index) ? index : null)}${attr('data-book-way', way || null)}${attr('data-book-activity', activityId || null)}${attr('data-book-label', label || null)}${attr('data-book-day', Number.isInteger(Number(day)) && day ? day : null)}${attr('data-book-check', checkKey || null)}${attr('data-book-target', target || null)}>${icon}${esc(said)}</button>`; // icon: trusted markup from the caller's icon set
 }
 
 /** The "Booked" line on a booked stop: the badge, its time, the party and the reference. */

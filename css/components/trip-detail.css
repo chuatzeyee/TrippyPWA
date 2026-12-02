@@ -2166,7 +2166,8 @@ a.td-hero-credit:focus-visible {
   display: flex;
   gap: var(--sp-2);
   margin-top: var(--sp-3);
-  flex-wrap: nowrap;
+  /* Wraps: with "I booked this" (spec 003) four links no longer fit a phone's width. */
+  flex-wrap: wrap;
 }
 
 .td-accom-link {

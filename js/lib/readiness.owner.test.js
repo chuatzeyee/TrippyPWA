@@ -54,12 +54,12 @@ const EXPECTED = {
   // Imported with both flights booked; six stays in a row, none booked.
   'trip-imported-hokkaido.json': {
     phase: 'upcoming', ...counts('2 of 4 ready', 2, 4, 2),
-    areas: [['travel', 'done', 'Booked'], ['stay', 'todo', 'None booked'], NOTHING_TO_FILE, ['reservations', 'todo', '10 to book']],
+    areas: [['travel', 'done', 'Booked'], ['stay', 'todo', '1 of 6 stays booked'], NOTHING_TO_FILE, ['reservations', 'todo', '10 to book']],
   },
   // Flights and stay marked as settled in the wizard; the travel authorisation and the arrival card are both required.
   'trip-settled-melbourne.json': {
     phase: 'past', ...counts('2 of 4 ready', 2, 4, 2),
-    areas: [['travel', 'done', 'Sorted'], ['stay', 'done', 'Sorted'], ['entry', 'todo', '2 things to do'], ['reservations', 'todo', '8 to book']],
+    areas: [['travel', 'done', 'Sorted'], ['stay', 'done', 'Booked'], ['entry', 'todo', '2 things to do'], ['reservations', 'todo', '8 to book']],
   },
 };
 

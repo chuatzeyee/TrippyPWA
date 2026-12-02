@@ -71,6 +71,14 @@ export function sortChecklistItems(items) {
     .map(({ item }) => item);
 }
 
+/**
+ * A stay counts as booked when it says so: the flag, a confirmation number, or a "Booked" or
+ * "Pre-booked" badge (what document imports write). One rule for the card, Prep and re-planning.
+ */
+export function isBookedStay(stay) {
+  return Boolean(stay && (stay.booked || String(stay.bookingRef ?? '').trim() || /^\s*pre-?\s*booked\s*$|^\s*booked\s*$/i.test(String(stay.badge ?? ''))));
+}
+
 export function isBookedLeg(leg) {
   return Boolean(leg && (leg.booked || leg.bookingRef));
 }

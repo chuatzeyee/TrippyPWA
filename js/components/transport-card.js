@@ -47,7 +47,7 @@ function directionsUrl(from, to, mode) {
 // Free text that can hold a clock time (how often it runs, terminal and border
 // notes, tips, steps) is shown as every other time in the app is. Durations,
 // fares and names are not: "1:10" there is not a time of day.
-function legHtml(leg, label) {
+function legHtml(leg, label, action = '') {
   if (!leg) return '';
   const [boardLabel, alightLabel] = ENDPOINT_LABELS[leg.mode] || ENDPOINT_LABELS.bus;
   const modeLabel = MODE_LABELS[leg.mode] || 'Transport';
@@ -57,11 +57,11 @@ function legHtml(leg, label) {
     leg.price && ['Fare', leg.price],
     !leg.border && leg.terminal && ['Terminal', to12h(leg.terminal)],
   ].filter(Boolean);
-  const links = leg.from && leg.to ? `
-    <div class="tl-links">
+  const route = leg.from && leg.to ? `
       <a class="td-flight-book" href="${esc(directionsUrl(leg.from, leg.to, leg.mode))}" target="_blank" rel="noopener noreferrer">Directions on Google Maps</a>
-      <a class="td-flight-book" href="https://www.rome2rio.com/s/${encodeURIComponent(leg.from)}/${encodeURIComponent(leg.to)}" target="_blank" rel="noopener noreferrer">Compare on Rome2Rio</a>
-    </div>` : '';
+      <a class="td-flight-book" href="https://www.rome2rio.com/s/${encodeURIComponent(leg.from)}/${encodeURIComponent(leg.to)}" target="_blank" rel="noopener noreferrer">Compare on Rome2Rio</a>` : '';
+  // `action`: the leg's booking button (trip-detail.js), in the same row and style as its links.
+  const links = route || action ? `<div class="tl-links">${route}${action}</div>` : '';
 
   return `
     <article class="tl-leg tl-leg--${esc(leg.mode)}">
@@ -90,7 +90,11 @@ function legHtml(leg, label) {
 }
 
 /** Both legs; Outbound first. */
-export function transportJourneyHtml(journey) {
+/**
+ * @param {object} journey
+ * @param {{ outbound?: string, inbound?: string }} [actions] trusted button markup per leg (booking, spec 003)
+ */
+export function transportJourneyHtml(journey, actions = {}) {
   if (!journey) return '';
-  return `<div class="tl-legs">${legHtml(journey.outbound, 'Outbound')}${legHtml(journey.inbound, 'Return')}</div>`;
+  return `<div class="tl-legs">${legHtml(journey.outbound, 'Outbound', actions.outbound || '')}${legHtml(journey.inbound, 'Return', actions.inbound || '')}</div>`;
 }

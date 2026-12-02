@@ -5,7 +5,7 @@
 // decides. The rules it builds on (booked legs, stay dates, ground journeys, entry rows, tick keys)
 // live in the modules imported below and are not repeated here.
 import { groundJourney, normaliseTransportExtras } from './journey.js';
-import { isBookedLeg, stayInfo, deadlineInfo, sortChecklistItems, flightTimeLine, isoToUtc } from './trip-extras.js';
+import { isBookedLeg, isBookedStay, stayInfo, deadlineInfo, sortChecklistItems, flightTimeLine, isoToUtc } from './trip-extras.js';
 import { mergeRows, needsHaveTick, entryHaveKey, entryDoneKey, visaLine, timingLine } from './entry-rules.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from './tick-keys.js';
 import { hasEntryCard } from './trip-shape.js';
@@ -130,7 +130,6 @@ function travelArea({ extras, settled, quick }) {
 // --- Stay -------------------------------------------------------------------------------------------
 
 const hasStayDates = (entry) => Boolean(entry.checkIn || entry.checkOut);
-const isBookedStay = (entry) => Boolean(entry.booked || text(entry.bookingRef));
 const placed = (entry) => `${text(entry.name)}${text(entry.area) ? ` in ${text(entry.area)}` : ''}`;
 
 /**

@@ -127,8 +127,7 @@ select.bk-input { padding-right: var(--sp-2); }
 
 /* Entry buttons on the cards, the stops and the Prep rows */
 .bk-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
-.bk-action,
-.ui-prep-book {
+.bk-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -146,11 +145,26 @@ select.bk-input { padding-right: var(--sp-2); }
   white-space: nowrap;
 }
 .bk-actions .bk-action { margin-top: 0; }
-.bk-action:hover, .ui-prep-book:hover { border-color: var(--teal); color: var(--teal); }
-.bk-action:focus-visible, .ui-prep-book:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.bk-action:hover { border-color: var(--teal); color: var(--teal); }
+.bk-action:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .bk-action--booked { color: var(--teal); border-color: var(--teal); }
-/* The Prep card's rows are a label | status grid (css/views/shared/common.css): the button gets its own line. */
-.ui-prep-row > .ui-prep-book { grid-column: 1 / -1; justify-self: start; margin: 0 0 var(--sp-2) calc(20px + var(--sp-3)); }
+/* The Prep card's rows are a label | status grid (css/views/shared/common.css). The booking action sits
+   under the status in the right column as a quiet teal link, with a full-size tap area. */
+.ui-prep-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+.ui-prep-book {
+  position: relative;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ui-prep-book::after { content: ''; position: absolute; inset: -12px -8px; }
+.ui-prep-book:hover { text-decoration: underline; }
+.ui-prep-book:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: var(--r-sm); }
 
 /* A booked stop: the shared Booked badge, the time and the reference */
 .bk-stop-booked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
@@ -182,3 +196,42 @@ select.bk-input { padding-right: var(--sp-2); }
 .td-alt-btn.bk-action--booked, .td-accom-link.bk-action--booked { color: var(--teal); border-color: var(--teal); }
 /* "Alternatives" carries an icon and "I booked this" does not: align the pair by their tops, not their text. */
 .td-alt-btn { vertical-align: top; }
+/* The flight row's booking action is a button dressed as its neighbouring links (Manage booking, Skyscanner). */
+button.td-flight-book { padding: 0; border: 0; background: none; font-family: inherit; line-height: inherit; cursor: pointer; }
+button.td-flight-book.bk-action--booked { border: 0; }
+button.td-flight-book:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: var(--r-sm); }
+.bk-action > svg { flex: none; margin-right: 6px; }
+.td-alt-btn[data-book] > svg, .td-accom-link[data-book] > svg { flex: none; }
+.bk-action { gap: 0; }
+
+/* Booking checklist: "I booked this" sits under the item's note as a quiet teal link, so the item text keeps its width. */
+.td-check-book {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  margin-top: var(--sp-1);
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: var(--text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+.td-check-book > svg { flex: none; }
+.td-check-book::after { content: ''; position: absolute; inset: -12px -8px; }
+.td-check-book:hover { text-decoration: underline; }
+.td-check-book:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; border-radius: var(--r-sm); }
+.bk-field-in { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+
+/* A Prep row settled by the trip's data: a filled green tick in the checkbox's place. */
+.ui-prep-check--settled { cursor: default; }
+.ui-prep-tick { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 5px; background: var(--live); color: #fff; }
+
+/* The form's Departs and Arrives groups: a plain heading on the form's left edge, not a second frame. */
+.bk-when { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.bk-when > legend { float: left; width: 100%; padding: 0 0 var(--sp-1); margin-bottom: var(--sp-1); border-bottom: 1px solid var(--border); font: var(--text-small); font-weight: 700; color: var(--ink); }
+/* More room between "Manage booking" and "Edit booking", whose icons otherwise run together. */
+.td-flight-book-group { column-gap: var(--sp-4); }

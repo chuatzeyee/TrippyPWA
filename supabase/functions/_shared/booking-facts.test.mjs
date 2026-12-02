@@ -74,3 +74,49 @@ describe('factsPrompt', () => {
     expect(p).not.toMatch(/[–—·•]/);
   });
 });
+
+import { parseLegTime, legTimes } from './booking-facts.mjs';
+describe('parseLegTime (every way a leg time is stored)', () => {
+  const trip = { start: '2027-01-13', end: '2027-01-26' };
+  it('ISO, with and without a place', () => {
+    expect(parseLegTime('2027-01-13T06:10, SIN', trip)).toEqual({ date: '2027-01-13', time: '06:10', place: 'SIN' });
+    expect(parseLegTime('2027-01-13', trip)).toEqual({ date: '2027-01-13', time: '', place: '' });
+  });
+  it('imports: "Wed 13 Jan 06:10, SIN T1", the year from the trip', () => {
+    expect(parseLegTime('Wed 13 Jan 06:10, SIN T1', trip)).toEqual({ date: '2027-01-13', time: '06:10', place: 'SIN T1' });
+    expect(parseLegTime('Tue 26 Jan 04:00, SIN T1', trip)).toEqual({ date: '2027-01-26', time: '04:00', place: 'SIN T1' });
+  });
+  it('the chat: "1 Dec 2026, 09:45", and 12-hour times', () => {
+    expect(parseLegTime('1 Dec 2026, 09:45', trip)).toEqual({ date: '2026-12-01', time: '09:45', place: '' });
+    expect(parseLegTime('13 Jan 6:10 AM, SIN', trip)).toEqual({ date: '2027-01-13', time: '06:10', place: 'SIN' });
+    expect(parseLegTime('Jan 25 6:15 PM', trip)).toEqual({ date: '2027-01-25', time: '18:15', place: '' });
+  });
+  it('a time with no date keeps the place and no date', () => {
+    expect(parseLegTime('17:00, CTS International', trip)).toEqual({ date: '', time: '17:00', place: 'CTS International' });
+  });
+  it('free text it cannot read is no date and no time', () => {
+    expect(parseLegTime('morning', trip)).toEqual({ date: '', time: '', place: '' });
+    expect(parseLegTime('', trip)).toEqual({ date: '', time: '', place: '' });
+  });
+});
+
+describe('legTimes (a leg with a time-only end)', () => {
+  const trip = { start: '2027-01-13', end: '2027-01-26' };
+  it('an arrival without a date takes the departure day, or the next day when it lands earlier in the clock', () => {
+    expect(legTimes({ depart: 'Wed 13 Jan 06:10, SIN T1', arrive: '17:00, CTS International' }, trip).arrive).toEqual({ date: '2027-01-13', time: '17:00', place: 'CTS International' });
+    expect(legTimes({ depart: 'Mon 25 Jan 23:30, CTS', arrive: '04:00, SIN' }, trip).arrive.date).toBe('2027-01-26');
+  });
+});
+
+describe('booking facts from the owner\'s imported Hokkaido flights', () => {
+  it('lands on day 1 at 17:00 and leaves on day 13 at 18:15', () => {
+    const t = { start_date: '2027-01-13', end_date: '2027-01-26', extras: { flights: {
+      outbound: { booked: true, flightNumber: 'TR892', depart: 'Wed 13 Jan 06:10, SIN T1', arrive: '17:00, CTS International' },
+      inbound: { booked: true, flightNumber: 'TR893', depart: 'Mon 25 Jan 18:15, CTS International', arrive: 'Tue 26 Jan 04:00, SIN T1' },
+    } } };
+    expect(bookingFacts(t)).toEqual([
+      { kind: 'arrival', day: 1, time: '17:00', label: 'flight TR892', place: 'CTS International' },
+      { kind: 'departure', day: 13, time: '18:15', label: 'flight TR893', place: 'CTS International' },
+    ]);
+  });
+});
