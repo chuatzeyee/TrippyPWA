@@ -78,7 +78,9 @@ function tickChecklist(tripId, key) {
 function bindPlaceSearch(form, trip, onPick, signal) {
   let timer = 0;
   form.querySelectorAll('[data-place-search]').forEach((input) => {
-    const list = input.parentElement.querySelector('[data-place-results]');
+    // The results list belongs to the whole field (the input sits inside its label).
+    const list = input.closest('.bk-field')?.querySelector('[data-place-results]');
+    if (!list) return; // never let a missing list stop the sheet from opening (and Save from working)
     const hide = () => { list.hidden = true; list.innerHTML = ''; };
     input.addEventListener('input', () => {
       clearTimeout(timer);
@@ -162,7 +164,9 @@ export function openBookingSheet({ trip, request, onSaved }) {
     errorLine.hidden = !words;
   };
 
-  release = bindModalA11y(form, { onClose: close, initialFocus: form.querySelector('.bk-input') });
+  // Focus the title, not the first field: on a phone a focused field opens the keyboard (and AutoFill)
+  // over the form before the traveller has chosen what to change.
+  release = bindModalA11y(form, { onClose: close, initialFocus: form.querySelector('.modal-title') });
   window.addEventListener('hashchange', close, { signal });
   backdrop.addEventListener('click', close, { signal });
   form.querySelector('[data-book-cancel]').addEventListener('click', close, { signal });

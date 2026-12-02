@@ -235,3 +235,25 @@ button.td-flight-book:focus-visible { outline: 2px solid var(--teal); outline-of
 .bk-when > legend { float: left; width: 100%; padding: 0 0 var(--sp-1); margin-bottom: var(--sp-1); border-bottom: 1px solid var(--border); font: var(--text-small); font-weight: 700; color: var(--ink); }
 /* More room between "Manage booking" and "Edit booking", whose icons otherwise run together. */
 .td-flight-book-group { column-gap: var(--sp-4); }
+
+/* iPhone Safari draws date and time fields at their own width, centred, and lets them run past the
+   column (Check-out overflowed the sheet). Make them ordinary boxes: full column width, left-aligned. */
+.bk-input[type="date"], .bk-input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  /* With the native look off, Safari puts the value at the top of the box: centre it with padding. */
+  padding-top: 10px;
+  padding-bottom: 10px;
+  line-height: 22px;
+  text-align: left;
+}
+.bk-input::-webkit-date-and-time-value { text-align: left; min-height: 22px; margin: 0; }
+.bk-input::-webkit-datetime-edit { padding: 0; line-height: 22px; }
+.bk-field, .bk-field-in { min-width: 0; }
+.bk-sheet .modal-title:focus { outline: none; }
+.bk-sheet .modal-title:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; border-radius: var(--r-sm); }

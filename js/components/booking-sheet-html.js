@@ -264,7 +264,7 @@ function stayFields(key, model) {
 function whenFields(key, v, side, words, placeName, placeLabel) {
   return `<fieldset class="bk-when"><legend class="bk-label">${esc(words)}</legend>${row(
     field(key, `${side}Date`, 'Date', v[`${side}Date`], { type: 'date', half: true }),
-    field(key, `${side}Time`, 'Time', v[`${side}Time`], { type: 'time', half: true }),
+    field(key, `${side}Time`, 'Time', v[`${side}Time`], { type: 'time', half: true, inputAttrs: ' step="60"' }),
   )}${field(key, placeName, placeLabel, v[placeName], { inputAttrs: placeName.endsWith('Code') ? ' maxlength="3" autocapitalize="characters" autocomplete="off"' : ' maxlength="120"' })}</fieldset>`;
 }
 
@@ -295,7 +295,7 @@ function stopFields(key, model, trip) {
     : '';
   return `${field(key, 'name', model.isNew ? 'Name' : 'What you booked', v.name, { inputAttrs: ' maxlength="120" autocomplete="off"' })}
     ${fresh}
-    ${row(field(key, 'time', 'Time', v.time, { type: 'time', half: true }), field(key, 'party', 'People', v.party, { type: 'number', half: true, inputAttrs: ' min="1" max="99" inputmode="numeric"' }))}
+    ${row(field(key, 'time', 'Time', v.time, { type: 'time', half: true, inputAttrs: ' step="60"' }), field(key, 'party', 'People', v.party, { type: 'number', half: true, inputAttrs: ' min="1" max="99" inputmode="numeric"' }))}
     ${row(field(key, 'ref', 'Confirmation number', v.ref, { half: true, inputAttrs: ' maxlength="40" autocomplete="off"' }), field(key, 'url', 'Link', v.url, { type: 'url', half: true, inputAttrs: ' placeholder="https://"' }))}`;
 }
 
@@ -311,7 +311,7 @@ export function bookingSheetHtml(model, { id = 'bk', trip } = {}) {
   const key = String(id).replace(/[^\w-]+/g, '-');
   return `<div class="modal-backdrop" data-book-backdrop></div>
     <form class="modal bk-sheet" role="dialog" aria-modal="true" aria-labelledby="${key}-title" data-book-sheet${attr('data-variant', model.variant)} novalidate>
-      <div class="modal-header"><h2 class="modal-title" id="${key}-title">${esc(model.title)}</h2></div>
+      <div class="modal-header"><h2 class="modal-title" id="${key}-title" tabindex="-1">${esc(model.title)}</h2></div>
       <div class="modal-body bk-body">
         ${FIELDS[model.variant](key, model, trip)}
         ${bookedBox(key, model.values.booked)}

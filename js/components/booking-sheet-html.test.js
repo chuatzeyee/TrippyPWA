@@ -216,3 +216,14 @@ describe('prepRequest', () => {
     expect(prepRequest(TRIP(), 'entry')).toBeNull();
   });
 });
+
+describe('place search wiring (booking-sheet.js looks the list up from the input)', () => {
+  it('the address input and its results list sit in the same .bk-field, so opening the sheet cannot fail', () => {
+    for (const request of [{ kind: 'stay', index: 0 }, { kind: 'stay', isNew: true, city: 'Portvale' }]) {
+      const root = tree(bookingSheetHtml(sheetModel(TRIP(), request), { id: 't', trip: TRIP() }));
+      const fields = all(root, '.bk-field').filter((f) => all(f, '[data-place-search]').length);
+      expect(fields.length).toBeGreaterThan(0);
+      for (const field of fields) expect(all(field, '[data-place-results]')).toHaveLength(1);
+    }
+  });
+});
