@@ -121,7 +121,20 @@ Every place across all your trips on one map: what is happening now, what is com
 
 ### Photos
 
-Every stop gets a real photo of that place where possible. Sources, in order: Google Maps listings through Serper, the venue's own website, OpenStreetMap and Wikidata, Wikipedia (must be geotagged within 1 km), Wikimedia Commons and Openverse. Photos from the web are checked by Gemini to make sure they really show the place. Logos, banners and tiny thumbnails are thrown out. If nothing good turns up, you get a designed placeholder instead of some random stock photo. Credits (who took it, licence, source) are on every photo.
+Every stop gets a real photo of that place where possible. About 86% of venues get one, and a spot check found about 95% of those show the right place (200-venue test, December 2026).
+
+Sources, in order, first good one wins:
+
+1. Free licensed photos, copied into Storage: OpenStreetMap and Wikidata, the venue's own website, Wikipedia, Wikimedia Commons, Openverse.
+2. Google Places (New), inside its free monthly allowance.
+3. Google Maps listings through Serper.
+4. Web image search (Tavily, then Brave), only from pages that name the venue, and only after a Gemini check that the photo really shows the place: no logos, menus, people posing, watermarks or other businesses.
+
+Every paid source has a monthly cap below its free allowance, so photos cost nothing. A lookup that fails for a passing reason (out of credits, timeout, rate limit) is tried again later, up to 4 times, instead of being written off. Venues are matched by name and city, so a wrong AI coordinate does not stop the right place being found.
+
+No photo of the venue? The card shows a photo of the nearest landmark, labelled "Near Wat Traimit" so it never passes for the venue, or a designed card in the category colour. Credits (who took it, licence, source) are on every photo.
+
+Tools: `node scripts/photo-coverage.mjs` reports coverage on production. `node scripts/photo-eval.mjs` runs the chain offline over 200 real venues and builds a contact sheet to check by eye. `node scripts/backfill-photos.mjs --live` re-runs photos for live and upcoming trips.
 
 ### Site pages
 
@@ -187,15 +200,19 @@ Edge functions (Supabase secrets):
 
 | Variable | What it is |
 |----------|------------|
-| `GEMINI_API_KEY` | Main AI provider, also checks photos |
+| `GEMINI_API_KEY` | Main AI provider, also checks web photos |
 | `MISTRAL_API_KEY` | Last resort AI provider (`ministral-8b-latest`) |
-| `SERPER_API_KEY` | Optional. Venue photos from Google Maps listings |
+| `GOOGLE_PLACES_API_KEY` | Optional. Venue photos from Google Places (New), capped inside the free tier |
+| `SERPER_API_KEY` | Optional. Venue photos from Google Maps listings (several keys, comma separated) |
 | `TAVILY_API_KEY` | Optional. Venue photos from the web |
+| `BRAVE_API_KEY` | Optional. Venue photos from Brave image search |
+| `PHOTO_SOURCES_ENABLED` | Optional. Comma list to switch photo sources on or off (`places,serper,tavily,brave`) |
+| `PHOTO_WORKER_SECRET` | Lets the backfill script and scheduled runs call the photo worker (32+ characters) |
 | `PEXELS_API_KEY` | Optional. Trip cover photos |
 | `MAPILLARY_TOKEN` | Optional. Street level photos |
 | `ALLOWED_ORIGINS` | Optional. Comma separated CORS allowlist for the proxies |
 
-No Google Maps or Places API key needed. Maps, search and walking directions all use free OpenStreetMap based services.
+Maps, search and walking directions use free OpenStreetMap based services. Google Places is used only for venue photos, inside its free monthly allowance (set a daily quota in Google Cloud as a hard stop).
 
 ---
 
