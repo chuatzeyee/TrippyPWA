@@ -26,25 +26,25 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
  * past on the fixed date, so today nothing is drawn for them; the rule is still read for all seven.
  */
 const counts = (headline, done, total, todo) => ({ headline, done, total, todo, pending: 0, perDevice: true, collapsed: false });
-const NOTHING_TO_FILE = ['entry', 'done', 'Nothing to file'];
+const NO_VISA = ['entry', 'done', 'No visa needed'];
 const EXPECTED = {
   'trip-hk.json': {
     phase: 'upcoming', ...counts('1 of 4 ready', 1, 4, 3),
-    areas: [['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'None booked'], NOTHING_TO_FILE, ['reservations', 'todo', '2 to book']],
+    areas: [['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'Not booked yet'], NO_VISA, ['reservations', 'todo', '2 to book']],
   },
   'trip-live-oslo.json': {
     phase: 'live', ...counts('1 of 4 ready', 1, 4, 3),
-    areas: [['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'None booked'], NOTHING_TO_FILE, ['reservations', 'todo', '7 to book']],
+    areas: [['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'Not booked yet'], NO_VISA, ['reservations', 'todo', '7 to book']],
   },
   // Three cities, nothing booked in any of them.
   'trip-multicity-helsinki.json': {
     phase: 'past', ...counts('1 of 4 ready', 1, 4, 3),
-    areas: [['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'None booked'], NOTHING_TO_FILE, ['reservations', 'todo', '8 to book']],
+    areas: [['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'Not booked yet'], NO_VISA, ['reservations', 'todo', '8 to book']],
   },
   // A coach journey: the area is Transport and nothing says it is arranged.
   'trip-ground-genting.json': {
     phase: 'past', ...counts('1 of 4 ready', 1, 4, 3),
-    areas: [['travel', 'todo', 'Not arranged yet'], ['stay', 'todo', 'None booked'], NOTHING_TO_FILE, ['reservations', 'todo', '7 to book']],
+    areas: [['travel', 'todo', 'Not arranged yet'], ['stay', 'todo', 'Not booked yet'], NO_VISA, ['reservations', 'todo', '7 to book']],
   },
   // A plan in the home city: no travel, no stay and no entry to arrange.
   'trip-homecity-singapore.json': {
@@ -54,7 +54,7 @@ const EXPECTED = {
   // Imported with both flights booked; six stays in a row, none booked.
   'trip-imported-hokkaido.json': {
     phase: 'upcoming', ...counts('2 of 4 ready', 2, 4, 2),
-    areas: [['travel', 'done', 'Booked'], ['stay', 'todo', '1 of 6 stays booked'], NOTHING_TO_FILE, ['reservations', 'todo', '10 to book']],
+    areas: [['travel', 'done', 'Booked'], ['stay', 'todo', '1 of 6 stays booked'], NO_VISA, ['reservations', 'todo', '10 to book']],
   },
   // Flights and stay marked as settled in the wizard; the travel authorisation and the arrival card are both required.
   'trip-settled-melbourne.json': {

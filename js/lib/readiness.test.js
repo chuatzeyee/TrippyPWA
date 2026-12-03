@@ -74,7 +74,7 @@ describe('Travel', () => {
   it('row 6: ticked on this device: done, "Marked as booked", from the device', () => {
     expect(area('travel', { extras: flights(), ticks: quick('flights') })).toMatchObject({
       label: 'Flights', state: 'done', status: 'Marked as booked', source: 'device', tickKey: 'flights',
-      detail: 'Suggested TG412 out and TG415 back, about 1h 35m each way.',
+      detail: 'Suggested TG412 out and TG415 back: about 1h 35m each way.',
     });
     expect(area('travel', { extras: ground(), ticks: quick('transport') })).toMatchObject({
       label: 'Transport', state: 'done', status: 'Marked as booked', source: 'device', tickKey: 'transport',
@@ -87,7 +87,7 @@ describe('Travel', () => {
   it('row 7: otherwise: to do, "Not booked yet" for flights', () => {
     expect(area('travel', { extras: flights() })).toEqual({
       area: 'travel', target: 'flights', label: 'Flights', state: 'todo', status: 'Not booked yet',
-      detail: 'Suggested TG412 out and TG415 back, about 1h 35m each way.', actionLabel: 'See flights', source: 'data', tickKey: 'flights', due: null,
+      detail: 'Suggested TG412 out and TG415 back: about 1h 35m each way.', actionLabel: 'See flights', source: 'data', tickKey: 'flights', due: null,
     });
   });
   it('row 7: otherwise: to do, "Not arranged yet" for a ground journey', () => {
@@ -115,14 +115,52 @@ describe('Travel', () => {
     expect(area('travel', { extras: flights({ booked: true }, { flightNumber: '' }) }).detail).toBe('Return flight still to book.');
   });
   it('the detail of a suggestion says only what is stored', () => {
-    expect(area('travel', { extras: flights({ duration: '1h 40m' }, { duration: '1h 25m' }) }).detail).toBe('Suggested TG412 out and TG415 back, about 1h 40m out and 1h 25m back.');
-    expect(area('travel', { extras: flights({ duration: 'About 4 hours' }, { duration: 'about 4 hours' }) }).detail).toBe('Suggested TG412 out and TG415 back, about 4 hours each way.');
+    expect(area('travel', { extras: flights({ duration: '1h 40m' }, { duration: '1h 25m' }) }).detail).toBe('Suggested TG412 out and TG415 back: about 1h 40m out and 1h 25m back.');
+    expect(area('travel', { extras: flights({ duration: 'About 4 hours' }, { duration: 'about 4 hours' }) }).detail).toBe('Suggested TG412 out and TG415 back: about 4 hours each way.');
     expect(area('travel', { extras: flights({ flightNumber: '', duration: '' }, { flightNumber: null, duration: null }) }).detail).toBe('Suggested flights.');
-    expect(area('travel', { extras: { flights: { inbound: leg('TG415') } } }).detail).toBe('Suggested TG415 back, about 1h 35m.');
-    expect(area('travel', { extras: flights({ duration: '1h 50m' }, { duration: '' }) }).detail).toBe('Suggested TG412 out and TG415 back, about 1h 50m out.');
-    expect(area('travel', { extras: flights({ duration: null }, { duration: '1h 25m.' }) }).detail).toBe('Suggested TG412 out and TG415 back, about 1h 25m back.');
+    expect(area('travel', { extras: { flights: { inbound: leg('TG415') } } }).detail).toBe('Suggested TG415 back: about 1h 35m.');
+    expect(area('travel', { extras: flights({ duration: '1h 50m' }, { duration: '' }) }).detail).toBe('Suggested TG412 out and TG415 back: about 1h 50m out.');
+    expect(area('travel', { extras: flights({ duration: null }, { duration: '1h 25m.' }) }).detail).toBe('Suggested TG412 out and TG415 back: about 1h 25m back.');
     expect(area('travel', { extras: { transport: { outbound: { mode: 'train', route: 'Lisbon to Porto', operator: '', duration: '' } } } }).detail).toBe('Train.');
     expect(area('travel', { extras: { transport: { outbound: { mode: 'ferry', route: 'A to B', operator: 'Blue Line Ferry', duration: '1h' } } } }).detail).toBe('Blue Line Ferry, about 1h.');
+  });
+  it('a layover attaches to the leg it belongs to, never as a loose word after a time', () => {
+    const detail = (out, back) => area('travel', { extras: flights({ duration: out }, { duration: back }) }).detail;
+    // The case that used to read "about 11h 15m out and 14h 30m, layover back".
+    expect(detail('11h 15m', '14h 30m (including layover)')).toBe('Suggested TG412 out and TG415 back: about 11h 15m out, 14h 30m back with a layover.');
+    expect(detail('9h 50m incl. 1h 15m in Taipei', '8h 40m')).toBe('Suggested TG412 out and TG415 back: about 9h 50m out with a layover, 8h 40m back.');
+    expect(detail('Approx. 13-14 hours (including layover)', '15h, 1 stop')).toBe('Suggested TG412 out and TG415 back: about 13-14 hours out and 15h back, with layovers.');
+    expect(detail('~14h (1 stop)', 'About 14h including a layover in Doha')).toBe('Suggested TG412 out and TG415 back: about 14h each way with layovers.');
+    expect(detail('9h 50m, 2 stops', '')).toBe('Suggested TG412 out and TG415 back: about 9h 50m out with layovers.');
+    expect(detail('', '9h 50m via Doha')).toBe('Suggested TG412 out and TG415 back: about 9h 50m back with a layover.');
+    // The same time with a layover on one leg only names both legs.
+    expect(detail('12h', '12h, 1 stop')).toBe('Suggested TG412 out and TG415 back: about 12h out, 12h back with a layover.');
+    // A direct flight, or a note that is not about stopping, adds nothing.
+    expect(detail('6h 25m (direct)', '6h 25m, non-stop')).toBe('Suggested TG412 out and TG415 back: about 6h 25m each way.');
+    expect(area('travel', { extras: { flights: { outbound: leg('EK345', { duration: '11h 15m (including layover)' }) } } }).detail).toBe('Suggested EK345 out: about 11h 15m with a layover.');
+    expect(area('travel', { extras: flights({ flightNumber: '', duration: '11h 15m' }, { flightNumber: '', duration: '14h 30m incl. layover' }) }).detail)
+      .toBe('Suggested flights: about 11h 15m out, 14h 30m back with a layover.');
+    for (const text of [detail('11h 15m', '14h 30m (including layover)'), detail('Approx. 13-14 hours (including layover)', '15h, 1 stop')]) {
+      expect(text).not.toMatch(/, layover|\(|\)/);
+    }
+  });
+  it('a note that follows the time with only a space stays out of the time', () => {
+    const detail = (out, back) => area('travel', { extras: flights({ duration: out }, { duration: back }) }).detail;
+    expect(detail('10h 5m direct', '11h 5m via Doha')).toBe('Suggested TG412 out and TG415 back: about 10h 5m out, 11h 5m back with a layover.');
+    expect(detail('12h 20m in Dubai', '12h')).toBe('Suggested TG412 out and TG415 back: about 12h 20m out with a layover, 12h back.');
+    expect(detail('11h15m one stop in Doha', '1.5 hours nonstop')).toBe('Suggested TG412 out and TG415 back: about 11h15m out with a layover, 1.5 hours back.');
+    expect(detail('Around 6 to 7 hours overnight', '2 days')).toBe('Suggested TG412 out and TG415 back: about 6 to 7 hours out and 2 days back.');
+    // A duration that is only a note on the stops has no time to show.
+    expect(detail('1 stop', '1 stop')).toBe('Suggested TG412 out and TG415 back.');
+    const coachDetail = (duration) => area('travel', { extras: { transport: { outbound: coach({ duration }) } } }).detail;
+    expect(coachDetail('2 changes, 6h')).toBe('Sul Express bus.');
+    expect(coachDetail('7h 10m direct')).toBe('Sul Express bus, about 7h 10m.');
+  });
+  it('a ground journey with a change says so; other notes on its time are left out', () => {
+    const coachDetail = (duration) => area('travel', { extras: { transport: { outbound: coach({ duration }) } } }).detail;
+    expect(coachDetail('6h 30m (1 change in Badajoz)')).toBe('Sul Express bus, about 6h 30m with a change.');
+    expect(coachDetail('9h, including 2 changes')).toBe('Sul Express bus, about 9h with changes.');
+    expect(coachDetail('6h 30m including a ferry crossing')).toBe('Sul Express bus, about 6h 30m.');
   });
 });
 
@@ -154,9 +192,9 @@ describe('Stay', () => {
     expect(stay(THREE, { ...home, settled: { accommodation: true } })).toMatchObject({ status: 'Sorted' });
     expect(stay(THREE, { ...home, ticks: quick('accommodation') })).toMatchObject({ status: 'Marked as booked' });
     // Not the home city, no home city on the profile, or more than one city: the area applies.
-    expect(stay(THREE, { ...home, homeCity: 'Porto' })).toMatchObject({ status: 'None booked' });
-    expect(stay(THREE, { ...home, homeCity: '' })).toMatchObject({ status: 'None booked' });
-    expect(stay(THREE, { ...home, destinations: [{ name: 'Lisbon' }, { name: 'Sintra' }] })).toMatchObject({ status: 'None booked' });
+    expect(stay(THREE, { ...home, homeCity: 'Porto' })).toMatchObject({ status: 'Not booked yet' });
+    expect(stay(THREE, { ...home, homeCity: '' })).toMatchObject({ status: 'Not booked yet' });
+    expect(stay(THREE, { ...home, destinations: [{ name: 'Lisbon' }, { name: 'Sintra' }] })).toMatchObject({ status: 'Not booked yet' });
   });
   it('row 3: every group is booked: done, "Booked", from data', () => {
     expect(stay([option('Riad Dar Zitoun', { bookingRef: 'RAK-7781' }), ...THREE.slice(1)])).toEqual({
@@ -196,15 +234,15 @@ describe('Stay', () => {
       state: 'done', status: 'Marked as booked', source: 'device', tickKey: 'accommodation',
     });
   });
-  it('row 7: otherwise: to do, "None booked", from data', () => {
+  it('row 7: otherwise: to do, "Not booked yet", from data', () => {
     expect(stay(THREE)).toEqual({
-      area: 'stay', target: 'accommodation', label: 'Stay', state: 'todo', status: 'None booked',
+      area: 'stay', target: 'accommodation', label: 'Stay', state: 'todo', status: 'Not booked yet',
       detail: '3 options to compare. Riad Dar Zitoun in Medina is the recommended pick.',
       actionLabel: 'Compare stays', source: 'data', tickKey: 'accommodation', due: null,
     });
-    expect(stay(THREE_CITIES('none'))).toMatchObject({ status: 'None booked', detail: 'Options to compare in Vienna, Bratislava and Budapest.' });
-    expect(stay(IMPORTED())).toMatchObject({ status: 'None booked', detail: '3 stays to book, starting with Riad Laksour.', actionLabel: 'See stays' });
-    expect(stay([option('Kasbah Palm Lodge', { area: '' })])).toMatchObject({ status: 'None booked', detail: 'Kasbah Palm Lodge is the suggested stay.' });
+    expect(stay(THREE_CITIES('none'))).toMatchObject({ status: 'Not booked yet', detail: 'Options to compare in Vienna, Bratislava and Budapest.' });
+    expect(stay(IMPORTED())).toMatchObject({ status: 'Not booked yet', detail: '3 stays to book, starting with Riad Laksour.', actionLabel: 'See stays' });
+    expect(stay([option('Kasbah Palm Lodge', { area: '' })])).toMatchObject({ status: 'Not booked yet', detail: 'Kasbah Palm Lodge is the suggested stay.' });
     expect(stay(THREE.map((entry) => ({ ...entry, badge: 'Best Value' })))).toMatchObject({ detail: '3 options to compare.' });
   });
 });
@@ -219,7 +257,7 @@ describe('Stay: the detail says only what is stored', () => {
     expect(stay(four)).toMatchObject({ status: '1 of 5 cities booked', detail: 'Still open: Braga, Coimbra, Faro and 1 more.' });
   });
   it('copes with entries that have no name', () => {
-    expect(stay([option('', { area: '' })])).toMatchObject({ status: 'None booked', detail: '1 option to look at.' });
+    expect(stay([option('', { area: '' })])).toMatchObject({ status: 'Not booked yet', detail: '1 option to look at.' });
     expect(stay([night('', '2027-05-03', '2027-05-06'), night('', '2027-05-06', '2027-05-08')])).toMatchObject({ detail: '2 stays to book.' });
     expect(stay([option('Unnamed area stay', { area: null, booked: true })])).toMatchObject({ status: 'Booked', detail: 'Unnamed area stay.' });
   });
@@ -303,8 +341,8 @@ describe('Entry requirements', () => {
   it('row 5: the plan lists no country and every passport is the home one: the area is left out', () => {
     expect(entry(plan(['SG']))).toBeNull();
     // Another passport in the group, or no home country on the profile: the card stays, so the area does.
-    expect(entry(plan(['SG', 'IN']))).toMatchObject({ state: 'done', status: 'Nothing to file' });
-    expect(area('entry', { ...TO_PERTH, entry: summariseEntry(plan(['SG']), {}, TRIP, '') })).toMatchObject({ status: 'Nothing to file' });
+    expect(entry(plan(['SG', 'IN']))).toMatchObject({ state: 'done', status: 'Nothing to prepare' });
+    expect(area('entry', { ...TO_PERTH, entry: summariseEntry(plan(['SG']), {}, TRIP, '') })).toMatchObject({ status: 'Nothing to prepare' });
   });
   it('row 6: a row whose visa code is na: to do, "Entry is restricted for this passport"', () => {
     expect(entry(plan(['SG', 'IN'], visit('AU', row('SG', 'eta', [ETA]), row('IN', 'na'))))).toMatchObject({
@@ -344,16 +382,27 @@ describe('Entry requirements', () => {
     expect(entry(plan(['SG'], visit('AU', row('SG', 'eta', [CARD]))))).toMatchObject({ state: 'todo', status: 'Travel authorisation needed before you fly' });
     expect(entry(plan(['SG'], visit('AU', row('SG', 'ev'))))).toMatchObject({ state: 'todo', status: 'eVisa needed before you travel' });
   });
-  it('row 9: otherwise: done, "Nothing to file" when no row needed anything', () => {
+  it('row 9: otherwise: done, "No visa needed" when no row needed anything and every row is visa-free', () => {
     expect(entry(plan(['SG'], visit('MA', row('SG', 'vf', [CARD], { stayDays: 90 }))))).toEqual({
-      area: 'entry', target: 'entry', label: 'Entry requirements', state: 'done', status: 'Nothing to file',
+      area: 'entry', target: 'entry', label: 'Entry requirements', state: 'done', status: 'No visa needed',
       detail: 'Singapore passport: visa-free, up to 90 days.', actionLabel: 'See the details', source: 'data', tickKey: null, due: null,
     });
-    expect(entry(plan(['SG'], visit('EG', row('SG', 'voa'))))).toMatchObject({ status: 'Nothing to file', detail: 'Singapore passport: visa on arrival.' });
     expect(entry(plan(['SG', 'PH'], visit('MA', row('SG', 'vf', [], { stayDays: 90 }), row('PH', 'vf', [], { stayDays: 90 }))))).toMatchObject({
-      status: 'Nothing to file', detail: 'Singapore and Philippines passports: visa-free, up to 90 days.',
+      status: 'No visa needed', detail: 'Singapore and Philippines passports: visa-free, up to 90 days.',
     });
-    expect(entry(plan(['SG'], visit('MA', row('SG', null))))).toMatchObject({ status: 'Nothing to file', detail: 'Nothing to prepare for entry with these passports.' });
+    // Every row of every country counts: two visa-free countries, two passports.
+    expect(entry(plan(['SG', 'PH'], visit('MA', row('SG', 'vf'), row('PH', 'vf', [], { stayDays: 30 })), visit('PT', row('SG', 'vf'), row('PH', 'vf'))))).toMatchObject({
+      status: 'No visa needed',
+    });
+  });
+  it('row 9: otherwise: done, "Nothing to prepare" when no row needed anything but not every row is visa-free', () => {
+    // Visa on arrival is still a visa.
+    expect(entry(plan(['SG'], visit('EG', row('SG', 'voa'))))).toMatchObject({ state: 'done', status: 'Nothing to prepare', detail: 'Singapore passport: visa on arrival.' });
+    expect(entry(plan(['SG', 'PH'], visit('EG', row('SG', 'vf'), row('PH', 'voa'))))).toMatchObject({ status: 'Nothing to prepare', detail: 'Singapore passport: visa-free.' });
+    expect(entry(plan(['SG', 'PH'], visit('MA', row('SG', 'vf')), visit('EG', row('PH', 'voa'))))).toMatchObject({ status: 'Nothing to prepare' });
+    // A row with no visa line, or no row at all, says nothing about visas.
+    expect(entry(plan(['SG'], visit('MA', row('SG', null))))).toMatchObject({ status: 'Nothing to prepare', detail: 'Nothing to prepare for entry with these passports.' });
+    expect(entry(plan(['SG', 'PH'], visit('MA', row('SG', 'vf'), row('PH', null))))).toMatchObject({ status: 'Nothing to prepare' });
   });
   it('row 9: otherwise: done, "All done" when ticks settled what was needed, from the device', () => {
     expect(entry(SG_TO_AU, { [entryDoneKey(TRIP, 'AU', ['SG'], 'au-eta')]: true })).toMatchObject({
@@ -449,17 +498,25 @@ describe('Reservations', () => {
   it('row 3: otherwise: to do, "2 to book", from the device', () => {
     expect(reservations(CHECKLIST)).toEqual({
       area: 'reservations', target: 'checklist', label: 'Reservations', state: 'todo', status: '2 to book',
-      detail: 'Hammam session (for day 2, Tue 1 Jun) and Ourika valley day trip (for day 4, Thu 3 Jun).',
+      detail: 'Hammam session and Ourika valley day trip.',
       actionLabel: 'Open the checklist', source: 'device', tickKey: 'reservations', due: null,
     });
+  });
+  it('row 3: one open item says which day it is for; a list of several names only the items', () => {
     expect(reservations(CHECKLIST, { ticks: ticked([MUST, HAMMAM]) })).toMatchObject({ status: '1 to book', detail: 'Ourika valley day trip (for day 4, Thu 3 Jun).' });
-    expect(reservations(CHECKLIST, { days: [] })).toMatchObject({ detail: 'Hammam session (for day 2) and Ourika valley day trip (for day 4).' });
+    expect(reservations(CHECKLIST, { ticks: ticked([MUST, VALLEY]), days: [] })).toMatchObject({ status: '1 to book', detail: 'Hammam session (for day 2).' });
+    expect(reservations([{ group: MUST, items: [{ label: 'Airport bus' }] }])).toMatchObject({ status: '1 to book', detail: 'Airport bus.' });
+    expect(reservations(CHECKLIST, { days: [] })).toMatchObject({ detail: 'Hammam session and Ourika valley day trip.' });
+    const many = [{ group: MUST, items: [HAMMAM, VALLEY, BALLOON, { label: 'Cooking class', day: 3 }] }];
+    const { detail } = reservations(many);
+    expect(detail).toBe('Hammam session, Ourika valley day trip and 2 more.');
+    expect(detail).not.toMatch(/for day/);
   });
   it('counts the items of every group whose name contains "must", and of all groups when none does', () => {
     expect(reservations(CHECKLIST).status).toBe('2 to book');
     expect(reservations([{ group: 'MUST book', items: [HAMMAM] }, { group: 'These you must not miss', items: [VALLEY] }, { group: 'Nice to have', items: [BALLOON] }]).status).toBe('2 to book');
     expect(reservations([{ group: 'Book ahead', items: [HAMMAM, VALLEY] }, { group: 'Good to Book', items: [BALLOON] }])).toMatchObject({
-      status: '3 to book', detail: 'Hammam session (for day 2, Tue 1 Jun), Ourika valley day trip (for day 4, Thu 3 Jun) and 1 more.',
+      status: '3 to book', detail: 'Hammam session, Ourika valley day trip and 1 more.',
     });
     // Ticking the items of another group does not finish the ones that count.
     expect(reservations(CHECKLIST, { ticks: ticked(['Good to Book', BALLOON]) }).status).toBe('2 to book');
@@ -502,7 +559,7 @@ describe('named cases', () => {
     expect(entry(needsVisa)).toMatchObject({ state: 'todo', status: 'Visa needed. Apply at an embassy or consulate well ahead' });
     expect(entry(needsVisa, { [entryHaveKey(TRIP, 'MA', ['IN'])]: true })).toMatchObject({ state: 'done', status: 'All done', source: 'device' });
   });
-  it('offline: a check that did not complete reads "Could not check", never "Nothing to file"', () => {
+  it('offline: a check that did not complete reads "Could not check", never "Nothing to prepare"', () => {
     const offline = { passports: ['SG'], checked: false, countries: [visit('AU', row('SG', null))] };
     expect(entry(offline)).toMatchObject({ state: 'todo', status: 'Could not check' });
     expect(entry({ passports: ['SG'], checked: false, countries: [] })).toMatchObject({ status: 'Could not check' });
@@ -661,6 +718,6 @@ describe('tripReadinessInput', () => {
   });
   it('feeds readiness()', () => {
     const result = readiness(tripReadinessInput(trip, { phase: 'upcoming', now: NOW, deviceZone: DEVICE, entry: 'checking', ticks: { quick: {}, checklist: {}, entryDone: {} } }));
-    expect(result.items.map((item) => [item.area, item.status])).toEqual([['travel', 'Sorted'], ['stay', 'None booked'], ['entry', 'Checking']]);
+    expect(result.items.map((item) => [item.area, item.status])).toEqual([['travel', 'Sorted'], ['stay', 'Not booked yet'], ['entry', 'Checking']]);
   });
 });

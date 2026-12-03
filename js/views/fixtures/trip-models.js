@@ -49,9 +49,9 @@ const actions = (id, ...keys) => keys.map((key) => ({ key, ...ACTION[key], href:
 const OWNER = ['share', 'pdf', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
 
 const READINESS = (collapsed) => readinessOf([
-  ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights, about 1h 35m each way.'),
-  ready('stay', 'todo', 'None booked', '3 options to compare. Riad Dar Zitoun in the medina is the recommended pick.', COMPARE),
-  ready('entry', 'done', 'Nothing to file', 'Portuguese passport: visa-free, up to 90 days.'),
+  ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights: about 1h 35m each way.'),
+  ready('stay', 'todo', 'Not booked yet', '3 options to compare. Riad Dar Zitoun in the medina is the recommended pick.', COMPARE),
+  ready('entry', 'done', 'No visa needed', 'Portuguese passport: visa-free, up to 90 days.'),
   ready('reservations', 'todo', '2 to book', 'Hammam session and the Atlas day trip.', { source: 'device' }),
 ], { collapsed });
 const GLANCE = [
@@ -118,8 +118,8 @@ function trip({ start = '2027-03-19', photos = true, ...over } = {}) {
 
 const bare = { glance: [], readiness: null, days: [], map: { points: [], dayCount: 0 }, areas: [], tips: { shown: [], total: 0 } };
 const checking = readinessOf([
-  ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights, about 1h 35m each way.'),
-  ready('stay', 'todo', 'None booked', '3 options to compare. Riad Dar Zitoun in the medina is the recommended pick.', COMPARE),
+  ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights: about 1h 35m each way.'),
+  ready('stay', 'todo', 'Not booked yet', '3 options to compare. Riad Dar Zitoun in the medina is the recommended pick.', COMPARE),
   ready('entry', 'checking', 'Checking', ''),
   ready('reservations', 'todo', '2 to book', 'Hammam session and the Atlas day trip.', { source: 'device' }),
 ]);

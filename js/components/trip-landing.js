@@ -155,6 +155,19 @@ export function assemblePlanPanel({
 </div>`;
 }
 
+// View mode's Prep tab: the readiness card first (what is left), then the bookings (most of the work),
+// then entry rules under a heading of their own. mountEntryCards fills #td-visa-slot.
+function viewPrepHtml(prepHtml, bookingsHtml) {
+  return `<div class="ui-prep-grid">
+          ${prepHtml}
+          ${bookingsHtml}
+          <section class="ui-prep-entry" aria-labelledby="ui-prep-entry-title">
+            <h3 class="ui-prep-entry-title" id="ui-prep-entry-title">Entry requirements</h3>
+            <div id="td-visa-slot"></div>
+          </section>
+        </div>`;
+}
+
 /**
  * The Spending, Prep and Discover panels. Classic byte for byte without a landing; with one, each
  * panel is named for its tab (role, id td-panel-<key>, aria-labelledby td-tab-<key>) and starts hidden.
@@ -170,11 +183,11 @@ export function assembleSidePanels({ landing = null, spendingHtml = '', quickChe
       </div>
 
       <div class="td-tab-panel" data-panel="prep"${extra('prep')}>
-        <div class="td-prep-grid">
+        ${landing ? viewPrepHtml(quickChecklistHtml, bookingChecklistHtml) : `<div class="td-prep-grid">
           <div id="td-visa-slot"></div>
           ${quickChecklistHtml}
           ${bookingChecklistHtml}
-        </div>
+        </div>`}
       </div>
 
       <div class="td-tab-panel" data-panel="towns"${extra('towns')}>

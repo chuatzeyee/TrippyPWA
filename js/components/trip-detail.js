@@ -29,6 +29,7 @@ import { heroHtml, swapHeroCover } from './trip-hero.js';
 import { bindModalA11y } from '../lib/modal-a11y.js';
 import { groundJourney, journeyMode, transportJourneyHtml, transportIcon as journeyIcon } from './transport-card.js';
 import { mountEntryCard, ENTRY_ICON } from './entry-card.js';
+import { reservationsHtml, syncReservationCounts } from './trip-reservations.js';
 import { bookingActionHtml, stopBookingHtml, BOOK_ICON, EDIT_ICON } from './booking-sheet-html.js';
 import { hasEntryCard, countSectionCards, findActivity } from '../lib/trip-shape.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from '../lib/tick-keys.js';
@@ -1428,14 +1429,18 @@ function renderBookingChecklist(extras, tripId) {
 }
 
 function bindChecklist(container, tripId) {
-  container.querySelectorAll('.td-check-item input[type="checkbox"]').forEach(cb => {
+  const list = container.querySelector('.ui-res');
+  syncReservationCounts(list);
+  container.querySelectorAll('input[data-check-key]').forEach(cb => {
     cb.addEventListener('change', () => {
       const key = cb.dataset.checkKey;
       const stored = readTicks(tripId).checklist;
       // Store false explicitly so an old label-slug tick can't re-check it.
       stored[key] = cb.checked;
       localStorage.setItem(`checklist-${tripId}`, JSON.stringify(stored));
-      cb.closest('.td-check-item').classList.toggle('td-check-item--done', cb.checked);
+      cb.closest('.td-check-item')?.classList.toggle('td-check-item--done', cb.checked);
+      cb.closest('.ui-res-item')?.classList.toggle('is-done', cb.checked);
+      syncReservationCounts(list);
       announceTick(cb, tripId, 'checklist', key);
     });
   });
@@ -1528,6 +1533,9 @@ const sectionOpeners = new WeakMap();
 // the landing control that asked: focus moves to the card it opened.
 function jumpToSection(container, target, from = null) {
   if (!SECTION_TARGETS.includes(target)) return;
+  // The Prep tab carries its own entry rules: its Entry card scrolls to them, not to the plan's copy.
+  const prepEntry = target === 'entry' && from?.closest('[data-panel="prep"]') ? container.querySelector('.ui-prep-entry:not([hidden])') : null;
+  if (prepEntry) { scrollCardToTop(prepEntry); return; }
   holdScrollSpy();
   const tab = target === 'checklist' ? 'prep' : 'plan';
   if (!container.querySelector(`.td-tab--active[data-tab="${tab}"]`)) container.querySelector(`.td-tab[data-tab="${tab}"]`)?.click();
@@ -1604,7 +1612,7 @@ async function mountEntryCards(container, view) {
     trip, homeFlag: profile?.home_flag, getPassports: () => passports, savePassports, haveTick: Boolean(view.landing),
     onPlan: (plan, reason) => { view.entry = { plan, reason }; landingChanged(view, 'entry'); },
     onEmpty: () => {
-      const card = slot.closest('.td-day-card--section');
+      const card = slot.closest('.td-day-card--section, .ui-prep-entry');
       if (card) card.hidden = true; else slot.hidden = true;
       container.querySelector('[data-sidebar-section="entry"]')?.remove();
     },
@@ -2604,7 +2612,9 @@ function renderDayPicker(app, loaded, opts = {}) {
   });
   const sidePanels = assembleSidePanels({
     landing, spendingHtml: renderSpendingTab(trip, days, sym, totalCost, dayCount, totalActivities, excludedCosts, view.landing?.model.cost),
-    quickChecklistHtml: landing ? view.landing.prepHtml : renderTripQuickChecklist(trip.extras, trip.id), bookingChecklistHtml: renderBookingChecklist(trip.extras, trip.id),
+    quickChecklistHtml: landing ? view.landing.prepHtml : renderTripQuickChecklist(trip.extras, trip.id), bookingChecklistHtml: landing
+      ? reservationsHtml(trip.extras?.bookingChecklist, { stored: readTicks(trip.id).checklist, startDate: trip.start_date })
+      : renderBookingChecklist(trip.extras, trip.id),
   });
   const wrapOpen = `<div class="td-wrap${animate ? ' td-fade-in' : ''}${prefs.showVenuePhotos === false ? ' td-photos-off' : ''}" data-trip-id="${esc(trip.id)}"`;
 

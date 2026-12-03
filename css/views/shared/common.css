@@ -476,22 +476,284 @@
 [data-view] :where(.ui-meter) { display: inline-flex; flex: none; gap: 3px; vertical-align: middle; }
 [data-view] :where(.ui-meter-cell) { width: 10px; height: 4px; border-radius: 2px; background: var(--border-strong); }
 [data-view] :where(.ui-meter-cell[data-on]) { background: var(--live); }
+/* ---- The Prep tab (view mode): readiness hero, area cards, bookings, entry ---- */
+[data-view] :where(.ui-prep-grid) { display: flex; flex-direction: column; gap: var(--sp-6); padding-top: var(--sp-2); }
+/* The round tick every Prep box shares: a 44 px target with a 26 px circle drawn inside the transparent border. */
+[data-view] :where(.ui-prep-check > input, .ui-res-check > input) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: -9px;
+  border: 9px solid transparent;
+  border-radius: 50%;
+  background: transparent no-repeat center / 16px 16px;
+  background-clip: padding-box;
+  background-origin: padding-box;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 42%, transparent);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+}
+[data-view] :where(.ui-prep-check > input:hover, .ui-res-check > input:hover) { box-shadow: inset 0 0 0 2px var(--live); }
+[data-view] :where(.ui-prep-check > input:checked, .ui-res-check > input:checked) {
+  background-color: var(--live);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  box-shadow: none;
+}
+[data-view] :where(.ui-prep-check > input:focus-visible, .ui-res-check > input:focus-visible) { outline: 2px solid var(--live); outline-offset: -6px; }
+
+/* The hero: a ring that fills as areas are done, the count and one sentence. */
+[data-view] :where(.ui-prep) { gap: var(--sp-4); }
+[data-view] :where(.ui-prep-head) {
+  flex-wrap: nowrap;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--live) 16%, transparent) 0%, transparent 60%),
+    var(--surface-solid);
+}
+[data-view] :where(.ui-prep-ring) {
+  --ui-prep-share: 0;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: conic-gradient(var(--live) calc(var(--ui-prep-share) * 1turn), var(--border) 0);
+}
+[data-view] :where(.ui-prep-ring)::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--surface-solid); }
+[data-view] :where(.ui-prep-pct) { position: relative; font: 600 26px/1 var(--font-heading); color: var(--ink); font-variant-numeric: tabular-nums; }
+[data-view] :where(.ui-prep-pct > small) { margin-left: 1px; font-size: 13px; color: var(--ink-secondary); }
+[data-view] :where(.ui-prep-intro) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+[data-view] :where(.ui-prep-intro > .ui-prep-title) { margin: 0; }
+[data-view] :where(.ui-prep-intro > .ui-prep-count) { font-weight: 600; color: var(--live); }
+[data-view] :where(.ui-prep-lead) { margin: 0; font: var(--text-small); color: var(--ink-secondary); }
+
+/* One card per area. */
+[data-view] :where(.ui-prep-list) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
 [data-view] :where(.ui-prep-row) {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-areas: "icon name tick" "icon status tick" ". detail detail" ". due due" ". act act";
   align-items: center;
-  gap: 0 var(--sp-3);
-  min-height: var(--ui-target);
-  padding: var(--sp-1) 0;
-  border-top: 1px solid var(--border);
+  gap: 2px var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface-solid);
 }
-[data-view] :where(.ui-prep-check) { display: inline-flex; align-items: center; gap: var(--sp-3); min-height: var(--ui-target); cursor: pointer; }
-[data-view] :where(.ui-prep-check > input) { flex: none; width: 20px; height: 20px; accent-color: var(--live); }
-[data-view] :where(.ui-prep-check > input[disabled]) { cursor: default; }
-[data-view] :where(.ui-prep-label) { font: var(--text-small); font-weight: 600; color: var(--ink); }
-[data-view] :where(.ui-prep-row > .ui-prep-label) { padding-left: calc(20px + var(--sp-3)); }
-[data-view] :where(.ui-prep-status) { font: var(--text-small); color: var(--ink-secondary); text-align: right; }
-[data-view] :where(.ui-prep-row > .ui-ready-action) { grid-column: 1 / -1; justify-self: start; margin: var(--sp-1) 0 var(--sp-2) calc(20px + var(--sp-3)); }
+[data-view] :where(.ui-prep-row[data-state="done"]) { background: color-mix(in srgb, var(--live) 7%, var(--surface-solid)); border-color: color-mix(in srgb, var(--live) 30%, var(--border)); }
+[data-view] :where(.ui-prep-icon) {
+  grid-area: icon;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+  color: var(--amber);
+}
+[data-view] :where(.ui-prep-row[data-state="done"] > .ui-prep-icon) { background: color-mix(in srgb, var(--live) 18%, transparent); color: var(--live); }
+[data-view] :where(.ui-prep-row[data-state="checking"] > .ui-prep-icon) { background: var(--border); color: var(--ink-secondary); }
+[data-view] :where(.ui-prep-check) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--ui-target);
+  padding: 0 var(--sp-3) 0 0;
+  color: var(--ink-secondary);
+  font: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+[data-view] :where(.ui-prep-check:hover) { color: var(--ink); }
+[data-view] :where(.ui-prep-check > input) { margin: 0 -9px; } /* the drawn circle starts on the text column */
+[data-view] :where(.ui-prep-row[data-state="done"] .ui-prep-check) { color: var(--live); }
+[data-view] :where(.ui-prep-tick) { grid-area: tick; align-self: start; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--live); color: #fff; }
+[data-view] :where(.ui-prep-label) { grid-area: name; align-self: end; font: var(--text-body); font-weight: 600; color: var(--ink); }
+[data-view] :where(.ui-prep-status) {
+  grid-area: status;
+  justify-self: start;
+  align-self: start;
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  color: var(--ink);
+  font: var(--text-caption);
+  font-weight: 600;
+}
+[data-view] :where(.ui-prep-row[data-state="done"] > .ui-prep-status) { background: color-mix(in srgb, var(--live) 20%, transparent); }
+[data-view] :where(.ui-prep-row[data-state="checking"] > .ui-prep-status) { background: var(--border); }
+[data-view] :where(.ui-prep-detail) {
+  grid-area: detail;
+  margin-top: var(--sp-2);
+  font: var(--text-small);
+  color: var(--ink-secondary);
+}
+[data-view] :where(.ui-prep-row > .ui-ready-due) { grid-area: due; justify-self: start; margin-top: var(--sp-2); }
+[data-view] :where(.ui-prep-act) { grid-area: act; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3); }
+[data-view] :where(.ui-prep-book) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--ui-target);
+  padding: 0 var(--sp-4) 0 var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--teal) 55%, transparent);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--teal) 10%, transparent);
+  color: color-mix(in srgb, var(--teal) 78%, var(--ink));
+  font: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-view] :where(.ui-prep-book:hover) { background: color-mix(in srgb, var(--teal) 18%, transparent); }
+[data-view] :where(.ui-prep-book:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* The bookings: a count and a bar, the plan's groups, one card per item. */
+[data-view] :where(.ui-res, .ui-prep-entry) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface-solid);
+}
+[data-view] :where(.ui-res-head) { display: flex; align-items: center; gap: var(--sp-3); }
+[data-view] :where(.ui-res-icon) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+  color: var(--teal);
+}
+[data-view] :where(.ui-res-intro) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+[data-view] :where(.ui-res-title, .ui-prep-entry-title) { margin: 0; font: var(--text-h2); color: var(--ink); }
+[data-view] :where(.ui-res-count) { margin: 0; font: var(--text-small); color: var(--ink-secondary); }
+[data-view] :where(.ui-res.is-ready .ui-res-count) { color: var(--live); font-weight: 600; }
+[data-view] :where(.ui-res-bar) { display: block; height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--border); }
+[data-view] :where(.ui-res-bar > i) {
+  display: block;
+  width: calc(var(--ui-res-share, 0) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--live);
+  transition: width var(--duration-normal) var(--ease-out);
+}
+[data-view] :where(.ui-res-group) { display: flex; flex-direction: column; gap: var(--sp-2); }
+[data-view] :where(.ui-res-group-title) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 var(--sp-1);
+  font: var(--text-small);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+/* Said once above the list when open bookings are past their book-by date: a quiet tinted panel. */
+[data-view] :where(.ui-res-alert) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  color: var(--ink);
+  font: var(--text-small);
+  font-weight: 600;
+  text-wrap: pretty;
+}
+[data-view] :where(.ui-res-alert[hidden]) { display: none; }
+/* Good to know: the plan's notes that need no booking. No box; an info mark in its place. */
+[data-view] :where(.ui-res-item--info .ui-res-check) { cursor: default; }
+[data-view] :where(.ui-res-info) { display: grid; flex: none; place-items: center; width: 26px; height: 44px; color: var(--ink-secondary); }
+[data-view] :where(.ui-res-opt) { margin-left: var(--sp-2); padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--border); font: var(--text-caption); font-weight: 600; color: var(--ink-secondary); }
+[data-view] :where(.ui-res.is-empty .ui-res-bar) { display: none; }
+[data-view] :where(.ui-prep-lead, .ui-prep-detail, .ui-res-note) { text-wrap: pretty; }
+[data-view] :where(.ui-res-group-n) { font: var(--text-caption); font-weight: 600; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+[data-view] :where(.ui-res-list) { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+[data-view] :where(.ui-res-item) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0 var(--sp-3) calc(26px + var(--sp-3));
+  --ui-res-pull: -13px; /* the name's 11 px bottom pad and most of the gap: the note sits under its name */
+  border-top: 1px solid var(--border);
+  transition: opacity var(--duration-fast) ease;
+}
+[data-view] :where(.ui-res-item.is-done) { opacity: 0.6; }
+[data-view] :where(.ui-res-check) { display: flex; align-items: flex-start; gap: var(--sp-3); min-height: var(--ui-target); margin-left: calc(-26px - var(--sp-3)); cursor: pointer; }
+[data-view] :where(.ui-res-check > input) { margin: 0 -9px; }
+[data-view] :where(.ui-res-name) { padding: 11px 0; font: var(--text-body); font-weight: 600; line-height: 1.35; color: var(--ink); }
+[data-view] :where(.ui-res-foot) { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-2); align-self: stretch; margin-top: auto; }
+[data-view] :where(.ui-res-item.is-done .ui-res-name) { text-decoration: line-through; text-decoration-color: var(--ink-secondary); }
+/* The tags take the room the Book link leaves and stack their chips, so the link sits beside them, not under. */
+[data-view] :where(.ui-res-tags) { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); min-width: min-content; }
+[data-view] :where(.ui-res-tag) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--border);
+  color: var(--ink);
+  font: var(--text-caption);
+  font-weight: 600;
+}
+[data-view] :where(.ui-res-tag) { white-space: nowrap; }
+[data-view] :where(.ui-res-tag > svg) { flex: none; color: var(--ink-secondary); }
+[data-view] :where(.ui-res-tag[data-due="soon"]) { background: color-mix(in srgb, var(--amber) 28%, transparent); color: var(--ink); }
+[data-view] :where(.ui-res-tag[data-due="soon"] > svg) { color: var(--ink); }
+/* Past its book-by date: a calm red tint, with the text mixed towards the ink so it passes contrast in both themes. */
+[data-view] :where(.ui-res-tag[data-due="overdue"]) { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--error) 55%, transparent); color: color-mix(in srgb, var(--error) 45%, var(--ink)); }
+[data-view] :where(.ui-res-tag[data-due="overdue"] > svg) { color: currentColor; }
+[data-view] :where(.ui-res-note) { margin: var(--ui-res-pull) 0 0; font: var(--text-small); color: var(--ink-secondary); }
+[data-view] :where(.ui-res-book) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ui-target);
+  /* The 44px target reaches past the row's flow by the negative margins, so the link takes a chip's height:
+     it sits level with the last chip and a lone chip gets no gap above it. */
+  margin-block: calc((24px - var(--ui-target)) / 2);
+  margin-left: auto;
+  padding: 0 2px;
+  color: color-mix(in srgb, var(--teal) 78%, var(--ink));
+  font: var(--text-small);
+  font-weight: 700;
+  text-decoration: none;
+}
+[data-view] :where(.ui-res-book:hover) { text-decoration: underline; text-underline-offset: 3px; }
+[data-view] :where(.ui-res-book:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }
+[data-view] :where(.ui-res-item.is-done .ui-res-book) { color: var(--ink-secondary); }
+
+@media (min-width: 900px) {
+  [data-view] :where(.ui-prep) { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); align-items: stretch; }
+  [data-view] :where(.ui-prep-head) { flex-direction: column; align-items: flex-start; justify-content: center; padding: var(--sp-6); }
+  [data-view] :where(.ui-prep-ring) { width: 120px; height: 120px; }
+  [data-view] :where(.ui-prep-ring)::before { inset: 10px; }
+  [data-view] :where(.ui-prep-pct) { font-size: 34px; }
+  [data-view] :where(.ui-prep-list) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-view] :where(.ui-res, .ui-prep-entry) { padding: var(--sp-6); }
+  [data-view] :where(.ui-res-list) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-view] :where(.ui-res-bar > i, .ui-res-item, .ui-prep-check > input, .ui-res-check > input) { transition: none; }
+}
 
 /* ---- Menus: a <dialog> in the top layer; menu.js places it, this is only the look ---- */
 [data-view] :where(.ui-menu) {

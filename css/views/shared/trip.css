@@ -229,7 +229,7 @@
 [data-view]:where(.td-wrap) :where(.tv-between) { margin-top: var(--tv-day-gap); }
 [data-view]:where(.td-wrap) :where(.tv-between:first-child) { margin-top: 0; }
 /* Jump targets this sheet owns. The td- ones are in trip-reset.css. */
-[data-view]:where(.td-wrap) :where(.ui-ready, .tv-days, .tv-glance, .tv-between) {
+[data-view]:where(.td-wrap) :where(.ui-ready, .tv-days, .tv-glance, .tv-between, .ui-res, .ui-prep-entry) {
   scroll-margin-top: calc(var(--tv-top) + var(--tv-pinned-h) + 8px);
 }
 

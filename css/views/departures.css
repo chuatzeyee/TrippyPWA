@@ -1223,3 +1223,8 @@
 @keyframes dep-fade {
   50% { opacity: 0.35; }
 }
+
+/* The Prep tab's numbers in the board's mono face. */
+[data-view="departures"][data-view] .ui-prep-pct,
+[data-view="departures"][data-view] .ui-res-group-n,
+[data-view="departures"][data-view] .ui-res-count { font-family: var(--font-mono); }

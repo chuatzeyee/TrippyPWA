@@ -887,7 +887,7 @@
     {
      "id": "eu-etias",
      "kind": "eta",
-     "name": "ETIAS travel authorisation (European Travel Information and Authorisation System)",
+     "name": "ETIAS travel authorisation",
      "required": false,
      "who": "Visa-exempt non-EU travellers, including Singapore and Malaysian citizens, will need it for short stays once ETIAS starts. It is not open yet.",
      "exemptNationalities": [
@@ -1017,7 +1017,7 @@
       "Once it opens, apply only on the official ETIAS website or app with the passport you will travel on, ideally before you buy tickets.",
       "Pay the EUR 20 fee and keep your ETIAS application number."
      ],
-     "note": "As of 15 Nov 2026, the official EU site says ETIAS is not in operation and no applications are collected. The EU says it will announce the start date several months ahead, and no date has been announced. The EU earlier pointed to the last quarter of 2026, but that date was removed from its site in mid-2026. After launch there is a transitional period of at least 6 months when travellers should apply but are not refused entry without ETIAS. A grace period of at least 6 months follows, when only travellers entering for the first time since the transitional period ended can enter without one. Based on these official rules, ETIAS is unlikely to be mandatory for trips before the second half of 2027. This is an inference, not an announced date. Once open, most applications are decided within minutes and at most within 96 hours, but some can take up to 30 more days. ETIAS will cover 30 countries: the 29 Schengen states plus Cyprus. Indonesian, Indian, Chinese and Philippine passports need a Schengen visa instead and do not use ETIAS. Holders of a Schengen visa, a national long-stay visa or a residence permit from an ETIAS country are exempt. A Cypriot permit only covers travel to Cyprus, and an Irish permit does not exempt you. ETIAS is not needed if you stay in an airport's international transit area. Taiwan passports qualify only if they show the ID card number. Hong Kong and Macao qualify only with SAR passports. Vanuatu passports lost visa-free access in 2025 and need a Schengen visa.",
+     "note": "ETIAS stands for European Travel Information and Authorisation System. As of 15 Nov 2026, the official EU site says ETIAS is not in operation and no applications are collected. The EU says it will announce the start date several months ahead, and no date has been announced. The EU earlier pointed to the last quarter of 2026, but that date was removed from its site in mid-2026. After launch there is a transitional period of at least 6 months when travellers should apply but are not refused entry without ETIAS. A grace period of at least 6 months follows, when only travellers entering for the first time since the transitional period ended can enter without one. Based on these official rules, ETIAS is unlikely to be mandatory for trips before the second half of 2027. This is an inference, not an announced date. Once open, most applications are decided within minutes and at most within 96 hours, but some can take up to 30 more days. ETIAS will cover 30 countries: the 29 Schengen states plus Cyprus. Indonesian, Indian, Chinese and Philippine passports need a Schengen visa instead and do not use ETIAS. Holders of a Schengen visa, a national long-stay visa or a residence permit from an ETIAS country are exempt. A Cypriot permit only covers travel to Cyprus, and an Irish permit does not exempt you. ETIAS is not needed if you stay in an airport's international transit area. Taiwan passports qualify only if they show the ID card number. Hong Kong and Macao qualify only with SAR passports. Vanuatu passports lost visa-free access in 2025 and need a Schengen visa.",
      "sources": [
       "https://travel-europe.europa.eu/etias_en",
       "https://travel-europe.europa.eu/etias/ltr/about-etias/who-should-apply",
@@ -1033,7 +1033,7 @@
     {
      "id": "eu-ees",
      "kind": "registration",
-     "name": "Entry/Exit System (EES) border registration, with optional Travel to Europe app",
+     "name": "EES border registration",
      "required": false,
      "who": "All non-EU visitors on a short stay are registered with fingerprints and a face photo at the Schengen external border. You do not file anything before you travel.",
      "exemptNationalities": [
@@ -1092,7 +1092,7 @@
       "Optional: if you enter or leave via Sweden or Portugal, pre-register in the Travel to Europe app within 72 hours before the crossing.",
       "Keep within 90 days in any 180 days across all Schengen countries."
      ],
-     "note": "EES has been fully operational at all external Schengen borders since 10 April 2026 and replaces passport stamps. It runs in 29 countries: the EU states except Cyprus and Ireland, plus Iceland, Liechtenstein, Norway and Switzerland. Cyprus and Ireland still stamp passports. The Travel to Europe app is optional and works only with biometric passports. Sweden supports passport data, a face image and the entry questionnaire. Portugal supports the questionnaire only. Other countries may add the app later. Holders of a long-stay visa or residence permit from an EES country are not registered. Permits from Cyprus or Ireland do not give this exemption. Non-EU family members of EU citizens who hold a residence card are also not registered.",
+     "note": "The Entry/Exit System (EES) has been fully operational at all external Schengen borders since 10 April 2026 and replaces passport stamps. It runs in 29 countries: the EU states except Cyprus and Ireland, plus Iceland, Liechtenstein, Norway and Switzerland. Cyprus and Ireland still stamp passports. The Travel to Europe app is optional and works only with biometric passports. Sweden supports passport data, a face image and the entry questionnaire. Portugal supports the questionnaire only. Other countries may add the app later. Holders of a long-stay visa or residence permit from an EES country are not registered. Permits from Cyprus or Ireland do not give this exemption. Non-EU family members of EU citizens who hold a residence card are also not registered.",
      "sources": [
       "https://home-affairs.ec.europa.eu/news/entry-exit-system-fully-operational-10-april-2026-who-exempt-2026-07-27_en",
       "https://home-affairs.ec.europa.eu/news/entryexit-system-ees-fully-operational-2026-04-10_en",

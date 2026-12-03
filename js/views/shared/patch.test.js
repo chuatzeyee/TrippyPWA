@@ -136,7 +136,7 @@ describe('decideOpen', () => {
 describe('planPatch', () => {
   const region = (over) => ({ name: 'next', applied: null, live: '<div data-region="next">a</div>', fresh: '<div data-region="next">a</div>', busy: false, waiting: false, ...over });
   const A = '<div data-region="next">Checking</div>';
-  const B = '<div data-region="next">Nothing to file</div>';
+  const B = '<div data-region="next">No visa needed</div>';
 
   it('skips a region whose new markup is the markup last applied to it', () => {
     expect(planPatch([region({ applied: B, live: B, fresh: B })])).toEqual([{ name: 'next', action: 'skip', drop: false }]);

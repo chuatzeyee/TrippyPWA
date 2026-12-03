@@ -85,7 +85,7 @@ const upcoming = (over = {}) => trip({
 const input = (row, over = {}) => ({ trip: row, now: NOW, deviceZone: DEVICE, prefs: DEFAULT_PREFS, profile: PROFILE, ticks: NO_TICKS, userId: 'u-sam', ...over });
 const build = (row = trip(), over = {}) => buildTripOverviewModel(input(row, over));
 // What entryPlan() gives for a passport that needs nothing: one visit country, one visa-free row.
-const NOTHING_TO_FILE = { passports: ['PT'], countries: [{ iso2: 'DK', role: 'visit', rows: [{ passport: 'PT', visa: { code: 'vf' }, items: [] }] }], checked: true };
+const VISA_FREE_ENTRY = { passports: ['PT'], countries: [{ iso2: 'DK', role: 'visit', rows: [{ passport: 'PT', visa: { code: 'vf' }, items: [] }] }], checked: true };
 const keysOf = (model) => model.actions.map((action) => action.key);
 const fact = (model, key) => model.glance.find((entry) => entry.key === key);
 
@@ -111,7 +111,7 @@ describe('displayTitle', () => {
 describe('the shape of the model', () => {
   const cases = {
     live: () => build(),
-    upcoming: () => build(upcoming(), { entry: NOTHING_TO_FILE }),
+    upcoming: () => build(upcoming(), { entry: VISA_FREE_ENTRY }),
     past: () => build(trip({ start_date: '2026-10-08', end_date: '2026-10-12' })),
     undated: () => build(trip({ start_date: null, end_date: null })),
     generating: () => build(upcoming({ status: 'generating', itinerary_days: [] })),
@@ -131,7 +131,7 @@ describe('the shape of the model', () => {
     expect(Object.keys(model.map.points[0]).sort()).toEqual(Object.keys(TRIP_FIXTURES.live.map.points[0]).sort());
   });
   it('returns new objects every time and never changes what it was given', () => {
-    const given = deepFreeze(input(trip(), { entry: NOTHING_TO_FILE }));
+    const given = deepFreeze(input(trip(), { entry: VISA_FREE_ENTRY }));
     const first = buildTripOverviewModel(given);
     const second = buildTripOverviewModel(given);
     expect(second).toEqual(first);
@@ -275,7 +275,7 @@ describe('actions', () => {
 
 describe('glance facts', () => {
   it('lists the six facts of a full plan', () => {
-    const model = build(upcoming(), { entry: NOTHING_TO_FILE });
+    const model = build(upcoming(), { entry: VISA_FREE_ENTRY });
     expect(model.glance).toEqual([
       { key: 'ready', label: 'Ready', value: '1 of 4', note: '3 things left', jump: 'readiness' },
       { key: 'stops', label: 'Stops', value: '12', note: 'about 2 a day', jump: '' },
@@ -286,7 +286,7 @@ describe('glance facts', () => {
     ]);
   });
   it('does not lead with "Ready" while the plan is live: readiness is one collapsed line below (blueprint 7.3)', () => {
-    const model = build(trip(), { entry: NOTHING_TO_FILE });
+    const model = build(trip(), { entry: VISA_FREE_ENTRY });
     expect(model.phase).toBe('live');
     expect(model.glance.map((entry) => entry.key)).toEqual(['stops', 'cost', 'weather', 'pace', 'stay']);
     expect(model.readiness).toMatchObject({ collapsed: true, headline: '1 of 4 ready' });
@@ -296,15 +296,15 @@ describe('glance facts', () => {
       wizard_state: { multiCity: false, destination: CITY, imported: true },
       itinerary_days: DAYS().map((row) => ({ ...row, weather: null, activities: row.activities.map((entry) => ({ ...entry, cost_amount: 0 })) })),
     });
-    expect(build(imported, { entry: NOTHING_TO_FILE }).glance.map((entry) => entry.key)).toEqual(['ready', 'stops']);
+    expect(build(imported, { entry: VISA_FREE_ENTRY }).glance.map((entry) => entry.key)).toEqual(['ready', 'stops']);
     expect(build(trip({ start_date: '2026-10-08', end_date: '2026-10-12' })).glance.map((entry) => entry.key)).toEqual(['stops', 'cost', 'weather', 'pace', 'stay']);
     expect(build(upcoming({ itinerary_days: [] })).glance.map((entry) => entry.key)).toEqual(['pace', 'stay']);
   });
   it('words the readiness note by what is left', () => {
     const one = { quick: { flights: true, accommodation: true }, checklist: {}, entryDone: {} };
-    expect(fact(build(upcoming(), { entry: NOTHING_TO_FILE, ticks: one }), 'ready')).toMatchObject({ value: '3 of 4', note: '1 thing left' });
+    expect(fact(build(upcoming(), { entry: VISA_FREE_ENTRY, ticks: one }), 'ready')).toMatchObject({ value: '3 of 4', note: '1 thing left' });
     const all = { quick: { flights: true, accommodation: true, reservations: true }, checklist: {}, entryDone: {} };
-    expect(fact(build(upcoming(), { entry: NOTHING_TO_FILE, ticks: all }), 'ready')).toMatchObject({ value: '4 of 4', note: 'Nothing left to do' });
+    expect(fact(build(upcoming(), { entry: VISA_FREE_ENTRY, ticks: all }), 'ready')).toMatchObject({ value: '4 of 4', note: 'Nothing left to do' });
     expect(fact(build(upcoming(), { ticks: all }), 'ready')).toMatchObject({ value: '3 of 4', note: 'Checking entry requirements' });
   });
   it('names the booked stay, shows the local figure first when asked, and follows the temperature unit', () => {
@@ -425,10 +425,10 @@ describe('map, areas, tips and the brief', () => {
 
 describe('readiness', () => {
   it('reads the rule for an upcoming plan, with the entry check reduced through the ticks', () => {
-    const { readiness } = build(upcoming(), { entry: NOTHING_TO_FILE });
+    const { readiness } = build(upcoming(), { entry: VISA_FREE_ENTRY });
     expect(readiness).toMatchObject({ headline: '1 of 4 ready', done: 1, total: 4, todo: 3, pending: 0, collapsed: false });
     expect(readiness.items.map((item) => [item.area, item.state, item.status])).toEqual([
-      ['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'None booked'], ['entry', 'done', 'Nothing to file'], ['reservations', 'todo', '2 to book'],
+      ['travel', 'todo', 'Not booked yet'], ['stay', 'todo', 'Not booked yet'], ['entry', 'done', 'No visa needed'], ['reservations', 'todo', '2 to book'],
     ]);
   });
   it('is checking until the entry check arrives, and says so when it could not run', () => {
@@ -437,11 +437,11 @@ describe('readiness', () => {
     expect(build(upcoming(), { entry: { reason: 'no-passport' } }).readiness.items[2].status).toBe('Add your passport');
   });
   it('names the passport when the controller passes the lookup', () => {
-    const named = build(upcoming(), { entry: NOTHING_TO_FILE, countryName: (code) => ({ PT: 'Portuguese' })[code] });
+    const named = build(upcoming(), { entry: VISA_FREE_ENTRY, countryName: (code) => ({ PT: 'Portuguese' })[code] });
     expect(named.readiness.items[2].detail).toContain('Portuguese passport');
   });
   it('collapses while live and is absent for a past plan and a plan that is not planned', () => {
-    expect(build(trip(), { entry: NOTHING_TO_FILE }).readiness.collapsed).toBe(true);
+    expect(build(trip(), { entry: VISA_FREE_ENTRY }).readiness.collapsed).toBe(true);
     expect(build(trip({ start_date: '2026-10-08', end_date: '2026-10-12' })).readiness).toBeNull();
     expect(build(upcoming({ status: 'generating' })).readiness).toBeNull();
     expect(build(upcoming({ itinerary_days: [] })).readiness).toBeNull();

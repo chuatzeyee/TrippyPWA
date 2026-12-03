@@ -70,6 +70,8 @@
 [data-view="concierge"][data-view] .con-btn--ivory { border-color: transparent; background: var(--ink); color: var(--parchment); }
 [data-view="concierge"][data-view] .con-btn--ivory:hover { border-color: transparent; background: color-mix(in srgb, var(--ink) 86%, var(--parchment)); }
 [data-view="concierge"][data-view] .ui-ready-action > .ui-icon { display: none; }
+/* A Prep tab area card's "See the details" opens a section further down: it keeps its chevron. */
+[data-view="concierge"][data-view] .ui-prep-act > .ui-ready-action > .ui-icon { display: inline-block; }
 [data-view="concierge"][data-view] .con-link, [data-view="concierge"][data-view] .ui-credits > summary {
   position: relative;
   z-index: 3;

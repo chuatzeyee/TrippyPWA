@@ -105,11 +105,11 @@ describe('entry card, as it is today', () => {
             <h4 class="ec-country-name"><img class="ec-flag" src="https://flagcdn.com/w40/my.png" alt="" width="20" height="15" loading="lazy"><span>Malaysia</span></h4>
             <div class="ec-row">
               <p class="ec-passport"><img class="ec-flag" src="https://flagcdn.com/w40/sg.png" alt="" width="20" height="15" loading="lazy">Singapore passport</p>
-              <p class="ec-visa ec-visa--ok"><span class="ec-dot" aria-hidden="true"></span>Visa-free, up to 30 days</p>
+              <p class="ec-visa ec-visa--ok">Visa-free, up to 30 days</p>
             </div>
             <div class="ec-row">
               <p class="ec-passport"><img class="ec-flag" src="https://flagcdn.com/w40/in.png" alt="" width="20" height="15" loading="lazy"><img class="ec-flag" src="https://flagcdn.com/w40/us.png" alt="" width="20" height="15" loading="lazy">India and United States passports</p>
-              <p class="ec-visa ec-visa--ok"><span class="ec-dot" aria-hidden="true"></span>Visa-free, up to 30 days</p>
+              <p class="ec-visa ec-visa--ok">Visa-free, up to 30 days</p>
               <ul class="ec-items">
           <li class="ec-item is-done">
             <label class="ec-check">
@@ -122,12 +122,14 @@ describe('entry card, as it is today', () => {
               <span>Free</span>
             </p>
             <p class="ec-item-when">Do it between 10 Jan and 12 Jan</p>
-              <details class="ec-more">
-                <summary>How to do it</summary>
-                <ol class="ec-steps"><li>Fill in the form</li><li>Keep the email</li></ol>
-                <p class="ec-note">Show it at the counter.</p>
-              </details>
-            <a class="ec-link" href="https://example.com/mdac" target="_blank" rel="noopener noreferrer">Official site <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg></a>
+            <div class="ec-foot">
+                <details class="ec-more">
+                  <summary><span>How to do it</span><svg class="ec-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"/></svg></summary>
+                  <ol class="ec-steps"><li>Fill in the form</li><li>Keep the email</li></ol>
+                  <p class="ec-note">Show it at the counter.</p>
+                </details>
+                <a class="ec-link" href="https://example.com/mdac" target="_blank" rel="noopener noreferrer">Official site <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg></a>
+            </div>
           </li></ul>
             </div>
           </section>
@@ -135,11 +137,11 @@ describe('entry card, as it is today', () => {
             <h4 class="ec-country-name"><img class="ec-flag" src="https://flagcdn.com/w40/sg.png" alt="" width="20" height="15" loading="lazy"><span>Singapore</span><span class="ec-role">Coming home</span></h4>
             <div class="ec-row">
               <p class="ec-passport"><img class="ec-flag" src="https://flagcdn.com/w40/in.png" alt="" width="20" height="15" loading="lazy">India passport</p>
-              <p class="ec-visa ec-visa--action"><span class="ec-dot" aria-hidden="true"></span>eVisa needed before you travel</p>
+              <p class="ec-visa ec-visa--action">eVisa needed before you travel</p>
             </div>
             <div class="ec-row">
               <p class="ec-passport"><img class="ec-flag" src="https://flagcdn.com/w40/us.png" alt="" width="20" height="15" loading="lazy">United States passport</p>
-              <p class="ec-visa ec-visa--ok"><span class="ec-dot" aria-hidden="true"></span>Visa-free, up to 90 days</p>
+              <p class="ec-visa ec-visa--ok">Visa-free, up to 90 days</p>
             </div>
           </section>"
     `);
@@ -385,5 +387,68 @@ describe('entry card: the "I have this" tick', () => {
     const { slot } = await mount(trip, ['in'], { haveTick: true });
     expect(slot.innerHTML).toContain('data-entry-done="trip&quot;&gt;&lt;b&gt;:AU:IN:have"');
     expect(slot.innerHTML).not.toContain('trip"><b>');
+  });
+});
+
+describe('entry card: fees, the footer row and the passport chips', () => {
+  it('writes euro amounts with the sign and leaves other currencies alone', async () => {
+    const { euroText } = await import('./entry-card.js');
+    expect(euroText('EUR 20 once it launches.')).toBe('€20 once it launches.');
+    expect(euroText('Pay the EUR 20 fee.')).toBe('Pay the €20 fee.');
+    expect(euroText('EUR 5 per day, or EUR 10 later. EUR 1,100 express.')).toBe('€5 per day, or €10 later. €1,100 express.');
+    expect(euroText('EUR20')).toBe('€20');
+    expect(euroText('GBP 20 per person, USD 40.62, NZD 100')).toBe('GBP 20 per person, USD 40.62, NZD 100');
+    expect(euroText('EURO 20, NEUR 20, EUR price')).toBe('EURO 20, NEUR 20, EUR price');
+    expect(euroText(undefined)).toBe('');
+  });
+
+  it('keeps a short fee in the tag row and gives a long one its own line, both in euros', async () => {
+    const { mountEntryCard } = await import('./entry-card.js');
+    const steps = structuredClone(STEPS);
+    steps.countries.AU.items[0] = { ...steps.countries.AU.items[0], fee: 'EUR 20', steps: ['Pay the EUR 20 fee.'], note: 'Was EUR 7.' };
+    steps.countries.MY.items[0] = { ...steps.countries.MY.items[0], fee: 'EUR 20 once it launches. Free for children.' };
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const name = String(url).split('/data/visa/')[1];
+      const body = name === 'entry-steps.json' ? steps : name === 'authorisations.json' ? {} : PASSPORTS[name.replace('.json', '')] || null;
+      return { ok: !!body, status: body ? 200 : 503, json: async () => body };
+    }));
+    const au = fakeSlot();
+    await mountEntryCard(au, { trip: TRIPS.australia, homeFlag: 'sg', getPassports: () => ['sg'], savePassports: async () => {} });
+    expect(au.innerHTML).toMatch(/<span>Travel authorisation<\/span>\s*<span>€20<\/span>/);
+    expect(au.innerHTML).toContain('<li>Pay the €20 fee.</li>');
+    expect(au.innerHTML).toContain('<p class="ec-note">Was €7.</p>');
+    expect(au.innerHTML).not.toContain('ec-item-fee');
+    expect(au.innerHTML).not.toContain('EUR');
+
+    const my = fakeSlot();
+    await mountEntryCard(my, { trip: TRIPS.malaysia, homeFlag: 'sg', getPassports: () => ['in'], savePassports: async () => {} });
+    expect(my.innerHTML).toContain('<p class="ec-item-fee">€20 once it launches. Free for children.</p>');
+    expect(my.innerHTML).not.toMatch(/<span>€20 once/);
+  });
+
+  it('puts "How to do it" and "Official site" in one footer, and only what exists', async () => {
+    const { slot } = await mount(TRIPS.malaysia, ['in']);
+    const foot = /<div class="ec-foot">([\s\S]*?)<\/div>/.exec(slot.innerHTML)[1];
+    expect(foot.indexOf('<details class="ec-more">')).toBeLessThan(foot.indexOf('<a class="ec-link"'));
+    expect(foot).toContain('<summary><span>How to do it</span><svg class="ec-chev"');
+    // The Australia ETA in the stand-in data has no steps, note or site: no footer at all.
+    const bare = await mount(TRIPS.australia, ['sg']);
+    expect(bare.slot.innerHTML).toContain('Australia ETA');
+    expect(bare.slot.innerHTML).not.toContain('ec-foot');
+  });
+
+  it('draws the visa line as a plain chip with no dot', async () => {
+    const { slot } = await mount(TRIPS.australia, ['in', 'sg']);
+    expect(slot.innerHTML).not.toContain('ec-dot');
+    expect(slot.innerHTML).toMatch(/<p class="ec-visa ec-visa--action">[^<]+<\/p>/);
+  });
+
+  it('offers "Add passport" through the native select, with a plus drawn beside it', async () => {
+    const { slot } = await mount(TRIPS.malaysia, ['in']);
+    const add = /<label class="ec-add">([\s\S]*?)<\/label>/.exec(slot.innerHTML)[1];
+    expect(add).toContain('<span class="ec-sr">Add a passport</span>');
+    expect(add).toContain('<svg class="ec-add-icon"');
+    expect(add).toMatch(/<select data-add-passport>\s*<option value="">Add passport<\/option>/);
+    expect(add).not.toContain('<option value="in">');
   });
 });

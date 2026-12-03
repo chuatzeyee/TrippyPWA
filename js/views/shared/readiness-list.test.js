@@ -18,7 +18,7 @@ const cards = DASHBOARD_FIXTURES.ready.cardsById;
 const SOME = cards['s-vancouver'].readiness;      // flights done, stay to do, entry to do with a due date
 const NONE_DONE = cards['s-marrakech'].readiness.items.every((item) => item.state !== 'done')
   ? cards['s-marrakech'].readiness
-  : readinessOf([ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights.'), ready('stay', 'todo', 'None booked', '3 options to compare.')]);
+  : readinessOf([ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights.'), ready('stay', 'todo', 'Not booked yet', '3 options to compare.')]);
 const ALL_DONE = readinessOf([ready('flights', 'done', 'Booked', 'Booked both ways.'), ready('stay', 'done', 'Booked', 'Casa da Ribeira, 3 nights.')], { perDevice: false });
 const PENDING = cards['s-buenos-aires'].readiness; // flights to do, stay to do, entry checking
 const COLLAPSED = cards['s-seville'].readiness;    // live plan: one line
@@ -277,11 +277,19 @@ describe('prepCardHtml', () => {
     expect(attr(jumps[0], 'data-focus-key')).toBe(`prep-${item.area}`);
     expect(textOf(jumps[0])).toBe(item.actionLabel);
     // The rows a tick can still change keep their boxes (rows data settled show a tick), and the card still counts what the list counts.
+    // Reservations are ticked item by item in the bookings list instead, so their card has no box.
     const boxes = all(prep, 'input');
     const settled = (other) => (other.state === 'done' || other.state === 'ready') && other.source !== 'device';
-    expect(boxes.map((box) => attr(box, 'data-tick-key'))).toEqual(readiness.items.filter((other) => other.tickKey && !settled(other)).map((other) => other.tickKey));
+    expect(boxes.map((box) => attr(box, 'data-tick-key'))).toEqual(readiness.items.filter((other) => other.tickKey && !settled(other) && other.target !== 'checklist').map((other) => other.tickKey));
     expect(counts(prep)).toEqual([readiness.done, readiness.total]);
     expect(counts(prep)).toEqual(counts(all(tree(readinessListHtml(readiness)), '.ui-ready')[0]));
+  });
+  it('gives the reservations row no box but a jump to the bookings list', () => {
+    const readiness = readinessOf([ready('reservations', 'todo', '2 to book', 'Harbour cruise.')]);
+    const [row] = all(tree(prepCardHtml(readiness)), '.ui-prep-row');
+    expect(all(row, 'input')).toHaveLength(0);
+    const [jump] = all(row, 'button[data-section-jump="checklist"]');
+    expect(textOf(jump)).toBe('See the bookings');
   });
   it('prints the device note under the same rule as the list', () => {
     expect(textOf(tree(prepCardHtml(SOME)))).not.toContain('Ticks are saved');
@@ -329,5 +337,16 @@ describe('readinessListHtml: title, intro and head', () => {
     expect(rowsOf(root)).toHaveLength(rowsOf(tree(readinessListHtml(SOME))).length);
     const inCard = all(tree(readinessListHtml(SOME, { head: false, heading: 'h3' })), 'div.ui-ready')[0];
     expect(attr(inCard, 'aria-label') ?? null).toBeNull();
+  });
+});
+
+describe('dashes in stored names', () => {
+  it('reads ranges as "to" and a spaced dash as a comma, in the card and the list', () => {
+    const readiness = readinessOf([ready('stay', 'todo', '1 of 6 stays booked', 'Still open: Hotel Sosei Sapporo – MGallery, OMO7 (21–23 Jan).', { tickKey: null })]);
+    for (const html of [prepCardHtml(readiness), readinessListHtml(readiness)]) {
+      const text = textOf(tree(html));
+      expect(text).toContain('Hotel Sosei Sapporo, MGallery, OMO7 (21 to 23 Jan).');
+      expect(text).not.toMatch(/[–—]/);
+    }
   });
 });

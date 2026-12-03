@@ -5,7 +5,7 @@
 // decides. The rules it builds on (booked legs, stay dates, ground journeys, entry rows, tick keys)
 // live in the modules imported below and are not repeated here.
 import { groundJourney, normaliseTransportExtras } from './journey.js';
-import { isBookedLeg, isBookedStay, stayInfo, deadlineInfo, sortChecklistItems, flightTimeLine, isoToUtc } from './trip-extras.js';
+import { isBookedLeg, isBookedStay, stayInfo, deadlineInfo, sortChecklistItems, isoToUtc } from './trip-extras.js';
 import { mergeRows, needsHaveTick, entryHaveKey, entryDoneKey, visaLine, timingLine } from './entry-rules.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from './tick-keys.js';
 import { hasEntryCard } from './trip-shape.js';
@@ -80,16 +80,70 @@ function storedLegs(extras) {
   return [['out', source?.outbound], ['back', source?.inbound]].filter(([, leg]) => isObject(leg)).map(([way, leg]) => ({ way, leg }));
 }
 
-const durationText = (value) => flightTimeLine(value).replace(APPROXIMATELY, '').replace(/[.\s]+$/, '');
+// A stored duration ("Approx. 13-14 hours (including layover)", "9h 50m incl. 1h 15m in Taipei",
+// "11h 15m, 1 stop", "10h 5m direct", "12h 20m in Dubai") is a time and, after it, notes on the stops.
+// Only the time is shown; the notes only decide whether the leg says "with a layover" (a flight) or
+// "with a change" (a ground leg). The time is the run of "<number> <unit>" at the start; a duration
+// that does not open with one is cut at the first bracket, comma or linking word instead.
+const LEADING_TIME = /^(?:\d+(?:\.\d+)?(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*(?:hours?|hrs?|h|minutes?|mins?|m|days?|d)(?![a-z])\s*)+/i;
+const NOTE_START = /\(|,|\s(?:including|incl\b|via|with)\b/i;
+const NONSTOP = /\b(?:non-?stop|direct)\b/i;
+const FLIGHT_STOP = /\b(?:lay-?overs?|stop-?overs?|stops?|connections?|connecting|transfers?|changes?|via|incl|including)\b/i;
+const IN_PLACE = /\bin\s+\p{Lu}/u;
+const GROUND_STOP = /\b(?:lay-?overs?|stop-?overs?|connections?|connecting|transfers?|changes?)\b/i;
+const MANY_STOPS = /\b(?:[2-9]|two|three|four)\s+(?:stops|layovers|stopovers|connections|changes|transfers)\b/i;
+
+/**
+ * The time of one leg and how it stops on the way.
+ * @returns {{ time: string, stops: 0|1|2 }}   stops: none, one, several
+ */
+function legTime(duration, isFlight = true) {
+  const raw = text(duration).replace(APPROXIMATELY, '');
+  const lead = raw.match(LEADING_TIME)?.[0].length ?? 0;
+  const cut = lead || raw.search(NOTE_START);
+  const time = (cut < 0 ? raw : raw.slice(0, cut)).replace(/[.,\s]+$/, '');
+  const notes = cut < 0 ? '' : raw.slice(cut).trim();
+  // "1 stop" or "2 changes, 6h" has no time to show at the start: say nothing rather than "about 1 stop".
+  if (!lead && (FLIGHT_STOP.test(time) || GROUND_STOP.test(time))) return { time: '', stops: 0 };
+  if (!time || !notes || NONSTOP.test(notes) || !(isFlight ? FLIGHT_STOP.test(notes) || IN_PLACE.test(notes) : GROUND_STOP.test(notes))) return { time, stops: 0 };
+  return { time, stops: MANY_STOPS.test(notes) ? 2 : 1 };
+}
+
+/** " with a layover", " with layovers"; for a ground leg " with a change", " with changes". */
+function stopsText(stops, isFlight = true) {
+  if (!stops) return '';
+  const [one, many] = isFlight ? ['a layover', 'layovers'] : ['a change', 'changes'];
+  return ` with ${stops > 1 ? many : one}`;
+}
+
 const flightNumbers = (legs) => legs.map(({ way, leg }) => (text(leg.flightNumber) ? `${text(leg.flightNumber)} ${way}` : '')).filter(Boolean);
+
+/**
+ * "11h 15m out, 14h 30m back with a layover": the time of each leg, the stops attached to the leg
+ * they belong to. Legs without a time are left out; one leg alone is not named.
+ */
+function flightTimes(legs) {
+  const [out, back] = ['out', 'back'].map((way) => {
+    const found = legs.find((leg) => leg.way === way);
+    return found ? { way, ...legTime(found.leg.duration) } : null;
+  });
+  const timed = [out, back].filter((leg) => leg?.time);
+  if (!timed.length) return '';
+  if (legs.length === 1) return `${timed[0].time}${stopsText(timed[0].stops)}`;
+  const named = (leg) => `${leg.time} ${leg.way}${stopsText(leg.stops)}`;
+  if (timed.length === 1) return named(timed[0]);
+  if (out.time === back.time && Boolean(out.stops) === Boolean(back.stops)) {
+    return `${out.time} each way${out.stops || back.stops ? ' with layovers' : ''}`;
+  }
+  if (out.stops && back.stops) return `${out.time} out and ${back.time} back, with layovers`;
+  if (out.stops || back.stops) return `${named(out)}, ${named(back)}`;
+  return `${out.time} out and ${back.time} back`;
+}
 
 function suggestedFlights(legs) {
   const numbers = flightNumbers(legs);
-  const [out, back] = ['out', 'back'].map((way) => durationText(legs.find((leg) => leg.way === way)?.leg.duration));
-  const times = legs.length === 1 ? out || back
-    : out && back ? (out === back ? `${out} each way` : `${out} out and ${back} back`)
-      : out ? `${out} out` : back ? `${back} back` : '';
-  return `${numbers.length ? `Suggested ${numbers.join(' and ')}` : 'Suggested flights'}${times ? `, about ${times}` : ''}.`;
+  const times = flightTimes(legs);
+  return `${numbers.length ? `Suggested ${numbers.join(' and ')}` : 'Suggested flights'}${times ? `: about ${times}` : ''}.`;
 }
 
 function bookedFlights(legs) {
@@ -100,8 +154,8 @@ function bookedFlights(legs) {
 function groundTrip(journey) {
   const leg = journey.outbound || journey.inbound;
   const lead = !leg.operator ? capitalise(leg.mode) : VEHICLE_WORD.test(leg.operator) ? leg.operator : `${leg.operator} ${leg.mode}`;
-  const time = durationText(leg.duration);
-  return `${lead}${time ? `, about ${time}` : ''}.`;
+  const { time, stops } = legTime(leg.duration, false);
+  return `${lead}${time ? `, about ${time}${stopsText(stops, false)}` : ''}.`;
 }
 
 function openLeg(legs, isGround) {
@@ -196,7 +250,7 @@ function stayArea({ extras, settled, quick, destinations, homeCity }) {
   }
   const about = stayOptions(groups, isSequence);
   if (ticked) return settledByTicks(item('stay', 'done', TICKED, about, { source: 'device' }));            // row 6
-  return settledByTicks(item('stay', 'todo', 'None booked', about, compare));                              // row 7
+  return settledByTicks(item('stay', 'todo', 'Not booked yet', about, compare));                           // row 7
 }
 
 // --- Entry requirements -----------------------------------------------------------------------------
@@ -278,7 +332,9 @@ function entryArea({ destinations, entry, today, countryName }) {
     return settledByTicks(row('done', 'All done', 'Everything required for entry is ticked off.', { source: 'device' }));
   }
   const clear = entry.rows.find((entryRow) => visaLine(entryRow.visa));                                    // row 9, nothing was needed
-  return settledByData(row('done', 'Nothing to file', clear
+  // Visa on arrival is still a visa: only a visa-free line on every row is "No visa needed".
+  const visaFree = entry.rows.length > 0 && entry.rows.every((entryRow) => entryRow.visa?.code === 'vf');
+  return settledByData(row('done', visaFree ? 'No visa needed' : 'Nothing to prepare', clear
     ? `${passportsLabel(clear.passports, countryName)}: ${lowerFirst(visaLine(clear.visa))}.`
     : 'Nothing to prepare for entry with these passports.'));
 }
@@ -324,7 +380,9 @@ function reservationsArea({ extras, quick, checklist, days, today }) {
     const count = entries.length;
     return done(count === 1 ? 'The one reservation is ticked off.' : `${count === 2 ? 'Both' : `All ${count}`} reservations are ticked off.`);
   }
-  const labels = open.map(({ item: entry }) => `${text(entry.label)}${dayNote(entry, days)}`);             // row 3
+  // One open item says which day it is for; a list of several names only the items.
+  const labels = open.length === 1 ? [`${text(open[0].item.label)}${dayNote(open[0].item, days)}`]          // row 3
+    : open.map(({ item: entry }) => text(entry.label));
   return settledByTicks(item('reservations', 'todo', `${open.length} to book`, sentence(listText(labels, 2)), {
     source: 'device', due: dueOf(open.map(({ item: entry }) => entry.by), today),
   }));

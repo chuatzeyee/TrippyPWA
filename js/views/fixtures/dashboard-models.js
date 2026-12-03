@@ -30,9 +30,9 @@ const marrakech = card('s-marrakech', 'Marrakech and the Atlas foothills', [P.ma
   cost: eur(money(4200, 'MAD'), money(390, 'EUR'), money(7000, 'MAD'), money(650, 'EUR')),
   weather: weather(10, 24, 'Clear', 'typical for late March'),
   readiness: readinessOf([
-    ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights, about 1h 35m each way.'),
-    ready('stay', 'todo', 'None booked', '3 options to compare. Riad Dar Zitoun in the medina is the recommended pick.', COMPARE),
-    ready('entry', 'done', 'Nothing to file', 'Portuguese passport: visa-free, up to 90 days.'),
+    ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights: about 1h 35m each way.'),
+    ready('stay', 'todo', 'Not booked yet', '3 options to compare. Riad Dar Zitoun in the medina is the recommended pick.', COMPARE),
+    ready('entry', 'done', 'No visa needed', 'Portuguese passport: visa-free, up to 90 days.'),
     ready('reservations', 'todo', '2 to book', 'Hammam session and the Atlas day trip.', { source: 'device' }),
   ]),
 });
@@ -41,7 +41,7 @@ const vancouver = card('s-vancouver', 'Vancouver and the coast', [P.vancouver], 
   weather: weather(9, 17, 'Rain', 'typical for mid May'),
   readiness: readinessOf([
     ready('flights', 'done', 'Booked', 'Lisbon to Vancouver with one stop, booked both ways.'),
-    ready('stay', 'todo', 'None booked', 'Options to compare in Vancouver and Tofino.', COMPARE),
+    ready('stay', 'todo', 'Not booked yet', 'Options to compare in Vancouver and Tofino.', COMPARE),
     ready('entry', 'todo', 'Electronic travel authorisation for Canada', 'Portuguese passport: an eTA is needed before boarding.', {
       source: 'device', due: { by: '2027-04-29', text: `by ${dayText('2027-04-29')}`, state: 'later' },
     }),
@@ -51,8 +51,8 @@ const buenosAires = card('s-buenos-aires', 'Buenos Aires', [P.buenosAires], '202
   cost: cost({ local: money(412000, 'ARS'), budget: money(700000, 'ARS') }), travellers: 1,
   weather: weather(9, 19, 'Sunny', 'typical for early September'),
   readiness: readinessOf([
-    ready('flights', 'todo', 'Not booked yet', 'Suggested flights with one stop, about 15h each way.'),
-    ready('stay', 'todo', 'None booked', '3 options to compare. Casa Palermo is the recommended pick.', COMPARE),
+    ready('flights', 'todo', 'Not booked yet', 'Suggested flights: about 15h each way with layovers.'),
+    ready('stay', 'todo', 'Not booked yet', '3 options to compare. Casa Palermo is the recommended pick.', COMPARE),
     ready('entry', 'checking', 'Checking', ''),
   ]),
 });

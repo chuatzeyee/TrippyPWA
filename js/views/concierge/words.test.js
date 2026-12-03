@@ -125,7 +125,7 @@ describe('spendShare', () => {
 describe('settledLine', () => {
   const item = (label, status) => ({ label, status, state: 'done' });
   it('names what is done, in lower case', () => {
-    expect(settledLine([item('Entry requirements', 'Nothing to file')])).toBe('Settled: entry requirements (nothing to file).');
+    expect(settledLine([item('Entry requirements', 'No visa needed')])).toBe('Settled: entry requirements (no visa needed).');
     expect(settledLine([item('Flights', 'Booked'), item('Stay', 'Booked')])).toBe('Settled: flights (booked) and stay (booked).');
   });
   it('is empty when nothing is settled', () => {

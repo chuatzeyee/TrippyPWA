@@ -79,7 +79,7 @@
  * @property {string} label          "Flights", "Transport", "Stay", "Entry requirements", "Reservations"
  * @property {'done'|'todo'|'checking'} state
  * @property {string} status         "Not booked yet", "Not arranged yet", "Booked", "1 of 3 stays booked",
- *                                   "Nothing to file", "Could not check", "2 to book"
+ *                                   "No visa needed", "Nothing to prepare", "Could not check", "2 to book"
  * @property {string} detail         one sentence built from stored fields
  * @property {string} actionLabel    "See flights", "See transport", "See stays", "Compare stays" (open stay options to
  *                                   choose from), "See the details", "Add passport", "Open the checklist"

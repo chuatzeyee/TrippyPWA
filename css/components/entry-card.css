@@ -40,19 +40,29 @@
   list-style: none;
 }
 
-.ec-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: 4px 4px 4px 10px;
+/* The passport chips and the "Add passport" chip share one shape: a solid pill, 44 px tall. */
+.ec-chip,
+.ec-add select {
+  box-sizing: border-box;
+  min-height: 44px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-pill);
+  background: var(--surface-inset);
+  font: inherit;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--ink);
 }
 
+.ec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-1) 0 var(--sp-3);
+}
+
 .ec-chip-x {
+  position: relative;
   display: grid;
   place-items: center;
   width: 24px;
@@ -68,19 +78,36 @@
 
 .ec-chip-x:hover { background: var(--border); color: var(--ink); }
 
+.ec-add {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* The native select stays (keyboard, screen readers, the platform's picker); only its arrow goes.
+   It is as wide as the option on show, and the plus is drawn over its left padding. */
 .ec-add select {
-  height: 34px;
-  padding: 0 var(--sp-3);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-pill);
-  background: transparent;
-  font: inherit;
-  font-size: 0.85rem;
-  color: var(--ink-secondary);
+  appearance: none;
+  -webkit-appearance: none;
+  field-sizing: content;
+  margin: 0;
+  padding: 0 var(--sp-4) 0 calc(var(--sp-3) + 16px + 6px);
   cursor: pointer;
 }
 
-.ec-add select:hover { color: var(--ink); border-color: var(--ink-ghost); }
+.ec-add-icon {
+  position: absolute;
+  left: var(--sp-3);
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink-secondary);
+  pointer-events: none;
+}
+
+.ec-add select:hover { border-color: var(--ink-ghost); }
+.ec-add:hover .ec-add-icon { color: var(--ink); }
+.ec-add select:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.ec-add select option { background: var(--surface-solid); color: var(--ink); font-weight: 400; }
 .ec-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ----- Countries ----- */
@@ -123,19 +150,21 @@
   color: var(--ink-secondary);
 }
 
+/* The visa status: a pill tinted by its tone, with the text in ink so it reads on both themes. */
 .ec-visa {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
+  align-self: flex-start;
   margin: 0;
-  font-size: 0.9rem;
+  padding: 4px var(--sp-3);
+  border-radius: 14px; /* a pill on one line, a rounded box when a long line wraps */
+  background: color-mix(in srgb, var(--teal) 20%, transparent);
+  font: var(--text-small);
+  font-weight: 600;
   color: var(--ink);
 }
 
-.ec-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--teal); }
-.ec-visa--note .ec-dot { background: var(--ink-ghost); }
-.ec-visa--action .ec-dot { background: var(--amber); }
-.ec-visa--blocked .ec-dot { background: var(--error); }
+.ec-visa--note { background: var(--border-strong); }
+.ec-visa--action { background: color-mix(in srgb, var(--amber) 22%, transparent); }
+.ec-visa--blocked { background: color-mix(in srgb, var(--error) 22%, transparent); }
 
 .ec-transit {
   margin: 0;
@@ -155,6 +184,7 @@
 }
 
 .ec-item {
+  --ec-indent: calc(24px + var(--sp-3)); /* the tick and its gap: where the title text starts */
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -164,20 +194,34 @@
 }
 
 .ec-check {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--sp-3);
   cursor: pointer;
 }
 
+/* A round tick like the rest of Prep, not the platform's white square (which glares on the dark theme). */
 .ec-check input {
+  appearance: none;
+  -webkit-appearance: none;
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  margin: 2px 0 0;
-  accent-color: var(--terracotta);
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 2px solid color-mix(in srgb, var(--ink) 42%, transparent);
+  border-radius: 50%;
+  background: transparent no-repeat center / 14px 14px;
   cursor: pointer;
 }
+.ec-check input:hover { border-color: var(--teal); }
+.ec-check input:checked {
+  border-color: var(--teal);
+  background-color: var(--teal);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.ec-check input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
 .ec-item-name {
   font-size: 0.95rem;
@@ -189,12 +233,13 @@
 .ec-item.is-done .ec-item-name { text-decoration: line-through; color: var(--ink-secondary); }
 .ec-item.is-done > :not(.ec-check) { display: none; }
 
+.ec-item > :not(.ec-check) { margin: 0 0 0 var(--ec-indent); }
+
 .ec-item-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px var(--sp-3);
-  margin: 0 0 0 calc(18px + var(--sp-3));
   font: var(--text-caption);
   color: var(--ink-secondary);
 }
@@ -208,58 +253,86 @@
 
 .ec-tag--required { border-color: color-mix(in srgb, var(--amber) 55%, transparent); color: var(--amber); }
 
-.ec-item-when,
-.ec-note,
+.ec-item-when { font: var(--text-small); font-weight: 600; color: var(--ink); }
+
+/* Body text: the size of the Prep booking notes. */
+.ec-item-fee,
 .ec-steps,
-.ec-link {
-  margin: 0 0 0 calc(18px + var(--sp-3));
-}
-
-.ec-item-when { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
-
-.ec-steps {
-  padding-left: var(--sp-4);
-  font-size: 0.85rem;
+.ec-note {
+  margin: 0;
+  font: var(--text-small);
+  font-weight: 400;
   line-height: 1.5;
   color: var(--ink-secondary);
 }
 
-.ec-steps li + li { margin-top: 2px; }
+/* Numbered steps: the numbers hang at the title's edge, the text lines up after them. */
+.ec-steps { padding-left: 1.2em; list-style: decimal outside; }
+.ec-steps li::marker { color: var(--ink-ghost); font-variant-numeric: tabular-nums; }
+.ec-steps li + li { margin-top: var(--sp-1); }
 
-.ec-note { font: var(--text-caption); line-height: 1.5; color: var(--ink-secondary); }
+/* "How to do it" on the left and "Official site" on the right of one row. The details spans the
+   row, so its steps open below both; the link sits over the empty end of the summary's line. */
+.ec-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--sp-3);
+}
+/* The 44 px rows already hold air under the text: take some back from the item's padding. */
+.ec-item > .ec-foot { margin-bottom: calc(-1 * var(--sp-2)); }
+.ec-foot > .ec-more { grid-area: 1 / 1 / 2 / -1; }
+.ec-foot > .ec-link { grid-area: 1 / 2; }
+.ec-foot > .ec-link:only-child { grid-column: 1; }
 
 .ec-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   width: fit-content;
-  font-size: 0.85rem;
+  font: var(--text-small);
   font-weight: 600;
   color: var(--teal);
   text-decoration: none;
 }
 
+/* Full-size tap areas for the small controls, without moving them. */
+.ec-chip-x::after { content: ''; position: absolute; inset: -10px; }
+/* A one-line name leaves the label 24 px tall: the pad makes the whole row a full-height target. */
+.ec-check::after { content: ''; position: absolute; inset: -10px 0; }
+/* Full-height rows, side by side in the footer rather than stacked. */
+.ec-link, .ec-more summary { min-height: 44px; }
 .ec-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Steps and notes fold away; the name, tag, timing and link stay visible. */
-.ec-more { margin: 0 0 0 calc(18px + var(--sp-3)); }
 .ec-fold .ec-more { margin: var(--sp-1) 0 0; }
 .ec-more summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
   width: fit-content;
-  font-size: 0.85rem;
+  list-style: none;
+  font: var(--text-small);
   font-weight: 600;
   color: var(--ink-secondary);
   cursor: pointer;
-  list-style-position: inside;
 }
+.ec-more summary::-webkit-details-marker { display: none; }
+.ec-more summary::marker { content: ''; }
 .ec-more summary:hover { color: var(--ink); }
-.ec-more[open] summary { margin-bottom: var(--sp-2); }
-.ec-more .ec-steps, .ec-more .ec-note { margin-left: 0; }
+.ec-chev { flex-shrink: 0; transition: transform var(--duration-fast) ease; }
+.ec-more[open] > summary .ec-chev { transform: rotate(90deg); }
+.ec-more[open] summary { margin-bottom: var(--sp-1); }
 .ec-more .ec-note { margin-top: var(--sp-2); }
+.ec-foot > .ec-more[open] { padding-bottom: var(--sp-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ec-chev { transition: none; }
+}
 .ec-fold-title { margin: 0 0 2px; font: var(--text-caption); font-weight: 600; color: var(--ink-secondary); }
 
 .ec-disclaimer {
-  margin: 0;
+  margin: var(--sp-2) 0 0;
   font: var(--text-caption);
   line-height: 1.5;
   color: var(--ink-ghost);
@@ -267,3 +340,6 @@
 
 [data-theme="light"] .ec-tag--required { color: color-mix(in srgb, var(--amber) 60%, var(--ink)); }
 [data-theme="light"] .ec-link { color: color-mix(in srgb, var(--teal) 60%, var(--ink)); }
+
+/* Light theme: the inset grey turns muddy inside a white card; a hairline on white reads cleaner. */
+[data-theme="light"] .ec-item { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }

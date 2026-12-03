@@ -155,7 +155,7 @@ describe('what a briefing adds to a card', () => {
     const { cardsById } = build();
     expect(cardsById['t-marrakech'].readiness).toMatchObject({ headline: '0 of 4 ready', done: 0, total: 4, todo: 3, pending: 1, collapsed: false });
     expect(areas(cardsById['t-marrakech'].readiness)).toEqual([
-      ['travel', 'Flights', 'todo', 'Not booked yet'], ['stay', 'Stay', 'todo', 'None booked'], ['entry', 'Entry requirements', 'checking', 'Checking'], ['reservations', 'Reservations', 'todo', '2 to book'],
+      ['travel', 'Flights', 'todo', 'Not booked yet'], ['stay', 'Stay', 'todo', 'Not booked yet'], ['entry', 'Entry requirements', 'checking', 'Checking'], ['reservations', 'Reservations', 'todo', '2 to book'],
     ]);
   });
   it('takes the entry check and the ticks of each plan', () => {
@@ -163,7 +163,7 @@ describe('what a briefing adds to a card', () => {
     const named = build({ entries: { 't-marrakech': VISA_FREE }, ticks, countryName: (code) => ({ PT: 'Portuguese' })[code] }).cardsById['t-marrakech'].readiness;
     expect(named).toMatchObject({ headline: '2 of 4 ready', pending: 0, perDevice: true });
     expect(named.items[0]).toMatchObject({ state: 'done', status: 'Marked as booked', source: 'device' });
-    expect(named.items[2]).toMatchObject({ state: 'done', status: 'Nothing to file', detail: 'Portuguese passport: visa-free.' });
+    expect(named.items[2]).toMatchObject({ state: 'done', status: 'No visa needed', detail: 'Portuguese passport: visa-free.' });
     expect(build({ entries: { 't-marrakech': { reason: 'failed' } } }).cardsById['t-marrakech'].readiness.items[2].status).toBe('Could not check');
   });
   it('collapses the list of a live plan and has none for a past one', () => {

@@ -111,7 +111,7 @@ describe('assembleSidePanels', () => {
     for (const key of ['spending', 'prep', 'towns']) {
       expect(html).toContain(`<div class="td-tab-panel" data-panel="${key}" role="tabpanel" id="td-panel-${key}" aria-labelledby="td-tab-${key}" hidden>`);
     }
-    expect(ascending(order(html, 'td-spending-grid', 'SPEND', 'td-prep-grid', 'td-visa-slot', 'QUICK', 'BOOK', 'id="td-towns"'))).toBe(true);
+    expect(ascending(order(html, 'td-spending-grid', 'SPEND', 'ui-prep-grid', 'QUICK', 'BOOK', 'td-visa-slot', 'id="td-towns"'))).toBe(true);
   });
 });
 

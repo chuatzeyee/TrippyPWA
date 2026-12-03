@@ -34,28 +34,28 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
  * model against its row and recounting the numbers from the row by hand; a person has yet to confirm them.
  */
 const EXPECTED = {
-  // An upcoming plan with suggested flights: nothing booked, nothing to file for entry.
+  // An upcoming plan with suggested flights: nothing booked, no visa needed.
   'trip-hk.json': {
     status: 'ok', phase: 'upcoming', statusText: 'In 100 days', daysToGo: 100, days: [10, 9, 10, 10], stops: 61, perDay: 'about 6 a day',
     placeLine: false, flags: 1, live: null,
-    readiness: ['1 of 4 ready', 'Flights: Not booked yet', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 2 to book'],
+    readiness: ['1 of 4 ready', 'Flights: Not booked yet', 'Stay: Not booked yet', 'Entry requirements: No visa needed', 'Reservations: 2 to book'],
     cost: '~S$1,099 per person, activities only. HKD 6,347', budget: 'HKD 17,900', budgetHome: 'S$3,098',
     route: { kind: 'flight', mode: 'plane', codes: true, booked: false, times: false, suggested: true },
     glance: 'ready stops cost weather pace stay', weather: '16 to 23°C', pace: 'Relaxed', stay: true, interests: 3, areas: [9, 9], tips: [2, 4],
     map: 61, photos: [10, 39], credits: 30, cover: 'v2', actions: 'share pdf edit tune read-view regenerate delete', role: 'owner', imported: false,
-    before: ['In 30 days', '1 of 4 ready', 'Flights: Not booked yet', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 2 to book'],
+    before: ['In 30 days', '1 of 4 ready', 'Flights: Not booked yet', 'Stay: Not booked yet', 'Entry requirements: No visa needed', 'Reservations: 2 to book'],
   },
   // Live on the fixed date: day 10 of 12, at ten past three in the morning there, so the whole day is still ahead.
   'trip-live-oslo.json': {
     status: 'ok', phase: 'live', statusText: 'Day 10 of 12', daysToGo: null, days: [12, 11, 12, 12], stops: 103, perDay: 'about 9 a day',
     // later: every stop after the next one (8 stops that day, so 7), the figure the dashboard card states.
     placeLine: false, flags: 1, live: { day: [10, 12, 9], nextStop: true, later: 7, todayRows: 1 },
-    readiness: ['1 of 4 ready', 'Flights: Not booked yet', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 7 to book'],
+    readiness: ['1 of 4 ready', 'Flights: Not booked yet', 'Stay: Not booked yet', 'Entry requirements: No visa needed', 'Reservations: 7 to book'],
     cost: '~S$3,040 per person, activities only. NOK 21,846', budget: 'NOK 5,760', budgetHome: 'S$802',
     route: { kind: 'multi', mode: 'plane', codes: false, booked: false, times: false, suggested: false },
     glance: 'stops cost weather pace stay', weather: '-7 to 5°C', pace: 'Active', stay: true, interests: 7, areas: [8, 8], tips: [2, 5],
     map: 46, photos: [11, 36], credits: 1, cover: 'v2', actions: 'share pdf edit tune read-view regenerate delete', role: 'owner', imported: false,
-    before: ['In 30 days', '1 of 4 ready', 'Flights: Not booked yet', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 7 to book'],
+    before: ['In 30 days', '1 of 4 ready', 'Flights: Not booked yet', 'Stay: Not booked yet', 'Entry requirements: No visa needed', 'Reservations: 7 to book'],
   },
   // Three cities, past: no readiness today, the route runs from the first city to the last.
   'trip-multicity-helsinki.json': {
@@ -66,7 +66,7 @@ const EXPECTED = {
     route: { kind: 'multi', mode: 'plane', codes: false, booked: false, times: false, suggested: false },
     glance: 'stops cost weather pace stay', weather: '9 to 23°C', pace: 'Packed', stay: true, interests: 7, areas: [23, 19], tips: [2, 6],
     map: 103, photos: [12, 48], credits: 1, cover: 'legacy', actions: 'share pdf edit tune read-view regenerate delete', role: 'owner', imported: false,
-    before: ['In 30 days', '1 of 4 ready', 'Flights: Not booked yet', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 8 to book'],
+    before: ['In 30 days', '1 of 4 ready', 'Flights: Not booked yet', 'Stay: Not booked yet', 'Entry requirements: No visa needed', 'Reservations: 8 to book'],
   },
   // A coach journey: a ground route, and Transport instead of Flights before departure.
   'trip-ground-genting.json': {
@@ -77,7 +77,7 @@ const EXPECTED = {
     route: { kind: 'ground', mode: 'bus', codes: false, booked: false, times: false, suggested: false },
     glance: 'stops cost weather pace stay', weather: '16 to 24°C', pace: 'Balanced', stay: true, interests: 2, areas: [3, 3], tips: [2, 6],
     map: 39, photos: [5, 19], credits: 1, cover: 'v2', actions: 'share pdf edit tune read-view regenerate delete', role: 'owner', imported: false,
-    before: ['In 30 days', '1 of 4 ready', 'Transport: Not arranged yet', 'Stay: None booked', 'Entry requirements: Nothing to file', 'Reservations: 7 to book'],
+    before: ['In 30 days', '1 of 4 ready', 'Transport: Not arranged yet', 'Stay: Not booked yet', 'Entry requirements: No visa needed', 'Reservations: 7 to book'],
   },
   // A plan in the home city: at home, priced in the home currency, only reservations to arrange.
   'trip-homecity-singapore.json': {
@@ -94,12 +94,12 @@ const EXPECTED = {
   'trip-imported-hokkaido.json': {
     status: 'ok', phase: 'upcoming', statusText: 'In 55 days', daysToGo: 55, days: [14, 13, 14, 14], stops: 76, perDay: 'about 5 a day',
     placeLine: true, flags: 1, live: null,
-    readiness: ['2 of 4 ready', 'Flights: Booked', 'Stay: 1 of 6 stays booked', 'Entry requirements: Nothing to file', 'Reservations: 10 to book'],
+    readiness: ['2 of 4 ready', 'Flights: Booked', 'Stay: 1 of 6 stays booked', 'Entry requirements: No visa needed', 'Reservations: 10 to book'],
     cost: '~S$4,228 per person, activities only. ¥485,400', budget: '¥294,000', budgetHome: 'S$2,561',
     route: { kind: 'flight', mode: 'plane', codes: true, booked: true, times: true, suggested: false },
     glance: 'ready stops cost weather stay', weather: '-18 to 0°C', pace: '', stay: true, interests: 0, areas: [0, 0], tips: [2, 6],
     map: 43, photos: [13, 42], credits: 33, cover: 'v2', actions: 'share pdf edit tune read-view delete', role: 'owner', imported: true,
-    before: ['In 30 days', '2 of 4 ready', 'Flights: Booked', 'Stay: 1 of 6 stays booked', 'Entry requirements: Nothing to file', 'Reservations: 10 to book'],
+    before: ['In 30 days', '2 of 4 ready', 'Flights: Booked', 'Stay: 1 of 6 stays booked', 'Entry requirements: No visa needed', 'Reservations: 10 to book'],
   },
   // Nine itinerary rows over ten calendar days; flights and stay arranged before planning, so the flight is not called suggested.
   'trip-settled-melbourne.json': {

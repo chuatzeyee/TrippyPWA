@@ -10,6 +10,7 @@ import { groundJourney, journeyMode } from '../lib/journey.js';
 import { visaLine, timingLine, mergeRows, entryDoneKey, entryHaveKey, needsHaveTick } from '../lib/entry-rules.js';
 import { entryPlan } from '../services/entry-advisor.js';
 import { VISA_DISCLAIMER } from '../services/visa-advisor.js';
+import { icon } from '../views/shared/icons.js';
 
 // These three live in js/lib/entry-rules.js now; they are still exported from
 // here for the modules that import them from this path.
@@ -26,6 +27,25 @@ COUNTRY_NAMES.set('EU-SCHENGEN', 'Schengen area');
 const PASSPORT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-6 3c2.21 0 4 1.79 4 4s-1.79 4-4 4-4-1.79-4-4 1.79-4 4-4zm4 13H8v-2h8v2zm-4-7c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>';
 const OPEN_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>';
 
+const CHEVRON = icon('chevron-right', 16).replace('class="ui-icon"', 'class="ec-chev"');
+const PLUS = icon('plus', 16).replace('class="ui-icon"', 'class="ec-add-icon"');
+
+/**
+ * Euro amounts as the traveller reads them: "EUR 20" becomes "€20". Other
+ * currency codes are left as they are. Exported for tests.
+ * @param {string} text
+ * @returns {string}
+ */
+export function euroText(text) {
+  return String(text ?? '').replace(/\bEUR\s?(\d[\d,.]*\d|\d)/g, '€$1');
+}
+
+/** A fee short enough to sit in the tag row ("Free", "€20"); a longer one is body text. */
+const shortFee = (fee) => fee.length <= 24 && !/[.;:]/.test(fee.replace(/\d[.,]\d/g, ''));
+
+// "How to do it" (or "More"): a summary that reads first and a chevron that turns when open.
+const summaryHtml = (label) => `<summary><span>${esc(label)}</span>${CHEVRON}</summary>`;
+
 const flag = (iso2) => {
   const c = String(iso2 || '').toLowerCase();
   return /^[a-z]{2}$/.test(c) ? `<img class="ec-flag" src="https://flagcdn.com/w40/${c}.png" alt="" width="20" height="15" loading="lazy">` : '';
@@ -35,6 +55,15 @@ const countryName = (iso2) => COUNTRY_NAMES.get(String(iso2).toUpperCase()) || S
 function itemHtml(item, key, done) {
   const url = safeUrl(item.url);
   const timing = timingLine(item);
+  const fee = euroText(item.fee).trim();
+  const more = item.steps?.length || item.note ? `
+          <details class="ec-more">
+            ${summaryHtml('How to do it')}
+            ${item.steps?.length ? `<ol class="ec-steps">${item.steps.map(s => `<li>${esc(euroText(s))}</li>`).join('')}</ol>` : ''}
+            ${item.note ? `<p class="ec-note">${esc(euroText(item.note))}</p>` : ''}
+          </details>` : '';
+  const link = url ? `
+          <a class="ec-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Official site ${OPEN_ICON}</a>` : '';
   return `
     <li class="ec-item${done ? ' is-done' : ''}">
       <label class="ec-check">
@@ -44,16 +73,12 @@ function itemHtml(item, key, done) {
       <p class="ec-item-meta">
         <span class="ec-tag ec-tag--${item.required ? 'required' : 'optional'}">${item.required ? 'Required' : 'Recommended'}</span>
         <span>${esc(KIND_LABELS[item.kind] || '')}</span>
-        ${item.fee ? `<span>${esc(item.fee)}</span>` : ''}
+        ${fee && shortFee(fee) ? `<span>${esc(fee)}</span>` : ''}
       </p>
       ${timing ? `<p class="ec-item-when">${esc(timing)}</p>` : ''}
-      ${item.steps?.length || item.note ? `
-        <details class="ec-more">
-          <summary>How to do it</summary>
-          ${item.steps?.length ? `<ol class="ec-steps">${item.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-          ${item.note ? `<p class="ec-note">${esc(item.note)}</p>` : ''}
-        </details>` : ''}
-      ${url ? `<a class="ec-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Official site ${OPEN_ICON}</a>` : ''}
+      ${fee && !shortFee(fee) ? `<p class="ec-item-fee">${esc(fee)}</p>` : ''}
+      ${more || link ? `<div class="ec-foot">${more}${link}
+      </div>` : ''}
     </li>`;
 }
 
@@ -90,7 +115,7 @@ function countryHtml(country, { many, done, tripId, groupSize, haveTick }) {
     return `
       <div class="ec-row">
         ${label ? `<p class="ec-passport">${row.passports.map(flag).join('')}${esc(passportsLabel(row.passports))}</p>` : ''}
-        ${line ? `<p class="ec-visa ec-visa--${tone}"><span class="ec-dot" aria-hidden="true"></span>${esc(line)}</p>${have}` : ''}
+        ${line ? `<p class="ec-visa ec-visa--${tone}">${esc(line)}</p>${have}` : ''}
         ${row.items.length ? `<ul class="ec-items">${row.items.map(item => {
           const key = entryDoneKey(tripId, country.iso2, row.passports, item.id);
           return itemHtml(item, key, !!done[key]);
@@ -113,12 +138,12 @@ export function splitLead(text) {
 }
 
 function foldedHtml(text, title = '') {
-  const [lead, rest] = splitLead(text);
+  const [lead, rest] = splitLead(euroText(text));
   return `
     <div class="ec-fold">
       ${title ? `<p class="ec-fold-title">${esc(title)}</p>` : ''}
       <p class="ec-transit">${esc(lead)}</p>
-      ${rest ? `<details class="ec-more"><summary>More</summary><p class="ec-transit">${esc(rest)}</p></details>` : ''}
+      ${rest ? `<details class="ec-more">${summaryHtml('More')}<p class="ec-transit">${esc(rest)}</p></details>` : ''}
     </div>`;
 }
 
@@ -131,8 +156,9 @@ function passportsBarHtml(passports) {
         <li>
           <label class="ec-add">
             <span class="ec-sr">Add a passport</span>
+            ${PLUS}
             <select data-add-passport>
-              <option value="">Add a passport</option>
+              <option value="">Add passport</option>
               ${NATIONALITIES.filter(([c]) => !passports.includes(c.toUpperCase())).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('')}
             </select>
           </label>
