@@ -423,8 +423,9 @@ async function resolveTrip(tripId: string, ownerCall = false) {
     if (attemptsError) console.error("resolve-trip-photos: photo_attempts write", attemptsError.message);
     if (result.status === "retry") await flagSources(result.reasons);
     if (activity.photo_source === "none") {
-      const lat = Number(activity.latitude ?? a.latitude), lng = Number(activity.longitude ?? a.longitude);
-      const area = await resolveAreaPhoto({ lat, lng });
+      // A stop with no coordinates gets no area photo: Number(null) is 0, and 0,0 is in the Gulf of Guinea.
+      const coord = (v: unknown) => (v === null || v === undefined || v === "" ? NaN : Number(v));
+      const area = await resolveAreaPhoto({ lat: coord(activity.latitude ?? a.latitude), lng: coord(activity.longitude ?? a.longitude) });
       if (area) areaPhotos[a.id] = area;
     }
     if (result.status === "found") {

@@ -29,6 +29,8 @@ const label = (title) => `Near ${String(title).replace(/\s*\([^)]*\)/g, "").spli
 /** @returns {Promise<{ url: string, label: string, credit: { via: string, link: string } } | null>} */
 export async function resolveAreaPhoto({ lat, lng }, { fetchImpl = fetch } = {}) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  // 0,0 is what a missing coordinate becomes after Number(): a point in the Gulf of Guinea, never a stop.
+  if (lat === 0 && lng === 0) return null;
   const url = `${WIKI_API}?action=query&format=json&generator=geosearch&ggscoord=${lat}|${lng}&ggsradius=${RADIUS_M}`
     + "&ggslimit=10&prop=pageimages&piprop=thumbnail|name&pithumbsize=960";
   try {

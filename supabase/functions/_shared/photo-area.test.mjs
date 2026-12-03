@@ -27,6 +27,8 @@ describe('area fallback (a labelled photo of the surroundings, never presented a
   });
   it('null with no coordinates, no landmark, or a failed call', async () => {
     expect(await resolveAreaPhoto({ lat: null, lng: null }, { fetchImpl: async () => { throw new Error('no call'); } })).toBeNull();
+    // Number(null) is 0: a stop with no coordinates must not get a photo of the Gulf of Guinea.
+    expect(await resolveAreaPhoto({ lat: 0, lng: 0 }, { fetchImpl: async () => { throw new Error('no call'); } })).toBeNull();
     expect(await resolveAreaPhoto({ lat: 1, lng: 1 }, { fetchImpl: async () => new Response('{}') })).toBeNull();
     expect(await resolveAreaPhoto({ lat: 1, lng: 1 }, { fetchImpl: async () => new Response('x', { status: 500 }) })).toBeNull();
   });
