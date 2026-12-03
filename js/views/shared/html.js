@@ -101,16 +101,5 @@ export function visuallyHidden(text) {
   return value ? `<span class="ui-vh">${esc(value)}</span>` : '';
 }
 
-/**
- * Stored text carries the planner's dashes ("Hotel Sosei Sapporo \u2013 MGallery", "21\u201323 Jan"); the copy
- * rule allows none in the UI: a range between numbers reads "21 to 23", a spaced dash between words
- * becomes a comma, any other one a hyphen.
- * @param {unknown} value
- * @returns {string}
- */
-export function plainDashes(value) {
-  return String(value ?? '')
-    .replace(/(\d)\s*[\u2013\u2014]\s*(\d)/g, '$1 to $2')
-    .replace(/\s+[\u2013\u2014]\s+/g, ', ')
-    .replace(/[\u2013\u2014]/g, '-');
-}
+// Stored text and the copy rule: js/lib/plain-text.js.
+export { plainDashes } from '../../lib/plain-text.js';

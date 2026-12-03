@@ -126,7 +126,7 @@ function planOf(row, context) {
     imported: row.wizard_state?.imported === true, savedOffline: offline.includes(id),
     readiness: briefed ? readiness({
       phase, status: row.status, extras: briefing.extras, settled: briefing.settled, destinations: places, homeCity: profile?.home_city,
-      ticks: ticks?.[id], entry: entryInput(entries?.[id], ticks?.[id], id, profile?.home_flag), now, deviceZone, days: briefing.days, countryName,
+      ticks: ticks?.[id], entry: entryInput(entries?.[id], ticks?.[id], id, profile?.home_flag), now, deviceZone, days: briefing.days, startDate: dates.start, countryName,
     }) : null,
     weather: briefed ? typicalWeather(briefing.days, dates.start) : null,
     // Also while a live plan's saved briefing lacks today's stops: the views then draw their pending state.

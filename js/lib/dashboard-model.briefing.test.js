@@ -206,7 +206,7 @@ describe('the next departure', () => {
     const { next } = model;
     expect(next.trip).toBe(model.cardsById['t-marrakech']);
     expect(next).toMatchObject({ daysToGo: 9, departText: 'Fri 19 Mar 2027', returnText: 'Thu 25 Mar 2027', lengthText: '7 days, 6 nights' });
-    expect(next.route).toEqual({ kind: 'flight', mode: 'plane', from: { code: 'LIS', label: 'Lisbon', note: '' }, to: { code: 'RAK', label: 'Marrakech', note: '' }, detail: '1h 35m, suggested', booked: false, times: null });
+    expect(next.route).toEqual({ kind: 'flight', mode: 'plane', from: { code: 'LIS', label: 'Lisbon', note: '' }, to: { code: 'RAK', label: 'Marrakech', note: '' }, detail: 'about 1h 35m, suggested', booked: false, times: null });
     expect(next.todo.map((item) => item.area)).toEqual(['travel', 'stay', 'reservations']);
     expect(next.settled.map((item) => item.area)).toEqual(['entry']);
     expect(checkDashboardModel(model)).toEqual([]);

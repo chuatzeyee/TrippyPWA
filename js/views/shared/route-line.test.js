@@ -16,7 +16,7 @@ const line = (route, opts) => all(tree(routeLineHtml(route, opts)), '.ui-route')
 const end = (code, label, note = '') => ({ code, label, note });
 const route = (kind, mode, over = {}) => ({ kind, mode, from: end(null, 'Lisbon'), to: end(null, 'Porto'), detail: '', booked: false, times: null, ...over });
 const FLIGHT = DASHBOARD_FIXTURES.ready.next.route;
-const BOOKED = route('flight', 'plane', { from: end('LIS', 'Lisbon'), to: end('YVR', 'Vancouver'), detail: '14h 20m with one stop', booked: true, times: { depart: '9:40 AM', arrive: '3:05 PM' } });
+const BOOKED = route('flight', 'plane', { from: end('LIS', 'Lisbon'), to: end('YVR', 'Vancouver'), detail: '14h 20m with a layover', booked: true, times: { depart: '9:40 AM', arrive: '3:05 PM' } });
 
 describe('routeLineHtml', () => {
   it('draws a flight with its codes, the names and the detail', () => {
@@ -25,17 +25,17 @@ describe('routeLineHtml', () => {
     expect(attr(el, 'data-mode')).toBe('plane');
     expect(all(el, '.ui-route-code').map(textOf)).toEqual(['LIS', 'RAK']);
     expect(all(el, '.ui-route-name').map(textOf)).toEqual(['Lisbon', 'Marrakech']);
-    expect(textOf(all(el, '.ui-route-detail')[0])).toBe('1h 35m, suggested');
+    expect(textOf(all(el, '.ui-route-detail')[0])).toBe('about 1h 35m, suggested');
     expect(all(el, 'svg')).toHaveLength(1);
     expect(attr(el, 'role')).toBe('img');
-    expect(attr(el, 'aria-label')).toBe('Lisbon (LIS) to Marrakech (RAK) by plane. 1h 35m, suggested.');
+    expect(attr(el, 'aria-label')).toBe('Lisbon (LIS) to Marrakech (RAK) by plane. about 1h 35m, suggested.');
     expect(attr(el, 'data-booked')).toBeNull();
   });
   it('shows times only when the model has them, and says when it is booked', () => {
     const el = line(BOOKED);
     expect(all(el, '.ui-route-time').map(textOf)).toEqual(['9:40 AM', '3:05 PM']);
     expect(attr(el, 'data-booked')).toBe('');
-    expect(attr(el, 'aria-label')).toBe('Lisbon (LIS) to Vancouver (YVR) by plane. 14h 20m with one stop. Departs 9:40 AM, arrives 3:05 PM. Booked.');
+    expect(attr(el, 'aria-label')).toBe('Lisbon (LIS) to Vancouver (YVR) by plane. 14h 20m with a layover. Departs 9:40 AM, arrives 3:05 PM. Booked.');
     expect(all(line(FLIGHT), '.ui-route-time')).toHaveLength(0);
   });
   it.each([

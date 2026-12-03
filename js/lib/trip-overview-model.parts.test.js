@@ -163,7 +163,7 @@ describe('routeLine', () => {
   it('draws a suggested flight with its codes, and the cities by name beside them', () => {
     expect(line(flights(flight(), flight({ route: 'CPH > LIS' })))).toEqual({
       kind: 'flight', mode: 'plane', from: { code: 'LIS', label: 'Lisbon', note: '' }, to: { code: 'CPH', label: 'Copenhagen', note: '' },
-      detail: '3h 40m, suggested', booked: false, times: null,
+      detail: 'about 3h 40m, suggested', booked: false, times: null,
     });
   });
   it('never takes a clock time from the tips, and says so when a suggested flight has no duration', () => {
@@ -179,8 +179,72 @@ describe('routeLine', () => {
     const route = line(flights(flight({ route: 'Lisbon (LIS) -> Madrid (MAD) -> Copenhagen (CPH)', duration: '' })), { homeCity: 'Porto' });
     expect(route.from).toEqual({ code: 'LIS', label: 'Lisbon', note: '' });
     expect(route.to).toEqual({ code: 'CPH', label: 'Copenhagen', note: '' });
-    expect(route.detail).toBe('1 stop via MAD, suggested');
-    expect(line(flights(flight({ duration: 'Approx. 13-14 hours (including layover)' }))).detail).toBe('13-14 hours, layover, suggested');
+    expect(route.detail).toBe('Via Madrid, suggested');
+    expect(line(flights(flight({ duration: 'Approx. 13-14 hours (including layover)' }))).detail).toBe('about 13-14 hours with a layover, suggested');
+  });
+  it('shows only the leading time of a stored duration, and whether the leg stops on the way', () => {
+    const detail = (over, opts) => line(flights(flight(over), flight({ route: 'CPH > LIS', duration: '14h 30m incl. layover in Frankfurt' })), opts).detail;
+    expect(detail({ duration: 'Approx. 13-14 hours (including layover)' })).toBe('about 13-14 hours with a layover, suggested');
+    expect(detail({ duration: '11h 15m, 1 stop' })).toBe('about 11h 15m with a layover, suggested');
+    expect(detail({ duration: '10h 5m direct' })).toBe('about 10h 5m, suggested');
+    expect(detail({ duration: '3h 40m' })).not.toMatch(/Frankfurt|layover/);   // the leg back is not this route's
+  });
+  it('names where the flight stops: the route\'s own stops first, else the places the duration names', () => {
+    const detail = (over, opts) => line(flights(flight(over)), opts).detail;
+    expect(detail({ duration: '9h 50m incl. 1h 15m in Taipei' })).toBe('about 9h 50m with a layover in Taipei, suggested');
+    expect(detail({ duration: '12h 20m in Dubai' })).toBe('about 12h 20m with a layover in Dubai, suggested');
+    expect(detail({ route: 'LIS > TPE > CPH', duration: '11h 15m' })).toBe('about 11h 15m with a layover in Taipei, suggested');
+    expect(detail({ route: 'LIS > TPE > CPH', duration: '11h 15m incl. 1h in Hong Kong' })).toBe('about 11h 15m with a layover in Taipei, suggested');
+    expect(detail({ route: 'LIS > DXB > QQX > CPH', duration: '20h' })).toBe('about 20h with layovers in Dubai and QQX, suggested');
+    expect(detail({ duration: '20h incl. 2 layovers in Doha and Dubai' })).toBe('about 20h with layovers in Doha and Dubai, suggested');
+    expect(detail({ route: 'LIS > TPE > CPH', duration: '' })).toBe('Via Taipei, suggested');
+  });
+  it('keeps a stop named after "via" or "through", and a time that follows the stop', () => {
+    const detail = (duration, opts) => line(flights(flight({ duration })), opts).detail;
+    expect(detail('11h 15m via Taipei')).toBe('about 11h 15m with a layover in Taipei, suggested');
+    expect(detail('11h 15m (1 stop via Hong Kong)')).toBe('about 11h 15m with a layover in Hong Kong, suggested');
+    expect(detail('11h 15m with a connection through Doha')).toBe('about 11h 15m with a layover in Doha, suggested');
+    expect(detail('9h 50m, change planes in Taipei')).toBe('about 9h 50m with a layover in Taipei, suggested');
+    // The time can come after the stop; the longest time is the leg's, not the layover's.
+    expect(detail('Via Taipei, 11h 15m')).toBe('about 11h 15m with a layover in Taipei, suggested');
+    expect(detail('1 stop in Taipei (1h 15m), 11h')).toBe('about 11h with a layover in Taipei, suggested');
+    expect(detail('Via Taipei, 11h 15m', { sorted: true })).toBe('11h 15m with a layover in Taipei');
+  });
+  it('never names an arrival, a cabin or a terminal as a stop', () => {
+    const detail = (duration, over = {}) => line(flights(flight({ duration, ...over })), { places: [{ name: 'Copenhagen' }] }).detail;
+    expect(detail('3h 40m, lands in Copenhagen the next morning')).toBe('about 3h 40m, suggested');
+    expect(detail('3h 40m in Copenhagen', { booked: true })).toBe('3h 40m');
+    expect(detail('7h 30m in Economy')).toBe('about 7h 30m, suggested');
+    expect(detail('10h, overnight in Terminal 2')).toBe('about 10h, suggested');
+  });
+  it('says how many stops when it knows more stops than places, and keeps a duration it cannot read', () => {
+    const detail = (over, opts) => line(flights(flight(over)), opts).detail;
+    expect(detail({ route: 'LIS > TPE > CPH', duration: '14h, 2 stops' })).toBe('about 14h with layovers, one in Taipei, suggested');
+    expect(detail({ duration: '1 stop' })).toBe('1 stop, suggested');
+    expect(detail({ duration: '1 stop', booked: true })).toBe('1 stop');
+    expect(detail({ duration: 'Overnight (1 stop)' })).toBe('Overnight with a layover, suggested');
+    expect(detail({ duration: '13\u201314 hours' })).toBe('about 13-14 hours, suggested');
+  });
+  it('keeps the stops on a booked or sorted flight, without "about" or "suggested"', () => {
+    const taipei = { duration: '9h 50m incl. 1h 15m in Taipei' };
+    expect(line(flights(flight({ ...taipei, booked: true }))).detail).toBe('9h 50m with a layover in Taipei');
+    expect(line(flights(flight(taipei)), { sorted: true }).detail).toBe('9h 50m with a layover in Taipei');
+    expect(line(flights(flight({ route: 'LIS > MAD > CPH', duration: '', bookingRef: 'X1' }))).detail).toBe('Via Madrid');
+  });
+  it('shows the leg back\'s own stops when the leg back is the only one stored', () => {
+    const back = flight({ route: 'CPH > FRA > LIS', duration: 'Approx. 5h (including layover)' });
+    expect(line(flights(null, back)).detail).toBe('about 5h with a layover in Frankfurt, suggested');
+  });
+  it('says a ground journey changes on the way, with its leading time only', () => {
+    const coach = { mode: 'bus', route: 'Lisbon to Seville', operator: 'Sul Express', duration: 'Approx. 6h 30m (1 change in Faro)' };
+    expect(routeLine({ extras: { transport: { outbound: coach } }, places: [{ name: 'Seville' }], homeCity: 'Lisbon' }).detail).toBe('Sul Express, about 6h 30m with a change in Faro');
+    const ground = (duration) => routeLine({ extras: { transport: { outbound: { mode: 'train', route: 'Lisbon to Porto', duration } } }, places: [{ name: 'Porto' }], homeCity: 'Lisbon' }).detail;
+    expect(ground('Approx. 6h 30m (1 change)')).toBe('Train, about 6h 30m with a change');
+    // Passing a place is not a change, but the place is kept.
+    expect(ground('2h 50m via Coimbra')).toBe('Train, about 2h 50m via Coimbra');
+    // A place after "in" with no change is not one, and neither is an end of the route.
+    expect(ground('2h 50m, arrives in Porto Campanha')).toBe('Train, about 2h 50m');
+    expect(ground('3h, 1 change in Porto')).toBe('Train, about 3h with a change');
   });
   it('shows the times a booked leg stores, in the chosen clock format', () => {
     const booked = flight({ booked: true, bookingRef: 'ABC123', depart: 'Fri 19 Mar 08:05, T1', arrive: '12:45, Terminal 2' });

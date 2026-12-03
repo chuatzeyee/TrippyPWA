@@ -1,6 +1,6 @@
 // trip-reservations.js: the Prep tab's booking list in view mode.
 import { describe, it, expect } from 'vitest';
-import { dayLabel, reservationsHtml, isTransportItem } from './trip-reservations.js';
+import { dayLabel, reservationsHtml, isTransportItem, reservationGroups, reservationEntry } from './trip-reservations.js';
 import { checklistKey } from '../lib/tick-keys.js';
 import { parseHtml, all, attr, textOf } from '../views/fixtures/checks/html-tree.js';
 import { markupRules } from '../views/fixtures/checks/markup-rules.js';
@@ -156,5 +156,60 @@ describe('reservationsHtml grouping and dates', () => {
     expect(all(all(root, '.ui-res-group--extra')[0], 'input[data-check-key]')).toHaveLength(2);
     const keys = all(root, 'input[data-res-counted]').map((b) => attr(b, 'data-check-key')).sort();
     expect(keys).toEqual(FINLAND[0].items.map((it) => checklistKey('Must Book Ahead', it)).sort());
+  });
+});
+
+// The model both lists draw from: the classic page's renderBookingChecklist (trip-detail.js) and reservationsHtml.
+describe('reservationGroups', () => {
+  const labels = (g) => g.entries.map((e) => e.it.label);
+
+  it('has nothing for no plan or only empty groups', () => {
+    expect(reservationGroups(undefined)).toEqual([]);
+    expect(reservationGroups([{ group: 'A', items: [] }, null])).toEqual([]);
+  });
+  it('orders the groups as shown: travel first, the plan sentence-cased, Good to know last', () => {
+    const shown = reservationGroups(FINLAND, { startDate: START });
+    expect(shown.map((g) => [g.title, g.counted, g.info])).toEqual([
+      ['Getting between cities', true, false], ['Must book ahead', true, false], ['Good to book', false, false], ['Good to know', false, true],
+    ]);
+  });
+  it('sorts each group by book-by date, then by day', () => {
+    const [travel, must, extra] = reservationGroups(FINLAND, { startDate: START });
+    expect(labels(travel)).toEqual(['Finnair Business class Lite flight Tampere to Rovaniemi', 'VR Express Train Helsinki to Tampere']);
+    expect(labels(must)).toEqual(['Olo Restaurant reservation', 'Moomin Museum tickets', 'Löyly Sauna reservation']);
+    expect(labels(extra)).toEqual(['Arktikum tickets', 'Santa Claus Village sleigh ride']);
+  });
+  it('keeps the original group name on every entry, so tick keys do not move with the item', () => {
+    const [travel, , , info] = reservationGroups(FINLAND, { startDate: START });
+    expect(travel.entries.map((e) => e.group)).toEqual(['Must Book Ahead', 'Must Book Ahead']);
+    expect(travel.entries.map((e) => reservationEntry(e).key)).toEqual([
+      checklistKey('Must Book Ahead', FINLAND[0].items[3]), checklistKey('Must Book Ahead', FINLAND[0].items[1]),
+    ]);
+    expect(info.entries).toEqual([{ group: 'Good to Book', it: FINLAND[1].items[0] }]);
+  });
+  it('does not change the plan it reads', () => {
+    const copy = structuredClone(FINLAND);
+    reservationGroups(FINLAND, { startDate: START });
+    expect(FINLAND).toEqual(copy);
+  });
+});
+
+describe('reservationEntry', () => {
+  const entry = { group: 'Must Book Ahead', it: { day: 1, label: 'Olo \u2014 tasting menu', note: 'Reserve 2\u20133 months in advance.', url: 'javascript:alert(1)' } };
+
+  it('makes dashes plain, dates the item and drops an unsafe address', () => {
+    const e = reservationEntry(entry, { startDate: START, today: TODAY });
+    expect(e.label).toBe('Olo, tasting menu');
+    expect(e.note).toBe('Reserve 2 to 3 months in advance.');
+    expect(e.day).toMatch(/^Day 1, Wed (17 Jun|Jun 17)$/);
+    expect(e.due).toMatchObject({ label: 'Book by 17 Mar', state: 'overdue' });
+    expect(e.url).toBe('');
+    expect(e.key).toBe(checklistKey('Must Book Ahead', entry.it));
+  });
+  it('reads the tick from the stored key, falling back to the old label key', () => {
+    const { key } = reservationEntry(entry);
+    expect(reservationEntry(entry, { stored: { [key]: true } }).done).toBe(true);
+    expect(reservationEntry(entry, { stored: { [key]: false } }).done).toBe(false);
+    expect(reservationEntry(entry).done).toBe(false);
   });
 });

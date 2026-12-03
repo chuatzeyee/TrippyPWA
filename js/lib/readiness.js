@@ -5,7 +5,8 @@
 // decides. The rules it builds on (booked legs, stay dates, ground journeys, entry rows, tick keys)
 // live in the modules imported below and are not repeated here.
 import { groundJourney, normaliseTransportExtras } from './journey.js';
-import { isBookedLeg, isBookedStay, stayInfo, deadlineInfo, sortChecklistItems, isoToUtc } from './trip-extras.js';
+import { plainDashes } from './plain-text.js';
+import { isBookedLeg, isBookedStay, stayInfo, deadlineInfo, sortChecklistItems, isoToUtc, bookByDate } from './trip-extras.js';
 import { mergeRows, needsHaveTick, entryHaveKey, entryDoneKey, visaLine, timingLine } from './entry-rules.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from './tick-keys.js';
 import { hasEntryCard } from './trip-shape.js';
@@ -66,7 +67,8 @@ function dueOf(dates, today) {
   return by ? { by, text: `by ${dayText(by)}`, state: deadlineInfo(by, today).state } : null;
 }
 
-const item = (kind, state, status, detail, over = {}) => ({ ...AREAS[kind], state, status, detail, source: 'data', due: null, ...over });
+// Status and detail quote stored names: they leave the model by the copy rule (no en/em dashes, no middle dots).
+const item = (kind, state, status, detail, over = {}) => ({ ...AREAS[kind], state, status: plainDashes(status), detail: plainDashes(detail), source: 'data', due: null, ...over });
 /** One evaluated area: its row, and whether a tick decided its state or could still change it. */
 const settledByData = (row) => ({ item: row, perDevice: false });
 const settledByTicks = (row) => ({ item: row, perDevice: true });
@@ -81,36 +83,96 @@ function storedLegs(extras) {
 }
 
 // A stored duration ("Approx. 13-14 hours (including layover)", "9h 50m incl. 1h 15m in Taipei",
-// "11h 15m, 1 stop", "10h 5m direct", "12h 20m in Dubai") is a time and, after it, notes on the stops.
-// Only the time is shown; the notes only decide whether the leg says "with a layover" (a flight) or
-// "with a change" (a ground leg). The time is the run of "<number> <unit>" at the start; a duration
-// that does not open with one is cut at the first bracket, comma or linking word instead.
-const LEADING_TIME = /^(?:\d+(?:\.\d+)?(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*(?:hours?|hrs?|h|minutes?|mins?|m|days?|d)(?![a-z])\s*)+/i;
+// "11h 15m, 1 stop", "10h 5m direct", "12h 20m in Dubai", "Via Taipei, 11h 15m") is a time and notes on
+// the stops. Only the time is shown; the notes decide whether the leg says "with a layover" (a flight)
+// or "with a change" (a ground leg), and name where. The time is the run of "<number> <unit>" at the
+// start; a duration that opens with its notes takes the longest such run inside it (a layover's own
+// "1h 15m" is shorter than the whole leg); one with no number at all is cut at the first bracket, comma
+// or linking word instead.
+const TIME_RUN = String.raw`\d+(?:\.\d+)?(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*(?:hours?|hrs?|h|minutes?|mins?|m|days?|d)(?![a-z])`;
+const LEADING_TIME = new RegExp(String.raw`^(?:${TIME_RUN}\s*)+`, 'i');
+const ANY_TIME = new RegExp(String.raw`(?<![\w.])(?:${TIME_RUN}\s*)+`, 'gi');
+const TIME_PART = /(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*(\d+(?:\.\d+)?))?\s*(h|m|d)/gi;
+const UNIT_MINUTES = { d: 1440, h: 60, m: 1 };
 const NOTE_START = /\(|,|\s(?:including|incl\b|via|with)\b/i;
 const NONSTOP = /\b(?:non-?stop|direct)\b/i;
 const FLIGHT_STOP = /\b(?:lay-?overs?|stop-?overs?|stops?|connections?|connecting|transfers?|changes?|via|incl|including)\b/i;
-const IN_PLACE = /\bin\s+\p{Lu}/u;
 const GROUND_STOP = /\b(?:lay-?overs?|stop-?overs?|connections?|connecting|transfers?|changes?)\b/i;
 const MANY_STOPS = /\b(?:[2-9]|two|three|four)\s+(?:stops|layovers|stopovers|connections|changes|transfers)\b/i;
+// The places a note names: "1h 15m in Taipei", "layovers in Dubai and Hong Kong", "via Hong Kong",
+// "a connection through Doha". A place after "in" counts only when its clause is about stopping or
+// the word follows a time ("lands in Sapporo the next morning" names no stop); a cabin, a terminal
+// or an end of the route is never a stop.
+const PLACE_NAME = String.raw`\p{Lu}[\p{L}'-]*(?:\s+\p{Lu}[\p{L}'-]*)*`;
+// No "i" flag: with it \p{Lu} would match any letter, and every word after "in" would be a place.
+const NAMED_PLACES = new RegExp(String.raw`\b([Ii]n|[Vv]ia|[Tt]hrough)\s+(${PLACE_NAME}(?:(?:\s*,\s*|\s+and\s+)${PLACE_NAME})*)`, 'gu');
+const AFTER_TIME = /\d\s*(?:hours?|hrs?|h|minutes?|mins?|m)\s*$/i;
+const NOT_A_PLACE = /^(?:Economy|Premium|Business|First|Terminal|Class|Cabin|Seat|Row|Gate)\b/;
+const CLAUSE_END = /[,;()]/g;
+
+// The minutes of a time run, the upper end of a range: only to choose the longest run.
+function minutesOf(run) {
+  let total = 0;
+  for (const [, low, high, unit] of run.matchAll(TIME_PART)) total += Number(high ?? low) * UNIT_MINUTES[unit.toLowerCase()];
+  return total;
+}
+
+// The time of a duration and the notes left once it is taken out.
+function splitTime(raw) {
+  const lead = raw.match(LEADING_TIME)?.[0] ?? '';
+  if (lead) return { time: lead, notes: raw.slice(lead.length).trim(), leading: true };
+  const runs = [...raw.matchAll(ANY_TIME)];
+  if (runs.length) {
+    const longest = runs.reduce((best, run) => (minutesOf(run[0]) > minutesOf(best[0]) ? run : best));
+    const notes = `${raw.slice(0, longest.index)} ${raw.slice(longest.index + longest[0].length)}`.trim();
+    return { time: longest[0], notes, leading: false };
+  }
+  const cut = raw.search(NOTE_START);
+  return { time: cut < 0 ? raw : raw.slice(0, cut), notes: cut < 0 ? '' : raw.slice(cut).trim(), leading: false };
+}
+
+// Where the notes say the leg stops, in order, without the route's own ends.
+function namedPlaces(notes, isFlight, ends) {
+  const stopWord = isFlight ? FLIGHT_STOP : GROUND_STOP;
+  const isEnd = (place) => ends.some((end) => text(end).toLowerCase() === place.toLowerCase());
+  const places = [];
+  for (const found of notes.matchAll(NAMED_PLACES)) {
+    const before = notes.slice(0, found.index);
+    const clause = `${before.split(CLAUSE_END).pop()}${found[0]}`;
+    const opensNotes = found.index === 0;
+    const isStop = found[1].toLowerCase() !== 'in' || stopWord.test(clause) || (isFlight && (AFTER_TIME.test(before) || opensNotes));
+    if (!isStop) continue;
+    for (const place of found[2].split(/\s*,\s*|\s+and\s+/)) {
+      if (!NOT_A_PLACE.test(place) && !isEnd(place) && !places.includes(place)) places.push(place);
+    }
+  }
+  return places;
+}
 
 /**
- * The time of one leg and how it stops on the way.
- * @returns {{ time: string, stops: 0|1|2 }}   stops: none, one, several
+ * The time of one leg and how it stops on the way. Shared with the route line of the trip header.
+ * @param {string|number} duration   the leg's stored duration
+ * @param {boolean} [isFlight]       false for a ground leg: only a change or a transfer is a stop
+ * @param {string[]} [ends]          the names and codes of the route's two ends: never a stop
+ * @returns {{ time: string, stops: 0|1|2, places: string[] }}   stops: none, one, several; places: where
+ *   the notes say it stops ("Taipei"), or for a ground leg also passes through ("via Coimbra")
  */
-function legTime(duration, isFlight = true) {
-  const raw = text(duration).replace(APPROXIMATELY, '');
-  const lead = raw.match(LEADING_TIME)?.[0].length ?? 0;
-  const cut = lead || raw.search(NOTE_START);
-  const time = (cut < 0 ? raw : raw.slice(0, cut)).replace(/[.,\s]+$/, '');
-  const notes = cut < 0 ? '' : raw.slice(cut).trim();
-  // "1 stop" or "2 changes, 6h" has no time to show at the start: say nothing rather than "about 1 stop".
-  if (!lead && (FLIGHT_STOP.test(time) || GROUND_STOP.test(time))) return { time: '', stops: 0 };
-  if (!time || !notes || NONSTOP.test(notes) || !(isFlight ? FLIGHT_STOP.test(notes) || IN_PLACE.test(notes) : GROUND_STOP.test(notes))) return { time, stops: 0 };
-  return { time, stops: MANY_STOPS.test(notes) ? 2 : 1 };
+export function legTime(duration, isFlight = true, ends = []) {
+  const raw = text(duration).replace(APPROXIMATELY, '').replace(/(\d)\s*[\u2013\u2014]\s*(\d)/g, '$1-$2');
+  const split = splitTime(raw);
+  // "1 stop" or "2 changes" has no time to show: say nothing rather than "about 1 stop".
+  const isNote = !split.leading && (FLIGHT_STOP.test(split.time) || GROUND_STOP.test(split.time));
+  const time = isNote ? '' : split.time.replace(/[.,\s]+$/, '');
+  const notes = isNote ? raw : split.notes;
+  if (!notes || NONSTOP.test(notes)) return { time, stops: 0, places: [] };
+  const places = namedPlaces(notes, isFlight, ends);
+  const stops = (isFlight ? FLIGHT_STOP : GROUND_STOP).test(notes) || (isFlight && places.length > 0);
+  if (!stops) return { time, stops: 0, places: isFlight ? [] : places };
+  return { time, stops: MANY_STOPS.test(notes) || places.length > 1 ? 2 : 1, places };
 }
 
 /** " with a layover", " with layovers"; for a ground leg " with a change", " with changes". */
-function stopsText(stops, isFlight = true) {
+export function stopsText(stops, isFlight = true) {
   if (!stops) return '';
   const [one, many] = isFlight ? ['a layover', 'layovers'] : ['a change', 'changes'];
   return ` with ${stops > 1 ? many : one}`;
@@ -370,12 +432,28 @@ function dayNote(entry, days) {
   return ` (for day ${day}${date ? `, ${date}` : ''})`;
 }
 
-function reservationsArea({ extras, quick, checklist, days, today }) {
+/**
+ * The date the plan starts, the one the Prep tab's book-by dates count back from: the trip's own start
+ * date, else the date of day 1. '' when neither is a real date.
+ */
+function planStart(startDate, days) {
+  const own = typeof startDate === 'string' ? startDate.slice(0, 10) : '';
+  if (isoToUtc(own) !== null) return own;
+  const first = days.find((dayRow) => Number(dayRow?.day_number) === 1)?.date;
+  const date = typeof first === 'string' ? first.slice(0, 10) : '';
+  return isoToUtc(date) !== null ? date : '';
+}
+
+function reservationsArea({ extras, quick, checklist, days, startDate, today }) {
   const entries = reservationItems(extras.bookingChecklist);
   if (!entries.length) return null;                                                                        // row 1
   const done = (detail) => settledByTicks(item('reservations', 'done', 'All booked', detail, { source: 'device' }));
   if (isOn(quick, AREAS.reservations.tickKey)) return done('Marked as booked.');            // row 2, the one tick
-  const open = entries.filter((entry) => !isTicked(checklist, entry));
+  // In the order the bookings list shows them: earliest book-by date first (own or implied), stable.
+  const start = planStart(startDate, days);
+  const byOf = (entry) => isoToUtc(bookByDate(entry.item, start)) ?? Infinity;
+  const open = entries.filter((entry) => !isTicked(checklist, entry))
+    .map((entry, i) => ({ entry, i })).sort((a, b) => byOf(a.entry) - byOf(b.entry) || a.i - b.i).map(({ entry }) => entry);
   if (!open.length) {                                                                                      // row 2, every item
     const count = entries.length;
     return done(count === 1 ? 'The one reservation is ticked off.' : `${count === 2 ? 'Both' : `All ${count}`} reservations are ticked off.`);
@@ -384,7 +462,8 @@ function reservationsArea({ extras, quick, checklist, days, today }) {
   const labels = open.length === 1 ? [`${text(open[0].item.label)}${dayNote(open[0].item, days)}`]          // row 3
     : open.map(({ item: entry }) => text(entry.label));
   return settledByTicks(item('reservations', 'todo', `${open.length} to book`, sentence(listText(labels, 2)), {
-    source: 'device', due: dueOf(open.map(({ item: entry }) => entry.by), today),
+    // The same book-by dates as the list under the card: an item's own date, else what its note implies.
+    source: 'device', due: dueOf(open.map(({ item: entry }) => bookByDate(entry, start)), today),
   }));
 }
 
@@ -405,7 +484,10 @@ function reservationsArea({ extras, quick, checklist, days, today }) {
  *                                 out), a reason, or what summariseEntry() returned
  * @property {Date|string|number} now   decides whether a due date is overdue, soon or later
  * @property {string} [deviceZone]      the zone `now` is read in; the zone of the machine when left out
- * @property {Array<{ day_number: number, date: string|null }>} [days]   to say which day a reservation is for
+ * @property {Array<{ day_number: number, date: string|null }>} [days]   to say which day a reservation is for;
+ *                                 day 1's date also stands in for a missing startDate
+ * @property {string|null} [startDate]   the trip's 'YYYY-MM-DD' start: a reservation's note counts back from
+ *                                 it to a book-by date ("book 2 months ahead"), as on the Prep tab
  * @property {(iso2: string) => string} [countryName]   names a passport ("Singapore"); the code stands in without it
  */
 
@@ -425,6 +507,7 @@ export function readiness(input = {}) {
     quick: isObject(ticks.quick) ? ticks.quick : {},
     checklist: isObject(ticks.checklist) ? ticks.checklist : {},
     days: Array.isArray(input.days) ? input.days : [],
+    startDate: input.startDate,
     today,
   };
   const areas = [travelArea(context), stayArea(context), entryArea(context), reservationsArea(context)].filter(Boolean);
@@ -454,6 +537,7 @@ export function tripReadinessInput(trip, rest = {}) {
     settled: { flights: Boolean(ws?.flights?.settled), accommodation: Boolean(ws?.accommodation?.settled) },
     destinations: hasEntryCard(trip) ? (ws.multiCity ? ws.destinations : [ws.destination]) : [],
     days: Array.isArray(trip?.itinerary_days) ? trip.itinerary_days : [],
+    startDate: trip?.start_date ?? null,
     ...rest,
   };
 }

@@ -740,6 +740,12 @@
 [data-view] :where(.ui-res-book:hover) { text-decoration: underline; text-underline-offset: 3px; }
 [data-view] :where(.ui-res-book:focus-visible) { outline: 2px solid var(--teal); outline-offset: 2px; }
 [data-view] :where(.ui-res-item.is-done .ui-res-book) { color: var(--ink-secondary); }
+/* Booked: its book-by date no longer applies. */
+[data-view] :where(.ui-res-item.is-done .ui-res-tag[data-due]) { display: none; }
+/* Windows high contrast drops the drawn ring and fill: let the platform draw the box there. */
+@media (forced-colors: active) {
+  [data-view] :where(.ui-prep-check > input, .ui-res-check > input) { appearance: auto; -webkit-appearance: auto; width: 26px; height: 26px; margin: 9px 0; border: 0; }
+}
 
 @media (min-width: 900px) {
   [data-view] :where(.ui-prep) { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); align-items: stretch; }

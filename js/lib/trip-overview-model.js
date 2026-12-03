@@ -6,11 +6,12 @@
 // Nothing is invented (blueprint 10): a flight has clock times only when its leg stores them, a
 // route says "suggested" until its leg is booked, and a fact whose data is missing is left out.
 import { formatCityList, formatClock, formatTempRange } from './locale.js';
-import { isoToUtc, safeUrl, isBookedLeg, isBookedStay, flightTimeLine, photoCreditText } from './trip-extras.js';
+import { plainDashes } from './plain-text.js';
+import { isoToUtc, safeUrl, isBookedLeg, isBookedStay, photoCreditText, flightTimeLine } from './trip-extras.js';
 import { groundJourney, journeyMode, routeEnds } from './journey.js';
 import { sortDayActivities, startMinutes } from './day-order.js';
 import { tripStatus, zonedToday } from './trip-status.js';
-import { readiness, reservationItems, summariseEntry, tripReadinessInput } from './readiness.js';
+import { readiness, reservationItems, summariseEntry, tripReadinessInput, legTime, stopsText } from './readiness.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from './tick-keys.js';
 import { costEstimate, costFigures, COST_BASIS_TEXT } from './money.js';
 import { tripCurrencyCode } from './cost-sum.js';
@@ -28,7 +29,6 @@ const EVENING = 17 * 60;          // "tonight" starts at 5 PM
 const SLOT_END = { morning: 12 * 60, afternoon: EVENING };
 const PACE_WORDS = ['Relaxed', 'Easy', 'Balanced', 'Active', 'Packed'];
 const STAY_WORDS = { hostel: 'Hostel', hotel: 'Hotel', boutique: 'Boutique stay', apartment: 'Apartment', resort: 'Resort', ryokan: 'Traditional stay' };
-const APPROXIMATELY = /^(?:about|approx(?:imately)?\.?|around|roughly|circa|~)\s*/i;
 const ACTIONS = {
   share: { label: 'Share', hint: 'Invite someone or copy a link', danger: false },
   pdf: { label: 'Export PDF', hint: 'A printable copy with photos', danger: false },
@@ -59,7 +59,8 @@ const AIRPORT_CITY = {
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const rows = (value) => (Array.isArray(value) ? value.filter(isObject) : []);
-const text = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value).replace(/\s+/g, ' ').trim() : '');
+// Every stored string the views show goes through the copy rule (no en/em dashes, no middle dots).
+const text = (value) => (typeof value === 'string' || typeof value === 'number' ? plainDashes(String(value)).replace(/\s+/g, ' ').trim() : '');
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const dateOnly = (value) => (typeof value === 'string' && isoToUtc(value.slice(0, 10)) !== null ? value.slice(0, 10) : null);
 const sameName = (a, b) => text(a).toLowerCase() === text(b).toLowerCase();
@@ -194,6 +195,48 @@ function tripToday(todayRow, nowMinutes) {
 const routeEnd = (code, label, note = '') => ({ code: code || null, label: text(label), note: text(note) });
 // A stored route can leave a stray arrow or hyphen on a name ("Lisbon -"): never printed.
 const tidy = (label) => text(label).replace(/^[\s>-]+|[\s>-]+$/g, '');
+const cityOf = (code) => (Object.hasOwn(AIRPORT_CITY, code) ? AIRPORT_CITY[code] : code);
+
+// A stored note can carry an en or em dash; the route line never prints one (the house rule).
+const plain = (words) => text(words).replace(/(\d)\s*[\u2013\u2014]\s*(\d)/g, '$1 to $2').replace(/\s+[\u2013\u2014]\s+/g, ', ').replace(/[\u2013\u2014]/g, '-');
+// "about" only goes before a number: "about 13-14 hours", never "about Overnight".
+const about = (time, estimate) => (estimate && /^\d/.test(time) ? `about ${time}` : time);
+
+/**
+ * " with a layover in Taipei", " with layovers in Doha and Dubai", " with layovers, one in Taipei" (two
+ * or more stops but one place known); a ground leg " with a change in Faro", or " via Coimbra" when it
+ * passes a place without changing.
+ */
+function stopsAt(count, where, isFlight) {
+  if (!count) return where.length ? ` via ${listText(where)}` : '';
+  const base = stopsText(count, isFlight);
+  if (!where.length) return base;
+  return count > where.length ? `${base}, one in ${where[0]}` : `${base} in ${listText(where)}`;
+}
+
+/**
+ * The time line of the one flight a route shows: "about 13-14 hours with a layover, suggested",
+ * "11h 15m with a layover in Taipei". Only the time of the stored duration is shown; the stops the
+ * route stores (a city for a well-known airport code) name where it stops, else the places the
+ * duration's notes name. A suggested flight is an estimate, so its time is "about". A duration with
+ * neither a time nor a place is shown as stored, so nothing it says is lost.
+ */
+function flightDetail(leg, via, ends, suggested) {
+  const { time, stops, places } = legTime(leg.duration, true, ends);
+  const where = via.length ? via.map(cityOf) : places;
+  const count = Math.max(stops, Math.min(where.length, 2));
+  const line = time ? `${about(time, suggested)}${stopsAt(count, where, true)}`
+    : where.length ? `Via ${listText(where)}` : capitalise(plain(flightTimeLine(leg.duration)));
+  if (!suggested) return line;
+  return line ? `${line}, suggested` : 'Suggested, not booked';
+}
+
+/** "Sul Express, about 6h 30m with a change in Faro", "Train, about 2h 50m via Coimbra". */
+function groundDetail(leg, mode, ends) {
+  const { time, stops, places } = legTime(leg.duration, false, ends);
+  return `${text(leg.operator) || capitalise(mode)}${time ? `, ${about(time, true)}${stopsAt(stops, places, false)}` : ''}`;
+}
+
 const clockIn = (value) => { const found = /\b\d{1,2}:\d{2}(?:\s?[ap]\.?m\b\.?)?/i.exec(text(value)); return found ? formatClock(found[0]) : ''; };
 
 /**
@@ -231,13 +274,13 @@ export function routeLine({ extras, places = [], homeCity = '', sorted = false }
     return routeEnd(found?.code, label && label !== found?.code ? label : fallback || airport || label, note);
   };
   const shown = journey ? journey.outbound || journey.inbound : leg;
-  const time = flightTimeLine(shown.duration, journey ? [] : ends?.via).replace(APPROXIMATELY, '').replace(/[.\s]+$/, '');
+  // The route's own ends, by name and by code: a duration that names one ("lands in Sapporo") names no stop.
+  const stops = [from?.label, from?.code, to?.label, to?.code, cityOf(from?.code ?? ''), cityOf(to?.code ?? ''), home, names[0]].map(tidy).filter(Boolean);
   const [depart, arrive] = back ? ['', ''] : [clockIn(leg.depart), clockIn(leg.arrive)];
   return {
     ...base, kind: journey ? 'ground' : 'flight', mode,
     from: end(from, home, journey && !back ? shown.terminal : ''), to: end(to, names[0] ?? ''),
-    detail: journey ? `${shown.operator || capitalise(mode)}${time ? `, about ${time}` : ''}`
-      : base.booked || sorted ? time : time ? `${time}, suggested` : 'Suggested, not booked',
+    detail: journey ? groundDetail(shown, mode, stops) : flightDetail(leg, ends?.via ?? [], stops, !base.booked && !sorted),
     times: depart && arrive ? { depart, arrive } : null,
   };
 }

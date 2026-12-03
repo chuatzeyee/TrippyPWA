@@ -9,7 +9,7 @@ import { getHomeCurrency, setHomeCurrency } from '../data/user-prefs.js';
 import { fetchPlacePhotoByQuery } from '../services/generate.js';
 import { shortenTransitName } from '../data/transit-lines.js';
 import { hotelSearchLinks, flightSearchLink, trackBookingClick } from '../services/booking-links.js';
-import { safeUrl, deadlineInfo, stayInfo, sortChecklistItems, isBookedLeg, isBookedStay, flightTimeLine } from '../lib/trip-extras.js';
+import { safeUrl, stayInfo, isBookedLeg, isBookedStay, flightTimeLine } from '../lib/trip-extras.js';
 import { logger } from '../lib/logger.js';
 import { showToast } from './toast.js';
 import { isSquareMode } from '../lib/square-mode.js';
@@ -29,10 +29,10 @@ import { heroHtml, swapHeroCover } from './trip-hero.js';
 import { bindModalA11y } from '../lib/modal-a11y.js';
 import { groundJourney, journeyMode, transportJourneyHtml, transportIcon as journeyIcon } from './transport-card.js';
 import { mountEntryCard, ENTRY_ICON } from './entry-card.js';
-import { reservationsHtml, syncReservationCounts } from './trip-reservations.js';
+import { reservationsHtml, syncReservationCounts, reservationGroups, reservationEntry } from './trip-reservations.js';
 import { bookingActionHtml, stopBookingHtml, BOOK_ICON, EDIT_ICON } from './booking-sheet-html.js';
 import { hasEntryCard, countSectionCards, findActivity } from '../lib/trip-shape.js';
-import { checklistKey, legacyChecklistKey, QUICK_KEYS } from '../lib/tick-keys.js';
+import { QUICK_KEYS } from '../lib/tick-keys.js';
 import { tripCurrencyCode, foreignCurrency, costInTripCurrency, sumCosts } from '../lib/cost-sum.js';
 import { weatherText } from '../lib/weather.js';
 import { scrollBehavior, prefersReducedMotion } from '../lib/motion.js';
@@ -1388,40 +1388,45 @@ function announceTick(input, tripId, store, key) {
   input.dispatchEvent(new CustomEvent(TICKS_EVENT, { bubbles: true, detail: { tripId, store, key, checked: input.checked } }));
 }
 
-function renderBookingChecklist(extras, tripId) {
-  const groups = extras?.bookingChecklist;
-  if (!Array.isArray(groups) || groups.length === 0) return '';
-  const stored = readTicks(tripId).checklist;
+// The classic page's booking list: the same model as view mode's (reservationGroups, reservationEntry
+// in trip-reservations.js) in classic markup, so the order, the travel group, the derived book-by dates
+// and the tick keys match. bindChecklist binds the boxes.
+const CHECK_CLOCK = '<svg class="td-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>';
+
+function checklistItemHtml(entry, ctx, group) {
+  const { key, done, label, note, day, due, url } = reservationEntry(entry, ctx);
+  const chips = [
+    day ? `<span class="td-check-chip"><span aria-hidden="true">${mdIcon(MD.calendarToday, 13)}</span>${esc(day)}</span>` : '',
+    due ? `<span class="td-check-chip td-check-chip--${esc(due.state)}"><span aria-hidden="true">${CHECK_CLOCK}</span>${esc(due.label)}${due.state === 'overdue' ? ', overdue' : ''}</span>` : '',
+  ].join('');
+  const link = url ? `<a class="td-check-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${group.counted ? 'Book online' : 'Website'}<span class="td-check-vh">: ${esc(label)} (opens in a new tab)</span><span aria-hidden="true">${ICONS.openInNew}</span></a>` : '';
+  const head = group.info
+    ? `<span class="td-check-row"><span class="td-check-info" aria-hidden="true">${mdIcon(MD.info, 20)}</span><span class="td-check-label">${esc(label)}</span></span>`
+    : `<label class="td-check-row"><input type="checkbox" class="td-check-box" data-check-key="${esc(key)}"${done ? ' checked' : ''}><span class="td-check-label">${esc(label)}</span></label>`;
+  return `
+    <li class="td-check-item${group.info ? ' td-check-item--info' : ''}${done && !group.info ? ' td-check-item--done' : ''}">
+      ${head}
+      ${note ? `<p class="td-check-note">${esc(note)}</p>` : ''}
+      ${chips || link ? `<div class="td-check-foot"><span class="td-check-chips">${chips}</span>${link}</div>` : ''}
+    </li>`;
+}
+
+function renderBookingChecklist(extras, tripId, startDate) {
+  const shown = reservationGroups(extras?.bookingChecklist, { startDate });
+  if (shown.length === 0) return '';
+  const ctx = { stored: readTicks(tripId).checklist, startDate };
   return `
     <div class="td-section-card" data-section="checklist">
       <div class="td-section-header">
         <span class="td-section-icon">${mdIcon(MD.checklist, 20)}</span>
-        <h3 class="td-section-title">Booking Checklist</h3>
+        <h3 class="td-section-title">Booking checklist</h3>
       </div>
-      ${groups.map(g => `
-        <div class="td-checklist-group">
-          <div class="td-checklist-group-label">${esc(g.group)}</div>
-          <div class="td-checklist-items">
-            ${sortChecklistItems(g.items).map(it => {
-              const key = checklistKey(g.group, it);
-              const legacy = legacyChecklistKey(it);
-              const done = key in stored ? Boolean(stored[key]) : Boolean(legacy && stored[legacy]);
-              const due = deadlineInfo(it.by);
-              const url = safeUrl(it.url);
-              const meta = [it.day ? `Day ${it.day}` : '', it.note || ''].filter(Boolean).join(', ');
-              return `
-                <label class="td-check-item ${done ? 'td-check-item--done' : ''}">
-                  <input type="checkbox" data-check-key="${esc(key)}" ${done ? 'checked' : ''}>
-                  <span class="td-check-content">
-                    <span class="td-check-label">${esc(it.label)}</span>
-                    ${due ? `<span class="td-check-deadline td-check-deadline--${esc(due.state)}">${esc(due.label)}${due.state === 'overdue' ? ', overdue' : ''}</span>` : ''}
-                    ${meta ? `<span class="td-check-meta">${esc(meta)}</span>` : ''}
-                  </span>
-                  ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="td-check-link">Book ${ICONS.openInNew}</a>` : ''}
-                </label>
-              `;
-            }).join('')}
-          </div>
+      ${shown.map((g, i) => `
+        <div class="td-checklist-group${g.info ? ' td-checklist-group--info' : g.counted ? '' : ' td-checklist-group--extra'}">
+          <h4 class="td-checklist-group-label" id="td-checklist-g${i}">${esc(g.title)}${g.counted || g.info ? '' : '<span class="td-checklist-opt">Optional</span>'}</h4>
+          <ul class="td-checklist-items" aria-labelledby="td-checklist-g${i}">
+            ${g.entries.map((entry) => checklistItemHtml(entry, ctx, g)).join('')}
+          </ul>
         </div>
       `).join('')}
     </div>
@@ -1479,7 +1484,7 @@ function renderTripQuickChecklist(extras, tripId) {
               <div class="td-quick-check-icon ${done ? 'td-quick-check-icon--done' : ''}">${done ? mdIcon(MD.checkCircle, 20) : mdIcon(item.icon, 20)}</div>
               <span class="td-quick-check-label">${item.label}</span>
               ${_canBook ? bookingActionHtml({ kind: 'prep', target: item.target, words: item.target === 'checklist' ? 'Add a booking' : 'Add details' }) : ''}
-              <input type="checkbox" data-quick-key="${item.key}" ${done ? 'checked' : ''}>
+              <input type="checkbox" class="td-check-box" data-quick-key="${item.key}" ${done ? 'checked' : ''} aria-label="${item.label} done">
             </div>
           `;
         }).join('')}
@@ -2614,7 +2619,7 @@ function renderDayPicker(app, loaded, opts = {}) {
     landing, spendingHtml: renderSpendingTab(trip, days, sym, totalCost, dayCount, totalActivities, excludedCosts, view.landing?.model.cost),
     quickChecklistHtml: landing ? view.landing.prepHtml : renderTripQuickChecklist(trip.extras, trip.id), bookingChecklistHtml: landing
       ? reservationsHtml(trip.extras?.bookingChecklist, { stored: readTicks(trip.id).checklist, startDate: trip.start_date })
-      : renderBookingChecklist(trip.extras, trip.id),
+      : renderBookingChecklist(trip.extras, trip.id, trip.start_date),
   });
   const wrapOpen = `<div class="td-wrap${animate ? ' td-fade-in' : ''}${prefs.showVenuePhotos === false ? ' td-photos-off' : ''}" data-trip-id="${esc(trip.id)}"`;
 

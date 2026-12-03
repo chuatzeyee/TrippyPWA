@@ -115,8 +115,8 @@ const BRIEFINGS = {
 };
 const PENDING_BRIEFING = { today: null, nextStop: null, laterToday: [], tonight: null, remainingToday: 0, tomorrow: null };
 const ROUTES = {
-  's-marrakech': route('flight', 'plane', ['LIS', 'Lisbon'], ['RAK', 'Marrakech'], '1h 35m, suggested'),
-  's-vancouver': route('flight', 'plane', ['LIS', 'Lisbon'], ['YVR', 'Vancouver'], '14h 20m with one stop', { booked: true, times: { depart: '9:40 AM', arrive: '3:05 PM' } }),
+  's-marrakech': route('flight', 'plane', ['LIS', 'Lisbon'], ['RAK', 'Marrakech'], 'about 1h 35m, suggested'),
+  's-vancouver': route('flight', 'plane', ['LIS', 'Lisbon'], ['YVR', 'Vancouver'], '14h 20m with a layover', { booked: true, times: { depart: '9:40 AM', arrive: '3:05 PM' } }),
   's-lisbon': route('home', 'car', [null, 'Lisbon'], [null, 'Lisbon'], 'At home'),
   's-porto': route('ground', 'train', [null, 'Lisbon', 'Santa Apolónia'], [null, 'Porto', 'Campanhã'], 'Train, about 3h'),
 };

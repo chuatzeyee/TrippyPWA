@@ -63,7 +63,7 @@
  * @property {'plane'|'train'|'bus'|'ferry'|'car'|'taxi'} mode   every stored transport mode
  * @property {{ code: string|null, label: string, note: string }} from   code is an IATA code only when the stored
  * @property {{ code: string|null, label: string, note: string }} to     route has one; else the city name stands in
- * @property {string} detail         "4h 00m, suggested", "Coach, about 4h", "3 cities, via Bergen"
+ * @property {string} detail         "about 4h 00m, suggested", "Coach, about 4h", "3 cities, via Bergen"
  * @property {boolean} booked
  * @property {{ depart: string, arrive: string }|null} times   only from leg.depart and leg.arrive. Never parsed from tips.
  */

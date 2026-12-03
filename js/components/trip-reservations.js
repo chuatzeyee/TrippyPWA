@@ -1,9 +1,9 @@
 // The Prep tab's booking list in view mode: the trip's bookingChecklist as cards grouped the way the
 // plan grouped them, with a done count, the day each item belongs to and a Book button. Tickets between
 // places from the counted groups come first, in a group of their own, and an item with no book-by date
-// gets one from its note's lead time ("Book 2 months in advance"). The classic page keeps
-// renderBookingChecklist (trip-detail.js); both write the same tick keys, so a tick made in one shows
-// in the other. bindChecklist (trip-detail.js) binds every input[data-check-key] here.
+// gets one from its note's lead time ("Book 2 months in advance"). The classic page's
+// renderBookingChecklist (trip-detail.js) draws the same model (reservationGroups, reservationEntry) in
+// its own markup; both write the same tick keys, so a tick made in one shows in the other. bindChecklist (trip-detail.js) binds every input[data-check-key] here.
 import { esc, attr, plainDashes } from '../views/shared/html.js';
 import { icon } from '../views/shared/icons.js';
 import { formatWeekdayDate } from '../lib/locale.js';
@@ -59,37 +59,54 @@ const sentenceCase = (words) => {
   return t ? t[0].toUpperCase() + t.slice(1) : '';
 };
 
+/**
+ * What one entry shows, worked out once for both lists (view mode here, renderBookingChecklist on the
+ * classic page): its tick key and state, its text with dashes made plain, its day, its book-by chip
+ * and a safe booking address.
+ * @param {{ group: string, it: object }} entry  from reservationGroups
+ * @param {{ stored?: Record<string, boolean>, startDate?: string, today?: Date }} [opts]
+ * @returns {{ key: string, done: boolean, label: string, note: string, day: string,
+ *   due: { label: string, state: string }|null, url: string }}
+ */
+export function reservationEntry({ group, it }, { stored = {}, startDate = '', today = new Date() } = {}) {
+  const key = checklistKey(group, it);
+  const legacy = legacyChecklistKey(it);
+  return {
+    key,
+    done: key in stored ? Boolean(stored[key]) : Boolean(legacy && stored[legacy]),
+    label: plainDashes(it.label),
+    note: it.note ? plainDashes(it.note) : '',
+    day: dayLabel(it.day, startDate),
+    due: deadlineInfo(bookByDate(it, startDate), today),
+    url: safeUrl(it.url),
+  };
+}
+
 // An item the plan lists but whose note says it needs no booking: no box, no count, its link if any.
-function infoItemHtml({ it }, { startDate }) {
-  const url = safeUrl(it.url);
-  const day = dayLabel(it.day, startDate);
+function infoItemHtml(entry, ctx) {
+  const { label, note, day, url } = reservationEntry(entry, ctx);
   return `<li class="ui-res-item ui-res-item--info">
-      <span class="ui-res-check"><span class="ui-res-info" aria-hidden="true">${icon('info', 18)}</span><span class="ui-res-name">${esc(plainDashes(it.label))}</span></span>
-      ${it.note ? `<p class="ui-res-note">${esc(plainDashes(it.note))}</p>` : ''}
+      <span class="ui-res-check"><span class="ui-res-info" aria-hidden="true">${icon('info', 18)}</span><span class="ui-res-name">${esc(label)}</span></span>
+      ${note ? `<p class="ui-res-note">${esc(note)}</p>` : ''}
       ${day || url ? `<span class="ui-res-foot">
         <span class="ui-res-tags">${day ? `<span class="ui-res-tag">${icon('calendar', 14)}${esc(day)}</span>` : ''}</span>
-        ${url ? `<a class="ui-res-book" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Website<span class="ui-vh">: ${esc(plainDashes(it.label))} (opens in a new tab)</span>${OPEN_ICON}</a>` : ''}
+        ${url ? `<a class="ui-res-book" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Website<span class="ui-vh">: ${esc(label)} (opens in a new tab)</span>${OPEN_ICON}</a>` : ''}
       </span>` : ''}
     </li>`;
 }
 
-function itemHtml({ group, it }, { stored, startDate, today }, counted) {
-  const key = checklistKey(group, it);
-  const legacy = legacyChecklistKey(it);
-  const done = key in stored ? Boolean(stored[key]) : Boolean(legacy && stored[legacy]);
-  const due = deadlineInfo(bookByDate(it, startDate), today);
-  const url = safeUrl(it.url);
-  const day = dayLabel(it.day, startDate);
+function itemHtml(entry, ctx, counted) {
+  const { key, done, label, note, day, due, url } = reservationEntry(entry, ctx);
   const tags = [
     day ? `<span class="ui-res-tag">${icon('calendar', 14)}${esc(day)}</span>` : '',
     due ? `<span class="ui-res-tag" data-due="${esc(due.state)}">${icon('clock', 14)}${esc(due.label)}${due.state === 'overdue' ? ', overdue' : ''}</span>` : '',
   ].join('');
   return `<li class="ui-res-item${done ? ' is-done' : ''}">
-      <label class="ui-res-check"><input type="checkbox"${attr('data-check-key', key)}${attr('data-res-counted', counted)}${attr('checked', done)}><span class="ui-res-name">${esc(plainDashes(it.label))}</span></label>
-      ${it.note ? `<p class="ui-res-note">${esc(plainDashes(it.note))}</p>` : ''}
+      <label class="ui-res-check"><input type="checkbox"${attr('data-check-key', key)}${attr('data-res-counted', counted)}${attr('checked', done)}><span class="ui-res-name">${esc(label)}</span></label>
+      ${note ? `<p class="ui-res-note">${esc(note)}</p>` : ''}
       ${tags || url ? `<span class="ui-res-foot">
         <span class="ui-res-tags">${tags}</span>
-        ${url ? `<a class="ui-res-book" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${counted ? 'Book online' : 'Website'}<span class="ui-vh">: ${esc(plainDashes(it.label))} (opens in a new tab)</span>${OPEN_ICON}</a>` : ''}
+        ${url ? `<a class="ui-res-book" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${counted ? 'Book online' : 'Website'}<span class="ui-vh">: ${esc(label)} (opens in a new tab)</span>${OPEN_ICON}</a>` : ''}
       </span>` : ''}
     </li>`;
 }
@@ -123,18 +140,38 @@ function shownGroups(used) {
 }
 
 /**
+ * The checklist as both lists show it, in display order: tickets between places from the counted
+ * groups first, then the plan's groups (sentence-cased), then "Good to know"; each group's entries
+ * sorted by book-by date, then by day. Each entry keeps the name of the group it came from, which its
+ * tick key is built from.
+ * @param {Array<{ group: string, items: object[] }>|undefined} groups  trip.extras.bookingChecklist
+ * @param {{ startDate?: string }} [opts]
+ * @returns {Array<{ title: string, counted: boolean, info: boolean, entries: Array<{ group: string, it: object }> }>}
+ *   [] when the plan has nothing to book
+ */
+export function reservationGroups(groups, { startDate = '' } = {}) {
+  if (!Array.isArray(groups)) return [];
+  const used = groups.filter((g) => Array.isArray(g?.items) && g.items.length > 0);
+  return shownGroups(used).map((g) => ({
+    title: g.title,
+    counted: g.counted,
+    info: Boolean(g.info),
+    entries: byBookByThenDay(g.entries, startDate),
+  }));
+}
+
+/**
  * @param {Array<{ group: string, items: object[] }>|undefined} groups  trip.extras.bookingChecklist
  * @param {{ stored?: Record<string, boolean>, startDate?: string, today?: Date }} [opts] stored: the
  *   checklist ticks; today: the day book-by dates are measured from (tests)
  * @returns {string} '' when the plan has nothing to book
  */
 export function reservationsHtml(groups, { stored = {}, startDate = '', today = new Date() } = {}) {
-  if (!Array.isArray(groups)) return '';
-  const used = groups.filter((g) => Array.isArray(g?.items) && g.items.length > 0);
-  if (used.length === 0) return '';
+  const shown = reservationGroups(groups, { startDate });
+  if (shown.length === 0) return '';
   const ctx = { stored, startDate, today };
-  const body = shownGroups(used).map((g, i) => {
-    const items = byBookByThenDay(g.entries, startDate).map((entry) => (g.info ? infoItemHtml(entry, ctx) : itemHtml(entry, ctx, g.counted))).join('');
+  const body = shown.map((g, i) => {
+    const items = g.entries.map((entry) => (g.info ? infoItemHtml(entry, ctx) : itemHtml(entry, ctx, g.counted))).join('');
     const kind = g.info ? ' ui-res-group--info' : g.counted ? '' : ' ui-res-group--extra';
     const tag = g.counted || g.info ? '' : '<span class="ui-res-opt">Optional</span>';
     return `<div class="ui-res-group${kind}">

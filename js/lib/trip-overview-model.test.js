@@ -330,7 +330,7 @@ describe('route', () => {
   it('draws the stored journey, by name when the route has only codes', () => {
     expect(build(upcoming()).route).toEqual({
       kind: 'flight', mode: 'plane', from: { code: 'LIS', label: 'Lisbon', note: '' }, to: { code: 'CPH', label: 'Copenhagen', note: '' },
-      detail: '3h 40m, suggested', booked: false, times: null,
+      detail: 'about 3h 40m, suggested', booked: false, times: null,
     });
   });
   it('drops "suggested" once the wizard marked the travel as arranged, and normalises an older coach plan', () => {

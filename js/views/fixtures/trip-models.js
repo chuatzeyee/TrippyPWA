@@ -103,7 +103,7 @@ function trip({ start = '2027-03-19', photos = true, ...over } = {}) {
     live: dayNumber ? { dayNumber, dayCount, dayIndex: dayNumber - 1, today } : null,
     dates: { start, end: finish, text: rangeText(start, finish), dayCount, nights: dayCount - 1, itineraryDays: dayCount },
     travellers: 2, cover,
-    route: route('flight', 'plane', ['LIS', 'Lisbon'], ['RAK', 'Marrakech'], '1h 35m, suggested'),
+    route: route('flight', 'plane', ['LIS', 'Lisbon'], ['RAK', 'Marrakech'], 'about 1h 35m, suggested'),
     glance: phase === 'past' || phase === 'live' ? without('ready') : GLANCE,
     readiness: phase === 'past' ? null : READINESS(phase === 'live'),
     days: rows, map: { points: mapPoints(rows, P.marrakech), dayCount },

@@ -152,9 +152,18 @@ describe('Travel', () => {
     expect(detail('Around 6 to 7 hours overnight', '2 days')).toBe('Suggested TG412 out and TG415 back: about 6 to 7 hours out and 2 days back.');
     // A duration that is only a note on the stops has no time to show.
     expect(detail('1 stop', '1 stop')).toBe('Suggested TG412 out and TG415 back.');
+    // One that opens with its notes still has its time, the longest one it names.
     const coachDetail = (duration) => area('travel', { extras: { transport: { outbound: coach({ duration }) } } }).detail;
-    expect(coachDetail('2 changes, 6h')).toBe('Sul Express bus.');
+    expect(coachDetail('2 changes, 6h')).toBe('Sul Express bus, about 6h with changes.');
+    expect(detail('Via Taipei, 11h 15m', '1 stop in Doha (2h), 14h')).toBe('Suggested TG412 out and TG415 back: about 11h 15m out and 14h back, with layovers.');
     expect(coachDetail('7h 10m direct')).toBe('Sul Express bus, about 7h 10m.');
+  });
+  it('only a note about stopping makes a leg stop: an arrival, a cabin or a terminal does not', () => {
+    const detail = (out) => area('travel', { extras: { flights: { outbound: leg('EK345', { duration: out }) } } }).detail;
+    expect(detail('13h, lands in Sapporo the next morning')).toBe('Suggested EK345 out: about 13h.');
+    expect(detail('7h 30m in Economy')).toBe('Suggested EK345 out: about 7h 30m.');
+    expect(detail('10h, overnight in Terminal 2')).toBe('Suggested EK345 out: about 10h.');
+    expect(detail('11h 15m with a connection through Doha')).toBe('Suggested EK345 out: about 11h 15m with a layover.');
   });
   it('a ground journey with a change says so; other notes on its time are left out', () => {
     const coachDetail = (duration) => area('travel', { extras: { transport: { outbound: coach({ duration }) } } }).detail;
@@ -533,6 +542,40 @@ describe('Reservations', () => {
   });
 });
 
+describe('Reservations: the due date is the book-by date the Prep list shows', () => {
+  // Day 1 is Mon 31 May 2027; day 4 is Thu 3 Jun.
+  const WITH_DAY_1 = [{ day_number: 1, date: '2027-05-31' }, ...DAYS];
+  const AHEAD = { label: 'Riad dinner', day: 4, note: 'Reserve 2 weeks in advance.' };
+  const OWN = { label: 'Cooking class', day: 2, by: '2027-05-01', note: 'Book 3 months ahead.' };
+  const due = (items, over = {}) => reservations([{ group: MUST, items }], over).due;
+  it('counts back from the trip start date by the lead time an item\'s note gives', () => {
+    expect(due([AHEAD], { startDate: '2027-05-31' })).toEqual({ by: '2027-05-20', text: 'by Thu 20 May', state: 'later' });
+  });
+  it('takes the date of day 1 when the input has no start date', () => {
+    expect(due([AHEAD], { days: WITH_DAY_1 })).toEqual({ by: '2027-05-20', text: 'by Thu 20 May', state: 'later' });
+    expect(due([AHEAD], { days: [{ day_number: 1, date: '2027-05-31T00:00:00Z' }] })?.by).toBe('2027-05-20');
+    // The trip's own start date wins over the date of a day row.
+    expect(due([AHEAD], { startDate: '2027-06-07', days: WITH_DAY_1 })?.by).toBe('2027-05-27');
+  });
+  it('keeps an item\'s own date over the one its note implies', () => {
+    expect(due([OWN], { startDate: '2027-05-31' })).toEqual({ by: '2027-05-01', text: 'by Sat 1 May', state: 'later' });
+  });
+  it('is the earliest of the open items\' book-by dates, own or derived', () => {
+    const early = { label: 'Desert camp', day: 6, note: 'Book 2 months in advance.' };   // 5 Jun less 2 months
+    expect(due([OWN, AHEAD, early], { startDate: '2027-05-31' })?.by).toBe('2027-04-05');
+    expect(due([OWN, AHEAD, early], { startDate: '2027-05-31', ticks: ticked([MUST, early]) })?.by).toBe('2027-05-01');
+    expect(due([{ label: 'Hammam', day: 2, note: 'Book a week ahead.' }, { label: 'Bus', by: '2027-05-26' }], { startDate: '2027-05-31' })?.by).toBe('2027-05-25');
+  });
+  it('reads only an item\'s own date without a start date', () => {
+    expect(due([AHEAD], { days: DAYS })).toBeNull();
+    expect(due([AHEAD, OWN], { days: [] })?.by).toBe('2027-05-01');
+    expect(due([AHEAD], { startDate: 'soon', days: [{ day_number: 1, date: null }] })).toBeNull();
+  });
+  it('names no date for a note that says no booking is needed', () => {
+    expect(due([{ label: 'Souk walk', day: 2, note: 'No need to book ahead.' }], { startDate: '2027-05-31' })).toBeNull();
+  });
+});
+
 describe('reservationItems', () => {
   it('pairs each item that counts with the name of its group, in the order the checklist shows them', () => {
     expect(reservationItems(CHECKLIST)).toEqual([{ group: MUST, item: HAMMAM }, { group: MUST, item: VALLEY }]);
@@ -692,12 +735,14 @@ describe('tripReadinessInput', () => {
     wizard_state: { multiCity: false, destination: { name: 'Marrakech', flag: 'ma' }, destinations: [], flights: { settled: true }, accommodation: { settled: false }, transport: { mode: null } },
     extras: { ...flights(), accommodation: THREE },
     itinerary_days: DAYS,
+    start_date: '2027-05-31',
   };
   it('reads the parts of a full trip that the rule needs', () => {
     expect(tripReadinessInput(trip, { phase: 'upcoming', now: NOW })).toEqual({
       status: 'generated', extras: trip.extras, settled: { flights: true, accommodation: false }, destinations: [{ name: 'Marrakech', flag: 'ma' }],
-      days: DAYS, phase: 'upcoming', now: NOW,
+      days: DAYS, startDate: '2027-05-31', phase: 'upcoming', now: NOW,
     });
+    expect(tripReadinessInput({ ...trip, start_date: undefined }).startDate).toBeNull();
   });
   it('lists the cities of a multi-city plan, and none for a plan with no destination', () => {
     const cities = [{ name: 'Porto' }, { name: 'Braga' }];
