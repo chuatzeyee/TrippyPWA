@@ -32,6 +32,7 @@ const STAY_WORDS = { hostel: 'Hostel', hotel: 'Hotel', boutique: 'Boutique stay'
 const ACTIONS = {
   share: { label: 'Share', hint: 'Invite someone or copy a link', danger: false },
   pdf: { label: 'Export PDF', hint: 'A printable copy with photos', danger: false },
+  json: { label: 'Export JSON', hint: 'The plan as data, for another AI or app', danger: false },
   edit: { label: 'Edit trip', hint: 'Move, change or remove stops', danger: false },
   tune: { label: 'Fine-tune', hint: 'Swap stops, see paid and free', danger: false },
   'read-view': { label: 'Reader view', hint: 'A plain page that is easy to read', danger: false },
@@ -293,7 +294,7 @@ function actionsFor(trip, role, { hasDays, imported }) {
   const building = trip.status === 'generating';
   const canEdit = role !== 'viewer';
   const can = {
-    share: canEdit && hasDays && !failed, pdf: hasDays && !failed, edit: canEdit && hasDays && !failed && !building,
+    share: canEdit && hasDays && !failed, pdf: hasDays && !failed, json: hasDays && !failed, edit: canEdit && hasDays && !failed && !building,
     tune: canEdit && hasDays && !failed && !building, 'read-view': hasDays,
     regenerate: role === 'owner' && !failed && !building && !imported, delete: role === 'owner',
   };

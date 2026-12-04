@@ -1,0 +1,277 @@
+{
+ "confirmed": [
+  {
+   "title": "A live plan says \"nothing more is planned today\" when the saved briefing was taken before the plan started",
+   "verdict": "confirmed",
+   "severity": "major",
+   "file": "js/lib/dashboard-model.js",
+   "line": 134,
+   "why": "Confirmed by reading the code path; nothing was executed.\n\n1. Fetch range: js/components/dashboard-views.js:544 builds liveUntil from m.model.sections.live only. With no live plan it is undefined, so fetchTripBriefings (js/data/trip-repository.js:546-548) uses the device's tomorrow. toBriefingRow (:462-464) keeps only stop days inside yesterday..until, so an upcoming plan is saved with days filled and stops: [].\n2. Offline or timeout: fetchTripBriefings returns the saved rows as stale (:541, :558). begin() also seeds m.briefings from readSavedBriefings() for the first paint (dashboard-views.js:280).\n3. Model: the saved row exists, so the plan is not in `awaited` (dashboard-model.js:228) and briefingPending is false. liveBriefing finds todayRow in days, finds no stops row at :134, and calls todayStops(undefined) at :140. rows(undefined) is [] (trip-overview-model.js:41), giving nextStop null and remainingToday 0.\n4. Views print it as fact: js/views/departures/parts.js:131 \"Nothing more is planned today.\", js/views/concierge/dashboard-now.js:30 \"Nothing more today\", js/views/atlas/dashboard-now.js:25 \"Today, nothing more is planned\".\n\nA missing stops row always means \"not fetched\", never \"empty day\": the stops embed returns a row for every dated day in range, even with no activities.\n\nBlueprint 7.2 fixes the range (\"for a plan that starts after liveUntil it is empty\") but does not ask for the false line. It promises an offline traveller \"still has today's stops\". No ruling covers it. js/lib/dashboard-model.briefing.test.js:101-105 pins the model output for stops: [] without telling unknown from none.\n\nTwo corrections to the finding:\n- The online flash happens only on the first paint after the plan goes live, not every day. The first successful fetch uses the plan's end date and saves all its stops.\n- The trigger is wider than stated. If the last online open was the day before departure, day 1 is saved but day 2 is not, so day 2 offline shows the false line.\n\nSeverity stays major: a false statement on the lead card of a live plan, in the offline case the saved copy exists for.",
+   "fix": "Main fix, js/components/dashboard-views.js:544: make liveUntil the latest of the live plans' end dates and the end date of the next departure (m.model.next?.trip.dates.end ?? .start), so the plan about to go live is saved with all its stops.\n\nGuard, js/lib/dashboard-model.js:134-140: when todayRow exists but briefing.stops has no row dated today, treat the stops as unknown rather than zero, for example `trip: { ...card, briefingPending: true }` for that live briefing so the views draw their pending state. Adjust the test at dashboard-model.briefing.test.js:104 to match.",
+   "dimension": "data-prefs"
+  },
+  {
+   "title": "The profile summary is not refreshed after onboarding, so views run without home city, home currency or passport for the rest of the session",
+   "verdict": "confirmed",
+   "severity": "major",
+   "file": "js/profile/profile-wizard.js",
+   "line": 328,
+   "why": "Confirmed by reading the code path; nothing was executed.\n\n1. A new user already has a profiles row with only id, display_name and avatar_url (handle_new_user, supabase/migrations/001_initial_schema.sql:30-45).\n2. At boot, startUserSession() calls hydrateProfile() (js/main.js:564, :243), which saves a summary of that row at :228: non-null, with home_city, home_currency, home_flag and nationality all null.\n3. The OAuth return sends the user to /profile (main.js:595-596). saveProfile() (js/profile/profile-wizard.js:306-330) calls updateProfile(fields) at :320 and setHomeCurrency() at :328, then renderSuccess. It never calls saveProfileSummary.\n4. \"Start Planning\" is navigate('/wizard') (:403), a hash route with no page load. hydrateProfile() runs again only from startUserSession (boot, or a change of user id), so nothing refreshes the summary this session.\n5. The recovery paths do not fire because the stale summary is non-null: js/components/trip-detail.js:2666 and js/components/dashboard-views.js:599 and :710 only act on `!getProfileSummary()`, and setLandingProfile returns early when facts.profile is set (js/components/trip-landing-mount.js:349).\n\nReaders of the stale summary:\n- dashboard-views.js:305 and :557 (model, entry requests)\n- trip-detail.js:2442 (landing facts)\n- js/auth/auth-ui.js:150-154 (accountContextLine returns '' so the \"Home is ..., prices in ...\" line is missing)\n- homeCurrencyOf(profile) returns null (js/lib/trip-overview-model.js:89), so costs get no home figure\n\nThe default view is 'atlas' (js/lib/prefs.js:33), so every new user is in a view during their first session.\n\nBlueprint 4.7 (line 1329) says \"no behaviour change\" for the wizard, which is a gap in the plan and not a decision to leave the summary stale. Blueprint 6.2 (line 1544) requires Settings writes to refresh the summary, and js/settings/actions.js:54 does. No ruling covers it.\n\nThe same gap exists for nationality-only writes at js/components/trip-detail.js:1520 and js/wizard/wizard.js:920 (the second is not in the original finding). Other plans without stored passports keep reading \"Add your passport\" until the next load.\n\nSeverity stays major: every new user meets it in the first session, and it clears on the next page load.",
+   "fix": "js/profile/profile-wizard.js, after the error check that follows updateProfile(fields) (next to setHomeCurrency at :328): call `saveProfileSummary(getCurrentUser().id, fields)`, importing it from '../data/profile-cache.js'. `fields` carries every summary column.\n\nFor the nationality-only writes at js/components/trip-detail.js:1520 and js/wizard/wizard.js:920: after updateProfile succeeds, merge into the existing summary, `const s = getProfileSummary(); if (s) saveProfileSummary(s.userId, { ...s, nationality })`.",
+   "dimension": "data-prefs"
+  },
+  {
+   "title": "Section jump lands under the pinned bar in the Concierge and Atlas trip pages, with focus on the hidden header",
+   "verdict": "confirmed",
+   "severity": "major",
+   "file": "css/views/shared/trip-reset.css",
+   "line": 55,
+   "why": "Confirmed from the code path and the reviewer's screenshot (previews/gates/review-shots/a11y/tiles/jump-section-all.png: Concierge and Atlas show no 'Where to Stay' title and the first stay is cut off under the bar; Departures shows the focused header below the bar). js/components/trip-detail.js:1467-1469 scrolls `section.querySelector('.td-day-card-header')` with block:'start', then at 1473 focuses it with preventScroll. The only scroll offset in view mode is css/views/shared/trip-reset.css:55-56, which puts scroll-margin-top on .td-day-card, .td-section-card and .td-tab-panel, not on the header that is actually scrolled (grep finds no scroll-margin on .td-day-card-header anywhere). Classic and Departures land right only because the open header is position: sticky (css/components/trip-detail.css:637-639, top re-set by trip-reset.css:52-53). Concierge makes section-card headers static at every width (css/views/concierge.css:899, outside any container query) and Atlas does the same for open section cards (css/views/atlas.css:913), so the header goes to viewport y=0 under the sticky .tv-bar. All three entry points reach this code: the delegated click at trip-detail.js:2568 (passes `from`, so focus moves to the hidden header), the quick-checklist row at 1437 and ?open=<section> at 2679. Blueprint ARCHITECTURE.md:1092 states the opposite intent: 'Jump targets get scroll-margin-top from trip-reset.css, so nothing lands under the pinned bar'; no ruling R1 to R35 changes that. Kept at major: it happens on every section jump in two of three views at all widths, and the focused element is fully obscured for keyboard users.",
+   "fix": "In css/views/shared/trip-reset.css:55 add `.td-day-card-header` to the :where(.td-day-card, .td-section-card, .td-tab-panel) list that sets scroll-margin-top. View mode only, classic untouched; in Departures the sticky header then stops at its natural line instead of relying on sticky. js/views/shared/trip-css.test.js:196-201 only requires the three existing hooks to be present and the value to be calc(PINNED + 8px), so the test still passes with the added selector.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "One-time chooser: the selected and focused card scrolls out of sight after every pick of the second or third view at phone width",
+   "verdict": "confirmed",
+   "severity": "major",
+   "file": "js/components/dashboard-views.js",
+   "line": 414,
+   "why": "Confirmed from the code path and the reviewer's screenshot (previews/gates/review-shots/a11y/tiles/chooser-departures-after2.png: status reads 'Atlas is on.', the row shows the unchecked Departures card, no focus ring visible). A pick fires change in js/views/shared/view-picker.js (apply -> onPick) -> switchDashboardView (dashboard-views.js:656) -> paint(); canReuseRoot (line 113) is false because the view id changed, so mountRoot runs. mountRoot removes the chooser node from the document (line 394), placeChooser re-inserts it in the new root's slot (line 487), and line 414 calls again.focus({ preventScroll: true }). Detaching the node resets the scrollLeft of .ui-picker-cards, which in the compact chooser is an overflow-x:auto scroll-snap row with cards of flex 1 0 min(76%, 250px) (css/views/shared/common.css:564-580), so the row overflows on any container under about 770 px. Nothing restores it: the row carries data-keep-scroll=\"view-picker\" (view-picker.js:66) but only patchRegions honours that attribute (js/views/shared/patch.js:142-167), and mountRoot does not go through it. preventScroll then stops the browser from bringing the focused radio back into view. The trigger is wider than the reviewer stated: a tap or click on the Concierge or Atlas card takes the same path, so on a phone the card just tapped jumps out of the row and the unchecked Departures card is shown again. Blueprint 6.8 asks for the chooser node to be kept and focus put back on the focused radio so the arrow keys keep working, and acceptance asks for visible focus on every control; no ruling asks for the reset. Major: every phone user who sees the one-time chooser and picks a view other than the first meets it.",
+   "fix": "In mountRoot, after `again?.focus({ preventScroll: true })` at js/components/dashboard-views.js:414, add `inChooser?.closest('.ui-picker-card')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });`. To also cover a pick where focus is not inside the chooser, read `chooser.node.querySelector('[data-keep-scroll]')?.scrollLeft` before `chooser.node.remove()` at line 394 and set it back after placeChooser(m) at line 412.",
+   "dimension": "a11y-copy"
+  }
+ ],
+ "refuted": [],
+ "minor": [
+  {
+   "title": "Trip page, view mode: \"Try again\" on a failed plan leaves the landing on the failed state",
+   "severity": "minor",
+   "file": "js/components/trip-detail.js",
+   "line": 2256,
+   "trigger": "Open a failed plan in a view (not square mode) as its owner and press \"Try again\" in the status card. bindTripStatus sets trip.status = 'generating' and redraws only the status slot; it never calls landingChanged(). The 'failed' branch at line 2231 does call it, so the two directions are not symmetric.",
+   "wrongResult": "The hero status keeps reading \"Planning stopped\" beside a status card that says \"Building your itinerary\" (the minute tick corrects that region up to 60 s later). The bar-actions and readiness regions are not redrawn until planning finishes, so for a plan that already has days Share and Export PDF stay missing from the bar for the whole run, although the model now offers them.",
+   "fix": "After line 2257 (slot.innerHTML = renderStatusCard(trip)) call landingChanged(view, 'failed'), or add a 'status' change with the same parts (hero-status, bar-actions, readiness, glance) and call that.",
+   "dimension": "controllers"
+  },
+  {
+   "title": "Dashboard handlers rebuild whatever route is open when their request returns",
+   "severity": "minor",
+   "file": "js/components/dashboard.js",
+   "line": 623,
+   "trigger": "On the dashboard press \"Try again\" on a failed plan (three awaited requests before rerender() at line 722) or confirm a delete (line 744), then open a trip, the wizard or Settings before the request returns. rerender() is `isDashboardRoute() ? renderDashboard() : reloadCurrentRoute()`, so on any other route it reloads that route. At HEAD these calls were renderDashboard(), which returns when the route is not the dashboard.",
+   "wrongResult": "The page the user just opened is torn down and drawn again from its skeleton with reload: true. On a trip page that drops scroll position, open day cards and the today or open=<section> jump of the first render.",
+   "fix": "Reload only the route that shares these handlers: `const rerender = () => { if (isDashboardRoute()) renderDashboard(); else if (location.hash.replace(/^#/, '').split('?')[0] === '/atlas') reloadCurrentRoute(); };`",
+   "dimension": "controllers"
+  },
+  {
+   "title": "A dashboard view that classic replaces in place is never torn down",
+   "severity": "minor",
+   "file": "js/components/dashboard-views.js",
+   "line": 251,
+   "trigger": "With a view dashboard on screen, flip to square mode (resize, rotate, or the Square layout control). reloadCurrentRoute() runs onLeave(), which keeps `mounted` because isCurrent() is still true and clears offLeave. renderDashboard() then takes the classic branch and writes app.innerHTML without reaching begin(). The same happens on the session-wait skeleton path, and when the user leaves the route while a rebuild's loadTrips() is still out (the leave handler was already consumed).",
+   "wrongResult": "destroy() never runs for that page: the view's cleanups (the Departures clock setInterval in js/views/departures/dash-head.js:83, the Atlas ResizeObserver), the root's AbortController (mountMenus' window scroll and resize listeners, the photo-frame listeners) and the detached root with its rows and model stay alive until the next view render. In square mode that is the rest of the session. Bounded to one page, so it does not grow.",
+   "fix": "Export a small release function from dashboard-views.js (`if (mounted && !mounted.root?.isConnected) destroy(mounted)`) and call it through _viewsMod from dashboard.js after every write that is not a view (classic, landing, skeleton, reconnect). In onLeave(), keep the leave handler registered when the page is kept.",
+   "dimension": "controllers"
+  },
+  {
+   "title": "A rebuild that overtakes the first trip render still counts as a reload, so the today and open= jumps are lost",
+   "severity": "minor",
+   "file": "js/components/trip-detail.js",
+   "line": 802,
+   "trigger": "Cold start on #/trip/<id>?today=1 or ?open=flights (or a live plan with openTodayFirst on) while (a) prefs changed on another device arrive: prefs-store.js:235 commits with origin 'remote' before firstRead resolves, and main.js:347 calls reloadCurrentRoute() because the page is untouched; or (b) the session is restored after the boot timeout, main.js:268. The first renderTripDetail is still awaiting, its token goes stale, and the second call carries reload: true.",
+   "wrongResult": "shouldJumpToToday() and openSectionFrom() are skipped (lines 2676 and 2680), so the page opens at the top although no render ever performed the jump. \"Open today\" and the readiness deep links do nothing on that start.",
+   "fix": "Treat reload as true only when a render of this trip completed since the last navigation: keep a module flag set at the end of renderDayPicker's first-render branch and cleared in the route-leave handler, and compute `reload = reload && thatFlag` at the top of renderTripDetail.",
+   "dimension": "controllers"
+  },
+  {
+   "title": "confirmDialog stays open, and still acts, after the route changes under it",
+   "severity": "minor",
+   "file": "js/views/shared/confirm-dialog.js",
+   "line": 46,
+   "trigger": "Open \"Delete this trip?\" from the trip page or a dashboard card, then use the browser or Android Back gesture. The dialog is appended to <body> and has no hashchange listener (the import modal closes itself on hashchange; the native confirm() this replaces blocked navigation).",
+   "wrongResult": "The route changes behind the dialog and the dialog stays on top of the new page. Pressing \"Delete trip\" still deletes the plan; from the dashboard handler the following rerender() then reloads the unrelated route (the rerender finding above).",
+   "fix": "In confirmDialog add `window.addEventListener('hashchange', () => finish(false), { once: true })` and remove it in finish().",
+   "dimension": "controllers"
+  },
+  {
+   "title": "A throw inside renderDashboardView is swallowed with no log and no toast",
+   "severity": "minor",
+   "file": "js/components/dashboard.js",
+   "line": 877,
+   "trigger": "Any exception in renderDashboardView outside paint()'s own try: buildModel(m) at dashboard-views.js:629 on an unexpected row shape, begin(), or bootWait(). The caller is `.catch(() => false)`.",
+   "wrongResult": "The dashboard silently falls back to classic on every visit. Nothing reaches the logger and viewFailed() (the once-a-session toast) is not called, so neither the user nor the logs can tell why the chosen view is gone. `mounted` is also left pointing at a page that has no root.",
+   "fix": "Replace the catch with `.catch((err) => { logger.error('ui', 'Dashboard view failed', { view: viewId, error: err?.message }); return false; })`, and wrap buildModel and paint in renderDashboardView in one try that runs the existing destroy(m) and viewFailed() path.",
+   "dimension": "controllers"
+  },
+  {
+   "title": "A view picked in the chooser during a list reload is saved but not drawn",
+   "severity": "minor",
+   "file": "js/components/dashboard-views.js",
+   "line": 662,
+   "trigger": "On the dashboard with the one-time chooser showing, cause a list reload (delete a plan, finish an import, \"Try again\" on the list) and pick another view before loadTrips() returns. The new renderDashboard() has bumped the token, so alive(m, m.run) is false and switchDashboardView returns after setActiveView() stored the pref. The in-flight render then uses the viewId captured before its await (dashboard.js:869, passed through `let id = viewId` at dashboard-views.js:617).",
+   "wrongResult": "prefs.view and the chooser radios say the new view, the nav links follow it, but the dashboard is drawn again in the old view and stays so until the next render. Ruling R17 says the controller renders activeViewId().",
+   "fix": "In renderDashboardView read `activeViewId()` after the awaits on every call, not only on the first one. In switchDashboardView replace the alive() test with `m.root?.isConnected`.",
+   "dimension": "controllers"
+  },
+  {
+   "title": "Two open tabs overwrite each other's preferences: each tab writes its whole in-memory copy",
+   "severity": "minor",
+   "file": "js/data/prefs-store.js",
+   "line": 169,
+   "trigger": "Have Trippy open in two tabs or windows while migration 022 is not applied, or while offline. In tab 1 pick the Departures view in Settings. In tab 2, which loaded earlier, change anything, for example the theme in the avatar menu. Nothing listens for the storage event and setPrefs() never re-reads trippy_prefs_v1; it stamps onto the copy read at boot and persist() writes that whole envelope.",
+   "wrongResult": "Tab 2's write puts view back to its old value in trippy_prefs_v1 and in the trippy-view mirror. On the next load the Departures choice is gone, with no error. Once the column exists and the device is online, the next sync repairs it from the server; until then the loss is permanent.",
+   "fix": "In setPrefs(), before stampPatch(), re-read the device copy and merge it when it has the same userId: copy = mergeEnvelopes(copy, readCopy()). Alternatively add a window 'storage' listener for PREFS_KEY that re-reads and commits.",
+   "dimension": "data-prefs"
+  },
+  {
+   "title": "Yen and yuan both print as \"\u00a5\", so a cost line can show two different currencies with the same symbol",
+   "severity": "minor",
+   "file": "js/lib/money.js",
+   "line": 21,
+   "trigger": "Home currency CNY (symbol \u00a5 in CURRENCY_LIST) and a plan in Japan, or home JPY and a plan in China. AMBIGUOUS_SYMBOLS holds only '$' and 'kr'.",
+   "wrongResult": "costText() gives \"about \u00a54,645 per person, activities only. \u00a5100,000\": the converted and the local figure carry the same symbol and cannot be told apart. The dashboard cards, the glance fact and the day-card block read the same way.",
+   "fix": "Add '\u00a5' to AMBIGUOUS_SYMBOLS so both print their ISO code (\"CNY 4,645\", \"JPY 100,000\"). A narrower option is to fall back to ISO codes in costEstimate() only when the trip symbol and the home symbol are equal.",
+   "dimension": "data-prefs"
+  },
+  {
+   "title": "The stats total reads \"about S$0 per person\" when no plan has a countable cost",
+   "severity": "minor",
+   "file": "js/lib/travel-stats.js",
+   "line": 102,
+   "trigger": "A user with a home currency whose plans have no activity costs (imported plans without prices, plans with empty days), or whose priced plans are all in currencies without a rate (KHR, MOP, LKR and others). spendOf() always returns a Money object once a home currency exists, also for amount 0, whereas money() in money.js returns null for 0.",
+   "wrongResult": "Departures (js/views/departures/dash-stats.js:16-18) prints \"about S$0 per person\", or \"about S$0 per person, 2 plans left out, no rate\", as if the plans were free.",
+   "fix": "In spendOf(), return spendHome: null when no figure was counted (no plan with a home or same-currency amount, or amount 0); keep spendUnconverted.",
+   "dimension": "data-prefs"
+  },
+  {
+   "title": "A storage write that throws after a successful profile save leaves the Settings control on \"Saving\"",
+   "severity": "minor",
+   "file": "js/settings/actions.js",
+   "line": 51,
+   "trigger": "localStorage is full or blocked for the site (setItem throws). In Settings change the home currency. updateProfile() succeeds, then afterProfileSave() calls setHomeCurrency(), whose saveUserPrefs() (js/data/user-prefs.js:34) calls localStorage.setItem with no guard.",
+   "wrongResult": "The exception leaves saveProfileField() before setSave(page, field, 'saved'), page.refresh() and saveProfileSummary(). The status line stays on \"Saving\", the promise rejection is unhandled, and the views keep the old home currency from the summary although the server holds the new one. Every other storage write in the redesign is guarded.",
+   "fix": "Wrap the setHomeCurrency() call in afterProfileSave() in try/catch (or make saveUserPrefs() swallow storage errors as setUserPref() does), so the summary save and the \"Saved\" status still run.",
+   "dimension": "data-prefs"
+  },
+  {
+   "title": "\"Delete all my trips\" leaves the town groups of the deleted trips on the device",
+   "severity": "minor",
+   "file": "js/settings/actions.js",
+   "line": 169,
+   "trigger": "Open the Discover tab on some trips; js/services/town-mapper.js:104 stores towns-v1-<tripId> (area names with the activities grouped under them). Then use Settings, Delete all my trips. Only the three tick stores of clearTicksFor() and the offline copies are removed.",
+   "wrongResult": "One towns-v1-<id> entry per deleted trip stays in localStorage with content of trips the dialog said were deleted \"for good\". Nothing removes them later, sign-out included, so they accumulate.",
+   "fix": "Remove 'towns-v1-' + id for each id in ownIds next to clearTicksFor(ownIds), for example by adding that prefix to the per-trip removal in js/data/tick-store.js or a small clearTownCache(ids) export in town-mapper.js.",
+   "dimension": "data-prefs"
+  },
+  {
+   "title": "Settings \"Done\" can leave Trippy: the fallback treats any history entry as an in-app page",
+   "severity": "minor",
+   "file": "/home/dmgadmin/travel/dev/js/settings/actions.js",
+   "line": 231,
+   "trigger": "A browser without the Navigation API (Safari before 26.2, Firefox before 147, older WebViews). In a tab that already has history from another site, open the app straight at #/settings (a bookmark, a pasted link, a link from another page), then press Done.",
+   "wrongResult": "cameFromInside() falls through to `window.history.length > 1`, which is true, so done() calls history.back() and the tab goes back to the other site instead of the dashboard. The comment above done() promises the dashboard when there is no in-app page to return to. It is not an open redirect (the target is only the tab's own previous entry), but Done silently exits the app.",
+   "fix": "Replace the fallback `return window.history.length > 1;` with `return false;` so that without the Navigation API Done always does navigate('/'). Alternatively set a module flag on the first in-app hashchange and return that.",
+   "dimension": "security"
+  },
+  {
+   "title": "Day jump leaves keyboard focus on a control that has scrolled off screen",
+   "severity": "minor",
+   "file": "js/components/trip-detail.js",
+   "line": 1479,
+   "trigger": "Any view, trip page, keyboard. Focus a day control of the landing (Departures day chip \"Day 1, Arrive and the medina at dusk\", Concierge day row) and press Enter. jumpToDay() opens the card and scrolls to it but, unlike jumpToSection(), never moves focus.",
+   "wrongResult": "The page scrolls to the opened day while focus stays on the chip or row, now far above the viewport (measured y=-606 in Departures, y=-1781 on Concierge phone, y=-2061 on Concierge desktop). The next Tab pulls the page back up to the following chip, so reaching the day that was just opened takes a walk through the remaining chips, the map controls and the earlier day headers.",
+   "fix": "Pass the control that asked into jumpToDay (as jumpToSection does with `from`) and, inside the existing 100 ms timeout, call `card.querySelector('.td-day-card-header').focus({ preventScroll: true })` when it is set.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "Concierge section headings and regions are named with the count glued on: \"Upcoming3\", \"Past plans7\", \"The seven days31\"",
+   "severity": "minor",
+   "file": "js/views/concierge/parts.js",
+   "line": 28,
+   "trigger": "Concierge view with a screen reader: dashboard with upcoming and past plans, or any trip page with days. secHead() writes `<h2>${title}<span class=\"con-n\">${count}</span></h2>` with no space, and the section is aria-labelledby that h2.",
+   "wrongResult": "Chrome's accessibility tree exposes heading and region names \"Upcoming3\", \"Past plans7\" and, on the trip page, \"The seven days31\" (read as \"the seven days thirty-one\"). Two live plans give \"Happening now2\" by the same code.",
+   "fix": "Keep the count out of the name: emit `${esc(title)} <span class=\"con-n\" aria-hidden=\"true\">${esc(count)}</span>` (the line under the heading already says \"31 stops in all\"), or move the span after the closing h2 tag as the Departures sectionHead does.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "Amber focus indicators fall to about 2.2 to 1 in the light theme",
+   "severity": "minor",
+   "file": "css/views/departures.css",
+   "line": 148,
+   "trigger": "Light theme, keyboard. Departures: Tab to \"Plan a trip\", \"Open today\" or any .ui-btn--primary (outline-color: var(--amber), line 148), or to the trip search field (line 433: outline none, a 1 px amber border and a 10 percent amber glow). Atlas page: Tab to the World / Europe plate radios (css/views/atlas.css:568) or a map pin (css/views/shared/maps.css:284).",
+   "wrongResult": "Amber #D09A48 is 2.22 to 1 on the page colour #F5F1EA, 2.50 on white cards and 2.07 against the button's own fill #C2410C, under the 3 to 1 needed for a focus indicator. On the Departures search field the only sign of focus is the 1 px border changing to that amber. Dark theme is fine (6.3 to 7.0 to 1).",
+   "fix": "Use a colour that holds in both themes for these four rules, for example `outline-color: var(--ink)` on the primary buttons (the shared sheet already does this at common.css:84) and `border-color: var(--ink)` plus a real `outline: 2px solid var(--terracotta-hover)` on the search field in the light theme.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "Atlas skin shrinks the section card toggles (Flights, Entry requirements, Where to Stay) to 34 px tall",
+   "severity": "minor",
+   "file": "css/views/atlas.css",
+   "line": 912,
+   "trigger": "Atlas view, any trip page at 390 px (also 38 px tall at 1280 px). The rule sets `padding: 0` on .td-day-card--section > .td-day-card-header, which is the role=button that opens and closes the section.",
+   "wrongResult": "The toggle is 358 by 34 px on phones, under the 44 px target rule; the same header is 66 px in Departures and Concierge. The harness prints it only as a note because ruling R24 exempts classic cards, but here the size comes from the skin, not from classic.",
+   "fix": "Add `min-height: 44px` (the header is already a centred flex row) to that rule.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "Concierge live cover: the 13 px \"Day\" label sits on the photo above the scrim",
+   "severity": "minor",
+   "file": "css/views/concierge.css",
+   "line": 217,
+   "trigger": "Concierge dashboard at phone width with a live plan whose cover is bright where the label sits (the sample Seville cover: sunlit stone and sky). .con-lead-day is laid over the photo (grid-area 1 / 1, bottom right) at 500 13px; the scrim is already under 30 percent at that height.",
+   "wrongResult": "Pixel sample of the shot (dashboard-concierge-phone-light-ready.png): median contrast of the label against what is behind it is 4.2 to 1, 59 percent of the pixels are under 4.5 to 1 and 28 percent under 3 to 1. The 48 px numeral and \"of 10\" below it are fine (median 12 to 15 to 1).",
+   "fix": "Give the block its own backing, for example `background: linear-gradient(to top, color-mix(in srgb, var(--con-shade) 70%, transparent), transparent)` with a small radius on .con-lead-day, or raise the scrim's 28 percent stop for .con-lead-frame.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "Small ghost-coloured text and placeholders under 4.5 to 1 in the light theme",
+   "severity": "minor",
+   "file": "css/views/shared/common.css",
+   "line": 132,
+   "trigger": "Light theme. (a) Atlas dashboard search placeholder \"Search trips, cities or countries\" (common.css:132, --ink-ghost on --surface-inset; Departures and Concierge override it, Atlas does not). (b) Settings, Home city placeholder \"Search for a city\" (css/components/settings.css:219). (c) Atlas page, year labels under the month bars \"2025\", \"2026\", \"2027\" at 10.5 px (css/views/atlas.css:631). (d) Filter chip counts on the Atlas dashboard at 768 px and up (common.css:108, opacity 0.85 on --ink-secondary).",
+   "wrongResult": "Computed in the page: (a) 3.72 to 1, (b) 3.72 to 1, (c) 4.00 to 1, (d) 3.73 to 1. All are body-size or smaller text, so 4.5 to 1 applies. --ink-ghost #7C766B was tuned for white (4.51) and drops on #F5F1EA and #EDE9E1.",
+   "fix": "Use var(--ink-secondary) for the two placeholders and for .atl-mo > small (4.69 on inset, 5.05 on parchment), and drop `opacity: 0.85` from .ui-chip-count.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "Readiness changes are not announced: \"Before you go\" has no live region",
+   "severity": "minor",
+   "file": "js/views/shared/readiness-list.js",
+   "line": 81,
+   "trigger": "Any view, trip page, screen reader. Tick a booking item (Prep tab or the quick checklist) so the trippy:ticks event patches the readiness region from \"1 of 4 ready\" to \"2 of 4 ready\". The Q3 list asks for live regions on readiness changes; the only live regions on the page are the PDF status, the photo status, the map note and the chat log.",
+   "wrongResult": "The count, the meter (role=img) and the row status change silently, in a part of the page away from the checkbox that was ticked. The same patch on the dashboard (briefings arriving, \"3 to do\" chips) is silent too.",
+   "fix": "Render the headline as a polite status that stays in the DOM across patches: `<span class=\"ui-ready-count\" role=\"status\">` in readinessListHtml (and the matching .ui-prep-count in prepCardHtml), keyed so patchRegions updates its text in place and does not replace the node.",
+   "dimension": "a11y-copy"
+  },
+  {
+   "title": "T16 / D8: a route rebuild drops the jump to today (and open=<section>) even when no earlier draw of the trip made it",
+   "severity": "minor",
+   "file": "js/components/trip-detail.js",
+   "line": 2676,
+   "trigger": "Any reloadCurrentRoute() on #/trip/<id>?today=1, or on a live trip with the default openTodayFirst pref. Three callers reach it: (1) main.js:268 onUserChanged, when the session is restored after the 8 s boot wait (300 ms offline) and the first draw is still waiting on the token refresh, so it is dropped by the render token and the reload draw is the only one that paints; (2) main.js:347, prefs that arrive from another device right after boot on an untouched page; (3) a square-mode flip. main.js:500 passes { reload: true } in all three, and line 2676 plus shouldJumpToToday(..., { reload }) at line 2680 then skip the jump.",
+   "wrongResult": "The trip opens at the top with every day closed, although the address says today=1. Where a first draw did jump, the rebuild throws the open day and scroll position away and does not restore them. At HEAD the query was re-read on every draw, so the rebuild opened today again.",
+   "fix": "Suppress the jump on reload only when an earlier draw of the same trip already jumped: keep a module variable such as _jumpedTripId, set where the today or section jump runs and cleared in the leave handler when the hash names another trip, and compute `reload && _jumpedTripId === trip.id` instead of the bare `reload`. For the case where the earlier draw did jump, hand the open days to the rebuild the way restoreViewState does.",
+   "dimension": "regressions"
+  },
+  {
+   "title": "T7: Try again on a failed plan updates the status card but not the landing (hero status and action set stay on 'failed')",
+   "severity": "minor",
+   "file": "js/components/trip-detail.js",
+   "line": 2257,
+   "trigger": "View mode, owner opens a plan whose status is failed and presses Try again in the status card. The retry handler in bindTripStatus sets trip.status = 'generating' and redraws the status slot, but does not call landingChanged. The opposite transition at line 2231 does call landingChanged(view, 'failed').",
+   "wrongResult": "The status card reads 'Building your itinerary' while the view's hero-status region still reads as failed and the bar and More menu still offer the failed action set. This lasts until planning finishes and the page is re-rendered; the minute tick refreshes only hero-status and dayindex, never bar-actions. Checklist T7 promises the hero status and action set follow the status card.",
+   "fix": "After `trip.status = 'generating'` at line 2257, call `landingChanged(view, 'failed')`. That change already names hero-status, bar-actions, readiness and glance; a clearer name such as 'status' in CHANGES of trip-landing.js would also do.",
+   "dimension": "regressions"
+  },
+  {
+   "title": "D8: the delegated [data-now-trip] handler also navigates the current tab when 'Open today' is a link opened in a new tab",
+   "severity": "minor",
+   "file": "js/components/dashboard.js",
+   "line": 747,
+   "trigger": "View-mode dashboard with a live plan: Ctrl-click, Cmd-click or Shift-click 'Open today'. The views now emit it as <a href=todayHref data-now-trip> (departures/dash-live.js:94 and :111, concierge/dashboard-now.js:16); the classic page used a <button>. The handler written for the button calls navigate() for every click event, with no check for modifier keys or for a real link.",
+   "wrongResult": "The browser opens the trip in a new tab or window and the current tab leaves the dashboard for the same trip as well. The 'Whole trip' link beside it, which has no data-now-trip, behaves correctly.",
+   "fix": "At line 748, let real links work natively: `if (nowBtn && !nowBtn.matches('a[href]')) { ... }`, or return early when e.metaKey, e.ctrlKey, e.shiftKey or e.button !== 0.",
+   "dimension": "regressions"
+  }
+ ]
+}

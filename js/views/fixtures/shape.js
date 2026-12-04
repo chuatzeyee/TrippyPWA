@@ -146,7 +146,7 @@ export const DayAsideModel = {
   areas: arr(S), book: arr({ label: S, booked: B }), list: arr({ id: S, at: N, number: N, time: S, title: S }),
 };
 export const TripAction = {
-  key: one('share', 'pdf', 'edit', 'tune', 'read-view', 'regenerate', 'delete'), label: S, hint: S, href: S, danger: B,
+  key: one('share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'regenerate', 'delete'), label: S, hint: S, href: S, danger: B,
 };
 export const TripOverviewModel = {
   id: S, title: S, placeLine: S, flags: arr(S), status: one('ok', 'generating', 'failed', 'empty'),

@@ -15,7 +15,7 @@ import { checkTripLanding } from '../fixtures/checks/trip-contract.js';
 import { parseHtml } from '../fixtures/checks/html-tree.js';
 import { markupRules } from '../fixtures/checks/markup-rules.js';
 
-const SPLITS = [{}, { barKeys: [], tabsSlotFrom: 1024 }, { barKeys: ['share', 'pdf', 'edit'], menuKeys: ['read-view', 'regenerate', 'delete'], tabsSlotFrom: 1024 }];
+const SPLITS = [{}, { barKeys: [], tabsSlotFrom: 1024 }, { barKeys: ['share', 'pdf', 'edit'], menuKeys: ['json', 'read-view', 'regenerate', 'delete'], tabsSlotFrom: 1024 }];
 
 function landing(model, ctx, { variant, split, heroRow }) {
   const mapDays = model.map.points.length > 0;

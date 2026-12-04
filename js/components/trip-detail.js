@@ -2386,6 +2386,26 @@ function openReader(view) {
   navigate(`/trip/${view.tripId}/read`);
 }
 
+// The plan as JSON for another AI or app: shared as a file where the device can (a phone's share
+// sheet reaches the AI apps), else downloaded.
+async function exportJson(view) {
+  try {
+    const { tripExportJson, exportFileName } = await import('../lib/trip-export.js');
+    const json = JSON.stringify(tripExportJson(view.trip), null, 2);
+    const file = new File([json], exportFileName(view.trip), { type: 'application/json' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: view.trip.title }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(file);
+    const a = Object.assign(document.createElement('a'), { href: url, download: file.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showToast('JSON exported');
+  } catch (err) {
+    showToast('JSON export failed', 'error'); logger.error('data', 'JSON export failed', { error: err.message, stack: err.stack });
+  }
+}
+
 function exportPdf(view) {
   return pdfProgress(view, async (onProgress) => {
     try {
@@ -2497,7 +2517,7 @@ async function deleteThisTrip(view) {
 }
 
 const ACTIONS = {
-  back: () => navigate('/'), share: openShare, 'read-view': openReader, pdf: exportPdf,
+  back: () => navigate('/'), share: openShare, 'read-view': openReader, pdf: exportPdf, json: exportJson,
   edit: toggleEdit, regenerate: openRegenerate, delete: deleteThisTrip,
 };
 
@@ -2645,6 +2665,9 @@ function renderDayPicker(app, loaded, opts = {}) {
           </button>
           <button class="td-action-btn" data-action="pdf" title="Export PDF" aria-label="Export as PDF">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z"/></svg>
+          </button>
+          <button class="td-action-btn" data-action="json" title="Export JSON" aria-label="Export as JSON">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/></svg>
           </button>
           <button class="td-action-btn" data-action="edit" title="Edit activities" aria-label="Edit activities">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>

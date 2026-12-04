@@ -240,7 +240,7 @@ describe('the live day', () => {
 });
 
 describe('actions', () => {
-  const owner = ['share', 'pdf', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
+  const owner = ['share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
   it('gives the owner all six, in the order of the bar', () => {
     const model = build(upcoming());
     expect(model.role).toBe('owner');
@@ -252,23 +252,23 @@ describe('actions', () => {
   it('gives a viewer the reader view and the PDF, and an editor sharing and editing on top', () => {
     const shared = upcoming({ user_id: 'u-other' });
     expect(build(shared)).toMatchObject({ role: 'viewer' });
-    expect(keysOf(build(shared))).toEqual(['pdf', 'read-view']);
-    expect(keysOf(build(shared, { role: 'viewer' }))).toEqual(['pdf', 'read-view']);
+    expect(keysOf(build(shared))).toEqual(['pdf', 'json', 'read-view']);
+    expect(keysOf(build(shared, { role: 'viewer' }))).toEqual(['pdf', 'json', 'read-view']);
     expect(build(shared, { role: 'editor' }).role).toBe('editor');
-    expect(keysOf(build(shared, { role: 'editor' }))).toEqual(['share', 'pdf', 'edit', 'tune', 'read-view']);
-    expect(keysOf(build(upcoming(), { userId: null }))).toEqual(['pdf', 'read-view']);
+    expect(keysOf(build(shared, { role: 'editor' }))).toEqual(['share', 'pdf', 'json', 'edit', 'tune', 'read-view']);
+    expect(keysOf(build(upcoming(), { userId: null }))).toEqual(['pdf', 'json', 'read-view']);
   });
   it('never offers to regenerate an imported plan', () => {
     const imported = upcoming({ wizard_state: { multiCity: false, destination: CITY, imported: true } });
     expect(build(imported).imported).toBe(true);
-    expect(keysOf(build(imported))).toEqual(['share', 'pdf', 'edit', 'tune', 'read-view', 'delete']);
+    expect(keysOf(build(imported))).toEqual(['share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'delete']);
   });
   it('leaves a stopped plan its delete, and a plan with no days nothing to share, print, edit or read', () => {
     expect(keysOf(build(upcoming({ status: 'failed', itinerary_days: [] })))).toEqual(['delete']);
     expect(keysOf(build(upcoming({ status: 'failed' })))).toEqual(['read-view', 'delete']);
     expect(keysOf(build(upcoming({ status: 'failed', user_id: 'u-other' }), { role: 'editor' }))).toEqual(['read-view']);
     expect(keysOf(build(upcoming({ itinerary_days: [] })))).toEqual(['regenerate', 'delete']);
-    expect(keysOf(build(upcoming({ status: 'generating' })))).toEqual(['share', 'pdf', 'read-view', 'delete']);
+    expect(keysOf(build(upcoming({ status: 'generating' })))).toEqual(['share', 'pdf', 'json', 'read-view', 'delete']);
     expect(keysOf(build(upcoming({ status: 'generating', itinerary_days: [] })))).toEqual(['delete']);
   });
 });

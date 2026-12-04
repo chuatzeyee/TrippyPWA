@@ -39,6 +39,7 @@ const mapPoints = (rows, at) => rows.flatMap((row) => Array.from({ length: Math.
 const ACTION = {
   share: { label: 'Share', hint: 'Invite someone or copy a link', danger: false },
   pdf: { label: 'Export PDF', hint: 'A printable copy with photos', danger: false },
+  json: { label: 'Export JSON', hint: 'The plan as data, for another AI or app', danger: false },
   edit: { label: 'Edit trip', hint: 'Move, change or remove stops', danger: false },
   tune: { label: 'Fine-tune', hint: 'Swap stops, see paid and free', danger: false },
   'read-view': { label: 'Reader view', hint: 'A plain page that is easy to read', danger: false },
@@ -46,7 +47,7 @@ const ACTION = {
   delete: { label: 'Delete trip', hint: 'Remove this plan for good', danger: true },
 };
 const actions = (id, ...keys) => keys.map((key) => ({ key, ...ACTION[key], href: key === 'read-view' ? `#/trip/${encodeURIComponent(id)}/read` : key === 'tune' ? `#/trip/${encodeURIComponent(id)}/tune` : '' }));
-const OWNER = ['share', 'pdf', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
+const OWNER = ['share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
 
 const READINESS = (collapsed) => readinessOf([
   ready('flights', 'todo', 'Not booked yet', 'Suggested direct flights: about 1h 35m each way.'),
@@ -133,13 +134,13 @@ export const TRIP_FIXTURES = {
   liveNoNextStop: { ...liveBase, live: { ...liveBase.live, today: { title: liveBase.live.today.title, nextStop: null, laterToday: [], tonight: null, remainingToday: 0 } } },
   past: trip({ start: '2026-10-08' }),
   undated: trip({ start: null }),
-  generating: trip({ status: 'generating', readiness: null, glance: without('ready'), actions: actions('s-marrakech', 'share', 'pdf', 'read-view', 'delete') }),
+  generating: trip({ status: 'generating', readiness: null, glance: without('ready'), actions: actions('s-marrakech', 'share', 'pdf', 'json', 'read-view', 'delete') }),
   failed: trip({ ...bare, status: 'failed', statusText: 'Planning stopped', actions: actions('s-marrakech', 'delete') }),
   empty: trip({ ...bare, status: 'empty', actions: actions('s-marrakech', 'regenerate', 'delete') }),
-  viewer: trip({ role: 'viewer', actions: actions('s-marrakech', 'pdf', 'read-view') }),
-  editor: trip({ role: 'editor', actions: actions('s-marrakech', 'share', 'pdf', 'edit', 'tune', 'read-view') }),
+  viewer: trip({ role: 'viewer', actions: actions('s-marrakech', 'pdf', 'json', 'read-view') }),
+  editor: trip({ role: 'editor', actions: actions('s-marrakech', 'share', 'pdf', 'json', 'edit', 'tune', 'read-view') }),
   imported: trip({
-    imported: true, glance: without('pace', 'stay'), actions: actions('s-marrakech', 'share', 'pdf', 'edit', 'tune', 'read-view', 'delete'),
+    imported: true, glance: without('pace', 'stay'), actions: actions('s-marrakech', 'share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'delete'),
     brief: { pace: '', interests: [], areaCount: 3, firstArea: 'Medina', lastArea: 'Ourika valley' },
     readiness: readinessOf([
       ready('flights', 'done', 'Booked', 'Lisbon to Marrakech, booked both ways.'),

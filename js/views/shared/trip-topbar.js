@@ -26,7 +26,7 @@ export const MORE_MENU_ID = 'tv-more';
 const ID = /^[A-Za-z][\w-]*$/;
 const pick = (wanted, fallback) => (ICON_NAMES.includes(wanted) ? wanted : fallback);
 const ICONS = Object.freeze({
-  share: 'share', pdf: 'file', edit: 'edit', tune: 'settings', 'read-view': pick('book', 'file'), regenerate: 'refresh', delete: 'trash',
+  share: 'share', pdf: 'file', json: 'import', edit: 'edit', tune: 'settings', 'read-view': pick('book', 'file'), regenerate: 'refresh', delete: 'trash',
 });
 const SETTINGS = Object.freeze({ key: 'settings', label: 'Settings', hint: 'Look, units and your account', href: '#/settings', icon: 'settings' });
 

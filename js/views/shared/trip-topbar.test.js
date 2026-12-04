@@ -8,7 +8,7 @@ import { markupRules, regionRules } from '../fixtures/checks/markup-rules.js';
 
 const HOSTILE = `"><img src=x onerror=alert(1)>&'`;
 const BANNED = /[\u2013\u2014\u00b7\u2022\u2026\u2192]/;
-const ALL_KEYS = ['share', 'pdf', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
+const ALL_KEYS = ['share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
 const LINK_KEYS = ['tune', 'read-view'];
 const tree = (html) => {
   const { root, errors } = parseHtml(html);
@@ -25,7 +25,7 @@ const SPLITS = {
   'nothing in the bar': { barKeys: [] },
   'everything in the bar': { barKeys: ALL_KEYS },
   'an empty menu list': { menuKeys: [] },
-  'the previews: three in the bar, the rest in More': { barKeys: ['share', 'pdf', 'edit'], menuKeys: ['tune', 'read-view', 'regenerate', 'delete'] },
+  'the previews: three in the bar, the rest in More': { barKeys: ['share', 'pdf', 'edit'], menuKeys: ['json', 'tune', 'read-view', 'regenerate', 'delete'] },
   'a split that names neither Edit nor Reader view': { barKeys: ['delete'], menuKeys: ['share'] },
   'both lists empty': { barKeys: [], menuKeys: [] },
   'unknown and repeated keys': { barKeys: ['share', 'share', 'fly', HOSTILE], menuKeys: ['pdf', 'pdf', 'nope'] },

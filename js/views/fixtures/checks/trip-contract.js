@@ -6,7 +6,7 @@ import { markupRules, regionRules } from './markup-rules.js';
 const STRING_PARTS = ['bar', 'hero', 'tabs', 'planIntro', 'between', 'planOutro'];
 const PART_KEYS = [...STRING_PARTS, 'openSections', 'openSectionsMinWidth', 'dayAside'];
 const OPENABLE = ['flights', 'transport', 'entry', 'accommodation'];
-const ACTION_KEYS = ['share', 'pdf', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
+const ACTION_KEYS = ['share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
 const LINK_KEYS = ['tune', 'read-view'];
 const TAB_KEYS = ['plan', 'spending', 'prep', 'towns'];
 const SECTION_TARGETS = ['flights', 'transport', 'accommodation', 'entry', 'checklist'];
