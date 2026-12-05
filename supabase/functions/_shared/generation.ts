@@ -344,7 +344,7 @@ CRITICAL REQUIREMENTS:
 10. The timeSlot field should still categorize as morning/afternoon/evening for grouping.
 10b. Each day's "title" is a SHORT headline: 2 to 4 words and at most 28 characters, like "Arrival and ryokan night", "Old Sapporo and vinyl" or "Otaru canal day". Never list everything that happens that day in the title. Put a one-sentence description of the day in "theme".
 11. For EVERY day, include a "weather" object with the expected weather conditions for that day based on the destination, season, and travel dates. Include condition (e.g. "sunny", "partly cloudy", "rainy"), highC and lowC temperatures in Celsius.
-${!includeExtras ? `12. Output ONLY the "days" array for days ${dayFrom}..${dayTo}. Do NOT include flights, transport, accommodation, bookingChecklist, savingsTips or souvenirs — those are generated separately.` : `${isNearbyTrip
+${!includeExtras ? `12. Output ONLY the "days" array for days ${dayFrom}..${dayTo}. Do NOT include flights, transport, accommodation, bookingChecklist, savingsTips, souvenirs or luggage — those are generated separately.` : `${isNearbyTrip
   ? `12. ${transportInstruction(transportMode ? (transportLabel[transportMode] || transportMode) : "the most common ground or sea option for this route (bus, train, ferry, car or taxi)")}`
   : flightsSettled && booked
   ? `12. Include "flights". The traveller's booked flights are listed above and are added to the trip as given; still return an "outbound" and "inbound" entry (repeat the booked ones as they are, and suggest any direction that is not booked). ${FLIGHT_ROUTE_RULE}`
@@ -358,7 +358,8 @@ ${includeExtras ? `15. Include "savingsTips" — an array of 4-6 REAL, SPECIFIC 
    b) SPECIFIC to ${dest} and relevant to the travel dates/season
    c) Safe and legal for tourists to use
    d) Each tip needs: icon (emoji), title (the specific program/pass/offer name), description (what it is, how much it saves, eligibility, how to get it), and estimatedSaving (approximate savings in ${currency}, e.g. "${currencySymbol}50-80")${elders ? "\n   e) Include senior concessions that really exist here, if any." : ""}
-16. Include "souvenirs": 4 to 6 ideas of REAL local things worth bringing home from ${dest} (local food, crafts, brands the place is known for). Each needs: icon (emoji), name, where (a REAL shop, market or mall to buy it, ideally one in an area the itinerary already visits, with its area), priceRange (realistic, in ${currency}, e.g. "${currencySymbol}20 to 40"), and description (why it is special, and practical notes such as how well it travels or packs, and any customs limits for food or drink). ${souvenirBudget ? `The traveller's souvenir budget is ${currencySymbol}${souvenirBudget} for the whole trip: choose ideas so a sensible selection fits within it, mostly well under it.` : "Cover a range of prices, from small gifts to one special buy."}` : ""}`;
+16. Include "souvenirs": 4 to 6 ideas of REAL local things worth bringing home from ${dest} (local food, crafts, brands the place is known for). Each needs: icon (emoji), name, where (a REAL shop, market or mall to buy it, ideally one in an area the itinerary already visits, with its area), priceRange (realistic, in ${currency}, e.g. "${currencySymbol}20 to 40"), and description (why it is special, and practical notes such as how well it travels or packs, and any customs limits for food or drink). ${souvenirBudget ? `The traveller's souvenir budget is ${currencySymbol}${souvenirBudget} for the whole trip: choose ideas so a sensible selection fits within it, mostly well under it.` : "Cover a range of prices, from small gifts to one special buy."}${cityNames.length > 1 ? `
+17. Include "luggage": the traveller changes hotels, so plan how the big bags move. Where hotel-to-hotel luggage forwarding is a normal service (Japan: Yamato TA-Q-BIN from the hotel front desk or a convenience store, usually next-day, about 2,000 to 3,000 yen per case; South Korea and Taiwan have similar services), give one entry per send: "from" and "to" are the recommended hotels (the first option for each city), "sendOn" is the morning the traveller leaves the first hotel or the day before when the next stop is a day trip away, "arrives" the delivery date, "sendBy" the front desk's usual cut-off, "cost" per case in ${currency}, and "note" the practical bits (keep an overnight bag, label the cases with the booking name, ask the receiving hotel to hold them). Skip a hop when the next hotel is reached the same day with the bags in hand (a short train or taxi ride). Where no such service exists, return an empty "luggage" list. Add the send as a short "transport" activity on that day with the same cost.` : ""}` : ""}`;
   const prompt = opts.replan ? `${basePrompt}\n\n${opts.replan}` : basePrompt;
 
   const systemPrompt = `You are a world-class travel planner who creates incredibly detailed, practical itineraries. Your itineraries read like a knowledgeable local friend guiding someone through the city hour by hour.
@@ -413,6 +414,9 @@ Respond ONLY with valid JSON. No markdown fences, no explanation — raw JSON on
     jsonSchema.bookingChecklist = [{ group: "string", items: [{ label: "string", day: "integer", note: "string", url: "string (optional)" }] }];
     jsonSchema.savingsTips = [{ icon: "string (emoji)", title: "string", description: "string", estimatedSaving: "string" }];
     jsonSchema.souvenirs = [{ icon: "string (emoji)", name: "string", where: "string", priceRange: "string", description: "string" }];
+    if (cityNames.length > 1) {
+      jsonSchema.luggage = [{ from: "string (hotel the bags leave from)", to: "string (hotel they go to)", carrier: "string", sendOn: "YYYY-MM-DD", sendBy: "HH:MM", arrives: "YYYY-MM-DD", cost: "string", note: "string" }];
+    }
     if (isNearbyTrip) {
       jsonSchema.transport = TRANSPORT_EXAMPLE;
     } else if (!isSameCity) {
@@ -526,7 +530,26 @@ Respond ONLY with valid JSON. No markdown fences, no explanation — raw JSON on
             },
             required: ["icon", "name", "where", "priceRange", "description"]
           }
-        }
+        },
+        ...(cityNames.length > 1 ? {
+          luggage: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                from: { type: "string", description: "The hotel the bags are sent from" },
+                to: { type: "string", description: "The hotel they are delivered to" },
+                carrier: { type: "string" },
+                sendOn: { type: "string", description: "YYYY-MM-DD" },
+                sendBy: { type: "string", description: "Latest drop-off time, HH:MM" },
+                arrives: { type: "string", description: "YYYY-MM-DD" },
+                cost: { type: "string", description: "In local currency, per case" },
+                note: { type: "string" }
+              },
+              required: ["from", "to", "carrier", "sendOn", "arrives", "cost", "note"]
+            }
+          }
+        } : {})
       } : {})
     },
     required: includeExtras ? ["tripTitle", "days"] : ["days"]
@@ -932,6 +955,7 @@ export function buildExtras(itinerary: any, provider: string, wizardState: any =
   if (itinerary.bookingChecklist) extras.bookingChecklist = itinerary.bookingChecklist;
   if (itinerary.savingsTips) extras.savingsTips = itinerary.savingsTips;
   if (Array.isArray(itinerary.souvenirs)) extras.souvenirs = itinerary.souvenirs.slice(0, 8);
+  if (Array.isArray(itinerary.luggage) && itinerary.luggage.length) extras.luggage = itinerary.luggage.slice(0, 12);
   extras.provider = provider;
   return extras;
 }

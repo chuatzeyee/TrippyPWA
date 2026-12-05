@@ -55,6 +55,11 @@ const stay = (value) => compact({
   booked: value.booked || value.bookingRef ? compact({ reference: text(value.bookingRef) }) || true : null,
 });
 
+const hop = (value) => compact({
+  from: text(value.from), to: text(value.to), carrier: text(value.carrier), sendOn: text(value.sendOn), sendBy: text(value.sendBy),
+  arrives: text(value.arrives), cost: text(value.cost), note: text(value.note), reference: text(value.ref),
+});
+
 const checklist = (groups) => rows(groups).map((group) => compact({
   group: text(group.group),
   items: rows(group.items).map((item) => compact({ label: text(item.label), day: num(item.day), bookBy: text(item.by), note: text(item.note), url: text(item.url) })),
@@ -88,6 +93,7 @@ export function tripExportJson(trip) {
     flights: extras.flights && typeof extras.flights === 'object' ? compact({ outbound: leg(extras.flights.outbound), inbound: leg(extras.flights.inbound) }) : null,
     transport: transport ? compact({ outbound: leg(transport.outbound), inbound: leg(transport.inbound) }) : null,
     stays: rows(extras.accommodation).map(stay),
+    luggage: rows(extras.luggage).map(hop),
     bookings: checklist(extras.bookingChecklist),
     savingsTips: rows(extras.savingsTips).map((tip) => compact({ title: text(tip.title), text: text(tip.description), saving: text(tip.estimatedSaving) })),
     days: days.map(day),

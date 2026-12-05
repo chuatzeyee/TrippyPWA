@@ -273,3 +273,21 @@ describe('callGeminiChain keeps time for the models after a hanging one', () => 
     expect(caps.map((c) => c[0])).toEqual(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite']);
   });
 });
+
+describe('luggage forwarding between hotels', () => {
+  const multi = { destination: { name: 'Sapporo', country: 'Japan', currencyCode: 'JPY', currencySymbol: '¥' }, multiCity: true,
+    destinations: [{ name: 'Sapporo', country: 'Japan' }, { name: 'Hakodate', country: 'Japan' }], startDate: '2027-01-13', endDate: '2027-01-20', travelers: 2 };
+  it('asks for a luggage plan only on multi-city trips, and keeps it in the extras', async () => {
+    const { buildPromptAndSchema, buildExtras } = await import('./generation.ts');
+    const { prompt, geminiSchema } = buildPromptAndSchema(multi, { includeExtras: true });
+    expect(prompt).toContain('Include "luggage"');
+    expect(prompt).toContain('Yamato');
+    expect(geminiSchema.properties.luggage.items.required).toContain('sendOn');
+    const single = buildPromptAndSchema({ ...multi, multiCity: false, destinations: [multi.destinations[0]] }, { includeExtras: true });
+    expect(single.prompt).not.toContain('Include "luggage"');
+    expect(single.geminiSchema.properties.luggage).toBeUndefined();
+    expect(buildPromptAndSchema(multi, { dayFrom: 2, dayTo: 2, includeExtras: false }).prompt).toContain('souvenirs or luggage');
+    expect(buildExtras({ luggage: [{ from: 'A', to: 'B' }] }, 'gemini').luggage).toEqual([{ from: 'A', to: 'B' }]);
+    expect(buildExtras({ luggage: [] }, 'gemini').luggage).toBeUndefined();
+  });
+});

@@ -42,6 +42,12 @@ export const TEMPLATE = {
       highlights: 'Next to Susukino station, breakfast included', url: '',
     },
   ],
+  luggage: [
+    {
+      from: 'Example Hotel Susukino', to: 'Example Hotel Otaru', carrier: 'Yamato', sendOn: '2027-01-15', sendBy: '10:00',
+      arrives: '2027-01-16', cost: '2,500 yen per case', note: 'Two cases, labelled with the booking name', ref: '',
+    },
+  ],
   bookingChecklist: [
     {
       group: 'Must Book Ahead',
@@ -93,10 +99,11 @@ Follow these rules exactly:
 10. Put flights in "flights": "outbound" is the first flight of the trip and "inbound" is the flight home. Write "route" as airport codes joined by " > ", for example "SIN > TPE > CTS".
 11. Put every place I sleep in "accommodation" with its "checkIn" and "checkOut" dates, and its "city" if the trip has more than one city. Include "bookingRef" and "address" when the confirmation shows them.
 12. Put deadlines (book by, pay by, free cancellation until) in "bookingChecklist", with the date in "by".
-13. "destination" is the main city of the trip. Give "lat" and "lng" only if you are sure. "dailyBudget" is my spending budget per person per day in the destination currency; leave it out if I didn't give one.
-14. Do not include passport numbers, card numbers or phone numbers.
-15. Do not use em dashes, en dashes or middle dots anywhere in the text (titles, descriptions, tips, notes or any other value). Use a comma, "and" or "to" instead, for example "Sapporo to Otaru" or "Ramen, then a night walk".
-16. If your reply gets cut off, I will type continue. Then carry on from the exact character where you stopped, in a new \`\`\`json code block, without repeating anything.
+13. If bags are sent ahead between hotels (Yamato or another courier), put one entry per send in "luggage": the hotel it leaves from, the hotel it goes to, the carrier, "sendOn" and "arrives" as dates, "sendBy" as the latest drop-off time, and the cost. Leave "luggage" out when nothing is forwarded.
+14. "destination" is the main city of the trip. Give "lat" and "lng" only if you are sure. "dailyBudget" is my spending budget per person per day in the destination currency; leave it out if I didn't give one.
+15. Do not include passport numbers, card numbers or phone numbers.
+16. Do not use em dashes, en dashes or middle dots anywhere in the text (titles, descriptions, tips, notes or any other value). Use a comma, "and" or "to" instead, for example "Sapporo to Otaru" or "Ramen, then a night walk".
+17. If your reply gets cut off, I will type continue. Then carry on from the exact character where you stopped, in a new \`\`\`json code block, without repeating anything.
 
 Template:
 ${TEMPLATE_JSON}

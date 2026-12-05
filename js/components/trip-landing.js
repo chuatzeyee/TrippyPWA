@@ -157,10 +157,11 @@ export function assemblePlanPanel({
 
 // View mode's Prep tab: the readiness card first (what is left), then the bookings (most of the work),
 // then entry rules under a heading of their own. mountEntryCards fills #td-visa-slot.
-function viewPrepHtml(prepHtml, bookingsHtml) {
+function viewPrepHtml(prepHtml, bookingsHtml, luggageHtml) {
   return `<div class="ui-prep-grid">
           ${prepHtml}
           ${bookingsHtml}
+          ${luggageHtml}
           <section class="ui-prep-entry" aria-labelledby="ui-prep-entry-title">
             <h3 class="ui-prep-entry-title" id="ui-prep-entry-title">Entry requirements</h3>
             <div id="td-visa-slot"></div>
@@ -171,10 +172,10 @@ function viewPrepHtml(prepHtml, bookingsHtml) {
 /**
  * The Spending, Prep and Discover panels. Classic byte for byte without a landing; with one, each
  * panel is named for its tab (role, id td-panel-<key>, aria-labelledby td-tab-<key>) and starts hidden.
- * @param {{ landing?: object|null, spendingHtml?: string, quickChecklistHtml?: string, bookingChecklistHtml?: string }} [input]
+ * @param {{ landing?: object|null, spendingHtml?: string, quickChecklistHtml?: string, bookingChecklistHtml?: string, luggageHtml?: string }} [input]
  * @returns {string}
  */
-export function assembleSidePanels({ landing = null, spendingHtml = '', quickChecklistHtml = '', bookingChecklistHtml = '' } = {}) {
+export function assembleSidePanels({ landing = null, spendingHtml = '', quickChecklistHtml = '', bookingChecklistHtml = '', luggageHtml = '' } = {}) {
   const extra = (key) => (landing ? `${panelAttrs(key)} hidden` : '');
   return `<div class="td-tab-panel" data-panel="spending"${extra('spending')}>
         <div class="td-spending-grid">
@@ -183,7 +184,7 @@ export function assembleSidePanels({ landing = null, spendingHtml = '', quickChe
       </div>
 
       <div class="td-tab-panel" data-panel="prep"${extra('prep')}>
-        ${landing ? viewPrepHtml(quickChecklistHtml, bookingChecklistHtml) : `<div class="td-prep-grid">
+        ${landing ? viewPrepHtml(quickChecklistHtml, bookingChecklistHtml, luggageHtml) : `<div class="td-prep-grid">
           <div id="td-visa-slot"></div>
           ${quickChecklistHtml}
           ${bookingChecklistHtml}

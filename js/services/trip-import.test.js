@@ -431,3 +431,25 @@ describe('destination details', () => {
     expect(r.summary.destinationKnown).toBe(true);
   });
 });
+
+describe('luggage', () => {
+  it('keeps the hops of bags sent ahead, in order, with their dates', () => {
+    const b = base();
+    b.luggage = [
+      { from: 'Hotel A', to: 'Hotel B', carrier: 'Yamato', sendOn: '2027-01-14', sendBy: '10:00', arrives: '2027-01-15', cost: '2,500 yen per case', note: 'Two cases', ref: 'YM1' },
+      { from: 'Hotel B', to: 'Hotel C', sendOn: '2027-01-15', arrives: '2027-01-14' },
+      { carrier: 'nobody' },
+      'junk',
+    ];
+    const r = validateTripImport(JSON.stringify(b));
+    expect(r.ok).toBe(true);
+    expect(r.data.itinerary.luggage).toEqual([
+      { from: 'Hotel A', to: 'Hotel B', carrier: 'Yamato', sendOn: '2027-01-14', sendBy: '10:00', arrives: '2027-01-15', cost: '2,500 yen per case', note: 'Two cases', ref: 'YM1' },
+      { from: 'Hotel B', to: 'Hotel C', carrier: '', sendOn: '2027-01-15', sendBy: '', arrives: '2027-01-14', cost: '', note: '', ref: '' },
+    ]);
+    expect(r.warnings.map(w => w.message)).toContain('Hop 2: the bags arrive on 14 Jan, before they are sent on 15 Jan.');
+  });
+  it('leaves luggage out when the file has none', () => {
+    expect(validateTripImport(JSON.stringify(base())).data.itinerary.luggage).toBeUndefined();
+  });
+});

@@ -48,7 +48,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // Keys each object may carry (aliases included; they are reported separately).
 const KNOWN = Object.fromEntries(Object.entries({
-  root: ['trippy', 'trip', 'days', 'flights', 'accommodation', 'bookingChecklist', 'savingsTips',
+  root: ['trippy', 'trip', 'days', 'flights', 'accommodation', 'bookingChecklist', 'savingsTips', 'luggage',
     'itinerary', 'hotels', 'hotel', 'stays', 'flight'],
   trip: ['title', 'subtitle', 'emoji', 'destination', 'startDate', 'endDate', 'travelers', 'dailyBudget'],
   destination: ['name', 'country', 'flag', 'currencyCode', 'currencySymbol', 'timezone', 'lat', 'lng', 'image', 'emoji'],
@@ -64,6 +64,7 @@ const KNOWN = Object.fromEntries(Object.entries({
   group: ['group', 'items'],
   item: ['label', 'by', 'day', 'note', 'url'],
   tip: ['icon', 'title', 'description', 'estimatedSaving'],
+  hop: ['from', 'to', 'carrier', 'sendOn', 'sendBy', 'arrives', 'cost', 'note', 'ref'],
 }).map(([k, v]) => [k, new Set(v)]));
 
 const CURRENCY_WORDS = { YEN: 'JPY', RMB: 'CNY', YUAN: 'CNY', EURO: 'EUR', EUROS: 'EUR', NTD: 'TWD', BAHT: 'THB', WON: 'KRW' };
@@ -594,12 +595,29 @@ function parseSavingsTips(raw, ctx) {
   return tips.length ? tips : null;
 }
 
+// Luggage forwarded between stays (Yamato in Japan, for example): one hop per send, in order.
+function parseLuggage(raw, ctx) {
+  if (!Array.isArray(raw)) return null;
+  const hops = raw.filter(h => isObj(h) && (str(h.from) || str(h.to))).map((h, i) => {
+    ctx.unknown(h, KNOWN.hop);
+    const sendOn = normalizeDate(h.sendOn);
+    const arrives = normalizeDate(h.arrives);
+    if (sendOn && arrives && arrives < sendOn) ctx.warn('Luggage', `Hop ${i + 1}: the bags arrive on ${dayMonth(isoToUtc(arrives))}, before they are sent on ${dayMonth(isoToUtc(sendOn))}.`);
+    return {
+      from: str(h.from, 120), to: str(h.to, 120), carrier: str(h.carrier, 60), sendOn, sendBy: str(h.sendBy, 40), arrives,
+      cost: str(h.cost, 80), note: str(h.note, 300), ref: bookingRef(h.ref, 'Luggage', ctx),
+    };
+  });
+  return hops.length ? hops : null;
+}
+
 function parseExtras(root, range, ctx) {
   const entries = [
     ['flights', parseFlights(pick(root, 'flights', ['flight'], ctx), ctx)],
     ['accommodation', parseStays(pick(root, 'accommodation', ['hotels', 'hotel', 'stays'], ctx), range, ctx)],
     ['bookingChecklist', parseChecklist(root.bookingChecklist, ctx)],
     ['savingsTips', parseSavingsTips(root.savingsTips, ctx)],
+    ['luggage', parseLuggage(root.luggage, ctx)],
   ];
   return Object.fromEntries(entries.filter(([, v]) => v));
 }

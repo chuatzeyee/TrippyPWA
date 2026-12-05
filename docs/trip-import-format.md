@@ -144,6 +144,11 @@ Every key except those marked required is optional. Dates are `YYYY-MM-DD`, time
       "booked": true, "bookingRef": "HX55821",                 // max 40 characters
       "url": "https://example.com/hotel" }
   ],
+  "luggage": [
+    { "from": "Example Hotel Susukino", "to": "Example Hotel Otaru", "carrier": "Yamato",
+      "sendOn": "2027-01-15", "sendBy": "10:00", "arrives": "2027-01-16",
+      "cost": "2,500 yen per case", "note": "Two cases, labelled with the booking name", "ref": "" }
+  ],
   "bookingChecklist": [
     { "group": "Must Book Ahead",
       "items": [ { "label": "Jozankei onsen day pass", "by": "2026-12-20", "day": 2,
@@ -164,6 +169,7 @@ Every key except those marked required is optional. Dates are `YYYY-MM-DD`, time
 | `accommodation[].checkIn/checkOut` | A "13 Jan to 15 Jan (2 nights)" line. The hotel search links use these dates instead of the whole trip's. |
 | `accommodation[].booked` / `bookingRef` / `address` | "Booked, ref HX55821" and the address. A booked stay shows only its own link (`url`) instead of the search links. |
 | `accommodation[].url` | Replaces the "Direct" Google search link. |
+| `luggage[]` | A "Luggage" card in the Prep tab, one row per hop: from which hotel to which, carrier, send date and latest drop-off time, arrival date, cost and note. A hop needs a `from` or a `to`; one whose `arrives` is before `sendOn` is kept with a warning. `ref` is limited like `bookingRef`. |
 | `bookingChecklist[].items[].by` | A **Book by** date, coloured by urgency (overdue, due within 14 days, later). Items are sorted earliest first. |
 
 Privacy: the public shared-trip view (`shared-trip.js`) must never render `bookingRef` (flights or

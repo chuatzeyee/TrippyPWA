@@ -29,6 +29,7 @@ import { heroHtml, swapHeroCover } from './trip-hero.js';
 import { bindModalA11y } from '../lib/modal-a11y.js';
 import { groundJourney, journeyMode, transportJourneyHtml, transportIcon as journeyIcon } from './transport-card.js';
 import { mountEntryCard, ENTRY_ICON } from './entry-card.js';
+import { luggageHtml } from './trip-luggage.js';
 import { reservationsHtml, syncReservationCounts, reservationGroups, reservationEntry } from './trip-reservations.js';
 import { bookingActionHtml, stopBookingHtml, BOOK_ICON, EDIT_ICON } from './booking-sheet-html.js';
 import { hasEntryCard, countSectionCards, findActivity } from '../lib/trip-shape.js';
@@ -2640,6 +2641,7 @@ function renderDayPicker(app, loaded, opts = {}) {
     quickChecklistHtml: landing ? view.landing.prepHtml : renderTripQuickChecklist(trip.extras, trip.id), bookingChecklistHtml: landing
       ? reservationsHtml(trip.extras?.bookingChecklist, { stored: readTicks(trip.id).checklist, startDate: trip.start_date })
       : renderBookingChecklist(trip.extras, trip.id, trip.start_date),
+    luggageHtml: landing ? luggageHtml(trip.extras?.luggage) : '',
   });
   const wrapOpen = `<div class="td-wrap${animate ? ' td-fade-in' : ''}${prefs.showVenuePhotos === false ? ' td-photos-off' : ''}" data-trip-id="${esc(trip.id)}"`;
 

@@ -170,10 +170,11 @@ describe('buildPromptAndSchema with replan', () => {
   const hash = (o) => { const r = buildPromptAndSchema(ws, o); return createHash('sha256').update(r.prompt + '\u0000' + r.systemPrompt + '\u0000' + JSON.stringify(r.geminiSchema)).digest('hex'); };
 
   it('is byte-identical to generation before the option existed when it is absent', () => {
-    // Hashes captured from generation.ts before the replan option was added.
+    // Hashes captured from generation.ts before the replan option was added; re-pinned 2026-12-06 when
+    // the chunk prompt grew the word "luggage" in its do-not-include list.
     expect(hash({})).toBe('ad4860a9352a40085024bd397f7abe308e4d53c879a29048cd14e03ed2f23a38');
-    expect(hash({ dayFrom: 2, dayTo: 4, includeExtras: false, priorDays: prior })).toBe('36eab735dca5a8dd60583297f55e92026b46033845042874f3a1eb052a2c7db6');
-    expect(hash({ dayFrom: 2, dayTo: 4, includeExtras: false, priorDays: prior, replan: '' })).toBe('36eab735dca5a8dd60583297f55e92026b46033845042874f3a1eb052a2c7db6');
+    expect(hash({ dayFrom: 2, dayTo: 4, includeExtras: false, priorDays: prior })).toBe('7045ef6af8ef14a00aa11c6f0755c5592b50be6621d153087fb1e333348e46ad');
+    expect(hash({ dayFrom: 2, dayTo: 4, includeExtras: false, priorDays: prior, replan: '' })).toBe('7045ef6af8ef14a00aa11c6f0755c5592b50be6621d153087fb1e333348e46ad');
   });
 
   it('appends the replan block to the prompt', () => {
