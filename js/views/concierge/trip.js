@@ -13,7 +13,7 @@ import { betweenHtml, outroHtml } from './trip-between.js';
 const TABS_DOCK_FROM = 1024;
 /** Width from which Flights, Entry requirements and Where to stay are sections of their own, open. */
 const SECTIONS_OPEN_FROM = 768;
-const TAB_KEYS = ['plan', 'spending', 'prep', 'towns'];
+const TAB_KEYS = ['plan', 'spending', 'prep', 'towns', 'luggage'];
 
 /** The section cards to open on a wide first render: the travel card this plan has, entry and the stay. */
 function openSections(model) {
@@ -32,7 +32,7 @@ export function renderTripLanding(model, ctx) {
   return {
     bar: topbarHtml(model, { tabsSlotFrom: TABS_DOCK_FROM }),
     hero: heroHtml(model, ctx),
-    tabs: tabsHtml('plan'),
+    tabs: tabsHtml('plan', { luggage: model.luggage > 0 }),
     planIntro: planIntroHtml(model, ctx),
     between: betweenHtml(model, ctx),
     planOutro: outroHtml(model),

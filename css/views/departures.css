@@ -862,7 +862,8 @@
 [data-view="departures"][data-view] .td-tab.td-tab--active > .ui-icon { color: var(--terracotta); }
 [data-view="departures"][data-view] .tv-tabs-back { border: 1px solid var(--dep-hair-strong); border-radius: var(--r-sm); }
 @media (min-width: 360px) and (max-width: 639px) {
-  [data-view="departures"][data-view] .td-tabs:not([data-stuck]) > .td-tab > .ui-icon { display: block; }
+  /* Five tabs (a trip that forwards bags) have no room for the icons beside the words. */
+  [data-view="departures"][data-view] .td-tabs:not([data-stuck]):where(:not(:has(> [data-tab="luggage"]))) > .td-tab > .ui-icon { display: block; }
 }
 /* Docked in the bar from 1024 px: the same row, as wide as its words. */
 [data-view="departures"][data-view] .tv-tabs-slot > .td-tabs { width: auto; margin: 0; }

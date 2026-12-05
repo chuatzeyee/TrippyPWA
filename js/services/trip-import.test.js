@@ -453,3 +453,37 @@ describe('luggage', () => {
     expect(validateTripImport(JSON.stringify(base())).data.itinerary.luggage).toBeUndefined();
   });
 });
+
+describe('the app\'s own export read back (format trippy-trip/1)', () => {
+  it('maps the export shape onto the import shape, bookings, stays, flights and luggage included', () => {
+    const file = {
+      format: 'trippy-trip/1', exportedAt: '2026-12-05', title: 'Hokkaido in Winter', subtitle: 'Snow', destinations: ['Sapporo'],
+      dates: { start: '2027-01-13', end: '2027-01-14', days: 2 }, travellers: 2, timezone: 'Asia/Tokyo', budget: { currency: 'JPY', perDay: 21000 },
+      flights: { outbound: { route: 'SIN > CTS', airline: 'Scoot', flightNumber: 'TR892', departs: 'Wed 06:10', arrives: '17:00', booked: { reference: 'E68JGI' } } },
+      stays: [{ name: 'Hotel Sosei', city: 'Sapporo', checkIn: '2027-01-13', checkOut: '2027-01-14', booked: { reference: '1578951747327977' } }, { name: 'Loose', booked: true }],
+      luggage: [{ from: 'Hotel Sosei', to: 'Tokyu Stay', carrier: 'Yamato', sendOn: '2027-01-13', arrives: '2027-01-14', reference: 'YM1' }],
+      bookings: [{ group: 'Must Book Ahead', items: [{ label: 'Insurance', day: 1, bookBy: '2026-11-21', note: 'n', url: 'https://ok.example' }] }],
+      savingsTips: [{ title: 'Tax refund', text: 'Scan passports', saving: '10%' }],
+      days: [
+        { day: 1, date: '2027-01-13', title: 'Arrive', theme: 'Arrival', stops: [{ order: 1, time: '19:30', title: 'Daruma', venue: 'Daruma', address: 'Susukino', category: 'food', durationMinutes: 75, cost: { amount: 7000, currency: 'JPY', note: 'for two' }, coordinates: { lat: 43.05, lng: 141.35 }, transport: { mode: 'taxi', duration: '5 min', cost: '1,000 yen' } }] },
+        { day: 2, date: '2027-01-14', title: 'Fly', stops: [] },
+      ],
+    };
+    const r = validateTripImport(JSON.stringify(file));
+    expect(r.errors).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(r.warnings.map(w => w.message).filter(m => m.startsWith('Ignored'))).toEqual([]);
+    const { itinerary, wizardState } = r.data;
+    expect(wizardState.destination).toMatchObject({ name: 'Sapporo', currencyCode: 'JPY' });
+    expect(wizardState.dates).toEqual({ mode: 'fixed', start: '2027-01-13', end: '2027-01-14' });
+    expect(wizardState.budget.dailyAmount).toBe(21000);
+    expect(wizardState.travelers).toBe(2);
+    expect(itinerary.flights.outbound).toMatchObject({ flightNumber: 'TR892', depart: 'Wed 06:10', arrive: '17:00', booked: true, bookingRef: 'E68JGI' });
+    expect(itinerary.accommodation.map(a => [a.name, a.booked, a.bookingRef])).toEqual([['Hotel Sosei', true, '1578951747327977'], ['Loose', true, '']]);
+    expect(itinerary.luggage[0]).toMatchObject({ from: 'Hotel Sosei', to: 'Tokyu Stay', carrier: 'Yamato', ref: 'YM1' });
+    expect(itinerary.bookingChecklist[0].items[0]).toMatchObject({ label: 'Insurance', by: '2026-11-21', day: 1, url: 'https://ok.example/' });
+    expect(itinerary.savingsTips[0]).toMatchObject({ title: 'Tax refund', description: 'Scan passports', estimatedSaving: '10%' });
+    expect(itinerary.days[0].activities[0]).toMatchObject({ title: 'Daruma', startTime: '19:30', venueName: 'Daruma', venueAddress: 'Susukino', costAmount: 7000, costCurrency: 'JPY', costNote: 'for two', latitude: 43.05, longitude: 141.35, transportMode: 'taxi' });
+    expect(itinerary.days[1].activities).toEqual([]);
+  });
+});

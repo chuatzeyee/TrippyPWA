@@ -638,6 +638,48 @@ function failed(message, code) {
  *   warnings: {where: string, message: string}[], data: { wizardState: object, itinerary: object } | null,
  *   summary: { days: number, activities: number, destinationKnown: boolean } | null }}
  */
+// The app's own export (trip-export.js, "format": "trippy-trip/1") read back: an AI may have edited
+// it. Mapped onto the import shape, so one parser and one set of warnings serve both files.
+const exportCost = (cost) => (cost && typeof cost === 'object' ? { costAmount: cost.amount, costCurrency: cost.currency, costNote: cost.note } : {});
+function fromExportStop(stop) {
+  const s = isObj(stop) ? stop : {};
+  return {
+    title: s.title, startTime: s.time, venueName: s.venue, venueAddress: s.address, category: s.category, durationMinutes: s.durationMinutes,
+    ...exportCost(s.cost), description: s.description, tips: s.tips, gettingThere: s.gettingThere, bookingUrl: s.bookingUrl,
+    transportMode: s.transport?.mode, transportDuration: s.transport?.duration, transportCost: s.transport?.cost,
+    latitude: s.coordinates?.lat, longitude: s.coordinates?.lng,
+  };
+}
+const fromExportLeg = (leg) => (isObj(leg) ? {
+  route: leg.route, airline: leg.airline, flightNumber: leg.flightNumber, depart: leg.departs, arrive: leg.arrives, duration: leg.duration,
+  priceRange: leg.priceRange, tips: leg.tips, booked: Boolean(leg.booked), bookingRef: isObj(leg.booked) ? leg.booked.reference : undefined,
+} : undefined);
+export function fromExport(root) {
+  const places = Array.isArray(root.destinations) ? root.destinations.filter((name) => typeof name === 'string') : [];
+  const stays = Array.isArray(root.stays) ? root.stays.filter(isObj).map((stay) => ({
+    name: stay.name, city: stay.city, area: stay.area, type: stay.type, address: stay.address, checkIn: stay.checkIn, checkOut: stay.checkOut,
+    priceRange: stay.priceRange, highlights: stay.highlights, booked: Boolean(stay.booked), bookingRef: isObj(stay.booked) ? stay.booked.reference : undefined,
+  })) : undefined;
+  const bookings = Array.isArray(root.bookings) ? root.bookings.filter(isObj).map((group) => ({
+    group: group.group, items: (Array.isArray(group.items) ? group.items : []).filter(isObj).map((it) => ({ label: it.label, by: it.bookBy, day: it.day, note: it.note, url: it.url })),
+  })) : undefined;
+  const luggage = Array.isArray(root.luggage) ? root.luggage.filter(isObj).map(({ reference, ...hop }) => ({ ...hop, ref: reference })) : undefined;
+  const tips = Array.isArray(root.savingsTips) ? root.savingsTips.filter(isObj).map((tip) => ({ title: tip.title, description: tip.text, estimatedSaving: tip.saving })) : undefined;
+  const days = Array.isArray(root.days) ? root.days.filter(isObj).map((day) => ({
+    dayNumber: day.day, date: day.date, title: day.title, theme: day.theme, activities: (Array.isArray(day.stops) ? day.stops : []).map(fromExportStop),
+  })) : [];
+  return {
+    trippy: IMPORT_VERSION,
+    trip: {
+      title: root.title, subtitle: root.subtitle,
+      destination: places[0] ? { name: places[0], timezone: root.timezone, currencyCode: root.budget?.currency } : undefined,
+      startDate: root.dates?.start, endDate: root.dates?.end, travelers: root.travellers, dailyBudget: root.budget?.perDay,
+    },
+    flights: isObj(root.flights) ? { outbound: fromExportLeg(root.flights.outbound), inbound: fromExportLeg(root.flights.inbound) } : undefined,
+    accommodation: stays, bookingChecklist: bookings, luggage, savingsTips: tips, days,
+  };
+}
+
 export function validateTripImport(raw, opts = {}) {
   if (typeof raw !== 'string') return failed(IMPORT_MESSAGES.empty, 'empty');
   if (isTooLarge(raw)) return failed(IMPORT_MESSAGES.tooLarge, 'tooLarge');
@@ -645,7 +687,7 @@ export function validateTripImport(raw, opts = {}) {
   const parsed = extractJson(raw);
   if (parsed.error) return failed(parsed.error, parsed.code);
 
-  const root = parsed.value;
+  const root = isObj(parsed.value) && typeof parsed.value.format === 'string' && parsed.value.format.startsWith('trippy-trip/') ? fromExport(parsed.value) : parsed.value;
   if (!isObj(root)) return failed(IMPORT_MESSAGES.notTrippy, 'notTrippy');
   if (root.trippy !== undefined) {
     const version = Number(root.trippy);

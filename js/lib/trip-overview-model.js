@@ -447,6 +447,7 @@ export function buildTripOverviewModel({ trip, now, deviceZone, prefs, profile, 
     tips: { shown: tips.slice(0, 2).map((tip) => ({ title: text(tip.title), text: text(tip.description), saving: text(tip.estimatedSaving) })), total: tips.length },
     actions: actionsFor(row, who, { hasDays: days.length > 0, imported }),
     role: who, imported, offline: stale ? { savedAt: cachedAt ?? null } : null,
+    luggage: Array.isArray(row.extras?.luggage) ? row.extras.luggage.filter((hop) => hop && typeof hop === 'object').length : 0,
     credits: creditsOf(cover, showPhotos ? days.flatMap(shownPhotos) : [], row.extras?.photoCredits),
   };
 }

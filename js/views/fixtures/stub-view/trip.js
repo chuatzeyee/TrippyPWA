@@ -82,8 +82,8 @@ function hero(model, ctx) {
   ${ctx.slots.notes}`;
 }
 
-function tabs() {
-  const items = TABS.map(([key, label], i) => `<button type="button" class="td-tab${i === 0 ? ' td-tab--active' : ''}" data-tab="${key}" role="tab" id="td-tab-${key}" aria-selected="${i === 0}" aria-controls="td-panel-${key}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('');
+function tabs(model) {
+  const items = (model.luggage > 0 ? [...TABS, ['luggage', 'Luggage']] : TABS).map(([key, label], i) => `<button type="button" class="td-tab${i === 0 ? ' td-tab--active' : ''}" data-tab="${key}" role="tab" id="td-tab-${key}" aria-selected="${i === 0}" aria-controls="td-panel-${key}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('');
   return `<nav class="td-tabs" role="tablist" aria-label="Trip sections">${items}</nav>`;
 }
 
@@ -121,7 +121,7 @@ export function renderTripLanding(model, ctx) {
   return {
     bar: bar(model),
     hero: hero(model, ctx),
-    tabs: tabs(),
+    tabs: tabs(model),
     planIntro: `${readiness(model)}${dayIndex(model)}`,
     between: mapBlock(model),
     planOutro: `<p class="${P}-note">Costs are estimates per person, for activities only. Weather is typical for the season, not a forecast.</p><span class="ui-probe" hidden></span>`,

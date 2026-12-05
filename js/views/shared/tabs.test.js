@@ -54,6 +54,15 @@ describe('tabsHtml', () => {
     }
     expect(tabs.filter((tab) => attr(tab, 'tabindex') === '0')).toHaveLength(1);
   });
+  it('adds the Luggage tab last only when asked, and lets it be the active one', () => {
+    const tabs = tabsOf(tree(tabsHtml('luggage', { luggage: true })));
+    expect(tabs.map((tab) => attr(tab, 'data-tab'))).toEqual([...KEYS, 'luggage']);
+    expect(tabs.map((tab) => textOf(tab))).toEqual(['Plan', 'Spending', 'Prep', 'Discover', 'Luggage']);
+    expect(tabs.filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['luggage']);
+    expect(attr(tabs[4], 'aria-controls')).toBe('td-panel-luggage');
+    // Without the option the key is not a tab, so Plan is active.
+    expect(tabsOf(tree(tabsHtml('luggage'))).filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['plan']);
+  });
   it('falls back to Plan for a key that is not a tab', () => {
     for (const bad of [undefined, null, '', 'discover', '"><img src=x onerror=alert(1)>']) {
       const active = tabsOf(tree(tabsHtml(bad))).filter((tab) => classesOf(tab).includes('td-tab--active'));

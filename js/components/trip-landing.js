@@ -157,11 +157,10 @@ export function assemblePlanPanel({
 
 // View mode's Prep tab: the readiness card first (what is left), then the bookings (most of the work),
 // then entry rules under a heading of their own. mountEntryCards fills #td-visa-slot.
-function viewPrepHtml(prepHtml, bookingsHtml, luggageHtml) {
+function viewPrepHtml(prepHtml, bookingsHtml) {
   return `<div class="ui-prep-grid">
           ${prepHtml}
           ${bookingsHtml}
-          ${luggageHtml}
           <section class="ui-prep-entry" aria-labelledby="ui-prep-entry-title">
             <h3 class="ui-prep-entry-title" id="ui-prep-entry-title">Entry requirements</h3>
             <div id="td-visa-slot"></div>
@@ -184,7 +183,7 @@ export function assembleSidePanels({ landing = null, spendingHtml = '', quickChe
       </div>
 
       <div class="td-tab-panel" data-panel="prep"${extra('prep')}>
-        ${landing ? viewPrepHtml(quickChecklistHtml, bookingChecklistHtml, luggageHtml) : `<div class="td-prep-grid">
+        ${landing ? viewPrepHtml(quickChecklistHtml, bookingChecklistHtml) : `<div class="td-prep-grid">
           <div id="td-visa-slot"></div>
           ${quickChecklistHtml}
           ${bookingChecklistHtml}
@@ -193,7 +192,13 @@ export function assembleSidePanels({ landing = null, spendingHtml = '', quickChe
 
       <div class="td-tab-panel" data-panel="towns"${extra('towns')}>
         <div class="td-towns" id="td-towns"></div>
-      </div>`;
+      </div>${landing && luggageHtml ? `
+
+      <div class="td-tab-panel" data-panel="luggage"${extra('luggage')}>
+        <div class="ui-prep-grid">
+          ${luggageHtml}
+        </div>
+      </div>` : ''}`;
 }
 
 /**

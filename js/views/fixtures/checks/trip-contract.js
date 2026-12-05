@@ -72,7 +72,7 @@ function heroRules(hero, model, ctx) {
   return out;
 }
 
-function tabsRules(tabs) {
+function tabsRules(tabs, model) {
   const out = [];
   const top = topElements(tabs);
   if (top.length !== 1 || !matches(top[0], '.td-tabs') || looseText(tabs)) return ['tabs: must be exactly one .td-tabs element'];
@@ -80,7 +80,9 @@ function tabsRules(tabs) {
   if (attr(list, 'role') !== 'tablist') out.push('tabs: .td-tabs needs role="tablist"');
   const items = all(list, '.td-tab');
   const keys = items.map((el) => attr(el, 'data-tab'));
-  if (keys.join() !== TAB_KEYS.join()) out.push(`tabs: needs .td-tab[data-tab] for ${TAB_KEYS.join(', ')}, in that order`);
+  const fixed = keys[TAB_KEYS.length] === 'luggage' ? keys.slice(0, TAB_KEYS.length) : keys;
+  if (fixed.join() !== TAB_KEYS.join()) out.push(`tabs: needs .td-tab[data-tab] for ${TAB_KEYS.join(', ')}, in that order (then luggage, only when the trip forwards bags)`);
+  if (keys.includes('luggage') !== model.luggage > 0) out.push('tabs: the luggage tab exactly when model.luggage > 0');
   const active = items.filter((el) => classesOf(el).includes('td-tab--active'));
   if (active.length !== 1) out.push(`tabs: exactly one .td-tab--active, found ${active.length}`);
   for (const el of items) {
@@ -176,7 +178,7 @@ export function checkTripLanding(parts, model, ctx) {
     if (foreign.length) out.push(`the landing does not draw ${foreign.join(', ')}`);
   }
   const subtree = (key) => ({ tag: '', attrs: {}, parent: null, children: whole.children.filter((child) => child.part === key) });
-  out.push(...barRules(subtree('bar'), model), ...heroRules(subtree('hero'), model, ctx), ...tabsRules(subtree('tabs')));
+  out.push(...barRules(subtree('bar'), model), ...heroRules(subtree('hero'), model, ctx), ...tabsRules(subtree('tabs'), model));
   out.push(...actionRules(whole, model), ...jumpRules(whole, model));
   return out;
 }
