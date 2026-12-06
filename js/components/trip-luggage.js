@@ -1,29 +1,42 @@
-// The Prep tab's luggage card in view mode: extras.luggage, one row per hop of bags sent ahead between
-// stays (Yamato in Japan, for example). Nothing to tick: the hop is a plan, the readiness ring does not
-// count it. Same markup family as the bookings list (ui-res), so it reads as its sibling.
+// The Luggage tab in view mode: extras.luggage, one card per hop of bags sent ahead between stays
+// (Yamato in Japan, for example). A hop is two stops (when and where the bags are handed over, when and
+// where they wait) and a few labelled facts: nothing to read as a sentence. Nothing to tick either: the
+// hop is a plan, the readiness ring does not count it.
 import { esc, plainDashes } from '../views/shared/html.js';
 import { icon } from '../views/shared/icons.js';
 import { formatWeekdayDate } from '../lib/locale.js';
 
 const text = (value) => (typeof value === 'string' ? plainDashes(value).trim() : '');
 const when = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? formatWeekdayDate(iso) : '');
+const upperFirst = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** "Send Sat 17 Jan by 09:00 at Hotel Sosei. Waiting at Tokyu Stay from Tue 20 Jan." */
-export function hopLines(hop) {
-  const from = text(hop.from); const to = text(hop.to); const sendOn = when(text(hop.sendOn)); const arrives = when(text(hop.arrives)); const sendBy = text(hop.sendBy);
-  const send = ['Send', sendOn, sendBy ? `by ${sendBy}` : '', from ? `at ${from}` : ''].filter(Boolean).join(' ');
-  const wait = to ? ['Waiting at', to, arrives ? `from ${arrives}` : ''].filter(Boolean).join(' ') : arrives ? `Arrives ${arrives}` : '';
-  return { send: send === 'Send' ? '' : `${send}.`, wait: wait ? `${wait}.` : '' };
+// ponytail: a note is cut at full stops and semicolons, so "approx. 2 cases" is cut early. Store the
+// notes as a list in extras.luggage if that ever shows.
+const noteItems = (note) => text(note).replace(/([!?])\s+/g, '$1\n').split(/[.;]\s+|\n/)
+  .map((part) => upperFirst(part.replace(/[.;\s]+$/, '').trim())).filter(Boolean);
+
+/** One end of a hop. `way` is the line to the other end; it runs on from the date, so a stop with no date has none. */
+function stopHtml(label, date, place, way = '') {
+  if (!date && !place) return '';
+  return `<div class="ui-lug-stop">
+        <span class="ui-lug-label">${esc(label)}</span>
+        ${date ? `<span class="ui-lug-date">${esc(date)}${way}</span>` : ''}
+        ${place ? `<span class="ui-lug-place">${esc(place)}</span>` : ''}
+      </div>`;
 }
 
-function hopHtml(hop, index) {
-  const title = [text(hop.from), text(hop.to)].filter(Boolean).join(' to ') || `Hop ${index + 1}`;
-  const { send, wait } = hopLines(hop);
-  const tags = [text(hop.carrier), text(hop.cost), text(hop.ref) ? `Ref ${text(hop.ref)}` : ''].filter(Boolean);
-  return `<li class="ui-res-item ui-res-item--info">
-      <span class="ui-res-check"><span class="ui-res-info" aria-hidden="true">${icon('suitcase', 18)}</span><span class="ui-res-name">${esc(title)}</span></span>
-      ${send || wait || text(hop.note) ? `<p class="ui-res-note">${esc([send, wait, text(hop.note)].filter(Boolean).join(' '))}</p>` : ''}
-      ${tags.length ? `<span class="ui-res-foot"><span class="ui-res-tags">${tags.map((tag) => `<span class="ui-res-tag">${esc(tag)}</span>`).join('')}</span></span>` : ''}
+function hopHtml(hop) {
+  const sendOn = when(text(hop.sendOn)); const sendBy = text(hop.sendBy); const arrives = when(text(hop.arrives));
+  const wait = stopHtml(arrives ? 'Arrives' : 'To', arrives, text(hop.to));
+  const way = wait ? `<span class="ui-lug-way" aria-hidden="true">${icon('chevron-right', 16)}</span>` : '';
+  const send = stopHtml(sendBy ? `Send by ${sendBy}` : sendOn ? 'Send' : 'From', sendOn, text(hop.from), way);
+  const facts = [['Carrier', [text(hop.carrier)]], ['Cost', [text(hop.cost)]], ['Reference', [text(hop.ref)]], ['Notes', noteItems(hop.note)]]
+    .map(([name, values]) => [name, values.filter(Boolean)]).filter(([, values]) => values.length)
+    .map(([name, values]) => `<div class="ui-lug-row${name === 'Notes' ? ' ui-lug-row--notes' : ''}"><dt>${name}</dt><dd>${values.map((value) => `<span class="ui-lug-fact">${esc(value)}</span>`).join('')}</dd></div>`).join('');
+  if (!send && !wait && !facts) return '';
+  return `<li class="ui-lug-hop">
+      ${send || wait ? `<div class="ui-lug-route">${send}${wait}</div>` : ''}
+      ${facts ? `<dl class="ui-lug-facts">${facts}</dl>` : ''}
     </li>`;
 }
 
@@ -32,16 +45,17 @@ function hopHtml(hop, index) {
  * @returns {string} '' when there is nothing forwarded
  */
 export function luggageHtml(hops) {
-  const list = Array.isArray(hops) ? hops.filter((hop) => hop && typeof hop === 'object') : [];
+  // A hop that says nothing gets no card and is not counted.
+  const list = (Array.isArray(hops) ? hops : []).map((hop) => (hop && typeof hop === 'object' ? hopHtml(hop) : '')).filter(Boolean);
   if (!list.length) return '';
   return `<section class="ui-res ui-luggage" data-section="luggage" aria-labelledby="ui-luggage-title">
     <div class="ui-res-head">
       <span class="ui-res-icon" aria-hidden="true">${icon('suitcase', 22)}</span>
       <div class="ui-res-intro">
         <h3 class="ui-res-title" id="ui-luggage-title">Luggage</h3>
-        <p class="ui-res-count">${list.length === 1 ? 'Bags go ahead once' : `Bags go ahead ${list.length} times`}, keep an overnight bag</p>
+        <p class="ui-res-count">${list.length === 1 ? 'Sent ahead once' : `Sent ahead ${list.length} times`}</p>
       </div>
     </div>
-    <ul class="ui-res-list" aria-labelledby="ui-luggage-title">${list.map(hopHtml).join('')}</ul>
+    <ul class="ui-lug-list" aria-labelledby="ui-luggage-title">${list.join('')}</ul>
   </section>`;
 }

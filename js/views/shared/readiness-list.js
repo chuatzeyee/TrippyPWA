@@ -124,7 +124,6 @@ export function readinessListHtml(readiness, { region = false, heading = 'h2', i
 const BOOKABLE = new Set(['flights', 'transport', 'accommodation', 'checklist']);
 // The picture on each Prep card, by the section the row opens.
 const AREA_ICONS = { flights: 'plane', transport: 'train', accommodation: 'bed', entry: 'passport', checklist: 'ticket' };
-const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four'];
 
 /** The button that opens the booking sheet (js/components/booking-sheet.js binds every [data-book]). */
 function bookButton(item) {
@@ -148,40 +147,30 @@ function prepTickHtml(item, state) {
 }
 
 /**
- * One area as a card: its picture, the name, the status as a pill and a green tick once done, the
- * stored detail and the actions. A row with no tick key (entry, a part-booked travel or stay row)
- * opens its card instead.
+ * One area as a row: its picture, the name, where it stands as a pill (with a tick once done) beside
+ * its due date, and the actions. No sentence: the section a row opens says the rest. A row with no
+ * tick key (entry, a part-booked travel or stay row) opens its card instead.
  */
 function prepRowHtml(item, canBook = false) {
   const state = stateOf(item);
   const jump = item.tickKey ? '' : jumpButton(item, `prep-${item.area}`);
   // One action per row: a row with its own button ("See stays") does not also get the booking link.
   // Reservations instead point at the list below that holds them, beside the booking button.
-  const toList = item.target === 'checklist' && stateOf(item) !== 'done' ? jumpButton(item, `prep-${item.area}`, 'See the bookings') : '';
+  const toList = item.target === 'checklist' && state !== 'done' ? jumpButton(item, `prep-${item.area}`, 'See bookings') : '';
   const actions = `${jump || (canBook ? bookButton(item) : '')}${toList}${prepTickHtml(item, state)}`;
-  const detail = item.detail ? `<span class="ui-prep-detail">${esc(plain(item.detail))}</span>` : '';
   const due = item.due ? `<span class="ui-ready-due" data-due="${DUE_STATES.includes(item.due.state) ? item.due.state : 'later'}">Due ${esc(item.due.text)}</span>` : '';
-  const settled = state === 'done' && item.source !== 'device' ? ' ui-prep-check--settled' : '';
-  const tick = state === 'done' ? `<span class="ui-prep-tick${settled}" aria-hidden="true">${icon('check', 16)}</span>` : '';
+  const tick = state === 'done' ? `<span class="ui-prep-tick" aria-hidden="true">${icon('check', 14)}</span>` : '';
   return `<li class="ui-prep-row"${attr('data-key', item.area)}${attr('data-area', item.area)} data-state="${state}">
       <span class="ui-prep-icon" aria-hidden="true">${icon(AREA_ICONS[item.target] || 'check', 22)}</span>
-      <span class="ui-prep-label">${esc(item.label)}</span>${tick}
-      <span class="ui-prep-status">${esc(plain(item.status))}</span>
-      ${detail}${due}${actions ? `<span class="ui-prep-act">${actions}</span>` : ''}
+      <span class="ui-prep-label">${esc(item.label)}</span>
+      <span class="ui-prep-told"><span class="ui-prep-status">${tick}${esc(plain(item.status))}</span>${due}</span>
+      ${actions ? `<span class="ui-prep-act">${actions}</span>` : ''}
     </li>`;
 }
 
-/** The sentence beside the ring: what is still open, in words. */
-function prepLead(readiness) {
-  const todo = Math.max(0, Math.round(readiness.todo) || 0);
-  if (todo > 0) return `${COUNT_WORDS[todo] ?? todo} ${todo === 1 ? 'thing' : 'things'} left to sort before you go.`;
-  if (readiness.done >= readiness.total) return 'Everything is sorted. Enjoy the trip.';
-  return 'Nothing for you to do while the last check finishes.';
-}
-
 /**
- * The Prep tab's "Trip prep" card in view mode: the same areas, states and headline as the list. A
- * row with a tick key is a checkbox (data-tick-key is the trip-quick key it writes); a row that data
+ * The Prep tab's "Trip prep" panel in view mode: a ring and the count, then one row per area, with the
+ * same areas, states and headline as the list. A row with a tick key is a checkbox (data-tick-key is the trip-quick key it writes); a row that data
  * already settled is checked and disabled; a row with no tick key (the entry row, and a part-booked
  * travel or stay row, which a tick could not settle) has no box and a button that opens its card.
  * @param {import('../contract.js').Readiness|null} readiness
@@ -198,7 +187,6 @@ export function prepCardHtml(readiness, { cls: extra, canBook = false } = {}) {
       <div class="ui-prep-intro">
         <h3 class="ui-prep-title">Trip prep</h3>
         <span class="ui-prep-count">${esc(readiness.headline)}</span>
-        <p class="ui-prep-lead">${esc(prepLead(readiness))}</p>
       </div>
     </div>
     <ul class="ui-prep-list">${readiness.items.map((item) => prepRowHtml(item, canBook)).join('')}</ul>

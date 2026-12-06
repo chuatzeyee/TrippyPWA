@@ -289,7 +289,32 @@ describe('prepCardHtml', () => {
     const [row] = all(tree(prepCardHtml(readiness)), '.ui-prep-row');
     expect(all(row, 'input')).toHaveLength(0);
     const [jump] = all(row, 'button[data-section-jump="checklist"]');
-    expect(textOf(jump)).toBe('See the bookings');
+    expect(textOf(jump)).toBe('See bookings');
+  });
+  it('says where each area stands and no more: no sentence in the head or in a row', () => {
+    const due = { text: 'by Sat 21 Nov', state: 'overdue' };
+    const readiness = readinessOf([ready('flights', 'done', 'Booked', 'TR892 out and TR893 back.'), ready('reservations', 'todo', '2 to book', 'Harbour cruise and one more.', { due })]);
+    const root = tree(prepCardHtml(readiness, { canBook: true }));
+    expect(all(root, 'p')).toHaveLength(0);
+    expect(all(root, '.ui-prep-detail')).toHaveLength(0);
+    const text = textOf(root);
+    for (const sentence of ['TR892', 'Harbour cruise', 'left to sort']) expect(text).not.toContain(sentence);
+    expect(textOf(all(root, '.ui-prep-head')[0]).replace(/\s+/g, ' ').trim()).toBe('50 % Trip prep 1 of 2 ready');
+  });
+  it('keeps the status and the due date together, between the name and the actions, with the tick in the status', () => {
+    const due = { text: 'by Sat 21 Nov', state: 'overdue' };
+    const readiness = readinessOf([ready('flights', 'done', 'Booked', ''), ready('reservations', 'todo', '2 to book', '', { due })]);
+    const rows = all(tree(prepCardHtml(readiness, { canBook: true })), '.ui-prep-row');
+    for (const row of rows) {
+      expect(row.children.filter((child) => child.tag).map((child) => classesOf(child)[0])).toEqual(['ui-prep-icon', 'ui-prep-label', 'ui-prep-told', 'ui-prep-act']);
+    }
+    const [done, open] = rows.map((row) => all(row, '.ui-prep-told')[0]);
+    expect(all(all(done, '.ui-prep-status')[0], '.ui-prep-tick')).toHaveLength(1);
+    expect(all(done, '.ui-ready-due')).toHaveLength(0);
+    expect(all(open, '.ui-prep-tick')).toHaveLength(0);
+    expect(textOf(all(open, '.ui-prep-status')[0])).toBe('2 to book');
+    expect(textOf(all(open, '.ui-ready-due')[0])).toBe('Due by Sat 21 Nov');
+    expect(attr(all(open, '.ui-ready-due')[0], 'data-due')).toBe('overdue');
   });
   it('prints the device note under the same rule as the list', () => {
     expect(textOf(tree(prepCardHtml(SOME)))).not.toContain('Ticks are saved');
@@ -341,12 +366,12 @@ describe('readinessListHtml: title, intro and head', () => {
 });
 
 describe('dashes in stored names', () => {
-  it('reads ranges as "to" and a spaced dash as a comma, in the card and the list', () => {
-    const readiness = readinessOf([ready('stay', 'todo', '1 of 6 stays booked', 'Still open: Hotel Sosei Sapporo – MGallery, OMO7 (21–23 Jan).', { tickKey: null })]);
-    for (const html of [prepCardHtml(readiness), readinessListHtml(readiness)]) {
-      const text = textOf(tree(html));
-      expect(text).toContain('Hotel Sosei Sapporo, MGallery, OMO7 (21 to 23 Jan).');
-      expect(text).not.toMatch(/[–—]/);
-    }
+  it('reads ranges as "to" and a spaced dash as a comma: the detail in the list, the status in the card', () => {
+    const stay = (status, detail) => readinessOf([ready('stay', 'todo', status, detail, { tickKey: null })]);
+    const list = textOf(tree(readinessListHtml(stay('1 of 6 stays booked', 'Still open: Hotel Sosei Sapporo – MGallery, OMO7 (21–23 Jan).'))));
+    expect(list).toContain('Hotel Sosei Sapporo, MGallery, OMO7 (21 to 23 Jan).');
+    const card = textOf(tree(prepCardHtml(stay('Open – nights 21–23 Jan', ''))));
+    expect(card).toContain('Open, nights 21 to 23 Jan');
+    for (const text of [list, card]) expect(text).not.toMatch(/[–—]/);
   });
 });
