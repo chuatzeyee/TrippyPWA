@@ -7,7 +7,7 @@ import { flapDigitsHtml } from '../shared/flap.js';
 import { readinessListHtml, readinessMeterHtml } from '../shared/readiness-list.js';
 import { mapCaptionHtml } from '../shared/trip-map.js';
 import { MAP_SPLIT } from './trip-hero.js';
-import { ESSENTIALS, essentialsHtml } from './trip-essentials.js';
+import { essentialsHtml } from './trip-essentials.js';
 import { jumpItems, readySentence } from './trip-words.js';
 
 // A row shows its cost only while it is open, so the cost has no column head.
@@ -23,9 +23,8 @@ function jumpHtml(model) {
   return `<nav class="atl-jump" aria-label="On this page">${links}</nav>`;
 }
 
-const SECTIONS = new Set(ESSENTIALS.map((section) => section.target));
-/** The rows as Atlas tells them: a row of a section card says where it stands and no more; the reservations keep their sentence. */
-const brief = (readiness) => ({ ...readiness, items: readiness.items.map((item) => (SECTIONS.has(item.target) ? { ...item, detail: '' } : item)) });
+/** The rows as Atlas tells them: a row says where it stands and no more; the section or the checklist it opens says the rest. */
+const brief = (readiness) => ({ ...readiness, items: readiness.items.map((item) => ({ ...item, detail: '' })) });
 
 /** "Before you go": one line while the plan is live, the count, the meter, a sentence and the rows otherwise. */
 function beforeHtml(model) {

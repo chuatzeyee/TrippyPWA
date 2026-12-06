@@ -932,18 +932,10 @@
 [data-view="atlas"][data-view] .atl-checks .ui-ready-status { display: inline-flex; align-items: center; min-height: 22px; padding: 0 var(--sp-2); border-radius: var(--r-sm); background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--atl-amber-ink); font: 600 12px/1.2 var(--font-body); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-row[data-state="done"] .ui-ready-status { background: color-mix(in srgb, var(--sage) 16%, transparent); color: var(--atl-sage-ink); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-row[data-state="checking"] .ui-ready-status { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
-[data-view="atlas"][data-view] .atl-checks .ui-ready-detail { flex: 1 0 100%; font: 400 14px/1.45 var(--font-body); color: var(--ink-secondary); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-due { margin-top: 0; border-radius: var(--r-sm); font: 600 12px/1.6 var(--font-body); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-action { grid-column: 3; justify-self: end; padding: 0 var(--sp-4); border-radius: var(--r-md); background: color-mix(in srgb, var(--ink) 3%, transparent); font: 600 15px/1.2 var(--font-body); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-action:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-action > .ui-icon { display: none; }
-/* A row with a sentence (the reservations) keeps its button under the sentence on a narrow page: beside it the sentence would have half the row. */
-@container tv-landing (max-width: 959.98px) {
-  [data-view="atlas"][data-view] .atl-checks .ui-ready-row:has(.ui-ready-detail) { align-items: start; }
-  /* The mark stays centred on the name, as in the one-line rows. */
-  [data-view="atlas"][data-view] .atl-checks .ui-ready-row:has(.ui-ready-detail) > .ui-ready-mark { margin-top: -1px; }
-  [data-view="atlas"][data-view] .atl-checks .ui-ready-row:has(.ui-ready-detail) > :is(.ui-ready-main, .ui-ready-action) { grid-column: 2 / -1; justify-self: start; }
-}
 [data-view="atlas"][data-view] .atl-checks .ui-ready-note { font: 400 12.5px/1.4 var(--font-body); color: var(--ink-secondary); }
 [data-view="atlas"][data-view] .atl-before--live { margin-top: var(--sp-6); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); border: 1px solid var(--atl-rule); border-radius: var(--r-md); background: var(--surface-solid); }
 [data-view="atlas"][data-view] .atl-before--live .ui-ready-line { font: 400 14px/1.4 var(--font-body); }
@@ -1149,7 +1141,6 @@
   [data-view="atlas"][data-view] .atl-ess-status { padding: 2px var(--sp-2); border-radius: var(--r-sm); background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--atl-amber-ink); font: 600 12px/1.4 var(--font-body); }
   [data-view="atlas"][data-view] .atl-ess-card[data-state="done"] > .atl-ess-status { background: color-mix(in srgb, var(--sage) 16%, transparent); color: var(--atl-sage-ink); }
   [data-view="atlas"][data-view] .atl-ess-card[data-state="checking"] > .atl-ess-status { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
-  [data-view="atlas"][data-view] .atl-ess-detail { color: var(--ink-secondary); }
   [data-view="atlas"][data-view] .atl-ess-go { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); align-self: stretch; margin-top: auto; padding-top: var(--sp-3); border-top: 1px solid var(--atl-rule); font-weight: 600; }
   [data-view="atlas"][data-view] .atl-ess-hide { display: none; }
   [data-view="atlas"][data-view] .atl-ess-card[aria-expanded="true"] .atl-ess-show { display: none; }

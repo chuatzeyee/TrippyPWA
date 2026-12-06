@@ -17,19 +17,17 @@ const STATES = Object.freeze(['done', 'todo', 'checking']);
 const stateOf = (item) => (STATES.includes(item?.state) ? item.state : 'todo');
 const line = (className, text) => (text ? `<span class="${className}">${esc(text)}</span>` : '');
 
-function card({ key, label, item, told, action, attrs, chevron, detail = '' }) {
+function card({ key, label, item, told, action, attrs, chevron }) {
   return `<button type="button" class="atl-ess-card"${attr('data-key', key)}${attrs}${attr('data-focus-key', `ess-${key}`)}${attr('data-state', told && item ? stateOf(item) : null)}>
     <span class="atl-ess-name">${esc(label)}</span>
     ${told ? line('atl-ess-status', item?.status) : ''}
-    ${line('atl-ess-detail', detail)}
     <span class="atl-ess-go">${action}${icon(chevron, 16)}</span>
   </button>`;
 }
 
 /**
- * The row. Before the trip a card carries the status of its readiness area, and the reservations
- * card its sentence too: a section card says where it stands and no more, its section says the rest.
- * A live or past plan has the names alone.
+ * The row. Before the trip a card carries the status of its readiness area and no more: the section
+ * or the checklist it opens says the rest. A live or past plan has the names alone.
  * @param {import('../contract.js').TripOverviewModel} model
  */
 export function essentialsHtml(model) {
@@ -47,7 +45,7 @@ export function essentialsHtml(model) {
   const checklist = told ? items.find((entry) => entry.target === 'checklist') : null;
   if (checklist) {
     cards.push(card({
-      key: 'checklist', label: checklist.label || 'Reservations', item: checklist, told, chevron: 'chevron-right', detail: checklist.detail,
+      key: 'checklist', label: checklist.label || 'Reservations', item: checklist, told, chevron: 'chevron-right',
       action: `<span>${esc(checklist.actionLabel || 'Open the checklist')}</span>`,
       attrs: `${attr('data-section-jump', 'checklist')}${attr('aria-controls', 'td-section-checklist')} aria-expanded="false"`,
     }));
