@@ -3,15 +3,15 @@
 // "Day by day" heading the day cards follow as the rows of one board; the closing note. Owner: VC.
 import { attr, cls, esc } from '../shared/html.js';
 import { dayIndexHtml } from '../shared/day-index.js';
+import { flapDigitsHtml } from '../shared/flap.js';
 import { readinessListHtml, readinessMeterHtml } from '../shared/readiness-list.js';
 import { mapCaptionHtml } from '../shared/trip-map.js';
 import { MAP_SPLIT } from './trip-hero.js';
 import { essentialsHtml } from './trip-essentials.js';
 import { jumpItems, readySentence } from './trip-words.js';
 
-const DAY_NOTE = 'Costs are per person, activities only. Weather is typical for the dates, not a forecast.';
-const DAY_COLUMNS = Object.freeze(['Day', 'Date', 'Plan', 'Typical weather', 'Stops', 'Activities estimated']);
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// A row shows its cost only while it is open, so the cost has no column head.
+const DAY_COLUMNS = Object.freeze(['Day', 'Date', 'Plan', 'Typical weather', 'Stops']);
 const OUTRO = 'Costs are estimates per person, for activities only. Weather is typical for the season, not a forecast.';
 
 function jumpHtml(model) {
@@ -58,7 +58,7 @@ const boardTop = (id, title, after, extra) => `<div class="${cls('atl-board-top'
  * the map below 1024 px (from there the map sits beside the cover); the words that describe the map,
  * which are not shown (the chips say it, and the map is described by them); then the heading of the day
  * cards, which follow it as the rows of one board (the column heads show where a row is wide enough
- * to be a table row).
+ * to be a table row), with the number of days on flap tiles at its right end.
  */
 export function betweenHtml(model, ctx) {
   void ctx;
@@ -70,7 +70,7 @@ export function betweenHtml(model, ctx) {
     <div class="atl-map" data-map-slot data-map-below="${MAP_SPLIT}"></div>
     ${mapped ? `<div class="atl-map-words">${mapCaptionHtml(model.map, { areas: model.areas, days: model.days })}</div>` : ''}
     <div class="atl-board atl-dayboard" data-atl-target="days" tabindex="-1">
-      ${boardTop('atl-days-h', 'Day by day', `<span class="atl-board-n">${esc(count(days, 'day', 'days'))}</span><span class="atl-board-note">${DAY_NOTE}</span>`, 'atl-dayboard-top')}
+      ${boardTop('atl-days-h', 'Day by day', `<span class="atl-board-n">${flapDigitsHtml(days, { cls: 'atl-flaps' })}<span class="atl-board-unit">${days === 1 ? 'day' : 'days'}</span></span>`, 'atl-dayboard-top')}
       <div class="atl-day-head" aria-hidden="true">${DAY_COLUMNS.map((label) => `<span>${label}</span>`).join('')}</div>
     </div>
   </div>`;

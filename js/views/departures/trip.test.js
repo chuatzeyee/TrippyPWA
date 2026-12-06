@@ -179,11 +179,12 @@ describe.each(KEYS)('departures trip landing, fixture %s', (key) => {
     expect(q('between', '[data-day-jump]').map((el) => attr(el, 'data-day-jump'))).toEqual(model.days.map((row) => String(row.index)));
     expect(page.text('between', '#dep-days-h')).toEqual(days ? ['Day by day'] : []);
     if (!days) { expect(page.parts.between.trim()).toBe(''); return; }
-    const top = textOf(one('between', '.dep-dayboard-top'));
-    expect(top).toContain(`${days} days`);
-    expect(top).toMatch(/typical for the dates, not a forecast/);
-    expect(top).toMatch(/per person, activities only/); // the rows print the figure alone, so the heading says what it is
-    expect(page.text('between', '.dep-day-head > span')).toEqual(['Day', 'Date', 'Plan', 'Typical weather', 'Stops', 'Activities estimated']);
+    // The day count is on flap tiles at the right of the heading; the heading carries no note.
+    expect(q('between', '.dep-dayboard-top .dep-count .ui-flap').map((el) => attr(el, 'data-flap'))).toEqual([String(days)]);
+    expect(page.text('between', '.dep-dayboard-top .dep-count-unit')).toEqual([days === 1 ? 'day' : 'days']);
+    expect(q('between', '.dep-dayboard-top .dep-note')).toHaveLength(0);
+    // A row shows its cost only while it is open, so the cost has no column head.
+    expect(page.text('between', '.dep-day-head > span')).toEqual(['Day', 'Date', 'Plan', 'Typical weather', 'Stops']);
   });
 
   it('planOutro: the estimate and typical-weather note, and no credits (the page foot prints them)', () => {

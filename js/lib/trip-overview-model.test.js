@@ -369,7 +369,7 @@ describe('day rows', () => {
       [0, 1, '2027-03-08', 'Mon 8 Mar', 2, 1, false], [1, 2, '2027-03-09', 'Tue 9 Mar', 3, 2, false], [2, 3, '2027-03-10', 'Wed 10 Mar', 6, 3, true],
       [3, 4, '2027-03-11', 'Thu 11 Mar', 1, 4, false], [4, 5, '2027-03-12', 'Fri 12 Mar', 0, 5, false],
     ]);
-    expect(days[0]).toMatchObject({ title: 'Arrival day', theme: 'About arrival day.', weather: { range: '11 to 21°C', condition: 'Sunny' }, firstTime: '3:00 PM', lastTime: '8:00 PM' });
+    expect(days[0]).toMatchObject({ title: 'Arrival day', theme: 'About arrival day.', weather: { range: '11 to 21°C', low: '11°', high: '21°', condition: 'Sunny' }, firstTime: '3:00 PM', lastTime: '8:00 PM' });
     expect(days[0].cost.local).toEqual({ amount: 400, code: 'DKK', text: 'DKK 400' });
     expect(days[0].cost.budget).toBeNull();
     expect(days[3]).toMatchObject({ theme: '', weather: null, firstTime: '8:00 AM', lastTime: '8:00 AM' });

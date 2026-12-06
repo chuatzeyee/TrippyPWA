@@ -3,7 +3,7 @@
 // stops of an open day (dayAsideHtml, at the end of this file).
 //
 // The classic header keeps its number, title, date and chevron. This block adds what a view's day
-// card shows beside them: the theme sentence, typical weather, first to last time, the stop count,
+// card shows beside them: the theme sentence, the weather as icons, first to last time, the stop count,
 // the cost and up to four photos. It is inert: no control and no tab stop, because the whole header
 // is the classic toggle. trip-detail.css hides .tv-day-extras by default and trip-reset.css shows it
 // in view mode, where the classic day-footer cost is hidden in its favour.
@@ -11,7 +11,7 @@ import { attr, button, esc } from './html.js';
 import { icon } from './icons.js';
 import { thumbHtml } from './photo-frame.js';
 import { COST_BASIS_TEXT, costFigures } from '../../lib/money.js';
-import { stopsText, typicalText } from './day-index.js';
+import { conditionPhrase, stopsText, weatherIconsHtml } from './day-index.js';
 import { tripMapHtml } from './trip-map.js';
 
 const MAX_PHOTOS = 4;
@@ -53,10 +53,9 @@ function photosHtml(row, animate) {
 export function dayCardExtrasHtml(row, { animate = false } = {}) {
   if (!row || typeof row !== 'object') return '';
   const theme = text(row.theme);
-  const weather = typicalText(row.weather);
   const stops = Number.isFinite(row.stops) ? Math.max(0, Math.round(row.stops)) : 0;
   const facts = [
-    weather ? `<span class="tv-day-weather">${esc(weather)}</span>` : '',
+    weatherIconsHtml(row.weather),
     timesHtml(row),
     `<span class="tv-day-stops">${esc(stopsText(stops))}</span>`,
     costHtml(row.cost),
@@ -110,7 +109,7 @@ function asideFactsHtml(model) {
     ['Stops', stops ? String(stops) : ''],
     ['Hours', first && last && first !== last ? `${first} to ${last}` : first || last],
     ['Cost', lead ? `${lead} ${COST_BASIS_TEXT}` : ''],
-    ['Weather', typicalText(model.weather)],
+    ['Weather', [text(model.weather?.range), conditionPhrase(model.weather?.condition)].filter(Boolean).join(', ')],
     [areas.length === 1 ? 'Area' : 'Areas', areas.join(', ')],
   ].filter(([, value]) => value);
   if (!rows.length) return '';

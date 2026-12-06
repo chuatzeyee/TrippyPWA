@@ -135,12 +135,15 @@ describe.each(WITH_DAYS)('fixture %s, a plan with days', (key) => {
     const order = all(between, '.atl-daybar, [data-map-slot], .atl-dayboard').map((el) => (attr(el, 'data-map-slot') !== null ? 'slot' : classesOf(el).includes('atl-daybar') ? 'bar' : 'board'));
     expect(order).toEqual(['bar', 'slot', 'board']);
   });
-  it('Day by day: the heading, the day count, the typical weather note and the column heads of the rows', () => {
+  it('Day by day: the heading, the day count on flap tiles, no note, and the column heads of the rows', () => {
     const board = one(between, '.atl-dayboard');
     expect(textOf(one(board, 'h2'))).toBe('Day by day');
-    expect(textOf(one(board, '.atl-board-n'))).toBe(`${model.days.length} ${model.days.length === 1 ? 'day' : 'days'}`);
-    expect(textOf(one(board, '.atl-board-note'))).toBe('Costs are per person, activities only. Weather is typical for the dates, not a forecast.');
-    expect(texts(one(board, '.atl-day-head'), 'span')).toEqual(['Day', 'Date', 'Plan', 'Typical weather', 'Stops', 'Activities estimated']);
+    const n = one(board, '.atl-board-n');
+    expect(attr(one(n, '.ui-flap'), 'data-flap')).toBe(String(model.days.length));
+    expect(textOf(one(n, '.atl-board-unit'))).toBe(model.days.length === 1 ? 'day' : 'days');
+    expect(one(board, '.atl-board-note')).toBeNull();
+    // A row shows its cost only while it is open, so the cost has no column head.
+    expect(texts(one(board, '.atl-day-head'), 'span')).toEqual(['Day', 'Date', 'Plan', 'Typical weather', 'Stops']);
     expect(attr(one(board, '.atl-day-head'), 'aria-hidden')).toBe('true');
   });
   it('one day index and one target for the "Day by day" link, and the day strip is gone', () => {

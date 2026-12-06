@@ -38,6 +38,27 @@ export function typicalText(weather) {
   return condition ? `Typically ${condition}` : '';
 }
 
+const SKY_ICONS = {
+  sunny: 'sun', clear: 'sun', 'partly cloudy': 'cloud-sun', 'partly sunny': 'cloud-sun', cloudy: 'cloud', overcast: 'cloud',
+  rain: 'rain', showers: 'rain', storm: 'storm', snow: 'snow', fog: 'fog', windy: 'wind',
+};
+const wxPart = (glyph, words, figure = '') => `<span class="tv-wx">${icon(glyph, 16)}${visuallyHidden(words)}${figure ? ` ${esc(figure)}` : ''}</span>`;
+
+/**
+ * The weather of a day behind icons: the high, the low, then the sky. The words ("High", "Low",
+ * "snow") are in the markup for a screen reader only. A weather without the two figures shows its
+ * range as written, and a sky this family has no icon for shows its word.
+ * @param {{ range: string, low?: string, high?: string, condition: string }|null} weather
+ * @returns {string} one <span class="tv-day-weather">, or '' when nothing is known
+ */
+export function weatherIconsHtml(weather) {
+  const [range, low, high] = [weather?.range, weather?.low, weather?.high].map((value) => String(value ?? '').trim());
+  const sky = conditionPhrase(String(weather?.condition ?? ''));
+  const figures = low && high ? `${wxPart('arrow-up', 'High', high)}${wxPart('arrow-down', 'Low', low)}` : range ? `<span class="tv-wx">${esc(range)}</span>` : '';
+  const skyPart = !sky ? '' : Object.hasOwn(SKY_ICONS, sky) ? wxPart(SKY_ICONS[sky], sky) : `<span class="tv-wx">${esc(sky)}</span>`;
+  return figures || skyPart ? `<span class="tv-day-weather">${figures}${skyPart}</span>` : '';
+}
+
 /** "5 stops", "1 stop", "No stops yet". */
 export function stopsText(count) {
   const n = Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0;

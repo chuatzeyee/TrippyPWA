@@ -17,6 +17,7 @@ const tree = (html) => {
   expect(regionRules(root)).toEqual([]);
   return root;
 };
+const said = (el) => textOf(el).replace(/\s+/g, ' ').trim();
 const ROWS = TRIP_FIXTURES.upcoming.days;
 const FULL = ROWS[1];          // theme, weather, cost, four photos, times
 const NO_THEME = ROWS[4];      // theme ''
@@ -42,10 +43,14 @@ describe('dayCardExtrasHtml', () => {
       expect(all(root, '[tabindex], [data-action], [data-day-jump], [data-map-day], [data-section-jump], [data-region], [id], [role]')).toHaveLength(0);
     }
   });
-  it('a day with everything shows theme, typical weather, times, stops, cost and its photos', () => {
+  it('a day with everything shows theme, weather, times, stops, cost and its photos', () => {
     const root = tree(dayCardExtrasHtml(FULL));
     expect(textOf(one(root, '.tv-day-theme')[0])).toBe(FULL.theme);
-    expect(textOf(one(root, '.tv-day-weather')[0])).toBe(`${FULL.weather.range} typical, ${conditionPhrase(FULL.weather.condition)}`);
+    // The weather is three icons: the high, the low and the sky. The words are there for a screen reader only.
+    const [wx] = one(root, '.tv-day-weather');
+    expect(said(wx)).toBe(`High ${FULL.weather.high} Low ${FULL.weather.low} ${conditionPhrase(FULL.weather.condition)}`);
+    expect(all(wx, 'svg')).toHaveLength(3);
+    expect(all(wx, '.ui-vh').map(textOf)).toEqual(['High', 'Low', conditionPhrase(FULL.weather.condition)]);
     expect(textOf(one(root, '.tv-day-times')[0])).toBe(`${FULL.firstTime} to ${FULL.lastTime}`);
     expect(textOf(one(root, '.tv-day-stops')[0])).toBe(`${FULL.stops} stops`);
     expect(one(root, '.tv-day-photos')).toHaveLength(1);
@@ -69,9 +74,18 @@ describe('dayCardExtrasHtml', () => {
     expect(one(root, '.tv-day-theme')).toHaveLength(0);
     expect(one(root, '.tv-day-weather')).toHaveLength(1);
   });
-  it('spells a short weather label out inside the sentence (ruling R30)', () => {
-    const root = tree(dayCardExtrasHtml({ ...FULL, weather: { range: '5 to 14°C', condition: 'Pt. Cloudy' } }));
-    expect(textOf(one(root, '.tv-day-weather')[0])).toBe('5 to 14°C typical, partly cloudy');
+  it('spells a short weather label out for a screen reader (ruling R30), and never says "typical"', () => {
+    const root = tree(dayCardExtrasHtml({ ...FULL, weather: { range: '5 to 14°C', low: '5°', high: '14°', condition: 'Pt. Cloudy' } }));
+    expect(said(one(root, '.tv-day-weather')[0])).toBe('High 14° Low 5° partly cloudy');
+    for (const model of Object.values(TRIP_FIXTURES)) for (const row of model.days) expect(dayCardExtrasHtml(row)).not.toMatch(/typical/i);
+  });
+  it('a weather without the two figures shows its range, and a sky without an icon its word', () => {
+    const [wx] = one(tree(dayCardExtrasHtml({ ...FULL, weather: { range: '5 to 14°C', condition: 'Snow' } })), '.tv-day-weather');
+    expect(said(wx)).toBe('5 to 14°C snow');
+    expect(all(wx, 'svg')).toHaveLength(1);
+    const [odd] = one(tree(dayCardExtrasHtml({ ...FULL, weather: { range: '', low: '5°', high: '14°', condition: 'Hail' } })), '.tv-day-weather');
+    expect(said(odd)).toBe('High 14° Low 5° hail');
+    expect(all(odd, '.ui-vh').map(textOf)).toEqual(['High', 'Low']);
   });
   it('a day without weather has no weather, and never an empty placeholder', () => {
     const root = tree(dayCardExtrasHtml(NO_WEATHER));
@@ -128,7 +142,7 @@ describe('dayCardExtrasHtml', () => {
     expect(dayCardExtrasHtml('day')).toBe('');
   });
   it('escapes hostile text and refuses an unsafe photo address', () => {
-    const hostile = { ...FULL, index: HOSTILE, theme: HOSTILE, weather: { range: HOSTILE, condition: HOSTILE }, firstTime: HOSTILE, lastTime: HOSTILE, photos: [{ src: 'javascript:alert(1)', alt: HOSTILE }] };
+    const hostile = { ...FULL, index: HOSTILE, theme: HOSTILE, weather: { range: HOSTILE, low: HOSTILE, high: HOSTILE, condition: HOSTILE }, firstTime: HOSTILE, lastTime: HOSTILE, photos: [{ src: 'javascript:alert(1)', alt: HOSTILE }] };
     const root = tree(dayCardExtrasHtml(hostile));
     expect(all(root, 'img')).toHaveLength(0);
     expect(textOf(one(root, '.tv-day-theme')[0])).toBe(HOSTILE);
@@ -218,11 +232,11 @@ describe('dayAsideHtml', () => {
     expect(all(tree(dayAsideHtml(all3)), '.tv-day-aside-note')).toHaveLength(0);
   });
 
-  it('states the facts of the day: stops, hours, cost per person, typical weather, areas', () => {
+  it('states the facts of the day: stops, hours, cost per person, weather, areas', () => {
     const root = tree(dayAsideHtml(ASIDE));
     expect(facts(root)).toEqual({
       Stops: '3', Hours: '10:00 AM to 8:30 PM', Cost: `~${FULL.cost.home.text} per person, activities only`,
-      Weather: '2 to 8°C typical, partly cloudy', Areas: 'Old town, Harbour',
+      Weather: '2 to 8°C, partly cloudy', Areas: 'Old town, Harbour',
     });
     expect(textOf(all(root, '.tv-day-aside-facts')[0])).toContain('per person');
   });

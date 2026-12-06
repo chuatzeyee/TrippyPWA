@@ -1017,11 +1017,13 @@
 [data-view="atlas"][data-view] .atl-daybar { position: sticky; top: calc(var(--tv-top) + var(--tv-bar-h)); z-index: calc(var(--z-sticky) + 8); display: flex; align-items: center; height: var(--atl-daybar-h); margin: var(--sp-10) calc(-1 * var(--sp-2)) var(--sp-3); padding: 0 var(--sp-2); background: var(--parchment); overflow-x: auto; scrollbar-width: none; }
 [data-view="atlas"][data-view] .atl-daybar > .tv-days--chips { flex-wrap: nowrap; gap: var(--sp-2); }
 [data-view="atlas"][data-view] .atl-board { min-width: 0; overflow: hidden; border: 1px solid var(--atl-rule); border-radius: var(--r-lg); background: var(--surface-solid); }
-[data-view="atlas"][data-view] .atl-board-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--atl-rule); }
+[data-view="atlas"][data-view] .atl-board-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--atl-rule); }
 [data-view="atlas"][data-view] .atl-board-title { font: 400 24px/1.15 var(--font-heading); }
-[data-view="atlas"][data-view] .atl-board-n,
-[data-view="atlas"][data-view] .atl-board-note { font: 400 13.5px/1.45 var(--font-body); color: var(--ink-secondary); }
-[data-view="atlas"][data-view] .atl-board-note { flex-basis: 100%; }
+/* The number of days, on flap tiles at the right end of the heading. */
+[data-view="atlas"][data-view] .atl-board-n { display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: auto; font: 400 13.5px/1.45 var(--font-body); color: var(--ink-secondary); }
+[data-view="atlas"][data-view] .atl-board-n > .atl-flaps { font-size: 18px; }
+/* The card is nearly as dark as the tiles in the dark theme: a hairline keeps their edge. */
+[data-view="atlas"][data-view] .atl-board-n .flap-cell { border-radius: 3px; box-shadow: 0 0 0 1px var(--border-strong); }
 [data-view="atlas"][data-view] .atl-map { margin-bottom: var(--sp-4); border: 1px solid var(--atl-rule); border-radius: var(--r-lg); overflow: hidden; }
 [data-view="atlas"][data-view] .atl-map:empty { display: none; }
 [data-view="atlas"][data-view] .atl-map-words { display: none; }
@@ -1029,7 +1031,8 @@
 [data-view="atlas"][data-view] .atl-dayboard { container: atl-days / inline-size; border-bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; scroll-margin-top: calc(var(--tv-top) + var(--tv-pinned-h) + 8px); outline: none; }
 [data-view="atlas"][data-view] .atl-day-head { display: none; }
 @container atl-days (min-width: 860px) {
-  [data-view="atlas"][data-view] .atl-day-head { display: grid; grid-template-columns: 2.5rem 6.5rem minmax(0, 1fr) 15rem 4.5rem 7.5rem 20px; gap: 0 var(--sp-4); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--atl-rule); font: 400 12.5px/1.3 var(--font-body); color: var(--ink-secondary); }
+  [data-view="atlas"][data-view] .atl-day-head { display: grid; grid-template-columns: 2.5rem 6.5rem minmax(0, 1fr) 15rem 13rem; gap: 0 var(--sp-4); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--atl-rule); font: 400 12.5px/1.3 var(--font-body); color: var(--ink-secondary); }
+  [data-view="atlas"][data-view] .atl-day-head > :last-child { text-align: end; }
 }
 @media (min-width: 1024px) {
   [data-view="atlas"][data-view] .atl-map { display: none; }
@@ -1050,14 +1053,15 @@
 /* ---- The classic day cards as the rows of the "Day by day" board ----
    The header's own boxes (.td-day-info, the block from day-extras) are opened up with display: contents,
    so the number, the title, the date, the stops, the cost and the typical weather are cells of one grid:
-   three lines on a phone, one table-like row once the card is wide enough. */
+   three lines on a phone, one table-like row once the card is wide enough. The number of stops ends the
+   row where the classic arrow was, and the cost is shown only while the day is open. */
 [data-view="atlas"][data-view] .td-day-card[data-day-index] { container: atl-day tv-day / inline-size; border: 0; border-top: 1px solid var(--atl-rule); border-inline: 1px solid var(--atl-rule); border-radius: 0; background: var(--surface-solid); }
 [data-view="atlas"][data-view] .tv-between + .td-day-card[data-day-index] { border-top: 0; }
 [data-view="atlas"][data-view] .td-day-card[data-day-index]:last-child { border-bottom: 1px solid var(--atl-rule); border-radius: 0 0 var(--r-lg) var(--r-lg); }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] > .td-day-card-header {
   display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr) 20px;
-  grid-template-areas: "n title title title go" "n date stops cost go" "n wx wx wx go";
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "n title title stops" "n date cost stops" "n wx wx stops";
   align-items: center;
   gap: var(--sp-1) var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
@@ -1065,7 +1069,7 @@
 }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-info,
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-day-facts { display: contents; }
-[data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-num { grid-area: n; width: 32px; height: 32px; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--ink); }
+[data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-num { grid-area: n; align-self: start; margin-top: -4px; width: 32px; height: 32px; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--ink); }
 [data-view="atlas"][data-view] .td-day-card.td-day-card--open[data-day-index] .td-day-num { background: var(--ink); box-shadow: none; }
 [data-view="atlas"][data-view] .td-day-card.td-day-card--open[data-day-index] .td-cal-num { color: var(--parchment); }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-num > svg,
@@ -1074,17 +1078,21 @@
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-cal-num { margin-top: 0; color: var(--ink); font: 600 14px/1 var(--font-mono); letter-spacing: -0.04em; }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-card-title { grid-area: title; font: 400 20px/1.2 var(--font-heading); text-wrap: wrap; }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-date { grid-area: date; margin: 0; font: 400 12.5px/1.4 var(--font-mono); letter-spacing: -0.02em; color: var(--ink-secondary); white-space: nowrap; }
-[data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-day-stops { grid-area: stops; display: block; white-space: nowrap; }
+[data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-day-stops { grid-area: stops; justify-self: end; display: block; white-space: nowrap; }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-day-cost { grid-area: cost; display: block; white-space: nowrap; }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-day-weather { grid-area: wx; }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] :is(.tv-day-stops, .tv-day-weather) { font: 400 13.5px/1.4 var(--font-body); color: var(--ink-secondary); }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-cost-lead { font: 400 12.5px/1.4 var(--font-mono); letter-spacing: -0.02em; color: var(--ink); }
-[data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-chevron { grid-area: go; justify-self: center; }
+[data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-chevron,
+[data-view="atlas"][data-view] .td-day-card[data-day-index]:not(.td-day-card--open) .tv-day-cost { display: none; }
 /* An open day: the header stays in sight over the stops, flat, with the page colour above it. */
 [data-view="atlas"][data-view] .td-day-card.td-day-card--open[data-day-index] > .td-day-card-header { margin: 0; border: 0; border-bottom: 1px solid var(--atl-rule); border-radius: 0; background: var(--surface-solid); box-shadow: 0 calc(-1 * var(--sp-2)) 0 var(--surface-solid); }
 [data-view="atlas"][data-view] .td-day-card[data-day-index]:last-child > .td-day-card-body { border-radius: 0 0 var(--r-lg) var(--r-lg); }
 @container atl-day (min-width: 860px) {
-  [data-view="atlas"][data-view] .td-day-card[data-day-index] > .td-day-card-header { grid-template-columns: 2.5rem 6.5rem minmax(0, 1fr) 15rem 4.5rem 7.5rem 20px; grid-template-areas: "n date title wx stops cost go"; gap: 0 var(--sp-4); min-height: 60px; }
+  [data-view="atlas"][data-view] .td-day-card[data-day-index] > .td-day-card-header { grid-template-columns: 2.5rem 6.5rem minmax(0, 1fr) 15rem 13rem; grid-template-areas: "n date title wx stops"; gap: 0 var(--sp-4); min-height: 60px; }
+  [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-num { align-self: center; margin-top: 0; }
+  /* The cost of an open day shares the last cell with the stops: one at each end. */
+  [data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-day-cost { grid-area: stops; justify-self: start; }
 }
 @media (min-width: 1024px) {
   [data-view="atlas"][data-view].td-wrap { --tv-bar-min-h: 60px; }

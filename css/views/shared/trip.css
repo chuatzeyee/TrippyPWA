@@ -297,6 +297,10 @@
 [data-view] :where(.tv-day-title) { font: var(--text-small); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 [data-view] :where(.tv-day-date, .tv-day-stops, .tv-day-weather, .tv-day-times, .tv-day-hint) { font: var(--text-caption); color: var(--ink-secondary); }
 [data-view] :where(.tv-day-cost) { font: 400 0.8125rem/1.4 var(--font-mono); color: var(--ink); }
+/* The weather of a day behind icons: the high, the low, then the sky (weatherIconsHtml). */
+[data-view] :where(.tv-day-weather) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); }
+[data-view] :where(.tv-wx) { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+[data-view] :where(.tv-wx > .ui-icon) { flex: none; }
 [data-view] :where(.tv-day-row, .tv-day-pick, .tv-day-open, .tv-day-chip) {
   border: 0;
   background: none;

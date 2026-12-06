@@ -152,7 +152,7 @@
 [data-view="departures"][data-view] .ui-btn--danger { border-color: color-mix(in srgb, var(--error) 45%, transparent); color: var(--dep-stop); }
 [data-view="departures"][data-view] .ui-btn--small { padding: 0 var(--sp-3); }
 
-/* ---- Split-flap tiles: countdowns, the live day and the clocks, nothing else ---- */
+/* ---- Split-flap tiles: countdowns, the live day, the clocks and the day count of a plan ---- */
 [data-view="departures"][data-view] .ui-flap { font: 600 var(--dep-fz-20)/1 'Figtree', var(--font-body); font-variant-numeric: tabular-nums; vertical-align: middle; }
 [data-view="departures"][data-view] .ui-flap > .ui-flap-cells { gap: 2px; }
 [data-view="departures"][data-view] .ui-flap .flap-cell {
@@ -955,6 +955,9 @@
 
 /* ---- planIntro: Before you go ---- */
 [data-view="departures"][data-view] .dep-board-top > .dep-count { color: var(--ink-secondary); }
+/* The number of days, on flap tiles at the right end of the "Day by day" heading. */
+[data-view="departures"][data-view] .dep-board-top > .dep-count--flap { display: inline-flex; align-items: center; gap: var(--sp-2); margin-left: auto; }
+[data-view="departures"][data-view] .dep-count--flap > .ui-flap { font-size: var(--dep-fz-16); }
 [data-view="departures"][data-view] .dep-byg-prog { display: inline-flex; align-items: center; gap: var(--sp-3); margin-left: auto; font: 400 var(--dep-fz-14)/1 var(--font-body); color: var(--ink-secondary); }
 [data-view="departures"][data-view] .ui-meter { gap: var(--sp-1); }
 [data-view="departures"][data-view] .ui-meter-cell { width: 13px; height: 6px; background: color-mix(in srgb, var(--ink) 16%, var(--dep-panel)); }
@@ -1022,15 +1025,16 @@
 /* ---- The classic day cards as the rows of the "Day by day" board ----
    The header's own boxes (.td-day-info, the block from day-extras) are opened up with display:
    contents, so the number, the title, the date, the stops, the cost and the typical weather are
-   cells of one grid: three lines on a phone, one table-like row from desktop width. */
+   cells of one grid: three lines on a phone, one table-like row from desktop width. The number of
+   stops ends the row where the classic arrow was, and the cost is shown only while the day is open. */
 .td-wrap[data-view="departures"][data-view] .td-day-card { container: dep-day / inline-size; border-radius: 0; box-shadow: none; }
 [data-view="departures"][data-view] .td-day-card[data-day-index] { border: 0; border-top: 1px solid var(--dep-hair); border-inline: 1px solid var(--dep-hair-strong); background: var(--dep-panel); }
 [data-view="departures"][data-view] .tv-between + .td-day-card[data-day-index] { border-top: 0; }
 [data-view="departures"][data-view] .td-day-card[data-day-index]:last-child { border-bottom: 1px solid var(--dep-hair-strong); border-radius: 0 0 var(--r-lg) var(--r-lg); }
 [data-view="departures"][data-view] .td-day-card[data-day-index] > .td-day-card-header {
   display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr) 20px;
-  grid-template-areas: "n title title title go" "n date stops cost go" "n wx wx wx go";
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "n title title stops" "n date cost stops" "n wx wx stops";
   align-items: center;
   gap: var(--sp-1) var(--sp-2);
   padding: var(--sp-3);
@@ -1057,12 +1061,13 @@
 [data-view="departures"][data-view] .td-day-card[data-day-index] .td-day-date { grid-area: date; margin: 0; font: 400 var(--dep-fz-14)/1.4 var(--font-mono); color: var(--ink-secondary); }
 [data-view="departures"][data-view] .td-day-card[data-day-index] .td-day-weather,
 [data-view="departures"][data-view] .td-day-card[data-day-index] :is(.tv-day-theme, .tv-day-times, .tv-day-photos, .tv-day-more, .tv-cost-basis, .tv-cost-other) { display: none; }
-[data-view="departures"][data-view] .td-day-card[data-day-index] .tv-day-stops { grid-area: stops; display: block; font: 400 var(--dep-fz-14)/1.4 var(--font-body); color: var(--ink-secondary); }
-[data-view="departures"][data-view] .td-day-card[data-day-index] .tv-day-cost { grid-area: cost; display: block; font: 400 var(--dep-fz-14)/1.4 var(--font-body); color: var(--ink-secondary); white-space: nowrap; }
+[data-view="departures"][data-view] .td-day-card[data-day-index] .tv-day-stops { grid-area: stops; justify-self: end; display: block; font: 400 var(--dep-fz-14)/1.4 var(--font-body); color: var(--ink-secondary); }
+[data-view="departures"][data-view] .td-day-card[data-day-index] .tv-day-cost { grid-area: cost; display: block; margin-left: var(--sp-2); font: 400 var(--dep-fz-14)/1.4 var(--font-body); color: var(--ink); white-space: nowrap; }
 [data-view="departures"][data-view] .td-day-card[data-day-index] :is(.td-day-date, .tv-day-stops) { white-space: nowrap; }
 [data-view="departures"][data-view] .td-day-card[data-day-index] .tv-cost-lead { font-weight: 400; color: inherit; }
 [data-view="departures"][data-view] .td-day-card[data-day-index] .tv-day-weather { grid-area: wx; font: 400 var(--dep-fz-14)/1.4 var(--font-body); color: var(--ink-secondary); }
-[data-view="departures"][data-view] .td-day-card[data-day-index] .td-day-chevron { grid-area: go; justify-self: center; color: var(--ink-secondary); font-size: 1.25rem; line-height: 1; }
+[data-view="departures"][data-view] .td-day-card[data-day-index] .td-day-chevron,
+[data-view="departures"][data-view] .td-day-card[data-day-index]:not(.td-day-card--open) .tv-day-cost { display: none; }
 /* An open day: the header stays in sight over the stops, flat, with the page colour above it. */
 [data-view="departures"][data-view] .td-day-card.td-day-card--open { padding-top: 0; box-shadow: none; }
 [data-view="departures"][data-view] .td-day-card[data-day-index].td-day-card--open > .td-day-card-header {
@@ -1075,25 +1080,21 @@
 }
 [data-view="departures"][data-view] .td-day-card.td-day-card--open > .td-day-card-body { padding: var(--sp-4) var(--sp-3); background: var(--parchment); }
 [data-view="departures"][data-view] .td-day-card[data-day-index]:last-child > .td-day-card-body { border-radius: 0 0 var(--r-lg) var(--r-lg); }
-/* A narrow card has no room for the date, the stops and the estimate on one line: the estimate takes the next. */
-@container dep-day (max-width: 351px) {
-  [data-view="departures"][data-view] .td-day-card[data-day-index] > .td-day-card-header {
-    grid-template-columns: auto auto minmax(0, 1fr) 20px;
-    grid-template-areas: "n title title go" "n date stops go" "n cost cost go" "n wx wx go";
-  }
-}
 @container dep-between (min-width: 860px) {
-  [data-view="departures"][data-view] .dep-day-head { display: grid; grid-template-columns: 2.5rem 6rem minmax(0, 1fr) 14.5rem 4.5rem 7.5rem 20px; gap: 0 var(--sp-4); padding: var(--sp-2) var(--sp-5); border-top: 1px solid var(--dep-hair); font: var(--text-caption); color: var(--ink-secondary); }
+  [data-view="departures"][data-view] .dep-day-head { display: grid; grid-template-columns: 2.5rem 6rem minmax(0, 1fr) 14.5rem 13rem; gap: 0 var(--sp-4); padding: var(--sp-2) var(--sp-5); border-top: 1px solid var(--dep-hair); font: var(--text-caption); color: var(--ink-secondary); }
+  [data-view="departures"][data-view] .dep-day-head > :last-child { text-align: end; }
 }
 @container dep-day (min-width: 860px) {
   [data-view="departures"][data-view] .td-day-card[data-day-index] > .td-day-card-header {
-    grid-template-columns: 2.5rem 6rem minmax(0, 1fr) 14.5rem 4.5rem 7.5rem 20px;
-    grid-template-areas: "n date title wx stops cost go";
+    grid-template-columns: 2.5rem 6rem minmax(0, 1fr) 14.5rem 13rem;
+    grid-template-areas: "n date title wx stops";
     gap: 0 var(--sp-4);
     min-height: 60px;
     padding: var(--sp-3) var(--sp-5);
   }
   [data-view="departures"][data-view] .td-day-card[data-day-index] .td-day-num { align-self: center; justify-self: start; }
+  /* The cost of an open day shares the last cell with the stops: one at each end. */
+  [data-view="departures"][data-view] .td-day-card[data-day-index] .tv-day-cost { grid-area: stops; justify-self: start; margin-left: 0; }
   [data-view="departures"][data-view] .td-day-card[data-day-index] .td-day-card-title { font-size: var(--dep-fz-20); }
   [data-view="departures"][data-view] .td-day-card[data-day-index] :is(.td-day-date, .tv-day-stops, .tv-day-cost) { color: var(--ink); }
   [data-view="departures"][data-view] .td-day-card.td-day-card--open > .td-day-card-body { padding: var(--sp-5); }
