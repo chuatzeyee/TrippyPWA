@@ -1069,7 +1069,8 @@
 }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-info,
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .tv-day-facts { display: contents; }
-[data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-num { grid-area: n; align-self: start; margin-top: -4px; width: 32px; height: 32px; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--ink); }
+/* The top edge of the day number is level with the top of the title's letters, which sit 5 px into their line. */
+[data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-num { grid-area: n; align-self: start; margin-top: 5px; width: 32px; height: 32px; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--ink); }
 [data-view="atlas"][data-view] .td-day-card.td-day-card--open[data-day-index] .td-day-num { background: var(--ink); box-shadow: none; }
 [data-view="atlas"][data-view] .td-day-card.td-day-card--open[data-day-index] .td-cal-num { color: var(--parchment); }
 [data-view="atlas"][data-view] .td-day-card[data-day-index] .td-day-num > svg,
