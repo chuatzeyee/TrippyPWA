@@ -104,6 +104,12 @@ describe('buildImportSummary', () => {
     expect(s.flights.legs[0]).toMatchObject({ label: 'Outbound', route: 'SIN to CTS', flightNumber: 'TR892', bookingRef: 'ABC123' });
     expect(s.stays.list[0]).toMatchObject({ name: 'Example Hotel Susukino', nights: 2, booked: true });
     expect(s.firstDays[0]).toEqual({ dayNumber: 1, date: '2027-01-13', title: 'Arrive in Sapporo', activities: 2 });
+    expect(s.luggage).toEqual([{ from: 'Example Hotel Susukino', to: 'Example Hotel Otaru', sendOn: '2027-01-15' }]);
+  });
+
+  it('lists no luggage for a file without any', () => {
+    const { luggage, ...t } = JSON.parse(TEMPLATE_JSON);
+    expect(buildImportSummary(validateTripImport(JSON.stringify(t)).data).luggage).toEqual([]);
   });
 
   it('groups costs by currency (trip currency first) and counts passed deadlines', () => {

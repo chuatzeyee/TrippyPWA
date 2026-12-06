@@ -49,8 +49,8 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Keys each object may carry (aliases included; they are reported separately).
 const KNOWN = Object.fromEntries(Object.entries({
   root: ['trippy', 'trip', 'days', 'flights', 'accommodation', 'bookingChecklist', 'savingsTips', 'luggage',
-    'itinerary', 'hotels', 'hotel', 'stays', 'flight'],
-  trip: ['title', 'subtitle', 'emoji', 'destination', 'startDate', 'endDate', 'travelers', 'dailyBudget'],
+    'itinerary', 'hotels', 'hotel', 'stays', 'flight', 'extras'],
+  trip: ['title', 'subtitle', 'emoji', 'destination', 'startDate', 'endDate', 'travelers', 'dailyBudget', 'luggage'],
   destination: ['name', 'country', 'flag', 'currencyCode', 'currencySymbol', 'timezone', 'lat', 'lng', 'image', 'emoji'],
   day: ['dayNumber', 'date', 'title', 'theme', 'weather', 'activities', 'schedule', 'items', 'plan'],
   activity: ['title', 'name', 'timeSlot', 'startTime', 'description', 'venueName', 'venueAddress', 'category',
@@ -612,13 +612,20 @@ function parseLuggage(raw, ctx) {
   return hops.length ? hops : null;
 }
 
+// The luggage list belongs at the top level; one written inside "trip" is read too, and reported.
+function luggageOf(root, ctx) {
+  if (root.luggage !== undefined || root.trip?.luggage === undefined) return root.luggage;
+  ctx.alias('trip.luggage', 'luggage');
+  return root.trip.luggage;
+}
+
 function parseExtras(root, range, ctx) {
   const entries = [
     ['flights', parseFlights(pick(root, 'flights', ['flight'], ctx), ctx)],
     ['accommodation', parseStays(pick(root, 'accommodation', ['hotels', 'hotel', 'stays'], ctx), range, ctx)],
     ['bookingChecklist', parseChecklist(root.bookingChecklist, ctx)],
     ['savingsTips', parseSavingsTips(root.savingsTips, ctx)],
-    ['luggage', parseLuggage(root.luggage, ctx)],
+    ['luggage', parseLuggage(luggageOf(root, ctx), ctx)],
   ];
   return Object.fromEntries(entries.filter(([, v]) => v));
 }
@@ -700,7 +707,10 @@ export function validateTripImport(raw, opts = {}) {
   if (!isObj(trip) || (root.trippy === undefined && !hasDays)) return failed(IMPORT_MESSAGES.notTrippy, 'notTrippy');
 
   const ctx = createContext();
-  ctx.unknown(root, KNOWN.root);
+  // Some assistants wrap the bookings in "extras": its fields read as top-level ones, which win when both exist.
+  const top = isObj(root.extras) ? { ...root.extras, ...root } : root;
+  if (top !== root) ctx.warn('Trip', 'We read the fields inside "extras" as top-level fields.');
+  ctx.unknown(top, KNOWN.root);
   ctx.unknown(trip, KNOWN.trip);
   const title = str(trip.title, 120);
   if (!title) ctx.error('Trip', 'Add a title, for example "Hokkaido in Winter".');
@@ -717,7 +727,7 @@ export function validateTripImport(raw, opts = {}) {
   const dailyBudget = amountOf(trip.dailyBudget);
   if (dailyBudget > MAX_INT) ctx.error('Trip', `The daily budget "${str(trip.dailyBudget, 60)}" is too large.`);
   const days = parseDays(pick(root, 'days', ['itinerary'], ctx), range, destination?.currencyCode || 'USD', ctx);
-  const extras = parseExtras(root, range, ctx);
+  const extras = parseExtras(top, range, ctx);
 
   if (ctx.ignored.size) {
     const names = [...ctx.ignored];

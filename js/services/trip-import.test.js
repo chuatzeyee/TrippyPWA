@@ -455,6 +455,32 @@ describe('luggage', () => {
     expect(validateTripImport(JSON.stringify(b)).data.itinerary.luggage).toMatchObject([{ from: 'Hotel A', to: 'Hotel B', sendOn: '2027-01-15' }]);
   });
 
+  it('reads luggage written inside "trip", and says so', () => {
+    const b = base();
+    b.trip.luggage = [{ from: 'Hotel A', to: 'Hotel B', sendOn: '2027-01-15' }];
+    const r = validateTripImport(JSON.stringify(b));
+    expect(r.data.itinerary.luggage).toMatchObject([{ from: 'Hotel A', to: 'Hotel B' }]);
+    const notes = r.warnings.map(w => w.message);
+    expect(notes).toContain('We read "trip.luggage" as "luggage".');
+    expect(notes.join(' ')).not.toMatch(/Ignored fields/);
+  });
+  it('reads the fields of an "extras" wrapper as top-level fields, and says so', () => {
+    const b = base();
+    b.extras = { luggage: [{ from: 'Hotel A', to: 'Hotel B' }], hotels: [{ name: 'Hotel A' }], mystery: 1 };
+    const r = validateTripImport(JSON.stringify(b));
+    expect(r.data.itinerary.luggage).toMatchObject([{ from: 'Hotel A', to: 'Hotel B' }]);
+    expect(r.data.itinerary.accommodation).toMatchObject([{ name: 'Hotel A' }]);
+    const notes = r.warnings.map(w => w.message);
+    expect(notes).toContain('We read the fields inside "extras" as top-level fields.');
+    expect(notes).toContain("Ignored fields we don't use: mystery.");
+  });
+  it('lets a top-level field win over the same field inside "extras"', () => {
+    const b = base();
+    b.luggage = [{ from: 'Top', to: 'Level' }];
+    b.extras = { luggage: [{ from: 'Wrapped', to: 'Up' }] };
+    expect(validateTripImport(JSON.stringify(b)).data.itinerary.luggage).toMatchObject([{ from: 'Top', to: 'Level' }]);
+  });
+
   it('leaves luggage out when the file has none', () => {
     expect(validateTripImport(JSON.stringify(base())).data.itinerary.luggage).toBeUndefined();
   });

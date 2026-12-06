@@ -257,6 +257,11 @@ function stayText(stay) {
   return [stay.name, dates, stay.booked ? 'booked' : ''].filter(Boolean).join(', ');
 }
 
+function luggageText(hop) {
+  const route = [hop.from, hop.to].filter(Boolean).join(' to ');
+  return [route, hop.sendOn ? `send ${shortDate(hop.sendOn)}` : ''].filter(Boolean).join(', ');
+}
+
 function deadlineText({ count, earliest, overdue }) {
   if (overdue && overdue === count) return overdue === 1 ? '1 deadline has passed' : `${overdue} deadlines have passed`;
   if (overdue) return `${plural(count, 'deadline')}, ${overdue} ${overdue === 1 ? 'has' : 'have'} passed`;
@@ -274,6 +279,10 @@ function previewHtml(result, doc = null) {
   const rows = [
     ...s.flights.legs.map(leg => [leg.label, escapeHtml(flightText(leg))]),
     s.stays.list.length ? ['Stays', s.stays.list.map(st => escapeHtml(stayText(st))).join('<br>')] : null,
+    // Said either way once there are two stays, so a file whose luggage was not read shows it here.
+    s.luggage.length
+      ? ['Luggage', s.luggage.map(hop => escapeHtml(luggageText(hop))).join('<br>')]
+      : s.stays.list.length > 1 ? ['Luggage', 'No bags sent ahead'] : null,
     s.deadlines.count
       ? ['Book ahead', `<span class="${s.deadlines.overdue ? 'ti-overdue' : ''}">${escapeHtml(deadlineText(s.deadlines))}</span>`]
       : null,

@@ -215,6 +215,7 @@ export function buildImportSummary({ wizardState, itinerary }, today = new Date(
     activityCount: days.reduce((n, d) => n + d.activities.length, 0),
     flights: { legs, booked: legs.filter(l => l.booked).length },
     stays: { list: stays, booked: stays.filter(s => s.booked).length },
+    luggage: (itinerary.luggage || []).map(h => ({ from: h.from, to: h.to, sendOn: h.sendOn })),
     deadlines: {
       count: deadlines.length,
       earliest: deadlines[0]?.by || '',
