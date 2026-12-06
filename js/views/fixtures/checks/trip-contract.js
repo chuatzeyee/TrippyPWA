@@ -8,7 +8,7 @@ const PART_KEYS = [...STRING_PARTS, 'openSections', 'openSectionsMinWidth', 'day
 const OPENABLE = ['flights', 'transport', 'entry', 'accommodation'];
 const ACTION_KEYS = ['share', 'pdf', 'json', 'edit', 'tune', 'read-view', 'regenerate', 'delete'];
 const LINK_KEYS = ['tune', 'read-view'];
-const TAB_KEYS = ['plan', 'spending', 'prep', 'towns'];
+const TAB_KEYS = ['plan', 'spending', 'prep'];
 const SECTION_TARGETS = ['flights', 'transport', 'accommodation', 'entry', 'checklist'];
 const NOT_IN_REGION = ['h1', '[data-trip-search]', '[data-slot="chooser"]', '[data-map-slot]', '[data-tabs-slot]'];
 // The landing does not draw these: they stay with the trip page (blueprint 3.4).

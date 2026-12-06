@@ -14,9 +14,12 @@ import { initPrefs, onPrefsChange, syncPrefs, adoptUser } from './data/prefs-sto
 import { preloadActiveView, activeViewId } from './views/registry.js';
 import { saveProfileSummary, clearProfileSummary, trackProfileFetch } from './data/profile-cache.js';
 import { keepScreenPlain } from './lib/plain-screen.js';
+import { clearRetiredKeys } from './data/device-data.js';
 
 // Before anything is drawn: no dash or middle dot from a stored plan or an AI answer reaches the screen.
 keepScreenPlain();
+// The Discover tab is gone; the town groups it kept on this device go with it.
+clearRetiredKeys();
 
 // How long the first screen waits for the stored session to be restored. Online
 // that takes well under a second, but offline with an expired access token

@@ -41,7 +41,7 @@ describe.each(KEYS)('fixture %s', (key) => {
   });
 
   it('tabs: the one tab list, Plan first', () => {
-    expect(all(tabs, '.td-tab').map((el) => attr(el, 'data-tab'))).toEqual(['plan', 'spending', 'prep', 'towns']);
+    expect(all(tabs, '.td-tab').map((el) => attr(el, 'data-tab'))).toEqual(['plan', 'spending', 'prep']);
   });
 
   it('hero: the title sized by its length, the dates, the length and who travels', () => {
@@ -140,7 +140,7 @@ describe.each(KEYS)('fixture %s', (key) => {
     if (!hasPlan(model)) return expect(parts.between).toBe('');
     const towns = all(between, 'section.con-towns-sec');
     expect(towns).toHaveLength(model.areas.length ? 1 : 0);
-    if (towns.length) expect(all(towns[0], 'button.con-town')).toHaveLength(model.areas.length);
+    if (towns.length) expect(all(towns[0], 'div.con-town')).toHaveLength(model.areas.length);
     const saves = all(between, 'section.con-saves-sec');
     expect(saves).toHaveLength(model.tips.shown.length ? 1 : 0);
     if (saves.length) {
@@ -265,7 +265,7 @@ describe('states', () => {
   it('venue photos off: no thumbnails in the day list, placeholders on the area tiles', () => {
     const { planIntro, between } = trees('photosOff');
     expect(all(planIntro, '.ui-thumb')).toHaveLength(0);
-    expect(all(between, 'button.con-town')).toHaveLength(T.photosOff.areas.length);
+    expect(all(between, 'div.con-town')).toHaveLength(T.photosOff.areas.length);
     expect(all(between, 'img')).toHaveLength(0);
   });
 
@@ -279,9 +279,12 @@ describe('states', () => {
     expect(render('ground').openSections).toEqual(['transport', 'entry', 'accommodation']);
   });
 
-  it('the area tiles and the spending link name the tab they open', () => {
+  it('the spending link names the tab it opens, and the area tiles open nothing', () => {
     const { between } = trees('upcoming');
-    expect(all(between, 'button[data-con-tab="towns"]')).toHaveLength(T.upcoming.areas.length);
+    const strip = all(between, 'section.con-towns-sec')[0];
+    expect(all(strip, 'div.con-town')).toHaveLength(T.upcoming.areas.length);
+    expect([...all(strip, 'button'), ...all(strip, '[data-con-tab]')]).toHaveLength(0);
+    expect(render('upcoming').between).not.toContain('Discover');
     expect(all(between, 'button[data-con-tab="spending"]')).toHaveLength(1);
   });
 

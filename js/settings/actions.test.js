@@ -1,7 +1,6 @@
 // What a click or a change on the Settings page does (js/settings/actions.js): the three defects of
 // the review of the redesign. This test run has no DOM, so the page root is a small stand-in. Owner: F12.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -183,12 +182,11 @@ describe('Delete all my trips', () => {
     await settle();
   };
   const STORED = {
-    'towns-v1-own-1': '{"groups":[]}', 'towns-v1-own-2': '{"groups":[]}', 'towns-v1-shared-1': '{"groups":[]}', 'towns-v1-own-10': '{"groups":[]}',
     'trip-quick-own-1': '{}', 'checklist-own-1': '{}', 'entry-done-own-2': '{}', 'checklist-shared-1': '{}', trippy_prefs_v1: '{}',
   };
   const TRIPS = [{ id: 'own-1' }, { id: 'own-2', shared: false }, { id: 'shared-1', shared: true }];
 
-  it('removes the town groups and the ticks of the deleted trips, and keeps those of shared trips', async () => {
+  it('removes the ticks of the deleted trips, and keeps those of shared trips', async () => {
     const store = memoryStorage(STORED);
     vi.stubGlobal('localStorage', store);
     mocks.confirmDialog.mockResolvedValue(true);
@@ -196,7 +194,7 @@ describe('Delete all my trips', () => {
     mocks.clearAllUserData.mockResolvedValue({ error: null });
     await run(fakePage());
     expect(mocks.clearAllUserData).toHaveBeenCalledWith({ keepProfile: true });
-    expect(store.keys()).toEqual(['checklist-shared-1', 'towns-v1-own-10', 'towns-v1-shared-1', 'trippy_prefs_v1']);
+    expect(store.keys()).toEqual(['checklist-shared-1', 'trippy_prefs_v1']);
     expect(mocks.navigate).toHaveBeenCalledWith('/');
   });
   it('keeps everything on the device when the delete fails', async () => {
@@ -219,12 +217,6 @@ describe('Delete all my trips', () => {
     await run(fakePage());
     expect(mocks.showToast).toHaveBeenCalledWith('All your trips were deleted.', 'success');
     expect(mocks.navigate).toHaveBeenCalledWith('/');
-  });
-  it('uses the key the Discover tab writes its town groups under', () => {
-    // js/services/town-mapper.js owns the key and does not export it: this fails when it moves on.
-    const source = readFileSync(new URL('../services/town-mapper.js', import.meta.url), 'utf8');
-    expect(source).toMatch(/const CACHE_PREFIX = 'towns-v1-';/);
-    expect(source).toMatch(/localStorage\.setItem\(CACHE_PREFIX \+ tripId,/);
   });
 });
 

@@ -230,7 +230,7 @@ describe('the trip landing checks fail on broken parts', () => {
     ['a second bar in the hero', 'upcoming', (p) => ({ hero: `<header class="tv-bar"></header>${p.hero}` }), /\.tv-bar may sit only in bar, found in hero/],
     ['a second tab list in the intro', 'upcoming', (p) => ({ planIntro: `${p.planIntro}<nav class="td-tabs"></nav>` }), /\.td-tabs may sit only in tabs, found in planIntro/],
     ['a wrapped tab list', 'upcoming', (p) => ({ tabs: `<div>${p.tabs}</div>` }), /tabs: must be exactly one \.td-tabs element/],
-    ['a tab list without the Prep tab', 'upcoming', (p) => ({ tabs: swap(p.tabs, /<button[^>]*data-tab="prep"[^>]*>Prep<\/button>/, '') }), /needs \.td-tab\[data-tab\] for plan, spending, prep, towns/],
+    ['a tab list without the Prep tab', 'upcoming', (p) => ({ tabs: swap(p.tabs, /<button[^>]*data-tab="prep"[^>]*>Prep<\/button>/, '') }), /needs \.td-tab\[data-tab\] for plan, spending, prep, in that order/],
     ['two active tabs', 'upcoming', (p) => ({ tabs: swap(p.tabs, 'class="td-tab" data-tab="prep"', 'class="td-tab td-tab--active" data-tab="prep"') }), /exactly one \.td-tab--active, found 2/],
     ['a tab list without its role', 'upcoming', (p) => ({ tabs: swap(p.tabs, ' role="tablist"', '') }), /\.td-tabs needs role="tablist"/],
     ['the h1 in the bar', 'upcoming', (p) => ({ bar: swap(p.bar, /<p class="stub-bar-title">(.*?)<\/p>/, '<h1>$1</h1>'), hero: swap(p.hero, /<h1 class="stub-trip-title">(.*?)<\/h1>/, '<p>$1</p>') }), /the h1 belongs in hero, found in bar/],

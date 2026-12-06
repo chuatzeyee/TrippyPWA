@@ -1,7 +1,8 @@
 // Privacy policy, in English: the reference text, and the one that governs if a translation differs.
 // Written for the Personal Data Protection Act 2012 of Singapore. Every statement of fact follows the
-// code as audited on 2026-11-22; when the app changes what it collects, where it keeps it or who
-// receives it, change this text and SITE_INFO.updated.privacy (js/data/site-info.js) together.
+// code as audited on 2026-11-22 (the lines about town groups went with their tab on 2026-12-06); when
+// the app changes what it collects, where it keeps it or who receives it, change this text and
+// SITE_INFO.updated.privacy (js/data/site-info.js) together.
 // The operator's name and the two contact addresses come from js/data/site-info.js, never from here.
 // The content shape is documented in js/site/content.js. Section ids are fixed: translations and
 // links (#/privacy/<id>) depend on them.
@@ -89,7 +90,7 @@ export default {
             ['Collaborators', 'The email address of each person you invite, whether they may view or edit, and their account id once they open the trip', 'You, about another person', 'Giving that person access to one trip when they sign in with that address', 'In our database with the trip'],
             ['Share links', 'A random code for each trip you share, with who created it and when', 'Created when you press Share', 'Letting anyone who has the link read a cut-down copy of the trip without signing in', 'In our database, until the link stops working 7 days after it is made'],
             ['Chat edits', 'The message you type to the itinerary editor, up to 500 characters, and the days of the trip it concerns', 'You, on a trip page', 'Changing activities by chat', 'Not kept by Trippy. The message is passed to the AI model and the answer comes back to your page. The provider of the model handles it under its own terms.'],
-            ['Ticks', 'Items you tick off in trip preparation, the booking checklist and the entry requirements, and the town groups of the Discover tab', 'Your taps on a trip page', 'Remembering what you have done', 'In your browser only. They are never sent to our servers.'],
+            ['Ticks', 'Items you tick off in trip preparation, the booking checklist and the entry requirements', 'Your taps on a trip page', 'Remembering what you have done', 'In your browser only. They are never sent to our servers.'],
             ['Usage counts', 'How many chat and alternative requests your account made each day, and a record of each plan writing run with its status and any error', 'Our servers, when you use those features', 'Daily limits that keep the service free, and resuming a plan that was interrupted', 'In our database'],
             ['Diagnostic logs', 'Error and warning messages, the file and line where a fault happened, your account id, the trip id, your browser type and the time. A warning about a search that failed can include the place name or search words. Some entries record that a booking link was opened, with the trip and the booking site.', 'Your browser and our servers, automatically', 'Finding and fixing faults', 'In our database for up to one year, readable only by an account with the administrator role'],
             ['Notification permission', 'Whether you allowed Trippy to notify you when a plan is ready', 'Your answer to the browser prompt', 'Showing a notification on that device while Trippy is open in a tab or in the background', 'In your browser only. Trippy sends no push messages and keeps no record of the permission on its servers.'],
@@ -341,7 +342,7 @@ export default {
         facts(['Sees:'], [
             ['Google Fonts', 'The typefaces of the app', 'Your IP address and browser type'],
             ['OpenStreetMap tile servers', 'The map on a trip page', 'Your IP address, browser type and the map areas you look at'],
-            ['Photon by Komoot, Open-Meteo and Wikipedia', 'City search, the time zone and a header photo when you type a city in the trip planner', 'The city name you type and your IP address. Komoot also receives the coordinates of trip venues when the Discover tab groups them by town.'],
+            ['Photon by Komoot, Open-Meteo and Wikipedia', 'City search, the time zone and a header photo when you type a city in the trip planner', 'The city name you type and your IP address.'],
             ['flagcdn.com', 'Flag images', 'Your IP address and which flags are shown'],
             ['Wikimedia image servers', 'Destination photos', 'Your IP address and which photos are shown'],
             ['Aviasales image server', 'Airline logos on flight cards', 'Your IP address and the airline code'],

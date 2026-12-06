@@ -1,7 +1,7 @@
-// The `between` and `planOutro` parts of the Concierge trip landing: where you will be (the areas,
-// each opening the Discover tab), ways to save (two tips and the way to the rest), the "Day by day"
-// heading that leads into the day cards, and the foot note after them. Owner: VB.
-import { attr, button, esc } from '../shared/html.js';
+// The `between` and `planOutro` parts of the Concierge trip landing: where you will be (the areas),
+// ways to save (two tips and the way to the rest), the "Day by day" heading that leads into the day
+// cards, and the foot note after them. Owner: VB.
+import { button, esc } from '../shared/html.js';
 import { tileFrameHtml } from '../shared/photo-frame.js';
 import { capital, numberWord } from './words.js';
 import { secHead } from './parts.js';
@@ -14,10 +14,10 @@ function townsSection(areas, ctx) {
   const n = areas.length;
   const tiles = areas.map((area, i) => {
     const tile = tileFrameHtml(area.photo || null, { tag: 'span', animate: ctx.animate, credit: false, tone: (i % TONES) + 1, sizes: '(min-width: 900px) 120px, 124px' });
-    return `<li class="con-town-item"><button type="button" class="con-town" data-con-tab="towns"${attr('data-focus-key', `town-${i}`)}>${tile}<span class="con-town-name">${esc(area.name)}</span></button></li>`;
+    return `<li class="con-town-item"><div class="con-town">${tile}<span class="con-town-name">${esc(area.name)}</span></div></li>`;
   }).join('');
   return `<section class="con-sec con-towns-sec" aria-labelledby="con-towns-h">
-    ${secHead({ id: 'con-towns-h', title: 'Where you will be', count: n, line: `${capital(numberWord(n))} ${n === 1 ? 'area' : 'areas'}. Each opens in Discover.` })}
+    ${secHead({ id: 'con-towns-h', title: 'Where you will be', count: n, line: `${capital(numberWord(n))} ${n === 1 ? 'area' : 'areas'}.` })}
     <ul class="con-towns" data-keep-scroll="towns">${tiles}</ul>
   </section>`;
 }

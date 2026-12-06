@@ -336,7 +336,7 @@ function mapPoints(days, places) {
   return cleanPoints(points, places.filter((place) => place.lat !== null && place.lng !== null));
 }
 
-/** The areas of extras.towns that belong to a day of the plan, as the Discover tab lists them. */
+/** The areas of extras.towns that belong to a day of the plan. */
 function areasOf(extras, days, showPhotos) {
   const numbers = new Set(days.map((day) => Number(day.day_number)));
   return rows(extras?.towns).flatMap((group) => rows(group.towns))

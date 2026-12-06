@@ -155,19 +155,6 @@ async function clearOffline(page) {
   sayData(page, 'Offline copies cleared.');
 }
 
-/** The key the Discover tab keeps a trip's town groups under (CACHE_PREFIX in js/services/town-mapper.js, which does not export it). */
-const TOWN_GROUPS_PREFIX = 'towns-v1-';
-
-/** Removes the town groups kept on this device for each given trip. Keys are matched whole, so every other trip keeps its own. */
-function clearTownGroupsFor(tripIds) {
-  let store = null;
-  try { store = globalThis.localStorage || null; } catch { /* storage is closed: nothing is kept there */ }
-  if (!store) return;
-  for (const id of tripIds) {
-    try { store.removeItem(TOWN_GROUPS_PREFIX + id); } catch { /* nothing to remove, or storage is closed */ }
-  }
-}
-
 async function deleteTrips(page) {
   if (!isOnline()) { page.refresh(); return; }
   const yes = await confirmDialog({
@@ -193,7 +180,6 @@ async function deleteTrips(page) {
     return;
   }
   clearTicksFor(ownIds);
-  clearTownGroupsFor(ownIds);
   showToast('All your trips were deleted.', 'success');
   navigate('/');
 }

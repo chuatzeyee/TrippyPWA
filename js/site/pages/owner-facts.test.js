@@ -164,10 +164,13 @@ describe('commission and partner links', () => {
 });
 
 describe('the dates and the glyphs', () => {
-  it('both legal texts carry the date of the owner\'s facts', () => {
-    expect(updatedOn('privacy')).toBe('2026-11-22');
+  it('each legal text carries the date it last changed: the terms that of the owner\'s facts, the privacy text that of the day the Discover tab went', () => {
+    expect(updatedOn('privacy')).toBe('2026-12-06');
     expect(updatedOn('terms')).toBe('2026-11-22');
     expect(SITE_INFO.operatorName).toBe('Chua Tze Yee');
+  });
+  it('no privacy text speaks of the Discover tab, which is gone: nothing of it is kept on the device or sent from it', () => {
+    for (const code of ['en', 'ms', 'fi', 'zh-Hans']) expect(read(`./privacy.${code}.js`), code).not.toContain('Discover');
   });
   it('no page in the three languages holds a banned character, in its words or in its source', () => {
     for (const name of ['privacy', 'terms', 'about']) for (const code of ['en', 'ms', 'fi']) {

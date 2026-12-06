@@ -17,7 +17,7 @@ export const SITE_INFO = Object.freeze({
   siteUrl: 'https://chuatzeyee.github.io/TrippyPWA/',
   /** The day each legal text last changed, as YYYY-MM-DD. Change it with the text, in every language. */
   updated: Object.freeze({
-    privacy: '2026-11-22',
+    privacy: '2026-12-06',
     terms: '2026-11-22',
   }),
 });

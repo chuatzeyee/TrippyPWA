@@ -169,7 +169,7 @@ function viewPrepHtml(prepHtml, bookingsHtml) {
 }
 
 /**
- * The Spending, Prep and Discover panels. Classic byte for byte without a landing; with one, each
+ * The Spending and Prep panels. Classic byte for byte without a landing; with one, each
  * panel is named for its tab (role, id td-panel-<key>, aria-labelledby td-tab-<key>) and starts hidden.
  * @param {{ landing?: object|null, spendingHtml?: string, quickChecklistHtml?: string, bookingChecklistHtml?: string, trainsHtml?: string, luggageHtml?: string }} [input]
  * @returns {string}
@@ -188,10 +188,6 @@ export function assembleSidePanels({ landing = null, spendingHtml = '', quickChe
           ${quickChecklistHtml}
           ${bookingChecklistHtml}
         </div>`}
-      </div>
-
-      <div class="td-tab-panel" data-panel="towns"${extra('towns')}>
-        <div class="td-towns" id="td-towns"></div>
       </div>${landing && trainsHtml ? `
 
       <div class="td-tab-panel" data-panel="trains"${extra('trains')}>

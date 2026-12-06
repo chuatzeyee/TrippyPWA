@@ -456,25 +456,6 @@
 [data-square-mode="on"] .td-budget-ring { align-self: center; }
 [data-square-mode="on"] .td-burn-bars { height: 70px; }
 
-/* ---- Phase 4: square towns deck ---------------------------------------- */
-[data-square-mode="on"] .td-tab-panel[data-panel="towns"] {
-  height: calc(100dvh - var(--nav-h));
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-[data-square-mode="on"] .td-towns { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-[data-square-mode="on"] .td-towns-intro { flex: 0 0 auto; padding: var(--sp-2) var(--sp-4); margin: 0; font-size: 0.8rem; }
-[data-square-mode="on"] .td-towns-deck { flex: 1 1 auto; height: auto; }
-/* One town card fills the slide; flip interaction still works. */
-[data-square-mode="on"] .td-towns-deck .td-town-card {
-  width: 100%;
-  max-width: none;
-  height: auto;
-  min-height: 320px;
-  margin: auto 0;
-}
-
 /* ---- Trip page: a way back ------------------------------------------------ */
 /* Below 1024px trip-detail.css hides the top bar's Trips button in favour of the
    one under the day list, which the square deck never shows. Bring it back here. */

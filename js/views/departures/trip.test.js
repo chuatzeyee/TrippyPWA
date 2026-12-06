@@ -120,7 +120,7 @@ describe.each(KEYS)('departures trip landing, fixture %s', (key) => {
   });
 
   it('tabs: the one tab list, with the compact way back', () => {
-    expect(q('tabs', '.td-tab').map((el) => attr(el, 'data-tab'))).toEqual(['plan', 'spending', 'prep', 'towns']);
+    expect(q('tabs', '.td-tab').map((el) => attr(el, 'data-tab'))).toEqual(['plan', 'spending', 'prep']);
     expect(q('tabs', 'a.tv-tabs-back').map((el) => attr(el, 'href'))).toEqual(['#/']);
   });
 

@@ -807,19 +807,9 @@
   background: var(--surface-inset);
 }
 [data-view="atlas"][data-view] .td-tab { gap: 6px; min-height: 44px; padding: 0 var(--sp-2); border-radius: 11px; font: 500 14px/1 var(--font-body); color: var(--ink-secondary); }
-/* Five tabs (a plan with trains, or one that sends its bags ahead) still fit a 320 px phone. */
+/* Five tabs (a plan with trains that also sends its bags ahead) still fit a 320 px phone. */
 @media (max-width: 359.98px) {
-  [data-view="atlas"][data-view] .td-tabs:has(> [data-tab="luggage"], > [data-tab="trains"]) > .td-tab { padding-inline: var(--sp-1); }
-}
-/* Six tabs (trains and luggage) on a phone: each as wide as its word and no narrower than a finger,
-   the room left over shared between them. Under 400 px the words are a size smaller, and on the
-   narrowest phones the row scrolls sideways. */
-@media (max-width: 479.98px) {
-  [data-view="atlas"][data-view] .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) { grid-auto-columns: auto; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
-  [data-view="atlas"][data-view] .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) > .td-tab { min-width: 44px; padding-inline: var(--sp-1); }
-}
-@media (max-width: 399.98px) {
-  [data-view="atlas"][data-view] .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) > .td-tab { font-size: 13px; }
+  [data-view="atlas"][data-view] .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) > .td-tab { padding-inline: var(--sp-1); }
 }
 [data-view="atlas"][data-view] .td-tab:hover { background: transparent; color: var(--ink); }
 [data-view="atlas"][data-view] .td-tab.td-tab--active { background: var(--surface-solid); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border-strong); }

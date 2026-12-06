@@ -1,6 +1,6 @@
 // What stays on a device after an account is deleted: nothing of Trippy, and everything of anyone else.
 import { describe, it, expect } from 'vitest';
-import { clearDeviceData, isTrippyKey } from './device-data.js';
+import { clearDeviceData, clearRetiredKeys, isTrippyKey } from './device-data.js';
 
 function memoryStorage(seed = {}) {
   const map = new Map(Object.entries(seed));
@@ -39,6 +39,21 @@ describe('clearDeviceData', () => {
     const refusing = { length: 1, key: () => 'trippy-theme', removeItem: () => { throw new Error('denied'); } };
     expect(clearDeviceData({ stores: [null, closed, refusing] })).toBe(0);
     expect(() => clearDeviceData()).not.toThrow();
+  });
+});
+
+describe('clearRetiredKeys', () => {
+  it('removes what the Discover tab left on the device, and nothing else', () => {
+    const local = memoryStorage({ 'towns-v1-t1': '{}', 'towns-v1-t2': '{}', 'trip-quick-t1': '{}', 'trippy-theme': 'dark', 'other-towns-v1-x': '1' });
+    expect(clearRetiredKeys({ store: local })).toBe(2);
+    expect(local.keys()).toEqual(['other-towns-v1-x', 'trip-quick-t1', 'trippy-theme']);
+  });
+  it('does not throw when the storage is missing, closed or refuses', () => {
+    const closed = { get length() { throw new Error('denied'); }, key: () => null, removeItem: () => {} };
+    const refusing = { length: 1, key: () => 'towns-v1-t1', removeItem: () => { throw new Error('denied'); } };
+    expect(clearRetiredKeys({ store: null })).toBe(0);
+    expect(clearRetiredKeys({ store: closed })).toBe(0);
+    expect(clearRetiredKeys({ store: refusing })).toBe(0);
   });
 });
 

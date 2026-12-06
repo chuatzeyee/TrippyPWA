@@ -649,16 +649,6 @@
   color: var(--ink-secondary);
   font: 600 13px/1 var(--font-body);
 }
-/* Six tabs (trains and luggage) on a phone: each as wide as its word and no narrower than a finger,
-   the room left over shared between them. On a 320 px phone the words are a size smaller so the last
-   tab stays inside the frame; were they still too wide, the row scrolls instead of pushing the page wide. */
-@media (max-width: 479.98px) {
-  [data-view="concierge"][data-view] > .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) { overflow-x: auto; scrollbar-width: none; }
-  [data-view="concierge"][data-view] > .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) > .td-tab { flex: 1 0 auto; min-width: 44px; padding-inline: var(--sp-1); }
-}
-@media (max-width: 359.98px) {
-  [data-view="concierge"][data-view] > .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) > .td-tab { padding-inline: 0; font-size: 12px; }
-}
 [data-view="concierge"][data-view] .td-tab:hover { background: none; color: var(--ink); }
 [data-view="concierge"][data-view] .td-tab.td-tab--active { border-color: var(--ink); background: var(--parchment); color: var(--ink); }
 [data-view="concierge"][data-view] .tv-tabs-slot > .td-tabs { padding: 0; border: 1px solid var(--con-rule); border-radius: var(--r-pill); background: var(--surface-inset); }
@@ -929,7 +919,7 @@
   scrollbar-width: none;
 }
 [data-view="concierge"][data-view] .con-town-item { flex: 0 0 124px; scroll-snap-align: start; }
-[data-view="concierge"][data-view] .con-town { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--r-md); background: none; color: inherit; text-align: left; cursor: pointer; }
+[data-view="concierge"][data-view] .con-town { display: block; border-radius: var(--r-md); }
 [data-view="concierge"][data-view] .con-town > .ui-frame { border-radius: var(--r-md); }
 [data-view="concierge"][data-view] .con-town-name { display: block; margin-top: var(--sp-2); font: 600 13px/1.3 var(--font-body); }
 [data-view="concierge"][data-view] .con-save { display: grid; gap: var(--sp-1); padding: var(--sp-3) 0; border-bottom: 1px solid var(--con-rule-soft); }

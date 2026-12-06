@@ -91,7 +91,7 @@ describe.each(KEYS)('fixture %s', (key) => {
   });
   it('tabs: the one tab list, with Plan selected', () => {
     const tabs = parseHtml(parts.tabs).root;
-    expect(texts(tabs, '.td-tab')).toEqual(['Plan', 'Spending', 'Prep', 'Discover']);
+    expect(texts(tabs, '.td-tab')).toEqual(['Plan', 'Spending', 'Prep']);
     expect(attr(one(tabs, '.td-tab--active'), 'data-tab')).toBe('plan');
   });
   it('opens the section cards on first render, at every width', () => {

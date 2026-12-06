@@ -87,7 +87,7 @@ describe('assemblePlanPanel', () => {
 
 describe('assembleSidePanels', () => {
   const parts = { spendingHtml: '<i>SPEND</i>', quickChecklistHtml: '<i>QUICK</i>', bookingChecklistHtml: '<i>BOOK</i>' };
-  it('gives the three classic panels byte for byte when there is no landing', () => {
+  it('gives the two classic panels byte for byte when there is no landing', () => {
     expect(assembleSidePanels({ landing: null, ...parts })).toBe(`<div class="td-tab-panel" data-panel="spending">
         <div class="td-spending-grid">
           <i>SPEND</i>
@@ -100,18 +100,15 @@ describe('assembleSidePanels', () => {
           <i>QUICK</i>
           <i>BOOK</i>
         </div>
-      </div>
-
-      <div class="td-tab-panel" data-panel="towns">
-        <div class="td-towns" id="td-towns"></div>
       </div>`);
   });
   it('names each panel for its tab and hides it in view mode', () => {
     const html = assembleSidePanels({ landing: LANDING, ...parts });
-    for (const key of ['spending', 'prep', 'towns']) {
+    for (const key of ['spending', 'prep']) {
       expect(html).toContain(`<div class="td-tab-panel" data-panel="${key}" role="tabpanel" id="td-panel-${key}" aria-labelledby="td-tab-${key}" hidden>`);
     }
-    expect(ascending(order(html, 'td-spending-grid', 'SPEND', 'ui-prep-grid', 'QUICK', 'BOOK', 'td-visa-slot', 'id="td-towns"'))).toBe(true);
+    expect(ascending(order(html, 'td-spending-grid', 'SPEND', 'ui-prep-grid', 'QUICK', 'BOOK', 'td-visa-slot'))).toBe(true);
+    expect(html).not.toContain('towns');
   });
 });
 
@@ -238,7 +235,7 @@ function classicTabRow() {
       closest: () => ({ dataset: {} }),
     };
   };
-  const keys = ['plan', 'spending', 'prep', 'towns'];
+  const keys = ['plan', 'spending', 'prep', 'trains'];
   const tabs = keys.map((key, i) => node(i === 0 ? ['td-tab', 'td-tab--active'] : ['td-tab'], { tab: key }));
   const panels = keys.map((key, i) => node(i === 0 ? ['td-tab-panel', 'td-tab-panel--active'] : ['td-tab-panel'], { panel: key }));
   const container = { querySelectorAll: (selector) => (selector === '.td-tab' ? tabs : selector === '.td-tab-panel' ? panels : []) };

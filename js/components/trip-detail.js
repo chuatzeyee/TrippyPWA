@@ -6,7 +6,6 @@ import { getUser } from '../lib/supabase.js';
 import { formatNumber, formatDateRange, formatWeekdayDate, getLocale, formatCityList, to12h, formatClock } from '../lib/locale.js';
 import { convert, canConvert } from '../data/currencies.js';
 import { getHomeCurrency, setHomeCurrency } from '../data/user-prefs.js';
-import { fetchPlacePhotoByQuery } from '../services/generate.js';
 import { shortenTransitName } from '../data/transit-lines.js';
 import { hotelSearchLinks, flightSearchLink, trackBookingClick } from '../services/booking-links.js';
 import { safeUrl, stayInfo, isBookedLeg, isBookedStay, flightTimeLine } from '../lib/trip-extras.js';
@@ -920,7 +919,7 @@ function scrollCardToTop(card) {
 
 function restoreViewState(app, trip, state) {
   if (!state) return;
-  if (state.tab && state.tab !== 'plan') activateTab(app, trip, state.tab);
+  if (state.tab && state.tab !== 'plan') showTab(app, state.tab);
   const grid = app.querySelector('.td-day-grid');
   if (grid && state.gridOpen) {
     grid.classList.add('td-day-grid--has-open');
@@ -2659,7 +2658,6 @@ function renderDayPicker(app, loaded, opts = {}) {
           <button class="td-tab td-tab--active" data-tab="plan" role="tab" aria-selected="true">${mdIcon(MD.calendarToday, 15)} Plan</button>
           <button class="td-tab" data-tab="spending" role="tab" aria-selected="false">${mdIcon(MD.ticket, 15)} Spending</button>
           <button class="td-tab" data-tab="prep" role="tab" aria-selected="false">${mdIcon(MD.checklist, 15)} Prep</button>
-          <button class="td-tab" data-tab="towns" role="tab" aria-selected="false">${mdIcon(MD.travelExplore, 15)} Discover</button>
         </nav>
         <div class="td-topbar-actions">
           <button class="td-action-btn" data-action="read-view" title="Reader view" aria-label="Reader view">
@@ -2731,8 +2729,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   }, { signal });
   if (landing) wrap.querySelectorAll('[data-section]').forEach((card) => { card.id = `td-section-${card.dataset.section}`; });
 
-  _townsLoaded = false; // new trip render = fresh towns panel
-  bindTabs(app, trip, signal);
+  bindTabs(app, signal);
   bindDayCards(app, animate);
   bindChecklist(app, trip.id);
   bindQuickChecklist(app, trip.id);
@@ -2848,7 +2845,7 @@ function renderDayPicker(app, loaded, opts = {}) {
 
     // Spending panel: page through its sections instead of scrolling, once this render has finished.
     // card-deck.js is a static import: named by a dynamic import only, wrapChildrenIntoDeck was left
-    // out of the build by the bundler, so a built app never paged this panel or the Discover tab.
+    // out of the build by the bundler, so a built app never paged this panel.
     Promise.resolve().then(() => {
       if (_view !== view) return;
       const spendingGrid = app.querySelector('[data-panel="spending"] .td-spending-grid');
@@ -3600,283 +3597,10 @@ function bindDayCards(container, animate = true) {
   });
 }
 
-function activateTab(container, trip, target) {
-  if (!showTab(container, target)) return;
-  // Towns geocode lazily on first open (network cost), then cache.
-  if (target === 'towns' && trip) loadTownsTab(container, trip);
-}
-
-function bindTabs(container, trip, signal) {
+function bindTabs(container, signal) {
   // Square mode keeps its tab row as it was: no roving tabindex and no arrow keys (gate G2).
   if (!isSquareMode()) bindTabKeys(container, { signal });
   container.querySelectorAll('.td-tab').forEach(tab => {
-    tab.addEventListener('click', () => activateTab(container, trip, tab.dataset.tab));
+    tab.addEventListener('click', () => showTab(container, tab.dataset.tab));
   });
-}
-
-// ===== Towns tab =====
-// Every district/town/village the trip touches, as flip cards grouped by city.
-// Front: locality name + venue taster over a place photo. Back: the days it's
-// visited — tapping a day chip jumps to that day on the Plan tab.
-
-let _townsLoaded = false;
-
-// Compress consecutive visit days into range chips so a town visited daily
-// shows "Day 5–9" instead of five chips crowding the card back. Each range
-// jumps to its first day.
-function dayRanges(days) {
-  const ranges = [];
-  for (const d of days) {
-    const last = ranges[ranges.length - 1];
-    if (last && d.dayNumber === last.end + 1) {
-      last.end = d.dayNumber;
-    } else {
-      ranges.push({ start: d.dayNumber, end: d.dayNumber, dayIndex: d.dayIndex });
-    }
-  }
-  return ranges.map(r => ({
-    dayIndex: r.dayIndex,
-    label: r.start === r.end ? `Day ${r.start}`
-      : r.end === r.start + 1 ? `Day ${r.start}, ${r.end}`
-      : `Days ${r.start} to ${r.end}`,
-  }));
-}
-
-// Apply a resolved photo URL to a town card's photo layer.
-function applyTownPhoto(card, url) {
-  if (!url || !card.isConnected) return;
-  const photo = card.querySelector('.td-town-photo');
-  if (!photo) return;
-  const img = new Image();
-  img.onload = () => {
-    photo.style.backgroundImage = `url('${url.replace(/'/g, "%27")}')`;
-    photo.classList.add('td-town-photo--loaded');
-  };
-  img.src = url;
-}
-
-// Show each town card's photo. Trips with stored Storage URLs (data-town-stored)
-// use them directly; legacy trips lazily resolve via the places-photo function.
-function loadTownPhotos(host) {
-  const cards = host.querySelectorAll('.td-town-card[data-town-photo]');
-  if (!cards.length || host.closest('.td-photos-off')) return;
-  const legacy = [];
-  for (const card of cards) {
-    if (card.dataset.townStored) applyTownPhoto(card, card.dataset.townStored);
-    else legacy.push(card);
-  }
-  if (!legacy.length) return;
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      observer.unobserve(entry.target);
-      const card = entry.target;
-      fetchPlacePhotoByQuery(card.dataset.townPhoto, null, 400, { kind: 'area' }).then(url => {
-        applyTownPhoto(card, url);
-      });
-    }
-  }, { rootMargin: '150px' });
-  legacy.forEach(c => observer.observe(c));
-}
-
-// Map a raw activity category to a friendly "vibe" word for town tags.
-const VIBE_BY_CATEGORY = {
-  food: 'Food', restaurant: 'Food', cafe: 'Cafes', coffee: 'Cafes', bar: 'Nightlife',
-  nightlife: 'Nightlife', culture: 'Culture', museum: 'Culture', gallery: 'Art',
-  art: 'Art', shopping: 'Shopping', market: 'Markets', nature: 'Nature', park: 'Nature',
-  beach: 'Beaches', sights: 'Sights', landmark: 'Sights', temple: 'Temples',
-  spa: 'Wellness', wellness: 'Wellness',
-};
-
-// Categories that read as "eat & drink" vs "see & do" for the Discover rails.
-const EAT_CATEGORIES = new Set(['food', 'restaurant', 'cafe', 'coffee', 'bar', 'nightlife', 'market', 'dining', 'dessert', 'street food']);
-
-// Build a one-line "atmosphere" blurb for a town from its top vibes. Warm,
-// second-person, derived (no backend); falls back gracefully with no vibes.
-function townBlurb(name, vibes) {
-  if (!vibes.length) return `A stop on your route worth a wander.`;
-  const lead = vibes.slice(0, 2).map(v => v.toLowerCase()).join(' and ');
-  return `Known for its ${lead}. A neighbourhood to slow down and explore.`;
-}
-
-// Derive per-town Discover detail: vibe tags, a blurb, and Eat & Drink / See & Do
-// venue lists, all by matching activities to the town's geocoded cells. Pure
-// render-time computation, no backend data needed.
-function computeTownDetail(trip) {
-  const townCells = collectTownCells(trip.extras);
-  const acc = new Map(); // town -> { vibes:Map, eat:[], see:[], eatSeen:Set, seeSeen:Set }
-  for (const d of trip.itinerary_days || []) {
-    for (const a of d.activities || []) {
-      const town = localityForActivity(a, townCells);
-      if (!town) continue;
-      if (!acc.has(town)) acc.set(town, { vibes: new Map(), eat: [], see: [], seen: new Set() });
-      const t = acc.get(town);
-      const cat = (a.category || '').toLowerCase();
-      const vibe = VIBE_BY_CATEGORY[cat];
-      if (vibe) t.vibes.set(vibe, (t.vibes.get(vibe) || 0) + 1);
-      const label = a.venue_name || a.title;
-      if (label && !t.seen.has(label)) {
-        t.seen.add(label);
-        const lat = Number(a.latitude), lng = Number(a.longitude);
-        const mapsUrl = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0 ? `https://maps.google.com/?q=${lat},${lng}` : '';
-        const entry = { label, category: cat, mapsUrl };
-        if (EAT_CATEGORIES.has(cat)) { if (t.eat.length < 4) t.eat.push(entry); }
-        else { if (t.see.length < 4) t.see.push(entry); }
-      }
-    }
-  }
-  const out = new Map();
-  for (const [town, t] of acc) {
-    const vibes = [...t.vibes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(e => e[0]);
-    out.set(town, { vibes, blurb: townBlurb(town, vibes), eat: t.eat, see: t.see });
-  }
-  return out;
-}
-
-async function loadTownsTab(container, trip) {
-  if (_townsLoaded) return;
-  _townsLoaded = true;
-  const host = container.querySelector('#td-towns');
-  if (!host) return;
-  const townDetail = computeTownDetail(trip);
-
-  // Fast path: towns were pre-computed at generation time (extras.towns).
-  // Server records dayNumber only — resolve dayIndex against the loaded days.
-  let groups = [];
-  const precomputed = trip.extras?.towns;
-  if (Array.isArray(precomputed) && precomputed.length > 0) {
-    const indexByDayNumber = new Map(
-      (trip.itinerary_days || []).map((d, i) => [d.day_number, i]));
-    groups = precomputed.map(g => ({
-      ...g,
-      towns: (g.towns || []).map(t => ({
-        ...t,
-        days: (t.days || [])
-          .filter(d => indexByDayNumber.has(d.dayNumber))
-          .map(d => ({ dayNumber: d.dayNumber, dayIndex: indexByDayNumber.get(d.dayNumber) })),
-      })).filter(t => t.days.length > 0),
-    })).filter(g => g.towns.length > 0);
-  }
-
-  if (!groups.length) {
-    // Legacy trip (or precompute failed): geocode on-device with a skeleton.
-    host.innerHTML = `
-      <p class="td-towns-intro">Mapping the neighbourhoods on your route…</p>
-      <div class="td-towns-grid">
-        ${Array.from({ length: 6 }, () => '<div class="td-town-card td-town-card--skeleton"><div class="shimmer" style="height:100%"></div></div>').join('')}
-      </div>`;
-    try {
-      const { buildTownGroups } = await import('../services/town-mapper.js');
-      groups = await buildTownGroups(trip, (done, total) => {
-        const intro = host.querySelector('.td-towns-intro');
-        if (intro) intro.textContent = `Mapping the neighbourhoods on your route… ${done}/${total}`;
-      });
-    } catch (e) {
-      logger.warn('data', 'Towns build failed', { tripId: trip.id, error: e?.message });
-    }
-  }
-
-  if (!groups.length) {
-    host.innerHTML = `
-      <div class="td-towns-empty">
-        <div class="td-towns-empty-icon">${mdIcon(MD.place, 28)}</div>
-        <p>We couldn't map this trip's neighbourhoods. Activities may be missing location data.</p>
-      </div>`;
-    return;
-  }
-
-  const showCityHeadings = groups.length > 1;
-  let cardIdx = 0;
-  const venueRail = (title, items) => items.length ? `
-    <div class="td-town-rail">
-      <span class="td-town-rail-title">${title}</span>
-      <div class="td-town-rail-items">
-        ${items.map(v => v.mapsUrl
-          ? `<a class="td-town-venue-chip" href="${v.mapsUrl}" target="_blank" rel="noopener">${esc(v.label)}</a>`
-          : `<span class="td-town-venue-chip">${esc(v.label)}</span>`).join('')}
-      </div>
-    </div>` : '';
-
-  host.innerHTML = `
-    <p class="td-towns-intro">${groups.reduce((n, g) => n + g.towns.length, 0)} neighbourhoods &amp; towns to discover on this trip. Tap a card to explore.</p>
-    ${groups.map(g => `
-      ${showCityHeadings ? `<h4 class="td-towns-city">${flagImg((trip.wizard_state?.destinations || []).find(d => d.name === g.city)?.flag, 18)} ${esc(g.city)}</h4>` : ''}
-      <div class="td-towns-grid">
-        ${g.towns.map(t => {
-          const detail = townDetail.get(t.name) || { vibes: [], blurb: '', eat: [], see: [] };
-          return `
-          <div class="td-town-card" role="button" tabindex="0" aria-expanded="false"
-               aria-label="${esc(t.name)}, explore this neighbourhood" style="--ti: ${cardIdx++}"
-               data-town-photo="${esc(`${t.name} ${g.city || ''}`.trim())}" ${t.photo ? `data-town-stored="${esc(t.photo)}"` : ''}>
-            <div class="td-town-flip">
-              <div class="td-town-face td-town-front">
-                <div class="td-town-photo"></div>
-                <div class="td-town-front-content">
-                  ${g.city ? `<span class="td-town-breadcrumb">${esc(g.city)}</span>` : ''}
-                  <span class="td-town-name">${esc(t.name)}</span>
-                  ${detail.vibes.length ? `<span class="td-town-vibes">${detail.vibes.map(v => `<span class="td-town-vibe">${esc(v)}</span>`).join('')}</span>` : ''}
-                  ${detail.blurb ? `<span class="td-town-blurb">${esc(detail.blurb)}</span>` : ''}
-                  <span class="td-town-count">${Number(t.activityCount) || 0} ${Number(t.activityCount) === 1 ? 'stop' : 'stops'}, tap to explore</span>
-                </div>
-              </div>
-              <div class="td-town-face td-town-back">
-                <span class="td-town-back-name">${esc(t.name)}</span>
-                ${venueRail('Eat &amp; Drink', detail.eat)}
-                ${venueRail('See &amp; Do', detail.see)}
-                <span class="td-town-back-label">You're here on</span>
-                <div class="td-town-days">
-                  ${dayRanges(t.days).map(r => `
-                    <button type="button" class="td-town-day" data-town-day-index="${Number(r.dayIndex) || 0}">${esc(r.label)}</button>
-                  `).join('')}
-                </div>
-              </div>
-            </div>
-          </div>
-        `; }).join('')}
-      </div>
-    `).join('')}`;
-
-  loadTownPhotos(host);
-
-  // Flip on tap/Enter/Space — one card open at a time keeps the grid tidy.
-  const flip = (card, open) => {
-    card.classList.toggle('td-town-card--flipped', open);
-    card.setAttribute('aria-expanded', String(open));
-  };
-  host.querySelectorAll('.td-town-card').forEach(card => {
-    const activate = (e) => {
-      if (e.target.closest('.td-town-day')) return; // day chips handle themselves
-      const willOpen = !card.classList.contains('td-town-card--flipped');
-      host.querySelectorAll('.td-town-card--flipped').forEach(c => flip(c, false));
-      flip(card, willOpen);
-    };
-    card.addEventListener('click', activate);
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(e); }
-    });
-  });
-
-  // Day chip: switch to Plan, open that day card, scroll to it
-  // (same mechanics as the prep-checklist jump).
-  host.querySelectorAll('[data-town-day-index]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const dayIndex = btn.dataset.townDayIndex;
-      holdScrollSpy();
-      container.querySelector('[data-tab="plan"]')?.click();
-      // Double rAF: the plan panel flips from display:none on the click above;
-      // scrolling must wait for the layout that follows it.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const card = container.querySelector(`.td-day-card[data-day-index="${dayIndex}"]`);
-        if (!card) return;
-        openDayCard(card.closest('.td-day-grid'), card);
-        scrollCardToTop(card);
-      }));
-    });
-  });
-
-  // Square mode: page through town cards one at a time instead of scrolling.
-  if (isSquareMode()) {
-    wrapChildrenIntoDeck(host, { slideSelector: '.td-town-card', deckClass: 'td-towns-deck', label: 'Neighbourhoods' });
-  }
 }

@@ -862,14 +862,10 @@
 [data-view="departures"][data-view] .td-tab.td-tab--active > .ui-icon { color: var(--terracotta); }
 [data-view="departures"][data-view] .tv-tabs-back { border: 1px solid var(--dep-hair-strong); border-radius: var(--r-sm); }
 @media (min-width: 360px) and (max-width: 639px) {
-  /* Five or six tabs (a trip with trains, or one that forwards bags) have no room for the icons beside the words. */
-  [data-view="departures"][data-view] .td-tabs:not([data-stuck]):where(:not(:has(> [data-tab="luggage"], > [data-tab="trains"]))) > .td-tab > .ui-icon { display: block; }
+  /* Five tabs (a trip with trains that also forwards bags) have no room for the icons beside the words. */
+  [data-view="departures"][data-view] .td-tabs:not([data-stuck]):where(:not(:has(> [data-tab="trains"]):has(> [data-tab="luggage"]))) > .td-tab > .ui-icon { display: block; }
 }
 /* Docked in the bar from 1024 px: the same row, as wide as its words. */
-/* Six tabs (trains and luggage) on a narrow phone: the words a size smaller, so the last one stays inside the strip. */
-@media (max-width: 399.98px) {
-  [data-view="departures"][data-view] .td-tabs:has(> [data-tab="trains"]):has(> [data-tab="luggage"]) > .td-tab { font-size: 13px; }
-}
 [data-view="departures"][data-view] .tv-tabs-slot > .td-tabs { width: auto; margin: 0; }
 [data-view="departures"][data-view] .tv-tabs-slot > .td-tabs > .td-tab { flex: none; padding: 0 var(--sp-3); gap: var(--sp-2); }
 

@@ -10,13 +10,17 @@
 //   trip-quick-<trip id>     the "Trip prep" ticks          (js/data/tick-store.js)
 //   checklist-<trip id>      the booking checklist ticks    (js/data/tick-store.js)
 //   entry-done-<trip id>     the entry card ticks           (js/data/tick-store.js)
-//   towns-v1-<trip id>       the town groups of the Discover tab (js/services/town-mapper.js)
+//   towns-v1-<trip id>       town groups left by the Discover tab, which is gone: clearRetiredKeys removes
+//                            them when the app starts, and nothing writes them any more
 // The sign-in token (sb-<project>-auth-token) is removed by the local sign-out, not here.
 
 export const DEVICE_KEY_PREFIXES = Object.freeze(['trippy-', 'trippy_', 'trip-quick-', 'checklist-', 'entry-done-', 'towns-v1-']);
 
 /** True for a key Trippy wrote. */
 export const isTrippyKey = (key) => typeof key === 'string' && DEVICE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+/** Keys of a feature that is gone. What they held is of no use to the app, so it does not stay on the device. */
+const RETIRED_KEY_PREFIXES = Object.freeze(['towns-v1-']);
 
 function open(name) {
   try { return globalThis[name] || null; } catch { return null; }
@@ -44,6 +48,20 @@ export function clearDeviceData({ stores = [open('localStorage'), open('sessionS
     for (const key of keysOf(store).filter(isTrippyKey)) {
       try { store.removeItem(key); removed += 1; } catch { /* storage is closed */ }
     }
+  }
+  return removed;
+}
+
+/**
+ * Removes what a retired feature left in the device's storage. Called once when the app starts. Never throws.
+ * @param {{ store?: Storage|null }} [deps] default: localStorage
+ * @returns {number} how many keys were removed
+ */
+export function clearRetiredKeys({ store = open('localStorage') } = {}) {
+  if (!store) return 0;
+  let removed = 0;
+  for (const key of keysOf(store).filter((name) => typeof name === 'string' && RETIRED_KEY_PREFIXES.some((prefix) => name.startsWith(prefix)))) {
+    try { store.removeItem(key); removed += 1; } catch { /* storage is closed */ }
   }
   return removed;
 }

@@ -6,7 +6,7 @@ import { ICON_NAMES } from './icons.js';
 import { parseHtml, all, attr, textOf, classesOf, isElement } from '../fixtures/checks/html-tree.js';
 import { markupRules } from '../fixtures/checks/markup-rules.js';
 
-const KEYS = ['plan', 'spending', 'prep', 'towns'];
+const KEYS = ['plan', 'spending', 'prep'];
 const tree = (html) => {
   const { root, errors } = parseHtml(html);
   expect(errors).toEqual([]);
@@ -26,10 +26,10 @@ describe('tabsHtml', () => {
     expect(attr(top[0], 'aria-label')).toBe('Trip sections');
     expect(all(root, '.td-tabs')).toHaveLength(1);
   });
-  it('draws the four tabs in order, as buttons with the classic hooks and their words', () => {
+  it('draws the three tabs in order, as buttons with the classic hooks and their words', () => {
     const tabs = tabsOf(tree(tabsHtml('plan')));
     expect(tabs.map((tab) => attr(tab, 'data-tab'))).toEqual(KEYS);
-    expect(tabs.map((tab) => textOf(tab))).toEqual(['Plan', 'Spending', 'Prep', 'Discover']);
+    expect(tabs.map((tab) => textOf(tab))).toEqual(['Plan', 'Spending', 'Prep']);
     for (const tab of tabs) {
       expect(tab.tag).toBe('button');
       expect(attr(tab, 'type')).toBe('button');
@@ -54,11 +54,11 @@ describe('tabsHtml', () => {
     }
     expect(tabs.filter((tab) => attr(tab, 'tabindex') === '0')).toHaveLength(1);
   });
-  it('adds Trains after Discover for a plan with a train ride, and Luggage stays last', () => {
+  it('adds Trains after Prep for a plan with a train ride, and Luggage stays last', () => {
     const both = tabsOf(tree(tabsHtml('trains', { trains: true, luggage: true })));
     expect(both.map((tab) => attr(tab, 'data-tab'))).toEqual([...KEYS, 'trains', 'luggage']);
     expect(both.filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['trains']);
-    expect(attr(both[4], 'aria-controls')).toBe('td-panel-trains');
+    expect(attr(both[3], 'aria-controls')).toBe('td-panel-trains');
     expect(tabsOf(tree(tabsHtml('plan', { trains: true }))).map((tab) => attr(tab, 'data-tab'))).toEqual([...KEYS, 'trains']);
     // Without the flag there is no such tab to be on.
     expect(tabsOf(tree(tabsHtml('trains'))).filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['plan']);
@@ -66,14 +66,14 @@ describe('tabsHtml', () => {
   it('adds the Luggage tab last only when asked, and lets it be the active one', () => {
     const tabs = tabsOf(tree(tabsHtml('luggage', { luggage: true })));
     expect(tabs.map((tab) => attr(tab, 'data-tab'))).toEqual([...KEYS, 'luggage']);
-    expect(tabs.map((tab) => textOf(tab))).toEqual(['Plan', 'Spending', 'Prep', 'Discover', 'Luggage']);
+    expect(tabs.map((tab) => textOf(tab))).toEqual(['Plan', 'Spending', 'Prep', 'Luggage']);
     expect(tabs.filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['luggage']);
-    expect(attr(tabs[4], 'aria-controls')).toBe('td-panel-luggage');
+    expect(attr(tabs[3], 'aria-controls')).toBe('td-panel-luggage');
     // Without the option the key is not a tab, so Plan is active.
     expect(tabsOf(tree(tabsHtml('luggage'))).filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['plan']);
   });
   it('falls back to Plan for a key that is not a tab', () => {
-    for (const bad of [undefined, null, '', 'discover', '"><img src=x onerror=alert(1)>']) {
+    for (const bad of [undefined, null, '', 'discover', 'towns', '"><img src=x onerror=alert(1)>']) {
       const active = tabsOf(tree(tabsHtml(bad))).filter((tab) => classesOf(tab).includes('td-tab--active'));
       expect(active.map((tab) => attr(tab, 'data-tab'))).toEqual(['plan']);
     }

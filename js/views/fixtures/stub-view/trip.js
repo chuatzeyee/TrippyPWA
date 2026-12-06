@@ -6,7 +6,7 @@ const P = 'stub';
 const esc = (value) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-const TABS = [['plan', 'Plan'], ['spending', 'Spending'], ['prep', 'Prep'], ['towns', 'Discover']];
+const TABS = [['plan', 'Plan'], ['spending', 'Spending'], ['prep', 'Prep']];
 const INLINE = ['share', 'pdf', 'edit'];
 const SECTIONS = ['flights', 'transport', 'accommodation', 'entry', 'checklist'];
 

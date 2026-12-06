@@ -1,6 +1,6 @@
 // The one tab list of the trip page, with the classic tab hooks (blueprint 3.4, 4.2). Owner: F6.
 //
-// The classes and data-tab are what bindTabs, activateTab and captureViewState of trip-detail.js look
+// The classes and data-tab are what bindTabs, showTab and captureViewState of trip-detail.js look
 // for. Ruling R3 pins the ids: a tab is id="td-tab-<key>" with aria-controls="td-panel-<key>". The
 // controller keeps td-tab--active, aria-selected and tabindex in step and moves this one node into the
 // bar's tabs slot on wide screens, so nothing in the markup says where the list stands.
@@ -9,12 +9,11 @@ import { ICON_NAMES, icon } from './icons.js';
 
 const pick = (wanted, fallback) => (ICON_NAMES.includes(wanted) ? wanted : fallback);
 
-/** The tabs in page order. `key` is the classic data-tab value ('towns' is the Discover tab). */
+/** The tabs in page order. `key` is the classic data-tab value. */
 export const TRIP_TABS = Object.freeze([
   Object.freeze({ key: 'plan', label: 'Plan', icon: 'calendar' }),
   Object.freeze({ key: 'spending', label: 'Spending', icon: 'wallet' }),
   Object.freeze({ key: 'prep', label: 'Prep', icon: pick('checklist', 'check') }),
-  Object.freeze({ key: 'towns', label: 'Discover', icon: pick('compass', 'map') }),
 ]);
 /** A tab only for a plan with a train ride in its stops (js/lib/trains.js). It comes before Luggage. */
 export const TRAINS_TAB = Object.freeze({ key: 'trains', label: 'Trains', icon: 'train' });
@@ -28,9 +27,9 @@ function tabHtml(tab, active) {
 
 /**
  * The tab list: exactly one element, `nav.td-tabs[role=tablist]`.
- * @param {'plan'|'spending'|'prep'|'towns'|'trains'|'luggage'} [activeKey] any other value reads as 'plan'
+ * @param {'plan'|'spending'|'prep'|'trains'|'luggage'} [activeKey] any other value reads as 'plan'
  * @param {{ withBack?: boolean, label?: string, trains?: boolean, luggage?: boolean }} [opts]
- *   trains    adds the Trains tab after Discover
+ *   trains    adds the Trains tab after Prep
  *   luggage   adds the Luggage tab after that
  *   withBack  leads the row with a compact link to the trip list (class tv-tabs-back). The shared
  *             styles show it only while the row is pinned on its own (data-stuck from observeStuck),
