@@ -851,20 +851,12 @@ a.td-hero-credit:focus-visible {
   margin-top: 1px;
 }
 
-.td-activity-desc {
+/* A stop's tip is a second note under its description: same left edge, same type, no mark in front of it. */
+.td-activity-desc,
+.td-activity-tip {
   font-size: 0.9rem;
   color: var(--ink-secondary);
   line-height: 1.55;
-  margin-top: var(--sp-3);
-}
-
-.td-activity-tip {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 0.82rem;
-  color: var(--ink-secondary);
-  line-height: 1.5;
   margin-top: var(--sp-3);
 }
 
@@ -2505,8 +2497,7 @@ a.td-hero-credit:focus-visible {
 
   .td-activity-time { font-size: 0.8rem; padding-right: 10px; }
   .td-activity-icon { width: 36px; height: 36px; font-size: 1.1rem; }
-  .td-activity-desc { font-size: 0.85rem; }
-  .td-activity-tip { font-size: 0.8rem; }
+  .td-activity-desc, .td-activity-tip { font-size: 0.85rem; }
 
   .td-getting-there-card { padding: var(--sp-2) var(--sp-3); }
   .td-getting-there-route { font-size: 0.82rem; }
