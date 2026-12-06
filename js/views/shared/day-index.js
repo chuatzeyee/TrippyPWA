@@ -42,7 +42,8 @@ const SKY_ICONS = {
   sunny: 'wx-sun', clear: 'wx-sun', 'partly cloudy': 'wx-cloud-sun', 'partly sunny': 'wx-cloud-sun', cloudy: 'wx-cloud', overcast: 'wx-cloud',
   rain: 'wx-rain', showers: 'wx-rain', storm: 'wx-storm', snow: 'wx-snow', fog: 'wx-fog', windy: 'wx-wind',
 };
-const wxPart = (glyph, words, figure = '') => `<span class="tv-wx">${icon(glyph, 16)}${visuallyHidden(words)}${figure ? ` ${esc(figure)}` : ''}</span>`;
+// A mark beside its figure is 16 px. The sky stands alone and is 18 px, so its detail holds.
+const wxPart = (glyph, words, figure = '') => `<span class="tv-wx">${icon(glyph, figure ? 16 : 18)}${visuallyHidden(words)}${figure ? ` ${esc(figure)}` : ''}</span>`;
 
 /**
  * The weather of a day behind icons: the high, the low, then the sky. The words ("High", "Low",
@@ -56,7 +57,8 @@ export function weatherIconsHtml(weather) {
   const sky = conditionPhrase(String(weather?.condition ?? ''));
   const figures = low && high ? `${wxPart('wx-high', 'High', high)}${wxPart('wx-low', 'Low', low)}` : range ? `<span class="tv-wx">${esc(range)}</span>` : '';
   const skyPart = !sky ? '' : Object.hasOwn(SKY_ICONS, sky) ? wxPart(SKY_ICONS[sky], sky) : `<span class="tv-wx">${esc(sky)}</span>`;
-  return figures || skyPart ? `<span class="tv-day-weather">${figures}${skyPart}</span>` : '';
+  // --marks: the line begins with the high mark, whose shape starts 2 px inside its box.
+  return figures || skyPart ? `<span class="${cls('tv-day-weather', { 'tv-day-weather--marks': Boolean(low && high) })}">${figures}${skyPart}</span>` : '';
 }
 
 /** "5 stops", "1 stop", "No stops yet". */

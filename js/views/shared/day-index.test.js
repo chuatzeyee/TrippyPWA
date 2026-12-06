@@ -252,6 +252,19 @@ describe('weatherIconsHtml', () => {
   });
 });
 
+describe('weatherIconsHtml: sizes and the left edge', () => {
+  it('draws the two marks at 16 px and the sky, which stands alone, at 18 px', () => {
+    const svgs = all(tree(weatherIconsHtml({ range: '', low: '-9°', high: '-2°', condition: 'Snow' })), 'svg');
+    expect(svgs.map((svg) => attr(svg, 'width'))).toEqual(['16', '16', '18']);
+  });
+  it('says when the line begins with a mark, so its corner can sit on the left edge of the row', () => {
+    const line = (weather) => classesOf(all(tree(weatherIconsHtml(weather)), '.tv-day-weather')[0]);
+    expect(line({ range: '', low: '-9°', high: '-2°', condition: 'Snow' })).toEqual(['tv-day-weather', 'tv-day-weather--marks']);
+    expect(line({ range: '5 to 14°C', condition: 'Snow' })).toEqual(['tv-day-weather']);
+    expect(line({ range: '', condition: 'Snow' })).toEqual(['tv-day-weather']);
+  });
+});
+
 describe('typicalText and stopsText', () => {
   it('always says the weather is typical', () => {
     expect(typicalText({ range: '10 to 23°C', condition: weatherLabel('clear') })).toBe('10 to 23°C typical, clear');

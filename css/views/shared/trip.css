@@ -304,7 +304,9 @@
 [data-view] :where(.tv-days-banner .tv-days-close)::after { content: ''; position: absolute; inset: 0; }
 [data-view] :where(.tv-day-weather) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); }
 [data-view] :where(.tv-wx) { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-[data-view] :where(.tv-wx > .ui-icon) { flex: none; }
+[data-view] :where(.tv-wx > .ui-icon) { flex: none; margin-block: -1px; }
+/* The high mark's corner sits on the left edge of the row, under the title and the date. */
+[data-view] :where(.tv-day-weather--marks) { margin-left: -2px; }
 [data-view] :where(.tv-day-row, .tv-day-pick, .tv-day-open, .tv-day-chip) {
   border: 0;
   background: none;
