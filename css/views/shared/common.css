@@ -796,6 +796,46 @@
    'Carrier' label shares the name's baseline. */
 [data-view] :where(.ui-lug-row--carrier > dd) { flex-direction: row; align-items: baseline; gap: var(--sp-2); line-height: 28px; }
 [data-view] :where(.ui-lug-logo) { flex: none; align-self: center; width: 28px; height: 28px; border-radius: var(--r-md); background: #fff; object-fit: cover; box-shadow: 0 0 0 1px var(--border); }
+/* Trains: the Luggage card with a head above the route (who runs the train, where its booking stands)
+   and its actions under the facts. Cards in a row are one height, so the actions sit on one line. */
+/* The pill drops under the operator when the two no longer fit on a line (a 320 px phone). */
+[data-view] :where(.ui-trn-head) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-bottom: 1px dashed var(--border-strong); }
+[data-view] :where(.ui-trn-nologo) { display: inline-flex; align-items: center; justify-content: center; background: var(--border); color: var(--ink-secondary); }
+[data-view] :where(.ui-trn-names) { display: flex; flex: 1 1 6rem; flex-direction: column; min-width: 0; }
+[data-view] :where(.ui-trn-operator) { font: var(--text-small); font-weight: 600; color: var(--ink); }
+[data-view] :where(.ui-trn-service) { font: var(--text-caption); color: var(--ink-secondary); }
+/* Neutral when there is nothing to do (no booking needed, travelled); amber when there is: filled once
+   sales are open, an outline while they are still to open; green once booked. */
+[data-view] :where(.ui-trn-state) { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 2px 10px; border-radius: var(--r-pill); background: var(--border); color: var(--ink); font: var(--text-small); font-weight: 600; white-space: nowrap; }
+[data-view] :where(.ui-trn-leg[data-state="open"] .ui-trn-state) { background: color-mix(in srgb, var(--amber) 28%, transparent); }
+[data-view] :where(.ui-trn-leg[data-state="soon"] .ui-trn-state) { background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--amber) 70%, transparent); }
+[data-view] :where(.ui-trn-leg[data-state="booked"] .ui-trn-state) { background: color-mix(in srgb, var(--live) 20%, transparent); }
+[data-view] :where(.ui-trn-state > .ui-icon) { flex: none; margin-left: -2px; color: color-mix(in srgb, var(--live) 70%, var(--ink)); }
+/* The four parts of a card (head, route, facts, actions) share their rows with the card beside it, so
+   two cards in a row line up part by part whatever each one holds. */
+[data-view] :where(.ui-trn-leg) { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0; min-width: 0; }
+[data-view] :where(.ui-trn-leg > .ui-lug-facts) { grid-template-columns: 4.5rem minmax(0, 1fr); align-content: start; }
+/* The two ends share a line for when and a line for where, so the places stay level when a date wraps.
+   What is under a place (its station, the way through) stays with that place. */
+[data-view] :where(.ui-trn-leg > .ui-lug-route) { grid-template-rows: auto auto; align-content: start; }
+[data-view] :where(.ui-trn-leg .ui-lug-stop) { display: grid; grid-template-rows: subgrid; grid-row: span 2; align-items: start; }
+[data-view] :where(.ui-trn-leg .ui-lug-label) { align-self: end; }
+[data-view] :where(.ui-trn-when) { display: inline-block; }
+[data-view] :where(.ui-trn-end) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* A place name is one word more often than not, so on a narrow phone the type gives way before the word does. */
+[data-view] :where(.ui-trn-end > .ui-lug-date) { gap: var(--sp-2); font-size: clamp(1rem, 5vw, 1.25rem); overflow-wrap: anywhere; }
+[data-view] :where(.ui-trn-end > .ui-lug-place) { color: var(--ink-secondary); }
+/* What follows the first value of a fact is a note on it: the fare is for two, the site has counters too. */
+[data-view] :where(.ui-trn-leg .ui-lug-row > dd) { gap: 2px; }
+[data-view] :where(.ui-trn-leg .ui-lug-fact + .ui-lug-fact, .ui-trn-note) { color: var(--ink-secondary); font-weight: 400; }
+/* One button width: each is half the row, alone or in a pair, and a pair stacks where two do not fit.
+   The link out to the operator is the first thing to do; recording the booking is the quieter one. */
+[data-view] :where(.ui-trn-actions) { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-4); }
+[data-view] :where(.ui-trn-actions > *) { flex: 0 1 calc(50% - var(--sp-2) / 2); min-width: min(100%, 8rem); padding-inline: var(--sp-2); justify-content: center; text-decoration: none; }
+[data-view] :where(.ui-trn-actions > button) { background: transparent; }
+[data-view] :where(.ui-trn-actions > button:hover) { background: color-mix(in srgb, var(--teal) 12%, transparent); }
+[data-view] :where(.ui-trn-checked) { display: flex; gap: var(--sp-2); margin: var(--sp-3) 0 0; font: var(--text-caption); color: var(--ink-secondary); }
+[data-view] :where(.ui-trn-checked > dd) { margin: 0; color: var(--ink); }
 /* Notes are the plan's own words: lighter than the facts above them, each one apart from the next. */
 [data-view] :where(.ui-lug-row--notes > dd) { gap: 10px; font-weight: 400; line-height: 1.3; }
 /* Windows high contrast drops the drawn ring and fill: let the platform draw the box there. */

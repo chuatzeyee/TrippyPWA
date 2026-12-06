@@ -1,0 +1,69 @@
+Train operator logos (img/trains)
+
+The logos shown beside a train operator's name on the Trains tab are trademarks
+of their owners. Trippy shows them only to identify the operator of a train a
+plan names. It is not affiliated with, endorsed by or sponsored by any of these
+companies.
+
+These pictures are the icon the operator publishes for its own website, fetched
+on 6 December 2026 and scaled to 96 px:
+
+  eurostar                Eurostar                    eurostar.com
+  deutsche-bahn           Deutsche Bahn               deutschebahn.com
+  italo                   Italo                       italotreno.com
+  renfe                   Renfe                       renfe.com
+  oebb                    ÖBB                         oebb.at
+  ns                      NS                          ns.nl
+  sncb                    SNCB                        b-europe.com
+  irish-rail              Irish Rail                  irishrail.ie
+  cp                      CP                          cp.pt
+  sj                      SJ                          sj.se
+  vy                      Vy                          vy.no
+  dsb                     DSB                         dsb.dk
+  vr                      VR                          vr.fi
+  rhaetian-railway        Rhaetian Railway            rhb.ch
+  kintetsu                Kintetsu                    kintetsu.co.jp
+  odakyu                  Odakyu                      odakyu.jp
+  keisei                  Keisei                      keisei.co.jp
+  tobu                    Tobu Railway                tobu.co.jp
+  nankai                  Nankai Railway              nankai.co.jp
+  jr-west                 JR West                     westjr.co.jp
+  jr-central              JR Central                  jr-central.co.jp
+  jr-shikoku              JR Shikoku                  jr-shikoku.co.jp
+  thsr                    Taiwan High Speed Rail      thsrc.com.tw
+  china-railway           China Railway               12306.cn
+  mtr-hsr                 MTR High Speed Rail         mtr.com.hk
+  srt-thailand            State Railway of Thailand   dticket.railway.co.th
+  kai                     KAI                         kai.id
+  whoosh                  Whoosh                      kcic.co.id
+  perurail                PeruRail                    perurail.com
+  inca-rail               Inca Rail                   incarail.com
+  nsw-trainlink           NSW TrainLink               transportnsw.info
+  v-line                  V/Line                      vline.com.au
+  great-journeys-nz       Great Journeys New Zealand  greatjourneysnz.com
+
+These pictures are drawn from files that Wikimedia Commons marks as in the
+public domain, fetched on 6 December 2026 and scaled to 96 px. Each is at
+commons.wikimedia.org/wiki/ followed by the file name:
+
+  sncf                    SNCF                        File:Sncf logo.svg
+  trenitalia              Trenitalia                  File:Trenitalia logo RDT.svg
+  sbb                     SBB                         File:SBB logo simplified.svg
+  national-rail           National Rail               File:National Rail logo.svg
+  pkp-intercity           PKP Intercity               File:PKP Intercity logo.svg
+  ceske-drahy             Czech Railways              File:ČD logo.svg
+  jr-hokkaido             JR Hokkaido                 File:JR logo (hokkaido).svg
+  jr-east                 JR East                     File:JR logo (east).svg
+  jr-kyushu               JR Kyushu                   File:JR logo (kyushu).svg
+  korail                  Korail                      File:Korail logo.svg
+  srt                     SRT                         File:SRT logo.svg
+  tra                     Taiwan Railway              File:ROC Taiwan Railways Administration Logo.svg
+  ktmb                    KTM                         File:Keretapi Tanah Melayu Berhad Logo.svg
+  indian-railways         Indian Railways             File:Indian Railways Tricolour Logo.svg
+  amtrak                  Amtrak                      File:Amtrak logo 2.svg
+  via-rail                VIA Rail                    File:VIA Rail Canada Logo.svg
+  brightline              Brightline                  File:Brightlineicon.svg
+  queensland-rail-travel  Queensland Rail Travel      File:Queensland Rail logo.svg
+
+A rights holder who wants a logo changed or removed can write to the contact
+address on the About page.

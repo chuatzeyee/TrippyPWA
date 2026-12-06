@@ -80,9 +80,9 @@ function tabsRules(tabs, model) {
   if (attr(list, 'role') !== 'tablist') out.push('tabs: .td-tabs needs role="tablist"');
   const items = all(list, '.td-tab');
   const keys = items.map((el) => attr(el, 'data-tab'));
-  const fixed = keys[TAB_KEYS.length] === 'luggage' ? keys.slice(0, TAB_KEYS.length) : keys;
-  if (fixed.join() !== TAB_KEYS.join()) out.push(`tabs: needs .td-tab[data-tab] for ${TAB_KEYS.join(', ')}, in that order (then luggage, only when the trip forwards bags)`);
-  if (keys.includes('luggage') !== model.luggage > 0) out.push('tabs: the luggage tab exactly when model.luggage > 0');
+  // After the fixed tabs: trains for a plan with a train ride, then luggage for one that forwards bags.
+  const wanted = [...TAB_KEYS, ...(model.trains > 0 ? ['trains'] : []), ...(model.luggage > 0 ? ['luggage'] : [])];
+  if (keys.join() !== wanted.join()) out.push(`tabs: needs .td-tab[data-tab] for ${wanted.join(', ')}, in that order (trains exactly when model.trains > 0, luggage exactly when model.luggage > 0)`);
   const active = items.filter((el) => classesOf(el).includes('td-tab--active'));
   if (active.length !== 1) out.push(`tabs: exactly one .td-tab--active, found ${active.length}`);
   for (const el of items) {

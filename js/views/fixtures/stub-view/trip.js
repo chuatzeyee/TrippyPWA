@@ -83,7 +83,7 @@ function hero(model, ctx) {
 }
 
 function tabs(model) {
-  const items = (model.luggage > 0 ? [...TABS, ['luggage', 'Luggage']] : TABS).map(([key, label], i) => `<button type="button" class="td-tab${i === 0 ? ' td-tab--active' : ''}" data-tab="${key}" role="tab" id="td-tab-${key}" aria-selected="${i === 0}" aria-controls="td-panel-${key}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('');
+  const items = [...TABS, ...(model.trains > 0 ? [['trains', 'Trains']] : []), ...(model.luggage > 0 ? [['luggage', 'Luggage']] : [])].map(([key, label], i) => `<button type="button" class="td-tab${i === 0 ? ' td-tab--active' : ''}" data-tab="${key}" role="tab" id="td-tab-${key}" aria-selected="${i === 0}" aria-controls="td-panel-${key}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('');
   return `<nav class="td-tabs" role="tablist" aria-label="Trip sections">${items}</nav>`;
 }
 

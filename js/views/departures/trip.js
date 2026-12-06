@@ -22,7 +22,7 @@ export function renderTripLanding(model, given) {
     bar: topbarHtml(model, { tabsSlotFrom: TABS_DOCK_FROM }),
     hero: heroHtml(model, ctx),
     // The back arrow shows only while the row is pinned on its own: on phones the bar scrolls away.
-    tabs: tabsHtml('plan', { withBack: true, luggage: model.luggage > 0 }),
+    tabs: tabsHtml('plan', { withBack: true, trains: model.trains > 0, luggage: model.luggage > 0 }),
     planIntro: beforeYouGoHtml(model, ctx),
     between: betweenHtml(model, ctx),
     planOutro: outroHtml(),

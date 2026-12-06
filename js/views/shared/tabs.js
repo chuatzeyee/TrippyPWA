@@ -16,7 +16,9 @@ export const TRIP_TABS = Object.freeze([
   Object.freeze({ key: 'prep', label: 'Prep', icon: pick('checklist', 'check') }),
   Object.freeze({ key: 'towns', label: 'Discover', icon: pick('compass', 'map') }),
 ]);
-/** The fifth tab, only for a trip whose bags go ahead between stays (extras.luggage). */
+/** A tab only for a plan with a train ride in its stops (js/lib/trains.js). It comes before Luggage. */
+export const TRAINS_TAB = Object.freeze({ key: 'trains', label: 'Trains', icon: 'train' });
+/** A tab only for a trip whose bags go ahead between stays (extras.luggage). It is always the last. */
 export const LUGGAGE_TAB = Object.freeze({ key: 'luggage', label: 'Luggage', icon: 'suitcase' });
 
 function tabHtml(tab, active) {
@@ -26,16 +28,17 @@ function tabHtml(tab, active) {
 
 /**
  * The tab list: exactly one element, `nav.td-tabs[role=tablist]`.
- * @param {'plan'|'spending'|'prep'|'towns'|'luggage'} [activeKey] any other value reads as 'plan'
- * @param {{ withBack?: boolean, label?: string, luggage?: boolean }} [opts]
- *   luggage   adds the Luggage tab after Discover
+ * @param {'plan'|'spending'|'prep'|'towns'|'trains'|'luggage'} [activeKey] any other value reads as 'plan'
+ * @param {{ withBack?: boolean, label?: string, trains?: boolean, luggage?: boolean }} [opts]
+ *   trains    adds the Trains tab after Discover
+ *   luggage   adds the Luggage tab after that
  *   withBack  leads the row with a compact link to the trip list (class tv-tabs-back). The shared
  *             styles show it only while the row is pinned on its own (data-stuck from observeStuck),
  *             for a view whose bar scrolls away on phones.
  *   label     the accessible name of the list, "Trip sections" by default
  */
-export function tabsHtml(activeKey, { withBack = false, label = 'Trip sections', luggage = false } = {}) {
-  const tabs = luggage ? [...TRIP_TABS, LUGGAGE_TAB] : TRIP_TABS;
+export function tabsHtml(activeKey, { withBack = false, label = 'Trip sections', trains = false, luggage = false } = {}) {
+  const tabs = [...TRIP_TABS, ...(trains ? [TRAINS_TAB] : []), ...(luggage ? [LUGGAGE_TAB] : [])];
   const active = tabs.some((tab) => tab.key === activeKey) ? activeKey : 'plan';
   const back = withBack ? `<a href="#/" class="tv-tabs-back" data-focus-key="tabs-back" aria-label="Trips">${icon('back', 18)}</a>` : '';
   return `<nav class="td-tabs" role="tablist"${attr('aria-label', label)}>${back}${tabs.map((tab) => tabHtml(tab, tab.key === active)).join('')}</nav>`;

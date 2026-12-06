@@ -111,7 +111,7 @@ function trip({ start = '2027-03-19', photos = true, ...over } = {}) {
     brief: { pace: 'Balanced', interests: ['Food', 'History', 'Markets'], areaCount: 3, firstArea: 'Medina', lastArea: 'Ourika valley' },
     cost: cost({ local: money(4200, 'MAD'), home: money(390, 'EUR'), budget: money(7000, 'MAD'), budgetHome: money(650, 'EUR') }),
     areas: photos ? AREAS : AREAS.map((area) => ({ ...area, photo: '' })), tips: TIPS,
-    actions: actions(id, ...OWNER), role: 'owner', imported: false, offline: null, luggage: 0,
+    actions: actions(id, ...OWNER), role: 'owner', imported: false, offline: null, luggage: 0, trains: 0,
     credits: [creditOf(cover), ...(photos ? [VENUE_CREDIT] : [])],
     ...over,
   };

@@ -12,6 +12,7 @@ import { groundJourney, journeyMode, routeEnds } from './journey.js';
 import { sortDayActivities, startMinutes } from './day-order.js';
 import { tripStatus, zonedToday } from './trip-status.js';
 import { readiness, reservationItems, summariseEntry, tripReadinessInput, legTime, stopsText } from './readiness.js';
+import { trainLegs } from './trains.js';
 import { checklistKey, legacyChecklistKey, QUICK_KEYS } from './tick-keys.js';
 import { costEstimate, costFigures, COST_BASIS_TEXT } from './money.js';
 import { tripCurrencyCode } from './cost-sum.js';
@@ -451,6 +452,8 @@ export function buildTripOverviewModel({ trip, now, deviceZone, prefs, profile, 
     actions: actionsFor(row, who, { hasDays: days.length > 0, imported }),
     role: who, imported, offline: stale ? { savedAt: cachedAt ?? null } : null,
     luggage: Array.isArray(row.extras?.luggage) ? row.extras.luggage.filter((hop) => hop && typeof hop === 'object').length : 0,
+    // The count does not depend on the day: which rides a plan holds, not where their booking stands.
+    trains: trainLegs(row, { today: '' }).length,
     credits: creditsOf(cover, showPhotos ? days.flatMap(shownPhotos) : [], row.extras?.photoCredits),
   };
 }

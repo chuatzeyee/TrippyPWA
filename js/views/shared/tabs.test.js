@@ -54,6 +54,15 @@ describe('tabsHtml', () => {
     }
     expect(tabs.filter((tab) => attr(tab, 'tabindex') === '0')).toHaveLength(1);
   });
+  it('adds Trains after Discover for a plan with a train ride, and Luggage stays last', () => {
+    const both = tabsOf(tree(tabsHtml('trains', { trains: true, luggage: true })));
+    expect(both.map((tab) => attr(tab, 'data-tab'))).toEqual([...KEYS, 'trains', 'luggage']);
+    expect(both.filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['trains']);
+    expect(attr(both[4], 'aria-controls')).toBe('td-panel-trains');
+    expect(tabsOf(tree(tabsHtml('plan', { trains: true }))).map((tab) => attr(tab, 'data-tab'))).toEqual([...KEYS, 'trains']);
+    // Without the flag there is no such tab to be on.
+    expect(tabsOf(tree(tabsHtml('trains'))).filter((tab) => classesOf(tab).includes('td-tab--active')).map((tab) => attr(tab, 'data-tab'))).toEqual(['plan']);
+  });
   it('adds the Luggage tab last only when asked, and lets it be the active one', () => {
     const tabs = tabsOf(tree(tabsHtml('luggage', { luggage: true })));
     expect(tabs.map((tab) => attr(tab, 'data-tab'))).toEqual([...KEYS, 'luggage']);

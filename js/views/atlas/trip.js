@@ -13,7 +13,7 @@ export function renderTripLanding(model, ctx) {
   return {
     bar: topbarHtml(model),
     hero: heroHtml(model, ctx),
-    tabs: tabsHtml('plan', { luggage: model.luggage > 0 }),
+    tabs: tabsHtml('plan', { trains: model.trains > 0, luggage: model.luggage > 0 }),
     planIntro: planIntroHtml(model),
     between: betweenHtml(model, ctx),
     planOutro: planOutroHtml(model),

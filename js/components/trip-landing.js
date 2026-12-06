@@ -171,10 +171,10 @@ function viewPrepHtml(prepHtml, bookingsHtml) {
 /**
  * The Spending, Prep and Discover panels. Classic byte for byte without a landing; with one, each
  * panel is named for its tab (role, id td-panel-<key>, aria-labelledby td-tab-<key>) and starts hidden.
- * @param {{ landing?: object|null, spendingHtml?: string, quickChecklistHtml?: string, bookingChecklistHtml?: string, luggageHtml?: string }} [input]
+ * @param {{ landing?: object|null, spendingHtml?: string, quickChecklistHtml?: string, bookingChecklistHtml?: string, trainsHtml?: string, luggageHtml?: string }} [input]
  * @returns {string}
  */
-export function assembleSidePanels({ landing = null, spendingHtml = '', quickChecklistHtml = '', bookingChecklistHtml = '', luggageHtml = '' } = {}) {
+export function assembleSidePanels({ landing = null, spendingHtml = '', quickChecklistHtml = '', bookingChecklistHtml = '', trainsHtml = '', luggageHtml = '' } = {}) {
   const extra = (key) => (landing ? `${panelAttrs(key)} hidden` : '');
   return `<div class="td-tab-panel" data-panel="spending"${extra('spending')}>
         <div class="td-spending-grid">
@@ -192,7 +192,13 @@ export function assembleSidePanels({ landing = null, spendingHtml = '', quickChe
 
       <div class="td-tab-panel" data-panel="towns"${extra('towns')}>
         <div class="td-towns" id="td-towns"></div>
-      </div>${landing && luggageHtml ? `
+      </div>${landing && trainsHtml ? `
+
+      <div class="td-tab-panel" data-panel="trains"${extra('trains')}>
+        <div class="ui-prep-grid">
+          ${trainsHtml}
+        </div>
+      </div>` : ''}${landing && luggageHtml ? `
 
       <div class="td-tab-panel" data-panel="luggage"${extra('luggage')}>
         <div class="ui-prep-grid">

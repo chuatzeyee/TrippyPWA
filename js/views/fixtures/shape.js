@@ -162,6 +162,7 @@ export const TripOverviewModel = {
   tips: { shown: arr({ title: S, text: S, saving: S }, 2), total: N },
   actions: arr(TripAction), role: one('owner', 'editor', 'viewer'), imported: B, offline: nul({ savedAt: nul(S) }),
   luggage: N,
+  trains: N,
   credits: arr(Credit),
 };
 export const Prefs = {
