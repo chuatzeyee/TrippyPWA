@@ -30,11 +30,11 @@ describe('icon', () => {
     expect(icon('ring')).toContain('<circle cx="12" cy="12" r="8.5"/>');
   });
   it('has the weather set: solid shapes from Phosphor Icons, scaled from their 256 grid onto the 24 px one', () => {
-    const WX = ['wx-high', 'wx-low', 'wx-sun', 'wx-cloud-sun', 'wx-cloud', 'wx-rain', 'wx-storm', 'wx-snow', 'wx-fog', 'wx-wind'];
+    const WX = ['wx-sun', 'wx-cloud-sun', 'wx-cloud', 'wx-rain', 'wx-storm', 'wx-snow', 'wx-fog', 'wx-wind', 'wx-sun-horizon', 'wx-warmer', 'wx-colder'];
     expect(ICON_NAMES).toEqual(expect.arrayContaining(WX));
     for (const name of WX) expect(icon(name), name).toContain('<g transform="scale(.09375)" fill="currentColor" stroke="none"><path d="M');
     // The thin hand-drawn first set is gone.
-    for (const old of ['arrow-up', 'arrow-down', 'rain', 'storm', 'fog', 'snow', 'wind', 'cloud-sun']) expect(ICON_NAMES).not.toContain(old);
+    for (const old of ['wx-high', 'wx-low', 'arrow-up', 'arrow-down', 'rain', 'storm', 'fog', 'snow', 'wind', 'cloud-sun']) expect(ICON_NAMES).not.toContain(old);
   });
   it('is 20 px by default and takes a size', () => {
     expect(icon('plane')).toContain('width="20" height="20"');

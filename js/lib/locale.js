@@ -170,10 +170,11 @@ export function formatTemp(celsius) {
  * a number; '' when neither is.
  * @param {*} lowC
  * @param {*} highC
- * @param {{ celsiusLetter?: boolean, style?: 'range'|'slash' }} [options]
+ * @param {{ celsiusLetter?: boolean, style?: 'range'|'slash'|'both' }} [options]
  *   celsiusLetter false leaves the C out ("12 to 18°"), as the classic day card and the PDF print it;
  *   Fahrenheit always carries its letter. style 'slash' is the shared page's badge as it prints
- *   today: high first and both values even when they match ("18/10°C").
+ *   today: high first and both values even when they match ("18/10°C"). style 'both' is the day row's
+ *   caption: low first with the unit on both figures ("-9°C to -3°C", "16°F to 27°F").
  * @returns {string}
  */
 export function formatTempRange(lowC, highC, { celsiusLetter = true, style = 'range' } = {}) {
@@ -182,5 +183,6 @@ export function formatTempRange(lowC, highC, { celsiusLetter = true, style = 'ra
   const unit = display.temperatureUnit === 'F' || celsiusLetter ? `°${display.temperatureUnit}` : '°';
   if (low === null || high === null) return `${low ?? high}${unit}`;
   if (style === 'slash') return `${high}/${low}${unit}`;
+  if (style === 'both' && low !== high) return `${low}${unit} to ${high}${unit}`;
   return low === high ? `${high}${unit}` : `${low} to ${high}${unit}`;
 }

@@ -104,7 +104,7 @@ describe('dayIndexHtml: what each variant shows', () => {
     expect(dayIndexHtml(ROWS)).toBe(dayIndexHtml(ROWS, { variant: 'list' }));
     expect(dayIndexHtml(ROWS, {})).toBe(dayIndexHtml(ROWS, { variant: 'list' }));
   });
-  it('list: an ordered list, each row one button with number, title, date, stops, typical weather and cost', () => {
+  it('list: an ordered list, each row one button with number, title, date, stops, weather (range, then sky icon) and cost', () => {
     const root = tree(dayIndexHtml(ROWS, { variant: 'list' }));
     expect(root.children.filter(isElement)[0].tag).toBe('ol');
     const rows = jumpsOf(root);
@@ -116,7 +116,13 @@ describe('dayIndexHtml: what each variant shows', () => {
       expect(textOf(all(el, '.tv-day-date')[0])).toBe(row.dateText);
       expect(textOf(all(el, '.tv-day-stops')[0])).toBe(`${row.stops} stops`);
       expect(textOf(all(el, '.tv-day-cost')[0])).toBe(`~${row.cost.home.text}`);
-      if (row.weather) expect(textOf(all(el, '.tv-day-weather')[0])).toContain(`${row.weather.range} typical`);
+      if (row.weather) {
+        const lines = all(el, '.tv-day-weather');
+        expect(lines).toHaveLength(1);
+        expect(textOf(all(lines[0], '.tv-wx')[0])).toBe(row.weather.span);
+        expect(all(lines[0], 'svg')).toHaveLength(1);
+        expect(textOf(el)).not.toMatch(/typical/i);
+      }
       else expect(all(el, '.tv-day-weather')).toHaveLength(0);
     }
   });
@@ -245,23 +251,29 @@ describe('conditionPhrase (ruling R30)', () => {
 });
 
 describe('weatherIconsHtml', () => {
-  it('has an icon for the high, the low and every sky a day can have', () => {
+  const SNOW = { range: '-9 to -3°C', span: '-9°C to -3°C', condition: 'Snow' };
+  it('has an icon for every sky a day can have, and no other icon', () => {
     for (const condition of ['sunny', 'clear', 'partly cloudy', 'partly sunny', 'cloudy', 'overcast', 'rainy', 'rain', 'showers', 'stormy', 'thunderstorm', 'snowy', 'snow', 'foggy', 'fog', 'windy']) {
-      expect(all(tree(weatherIconsHtml({ range: '', low: '-9°', high: '-2°', condition: weatherLabel(condition) })), 'svg'), condition).toHaveLength(3);
+      expect(all(tree(weatherIconsHtml({ ...SNOW, condition: weatherLabel(condition) })), 'svg'), condition).toHaveLength(1);
     }
   });
-});
-
-describe('weatherIconsHtml: sizes and the left edge', () => {
-  it('draws the two marks at 16 px and the sky, which stands alone, at 18 px', () => {
-    const svgs = all(tree(weatherIconsHtml({ range: '', low: '-9°', high: '-2°', condition: 'Snow' })), 'svg');
-    expect(svgs.map((svg) => attr(svg, 'width'))).toEqual(['16', '16', '18']);
+  it('reads as the plain range, low first with the unit on both figures, then the sky', () => {
+    const [line] = all(tree(weatherIconsHtml(SNOW)), '.tv-day-weather');
+    expect(classesOf(line)).toEqual(['tv-day-weather']);
+    const parts = all(line, '.tv-wx');
+    expect(parts).toHaveLength(2);
+    expect(textOf(parts[0])).toBe('-9°C to -3°C');
+    expect(all(parts[0], 'svg')).toHaveLength(0);
+    expect(all(parts[1], 'svg').map((svg) => attr(svg, 'width'))).toEqual(['18']);
+    expect(all(parts[1], '.ui-vh').map(textOf)).toEqual(['snow']);
+    expect(weatherIconsHtml(SNOW)).not.toMatch(/High|Low|wx-high|wx-low|tv-day-weather--marks/);
   });
-  it('says when the line begins with a mark, so its corner can sit on the left edge of the row', () => {
-    const line = (weather) => classesOf(all(tree(weatherIconsHtml(weather)), '.tv-day-weather')[0]);
-    expect(line({ range: '', low: '-9°', high: '-2°', condition: 'Snow' })).toEqual(['tv-day-weather', 'tv-day-weather--marks']);
-    expect(line({ range: '5 to 14°C', condition: 'Snow' })).toEqual(['tv-day-weather']);
-    expect(line({ range: '', condition: 'Snow' })).toEqual(['tv-day-weather']);
+  it('prints the range as written when there is no span, and nothing when nothing is known', () => {
+    const [line] = all(tree(weatherIconsHtml({ range: '5 to 14°C', condition: 'Snow' })), '.tv-day-weather');
+    expect(textOf(all(line, '.tv-wx')[0])).toBe('5 to 14°C');
+    expect(all(tree(weatherIconsHtml({ range: '', condition: 'Snow' })), '.tv-wx')).toHaveLength(1);
+    expect(weatherIconsHtml({ range: '', condition: '' })).toBe('');
+    expect(weatherIconsHtml(null)).toBe('');
   });
 });
 
@@ -283,11 +295,15 @@ describe('typicalText and stopsText', () => {
       expect(typicalText({ range: '5 to 14°C', condition: label })).not.toMatch(/[Pp]t\./);
     }
   });
-  it('draws the spelled-out condition in every variant that shows the weather', () => {
-    const rows = [{ ...ROWS[0], weather: { range: '5 to 14°C', condition: weatherLabel('partly cloudy') } }];
+  it('draws the plain range and the sky icon, with the spelled-out sky for a screen reader, in every variant that shows the weather', () => {
+    const rows = [{ ...ROWS[0], weather: { range: '-9 to -2°C', span: '-9°C to -2°C', condition: weatherLabel('partly cloudy') } }];
     for (const variant of ['list', 'strip']) {
       const root = tree(dayIndexHtml(rows, { variant }));
-      expect(textOf(all(root, '.tv-day-weather')[0])).toBe('5 to 14°C typical, partly cloudy');
+      const lines = all(root, '.tv-day-weather');
+      expect(lines, variant).toHaveLength(1);
+      expect(all(lines[0], '.tv-wx').map((part) => textOf(part)), variant).toEqual(['-9°C to -2°C', 'partly cloudy']);
+      expect(all(lines[0], 'svg'), variant).toHaveLength(1);
+      expect(textOf(lines[0]), variant).not.toMatch(/typical/i);
     }
   });
   it('counts stops in words a person would say', () => {

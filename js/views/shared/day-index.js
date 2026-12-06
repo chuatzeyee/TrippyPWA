@@ -42,23 +42,23 @@ const SKY_ICONS = {
   sunny: 'wx-sun', clear: 'wx-sun', 'partly cloudy': 'wx-cloud-sun', 'partly sunny': 'wx-cloud-sun', cloudy: 'wx-cloud', overcast: 'wx-cloud',
   rain: 'wx-rain', showers: 'wx-rain', storm: 'wx-storm', snow: 'wx-snow', fog: 'wx-fog', windy: 'wx-wind',
 };
-// A mark beside its figure is 16 px. The sky stands alone and is 18 px, so its detail holds.
-const wxPart = (glyph, words, figure = '') => `<span class="tv-wx">${icon(glyph, figure ? 16 : 18)}${visuallyHidden(words)}${figure ? ` ${esc(figure)}` : ''}</span>`;
+/** The sky of a day as its icon, 18 px, with its word for a screen reader only. */
+const skyIcon = (glyph, words) => `<span class="tv-wx">${icon(glyph, 18)}${visuallyHidden(words)}</span>`;
 
 /**
- * The weather of a day behind icons: the high, the low, then the sky. The words ("High", "Low",
- * "snow") are in the markup for a screen reader only. A weather without the two figures shows its
- * range as written, and a sky this family has no icon for shows its word.
- * @param {{ range: string, low?: string, high?: string, condition: string }|null} weather
+ * The weather of a day as one caption: the plain range, low first with the unit on both figures
+ * ("-9°C to -3°C"), then the sky as an icon. The word of the sky ("snow") is in the markup for a
+ * screen reader only. A weather without the span shows its range as written, and a sky this family
+ * has no icon for shows its word.
+ * @param {{ range: string, span?: string, condition: string }|null} weather
  * @returns {string} one <span class="tv-day-weather">, or '' when nothing is known
  */
 export function weatherIconsHtml(weather) {
-  const [range, low, high] = [weather?.range, weather?.low, weather?.high].map((value) => String(value ?? '').trim());
+  const [range, span] = [weather?.range, weather?.span].map((value) => String(value ?? '').trim());
   const sky = conditionPhrase(String(weather?.condition ?? ''));
-  const figures = low && high ? `${wxPart('wx-high', 'High', high)}${wxPart('wx-low', 'Low', low)}` : range ? `<span class="tv-wx">${esc(range)}</span>` : '';
-  const skyPart = !sky ? '' : Object.hasOwn(SKY_ICONS, sky) ? wxPart(SKY_ICONS[sky], sky) : `<span class="tv-wx">${esc(sky)}</span>`;
-  // --marks: the line begins with the high mark, whose shape starts 2 px inside its box.
-  return figures || skyPart ? `<span class="${cls('tv-day-weather', { 'tv-day-weather--marks': Boolean(low && high) })}">${figures}${skyPart}</span>` : '';
+  const figures = span || range ? `<span class="tv-wx">${esc(span || range)}</span>` : '';
+  const skyPart = !sky ? '' : Object.hasOwn(SKY_ICONS, sky) ? skyIcon(SKY_ICONS[sky], sky) : `<span class="tv-wx">${esc(sky)}</span>`;
+  return figures || skyPart ? `<span class="tv-day-weather">${figures}${skyPart}</span>` : '';
 }
 
 /** "5 stops", "1 stop", "No stops yet". */
@@ -73,7 +73,6 @@ export function stopsText(count) {
 
 /** The pieces every variant picks from. Each is '' when the row does not have it. */
 function partsOf(row, basis) {
-  const weather = typicalText(row.weather);
   const { lead } = costFigures(row.cost);
   const whose = basis ? ' <span class="tv-day-basis">per person</span>' : '';
   return {
@@ -81,7 +80,7 @@ function partsOf(row, basis) {
     title: `<span class="tv-day-title">${esc(row.title)}</span>`,
     date: row.dateText ? `<span class="tv-day-date">${esc(row.dateText)}</span>` : '',
     stops: `<span class="tv-day-stops">${esc(stopsText(row.stops))}</span>`,
-    weather: weather ? `<span class="tv-day-weather">${esc(weather)}</span>` : '',
+    weather: weatherIconsHtml(row.weather),
     cost: lead ? `<span class="tv-day-cost">${esc(lead)}${whose}</span>` : '',
   };
 }
@@ -119,7 +118,7 @@ function chip(row, { mapDays }) {
  * @param {import('../contract.js').DayIndexRow[]} rows  model.days
  * @param {{ variant?: 'list'|'strip'|'chips', mapDays?: boolean, region?: boolean, label?: string, thumbs?: boolean,
  *           animate?: boolean, basis?: boolean, cls?: any }} [opts]
- *   variant  list: a row per day with thumbnail, number, title, date, stops, typical weather and cost.
+ *   variant  list: a row per day with thumbnail, number, title, date, stops, weather (the range, then the sky icon) and cost.
  *            strip: sideways cells with the same facts (the root keeps its scrollLeft through a patch).
  *            chips: numbered buttons. Anything else reads as list.
  *   mapDays  true when the page has a map: the days then carry data-map-day. In a list row and a chip

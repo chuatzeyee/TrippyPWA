@@ -297,16 +297,14 @@
 [data-view] :where(.tv-day-title) { font: var(--text-small); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 [data-view] :where(.tv-day-date, .tv-day-stops, .tv-day-weather, .tv-day-times, .tv-day-hint) { font: var(--text-caption); color: var(--ink-secondary); }
 [data-view] :where(.tv-day-cost) { font: 400 0.8125rem/1.4 var(--font-mono); color: var(--ink); }
-/* The weather of a day behind icons: the high, the low, then the sky (weatherIconsHtml). */
 /* The "Day by day" heading closes every open day. It reads as the heading it is, and the whole banner (.tv-days-banner) is its hit area. */
 [data-view] :where(.tv-days-close) { margin: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: inherit; cursor: pointer; }
 [data-view] :where(.tv-days-banner) { position: relative; }
 [data-view] :where(.tv-days-banner .tv-days-close)::after { content: ''; position: absolute; inset: 0; }
-[data-view] :where(.tv-day-weather) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); }
+/* The weather of a day is one caption: the range in figures, then the sky as an icon, centred on the figures (weatherIconsHtml). */
+[data-view] :where(.tv-day-weather) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); }
 [data-view] :where(.tv-wx) { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 [data-view] :where(.tv-wx > .ui-icon) { flex: none; margin-block: -1px; }
-/* The high mark's corner sits on the left edge of the row, under the title and the date. */
-[data-view] :where(.tv-day-weather--marks) { margin-left: -2px; }
 [data-view] :where(.tv-day-row, .tv-day-pick, .tv-day-open, .tv-day-chip) {
   border: 0;
   background: none;
@@ -581,6 +579,65 @@
 [data-view]:where(.td-wrap) :where(.tv-day-aside-n) { font: 600 0.75rem/1.4 var(--font-mono); color: var(--ink-secondary); }
 [data-view]:where(.td-wrap) :where(.tv-day-aside-time) { grid-column: 2; font: 400 0.75rem/1.4 var(--font-mono); color: var(--ink-secondary); white-space: nowrap; }
 [data-view]:where(.td-wrap) :where(.tv-day-aside-title) { grid-column: 3; overflow-wrap: anywhere; }
+
+/* ---- The sky rows of an open day (day-sky-rows.js): sunrise, sunset and each temperature shift,
+   set among the stops by time. A row is slimmer and lighter than a stop and sits on the stops' grid
+   (58, 16 and the rest; 54 and 14 up to 640 px, as css/components/trip-detail.css lays a stop out),
+   so its time lines up with theirs and its mark sits on their rail. As in a stop, the clock is level
+   with the mark and AM or PM hangs under it: the clock, the mark, the icon and the label share one
+   line, whose middle is --sky-mid below the top of the row (the label's line is 1.4 of 0.75rem). ---- */
+[data-view]:where(.td-wrap) :where(.tv-sky) {
+  --sky-mid: calc(var(--sp-2) + 0.75rem * 1.4 / 2);
+  display: grid;
+  grid-template-columns: 58px 16px minmax(0, 1fr);
+  align-items: start;
+  min-height: 36px;
+  color: var(--ink-secondary);
+}
+[data-view]:where(.td-wrap) :where(.tv-sky-time) {
+  padding-top: calc(var(--sky-mid) - 0.5em);
+  padding-right: var(--sp-2);
+  font: 400 0.72rem/1 var(--font-mono);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+[data-view]:where(.td-wrap) :where(.tv-sky-rail) { position: relative; align-self: stretch; }
+[data-view]:where(.td-wrap) :where(.tv-sky-rail)::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  translate: -50% 0;
+  background: var(--border-strong);
+}
+[data-view]:where(.td-wrap) :where(.tv-sky:first-child > .tv-sky-rail)::before { top: var(--sky-mid); }
+[data-view]:where(.td-wrap) :where(.tv-sky:last-child > .tv-sky-rail)::before { bottom: calc(100% - var(--sky-mid)); }
+[data-view]:where(.td-wrap) :where(.tv-sky-rail)::after {
+  content: '';
+  position: absolute;
+  top: var(--sky-mid);
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--ink-ghost);
+}
+[data-view]:where(.td-wrap) :where(.tv-sky-fact) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-4);
+  font: var(--text-caption);
+}
+[data-view]:where(.td-wrap) :where(.tv-sky-fact > .ui-icon) { flex: none; color: var(--ink-ghost); }
+[data-view]:where(.td-wrap) :where(.tv-sky-label) { min-width: 4em; }
+[data-view]:where(.td-wrap) :where(.tv-sky-temp) { color: var(--ink); }
+@media (max-width: 640px) {
+  [data-view]:where(.td-wrap) :where(.tv-sky) { grid-template-columns: 54px 14px minmax(0, 1fr); }
+  [data-view]:where(.td-wrap) :where(.tv-sky-time) { padding-right: 10px; }
+}
 
 /* ---- The page foot (credits.js fills it). It stays in the markup, redrawn as photos and the map
    arrive, and is not displayed here: the photo credits dialog of the site footer reads it

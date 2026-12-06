@@ -25,7 +25,7 @@ function dayRows(start, { photos = true, todayIndex = null } = {}) {
     const shots = photos ? Array.from({ length: Math.min(4, stops) }, (_, n) => ({ src: `${VENUE}/day-${i + 1}-${n + 1}.jpg`, alt: `${title}, photo ${n + 1}` })) : [];
     return {
       index: i, dayNumber: i + 1, date, dateText: date ? dayText(date) : '', title, theme: i === 4 ? '' : theme, stops,
-      cost: dayCost(i), weather: i === 6 ? null : { range: `${10 + (i % 3)} to ${23 + (i % 3)}°C`, low: `${10 + (i % 3)}°`, high: `${23 + (i % 3)}°`, condition: i % 2 ? 'Sunny' : 'Clear' },
+      cost: dayCost(i), weather: i === 6 ? null : { range: `${10 + (i % 3)} to ${23 + (i % 3)}°C`, span: `${10 + (i % 3)}°C to ${23 + (i % 3)}°C`, condition: i % 2 ? 'Sunny' : 'Clear' },
       colorIndex: (i % 7) + 1, thumb: shots[0] ?? null, photos: shots,
       firstTime: i === 3 ? null : '9:00 AM', lastTime: i === 3 ? null : '9:30 PM', isToday: i === todayIndex,
     };

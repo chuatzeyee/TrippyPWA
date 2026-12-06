@@ -46,6 +46,7 @@ import { mountReplanOffers, renderReplanReminders } from './replan-preview.js';
 import { getPrefs, prefsReady } from '../data/prefs-store.js';
 import { activeViewId, loadView } from '../views/registry.js';
 import { confirmDialog } from '../views/shared/confirm-dialog.js';
+import { daySkySlots } from '../views/shared/day-sky-rows.js';
 import { getProfileSummary, profileSummaryReady, mergeProfileSummary } from '../data/profile-cache.js';
 import { nationalityName } from '../data/nationalities.js';
 import {
@@ -649,6 +650,16 @@ function activityTimeHtml(time) {
   return meridiem && /^[AP]M$/.test(meridiem)
     ? `${esc(clock)}<span class="td-activity-meridiem">${meridiem}</span>`
     : esc(to12h(time));
+}
+
+// The sky rows of a day's stop list. They are an extra: a day that breaks them still shows its stops.
+function skySlots(day, trip) {
+  try {
+    return daySkySlots(day, trip);
+  } catch (err) {
+    logger.warn('ui', 'Sky rows failed', { day: day?.day_number, error: String(err?.message || err) });
+    return [];
+  }
 }
 
 function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
@@ -2611,6 +2622,8 @@ function renderDayPicker(app, loaded, opts = {}) {
                   <div class="td-timeline">
                     ${(() => {
                       let prevLocality = null;
+                      // View mode only: sunrise, sunset and temperature shifts among the stops, by time.
+                      const sky = view.landing ? skySlots(d, trip) : [];
                       return acts.map((a, ai) => {
                         const locality = localityForActivity(a, townCells);
                         let waypoint = '';
@@ -2618,8 +2631,8 @@ function renderDayPicker(app, loaded, opts = {}) {
                           waypoint = `<div class="td-locality-waypoint">${mdIcon(MD.place, 12)}<span>${esc(locality)}</span><i></i></div>`;
                           prevLocality = locality;
                         }
-                        return waypoint + renderActivity(a, sym, ai === 0, tripCode);
-                      }).join('');
+                        return (sky[ai] || '') + waypoint + renderActivity(a, sym, ai === 0, tripCode);
+                      }).join('') + (sky[acts.length] || '');
                     })()}
                   </div>
                   <div class="td-day-footer">
@@ -2899,6 +2912,25 @@ function renderDayPicker(app, loaded, opts = {}) {
   }
 }
 
+// Put a day's sky rows back in their places after one of its stops changed (a new time, a delete).
+function refreshSkyRows(trip, dayCard) {
+  const timeline = dayCard?.querySelector('.td-timeline');
+  const day = (trip.itinerary_days || [])[Number(dayCard?.dataset.dayIndex)];
+  if (!timeline || !day || !_view?.landing) return;
+  timeline.querySelectorAll(':scope > .tv-sky').forEach(el => el.remove());
+  const stops = [...timeline.querySelectorAll(':scope > .td-activity')];
+  const slots = skySlots(day, trip);
+  if (slots.length !== stops.length + 1) return;
+  stops.forEach((stop, i) => {
+    let lead = stop;   // a stop's block starts at its waypoint or its directions
+    while (lead.previousElementSibling?.matches('.td-getting-there, .td-locality-waypoint')) lead = lead.previousElementSibling;
+    if (slots[i]) lead.insertAdjacentHTML('beforebegin', slots[i]);
+  });
+  const tail = slots[stops.length];
+  if (tail && stops.length) stops[stops.length - 1].insertAdjacentHTML('afterend', tail);
+  else if (tail) timeline.insertAdjacentHTML('afterbegin', tail);
+}
+
 // Re-render one activity (and the "Getting there" block that leads to it) from
 // the in-memory model, in place.
 function rebuildActivityCard(wrap, trip, act, isFirst) {
@@ -2922,6 +2954,7 @@ function rebuildActivityCard(wrap, trip, act, isFirst) {
   if (!newActivityDiv) return null;
 
   activityWrapper.replaceWith(newActivityDiv);
+  refreshSkyRows(trip, newActivityDiv.closest('.td-day-card'));
   trackObserver(loadActivityPhotos(newActivityDiv, trip));
   if (wrap.classList.contains('td-edit-mode')) {
     const newCard = newActivityDiv.querySelector('.td-activity-card');
@@ -2991,8 +3024,10 @@ async function deleteActivityInPlace(wrap, trip, actId, card) {
   // (it describes travel TO this stop), so remove the PREVIOUS sibling.
   const wrapper = card.closest('.td-activity');
   const prevGetting = wrapper?.previousElementSibling;
+  const dayCard = wrapper?.closest('.td-day-card');
   if (prevGetting?.classList.contains('td-getting-there')) prevGetting.remove();
   wrapper?.remove();
+  refreshSkyRows(trip, dayCard);
   refreshTotals(wrap, trip);
   showToast('Activity deleted');
 

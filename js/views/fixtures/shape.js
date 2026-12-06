@@ -136,13 +136,13 @@ export const GlanceFact = {
 const Photo = { src: S, alt: S };
 export const DayIndexRow = {
   index: N, dayNumber: N, date: S, dateText: S, title: S, theme: S, stops: N, cost: CostEstimate,
-  weather: nul({ range: S, low: S, high: S, condition: S }), colorIndex: N, thumb: nul(Photo), photos: arr(Photo, 4),
+  weather: nul({ range: S, span: S, condition: S }), colorIndex: N, thumb: nul(Photo), photos: arr(Photo, 4),
   firstTime: nul(S), lastTime: nul(S), isToday: B,
 };
 export const MapPoint = { lat: N, lng: N, dayNumber: N, dayIndex: N, order: N, title: S, colorIndex: N };
 export const DayAsideModel = {
   index: N, dayNumber: N, colorIndex: N, map: nul({ points: arr(MapPoint), placed: N, total: N }),
-  stops: N, firstTime: nul(S), lastTime: nul(S), cost: nul(CostEstimate), weather: nul({ range: S, low: S, high: S, condition: S }),
+  stops: N, firstTime: nul(S), lastTime: nul(S), cost: nul(CostEstimate), weather: nul({ range: S, span: S, condition: S }),
   areas: arr(S), book: arr({ label: S, booked: B }), list: arr({ id: S, at: N, number: N, time: S, title: S }),
 };
 export const TripAction = {

@@ -46,11 +46,11 @@ describe('dayCardExtrasHtml', () => {
   it('a day with everything shows theme, weather, times, stops, cost and its photos', () => {
     const root = tree(dayCardExtrasHtml(FULL));
     expect(textOf(one(root, '.tv-day-theme')[0])).toBe(FULL.theme);
-    // The weather is three icons: the high, the low and the sky. The words are there for a screen reader only.
+    // The weather is the plain range, then the sky as one icon. The word of the sky is there for a screen reader only.
     const [wx] = one(root, '.tv-day-weather');
-    expect(said(wx)).toBe(`High ${FULL.weather.high} Low ${FULL.weather.low} ${conditionPhrase(FULL.weather.condition)}`);
-    expect(all(wx, 'svg')).toHaveLength(3);
-    expect(all(wx, '.ui-vh').map(textOf)).toEqual(['High', 'Low', conditionPhrase(FULL.weather.condition)]);
+    expect(said(wx)).toBe(`${FULL.weather.span} ${conditionPhrase(FULL.weather.condition)}`);
+    expect(all(wx, 'svg')).toHaveLength(1);
+    expect(all(wx, '.ui-vh').map(textOf)).toEqual([conditionPhrase(FULL.weather.condition)]);
     expect(textOf(one(root, '.tv-day-times')[0])).toBe(`${FULL.firstTime} to ${FULL.lastTime}`);
     expect(textOf(one(root, '.tv-day-stops')[0])).toBe(`${FULL.stops} stops`);
     expect(one(root, '.tv-day-photos')).toHaveLength(1);
@@ -75,17 +75,18 @@ describe('dayCardExtrasHtml', () => {
     expect(one(root, '.tv-day-weather')).toHaveLength(1);
   });
   it('spells a short weather label out for a screen reader (ruling R30), and never says "typical"', () => {
-    const root = tree(dayCardExtrasHtml({ ...FULL, weather: { range: '5 to 14°C', low: '5°', high: '14°', condition: 'Pt. Cloudy' } }));
-    expect(said(one(root, '.tv-day-weather')[0])).toBe('High 14° Low 5° partly cloudy');
+    const root = tree(dayCardExtrasHtml({ ...FULL, weather: { range: '5 to 14°C', span: '5°C to 14°C', condition: 'Pt. Cloudy' } }));
+    expect(said(one(root, '.tv-day-weather')[0])).toBe('5°C to 14°C partly cloudy');
     for (const model of Object.values(TRIP_FIXTURES)) for (const row of model.days) expect(dayCardExtrasHtml(row)).not.toMatch(/typical/i);
   });
-  it('a weather without the two figures shows its range, and a sky without an icon its word', () => {
+  it('a weather without the span shows its range, and a sky without an icon its word', () => {
     const [wx] = one(tree(dayCardExtrasHtml({ ...FULL, weather: { range: '5 to 14°C', condition: 'Snow' } })), '.tv-day-weather');
     expect(said(wx)).toBe('5 to 14°C snow');
     expect(all(wx, 'svg')).toHaveLength(1);
-    const [odd] = one(tree(dayCardExtrasHtml({ ...FULL, weather: { range: '', low: '5°', high: '14°', condition: 'Hail' } })), '.tv-day-weather');
-    expect(said(odd)).toBe('High 14° Low 5° hail');
-    expect(all(odd, '.ui-vh').map(textOf)).toEqual(['High', 'Low']);
+    const [odd] = one(tree(dayCardExtrasHtml({ ...FULL, weather: { range: '5 to 14°C', span: '5°C to 14°C', condition: 'Hail' } })), '.tv-day-weather');
+    expect(said(odd)).toBe('5°C to 14°C hail');
+    expect(all(odd, 'svg')).toHaveLength(0);
+    expect(all(odd, '.ui-vh')).toHaveLength(0);
   });
   it('a day without weather has no weather, and never an empty placeholder', () => {
     const root = tree(dayCardExtrasHtml(NO_WEATHER));

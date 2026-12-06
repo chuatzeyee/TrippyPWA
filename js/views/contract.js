@@ -258,7 +258,7 @@
  * @property {string} theme           the stored one-sentence theme, '' when missing
  * @property {number} stops
  * @property {CostEstimate} cost
- * @property {{ range: string, low: string, high: string, condition: string }|null} weather  low and high are one figure each ("-9°", "28°F")
+ * @property {{ range: string, span: string, condition: string }|null} weather  span is the range with the unit on both figures ("-9°C to -3°C")
  * @property {number} colorIndex      1 to 7, the --day-N token
  * @property {{ src: string, alt: string }|null} thumb   first stored activity photo of the day;
  *                                    null when there is none and whenever prefs.showVenuePhotos is false
@@ -291,7 +291,7 @@
  * @property {string|null} firstTime  as on the day's DayIndexRow, like cost and weather
  * @property {string|null} lastTime
  * @property {CostEstimate|null} cost
- * @property {{ range: string, low: string, high: string, condition: string }|null} weather  low and high are one figure each ("-9°", "28°F")
+ * @property {{ range: string, span: string, condition: string }|null} weather  span is the range with the unit on both figures ("-9°C to -3°C")
  * @property {string[]} areas         the areas of the day in the order its stops reach them, each once
  * @property {Array<{ label: string, booked: boolean }>} book   checklist items for this day, with this device's ticks
  * @property {Array<{ id: string, at: number, number: number, time: string, title: string }>} list   every stop in

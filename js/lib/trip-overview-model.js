@@ -310,9 +310,6 @@ const planDays = (trip) => [...rows(trip?.itinerary_days)].sort((a, b) => (Numbe
 /** The activities of a day whose stored photo can be shown, at most four. */
 const shownPhotos = (day) => day.activities.filter((activity) => safeUrl(activity.photo_url)).slice(0, PHOTO_MAX);
 
-/** One temperature in the reader's unit, "-2°" or "28°F"; '' without a value. */
-const degrees = (celsius) => formatTempRange(celsius, null, { celsiusLetter: false });
-
 function dayRow(trip, day, index, { showPhotos, money, isToday }) {
   const date = dateOnly(day.date) ?? '';
   const times = day.activities.map((activity) => startMinutes(activity.start_time)).filter((minutes) => minutes !== null);
@@ -321,7 +318,7 @@ function dayRow(trip, day, index, { showPhotos, money, isToday }) {
   return {
     index, dayNumber: Number(day.day_number) || index + 1, date, dateText: dayText(date), title: text(day.title), theme: text(day.theme),
     stops: day.activities.length, cost: planCost(trip, day.activities, money),
-    weather: range ? { range, low: degrees(day.weather.lowC), high: degrees(day.weather.highC), condition: weatherLabel(day.weather.condition) } : null,
+    weather: range ? { range, span: formatTempRange(day.weather.lowC, day.weather.highC, { style: 'both' }), condition: weatherLabel(day.weather.condition) } : null,
     colorIndex: (index % DAY_COLOURS) + 1, thumb: photos[0] ?? null, photos,
     firstTime: times.length ? clock(Math.min(...times)) : null, lastTime: times.length ? clock(Math.max(...times)) : null, isToday,
   };

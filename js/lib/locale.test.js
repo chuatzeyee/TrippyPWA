@@ -206,6 +206,15 @@ describe('formatTempRange', () => {
     setDisplayPrefs({ temperatureUnit: 'F' });
     expect(formatTempRange(12, 18, { celsiusLetter: false })).toBe('54 to 64°F');
   });
+  it('can print low then high with the unit on both figures, as the day row prints it', () => {
+    expect(formatTempRange(-9, -3, { style: 'both' })).toBe('-9°C to -3°C');
+    expect(formatTempRange(5, 14, { style: 'both' })).toBe('5°C to 14°C');
+    expect(formatTempRange(18, 18, { style: 'both' })).toBe('18°C');
+    expect(formatTempRange(null, 25, { style: 'both' })).toBe('25°C');
+    expect(formatTempRange(null, null, { style: 'both' })).toBe('');
+    setDisplayPrefs({ temperatureUnit: 'F' });
+    expect(formatTempRange(-9, -3, { style: 'both' })).toBe('16°F to 27°F');
+  });
   it('can print high then low with a slash, as the shared page badge prints it', () => {
     expect(formatTempRange(10, 18, { style: 'slash' })).toBe('18/10°C');
     expect(formatTempRange(-3, 0, { style: 'slash' })).toBe('0/-3°C');
