@@ -362,6 +362,12 @@ function jumpToStop(event) {
   stop.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
 }
 
+/** The "Day by day" heading closes every open day, each through its own header: a day closed here stays closed, like one closed by hand. */
+function closeDays(event) {
+  const wrap = event.target?.closest?.('[data-days-close]')?.closest('.td-wrap');
+  wrap?.querySelectorAll(`${OPEN_DAYS} > .td-day-card-header`).forEach((header) => header.click());
+}
+
 /** Starts the day panels: one is placed whenever a day card opens (by hand, by a jump, by the scroll spy, on a restore). */
 function mountDayAsides(view, signal) {
   const { wrap, landing } = view;
@@ -603,6 +609,7 @@ export function mountLanding(view, carry = null) {
   mountDayAsides(view, signal);
   window.addEventListener('resize', () => { dockTabs(wrap); placeMap(view); }, { signal });
 
+  wrap.addEventListener('click', closeDays, { signal });
   wrap.addEventListener('change', (event) => writeTick(view, event), { signal });
   wrap.addEventListener(TICKS_EVENT, () => landingChanged(view, 'ticks'), { signal });
 

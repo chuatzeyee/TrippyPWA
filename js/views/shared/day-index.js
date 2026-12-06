@@ -39,8 +39,8 @@ export function typicalText(weather) {
 }
 
 const SKY_ICONS = {
-  sunny: 'sun', clear: 'sun', 'partly cloudy': 'cloud-sun', 'partly sunny': 'cloud-sun', cloudy: 'cloud', overcast: 'cloud',
-  rain: 'rain', showers: 'rain', storm: 'storm', snow: 'snow', fog: 'fog', windy: 'wind',
+  sunny: 'wx-sun', clear: 'wx-sun', 'partly cloudy': 'wx-cloud-sun', 'partly sunny': 'wx-cloud-sun', cloudy: 'wx-cloud', overcast: 'wx-cloud',
+  rain: 'wx-rain', showers: 'wx-rain', storm: 'wx-storm', snow: 'wx-snow', fog: 'wx-fog', windy: 'wx-wind',
 };
 const wxPart = (glyph, words, figure = '') => `<span class="tv-wx">${icon(glyph, 16)}${visuallyHidden(words)}${figure ? ` ${esc(figure)}` : ''}</span>`;
 
@@ -54,12 +54,15 @@ const wxPart = (glyph, words, figure = '') => `<span class="tv-wx">${icon(glyph,
 export function weatherIconsHtml(weather) {
   const [range, low, high] = [weather?.range, weather?.low, weather?.high].map((value) => String(value ?? '').trim());
   const sky = conditionPhrase(String(weather?.condition ?? ''));
-  const figures = low && high ? `${wxPart('arrow-up', 'High', high)}${wxPart('arrow-down', 'Low', low)}` : range ? `<span class="tv-wx">${esc(range)}</span>` : '';
+  const figures = low && high ? `${wxPart('wx-high', 'High', high)}${wxPart('wx-low', 'Low', low)}` : range ? `<span class="tv-wx">${esc(range)}</span>` : '';
   const skyPart = !sky ? '' : Object.hasOwn(SKY_ICONS, sky) ? wxPart(SKY_ICONS[sky], sky) : `<span class="tv-wx">${esc(sky)}</span>`;
   return figures || skyPart ? `<span class="tv-day-weather">${figures}${skyPart}</span>` : '';
 }
 
 /** "5 stops", "1 stop", "No stops yet". */
+/** The words of the "Day by day" heading, as the button that closes every open day (trip-landing-mount.js listens for data-days-close). */
+export const DAYS_HEADING_HTML = '<button type="button" class="tv-days-close" data-days-close title="Close every open day">Day by day</button>';
+
 export function stopsText(count) {
   const n = Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0;
   if (n === 0) return 'No stops yet';

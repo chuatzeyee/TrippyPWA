@@ -21,16 +21,16 @@ export const flagOf = (flags, size = 22) => flagChip(Array.isArray(flags) ? flag
  * A section head: the serif title, an optional count and one plain sentence. The count is a figure for
  * the eye only (unspoken, and a space away from the title), so the heading and the section it names
  * read as words: "Upcoming", never "Upcoming3". `countText` says it to a screen reader instead.
- * @param {{ id: string, title: string, count?: number|null, countText?: string, line?: string, key?: string, lineHtml?: string }} head
+ * @param {{ id: string, title: string, count?: number|null, countText?: string, line?: string, key?: string, lineHtml?: string, titleHtml?: string }} head
  *   key adds data-key, for a head that is a keyed child of a region; lineHtml is trusted markup for the
  *   sentence; countText is the count in words ("3 plans"), read ahead of the sentence and not shown
  * @returns {string}
  */
-export function secHead({ id, title, count = null, countText = '', line = '', key = '', lineHtml = '' }) {
+export function secHead({ id, title, count = null, countText = '', line = '', key = '', lineHtml = '', titleHtml = '' }) {
   const n = count === null ? '' : ` <span class="con-n" aria-hidden="true">${esc(count)}</span>`;
   const spoken = count !== null && countText ? `${visuallyHidden(`${countText}.`)} ` : '';
   const say = `${spoken}${lineHtml || esc(line)}`;
-  return `<header class="con-sec-head"${attr('data-key', key || null)}><h2 class="con-h2"${attr('id', id)}>${esc(title)}${n}</h2>${say ? `<p class="con-sec-line">${say}</p>` : ''}</header>`;
+  return `<header class="con-sec-head"${attr('data-key', key || null)}><h2 class="con-h2"${attr('id', id)}>${titleHtml || esc(title)}${n}</h2>${say ? `<p class="con-sec-line">${say}</p>` : ''}</header>`;
 }
 
 /**

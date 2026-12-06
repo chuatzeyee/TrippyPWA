@@ -298,6 +298,10 @@
 [data-view] :where(.tv-day-date, .tv-day-stops, .tv-day-weather, .tv-day-times, .tv-day-hint) { font: var(--text-caption); color: var(--ink-secondary); }
 [data-view] :where(.tv-day-cost) { font: 400 0.8125rem/1.4 var(--font-mono); color: var(--ink); }
 /* The weather of a day behind icons: the high, the low, then the sky (weatherIconsHtml). */
+/* The "Day by day" heading closes every open day. It reads as the heading it is, and the whole banner (.tv-days-banner) is its hit area. */
+[data-view] :where(.tv-days-close) { margin: 0; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: inherit; cursor: pointer; }
+[data-view] :where(.tv-days-banner) { position: relative; }
+[data-view] :where(.tv-days-banner .tv-days-close)::after { content: ''; position: absolute; inset: 0; }
 [data-view] :where(.tv-day-weather) { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); }
 [data-view] :where(.tv-wx) { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 [data-view] :where(.tv-wx > .ui-icon) { flex: none; }

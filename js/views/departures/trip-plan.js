@@ -3,7 +3,7 @@
 import { attr, cls, esc } from '../shared/html.js';
 import { icon } from '../shared/icons.js';
 import { readinessListHtml, readinessMeterHtml } from '../shared/readiness-list.js';
-import { dayIndexHtml } from '../shared/day-index.js';
+import { DAYS_HEADING_HTML, dayIndexHtml } from '../shared/day-index.js';
 import { flapDigitsHtml } from '../shared/flap.js';
 import { mapCaptionHtml } from '../shared/trip-map.js';
 import { count, figures, statusHtml } from './parts.js';
@@ -16,7 +16,8 @@ const DUE_STATES = ['overdue', 'soon', 'later'];
 // A row shows its cost only while it is open, so the cost has no column head.
 const DAY_COLUMNS = ['Day', 'Date', 'Plan', 'Typical weather', 'Stops'];
 
-const boardTop = (id, glyph, title, after, extra, key) => `<div class="${cls('dep-board-top', extra)}"${attr('data-key', key)}><span class="dep-board-ic">${icon(glyph, 20)}</span><h2 class="dep-board-title"${attr('id', id)}>${esc(title)}</h2>${after}</div>`;
+// title is markup: its callers here write it themselves.
+const boardTop = (id, glyph, title, after, extra, key) => `<div class="${cls('dep-board-top', extra)}"${attr('data-key', key)}><span class="dep-board-ic">${icon(glyph, 20)}</span><h2 class="dep-board-title"${attr('id', id)}>${title}</h2>${after}</div>`;
 
 /**
  * One row of "Before you go": the item, where it stands, and the one step that opens its section
@@ -80,7 +81,7 @@ function mapBoardHtml(model) {
 function dayBoardTopHtml(model, chips) {
   const days = model.days.length;
   return `<div class="dep-dayboard">
-    ${boardTop('dep-days-h', 'calendar', 'Day by day', `<span class="dep-count dep-count--flap">${flapDigitsHtml(days)}<span class="dep-count-unit">${days === 1 ? 'day' : 'days'}</span></span>`, 'dep-dayboard-top')}
+    ${boardTop('dep-days-h', 'calendar', DAYS_HEADING_HTML, `<span class="dep-count dep-count--flap">${flapDigitsHtml(days)}<span class="dep-count-unit">${days === 1 ? 'day' : 'days'}</span></span>`, 'dep-dayboard-top tv-days-banner')}
     ${chips}
     <div class="dep-board-head dep-day-head" aria-hidden="true">${DAY_COLUMNS.map((label) => `<span>${label}</span>`).join('')}</div>
   </div>`;

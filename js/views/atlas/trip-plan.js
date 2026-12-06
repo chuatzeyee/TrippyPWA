@@ -2,7 +2,7 @@
 // grid; inside it, the trip map board (day chips, the map slot for narrow screens, the caption) and the
 // "Day by day" heading the day cards follow as the rows of one board; the closing note. Owner: VC.
 import { attr, cls, esc } from '../shared/html.js';
-import { dayIndexHtml } from '../shared/day-index.js';
+import { DAYS_HEADING_HTML, dayIndexHtml } from '../shared/day-index.js';
 import { flapDigitsHtml } from '../shared/flap.js';
 import { readinessListHtml, readinessMeterHtml } from '../shared/readiness-list.js';
 import { mapCaptionHtml } from '../shared/trip-map.js';
@@ -70,7 +70,7 @@ export function betweenHtml(model, ctx) {
     <div class="atl-map" data-map-slot data-map-below="${MAP_SPLIT}"></div>
     ${mapped ? `<div class="atl-map-words">${mapCaptionHtml(model.map, { areas: model.areas, days: model.days })}</div>` : ''}
     <div class="atl-board atl-dayboard" data-atl-target="days" tabindex="-1">
-      ${boardTop('atl-days-h', 'Day by day', `<span class="atl-board-n">${flapDigitsHtml(days, { cls: 'atl-flaps' })}<span class="atl-board-unit">${days === 1 ? 'day' : 'days'}</span></span>`, 'atl-dayboard-top')}
+      ${boardTop('atl-days-h', DAYS_HEADING_HTML, `<span class="atl-board-n">${flapDigitsHtml(days, { cls: 'atl-flaps' })}<span class="atl-board-unit">${days === 1 ? 'day' : 'days'}</span></span>`, 'atl-dayboard-top tv-days-banner')}
       <div class="atl-day-head" aria-hidden="true">${DAY_COLUMNS.map((label) => `<span>${label}</span>`).join('')}</div>
     </div>
   </div>`;

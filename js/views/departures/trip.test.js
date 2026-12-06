@@ -178,6 +178,8 @@ describe.each(KEYS)('departures trip landing, fixture %s', (key) => {
     expect(q('between', '[data-region="dayindex"]')).toHaveLength(days ? 1 : 0);
     expect(q('between', '[data-day-jump]').map((el) => attr(el, 'data-day-jump'))).toEqual(model.days.map((row) => String(row.index)));
     expect(page.text('between', '#dep-days-h')).toEqual(days ? ['Day by day'] : []);
+    // The heading is the control that closes every open day.
+    expect(page.text('between', '#dep-days-h button[data-days-close]')).toEqual(days ? ['Day by day'] : []);
     if (!days) { expect(page.parts.between.trim()).toBe(''); return; }
     // The day count is on flap tiles at the right of the heading; the heading carries no note.
     expect(q('between', '.dep-dayboard-top .dep-count .ui-flap').map((el) => attr(el, 'data-flap'))).toEqual([String(days)]);

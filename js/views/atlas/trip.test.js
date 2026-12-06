@@ -138,6 +138,9 @@ describe.each(WITH_DAYS)('fixture %s, a plan with days', (key) => {
   it('Day by day: the heading, the day count on flap tiles, no note, and the column heads of the rows', () => {
     const board = one(between, '.atl-dayboard');
     expect(textOf(one(board, 'h2'))).toBe('Day by day');
+    // The heading is the control that closes every open day.
+    const close = one(one(board, 'h2'), 'button[data-days-close]');
+    expect([textOf(close), attr(close, 'type')]).toEqual(['Day by day', 'button']);
     const n = one(board, '.atl-board-n');
     expect(attr(one(n, '.ui-flap'), 'data-flap')).toBe(String(model.days.length));
     expect(textOf(one(n, '.atl-board-unit'))).toBe(model.days.length === 1 ? 'day' : 'days');

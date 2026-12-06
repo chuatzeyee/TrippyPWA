@@ -148,6 +148,8 @@ describe.each(KEYS)('fixture %s', (key) => {
       expect(textOf(one(saves[0], 'button[data-con-tab="spending"]'))).toBe(`See all ${model.tips.total} in Spending`);
     }
     expect(textOf(one(one(between, '.con-daybyday'), 'h2'))).toBe('Day by day');
+    // The heading is the control that closes every open day.
+    expect(textOf(one(one(one(between, '.con-daybyday'), 'h2'), 'button[data-days-close]'))).toBe('Day by day');
     return undefined;
   });
 

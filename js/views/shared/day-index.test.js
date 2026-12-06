@@ -1,6 +1,6 @@
 // day-index.js: the day index as a list, a strip or chips (blueprint 2.4, 3.4). Owner: F6.
 import { describe, it, expect } from 'vitest';
-import { dayIndexHtml, typicalText, stopsText, conditionPhrase } from './day-index.js';
+import { dayIndexHtml, typicalText, stopsText, conditionPhrase, weatherIconsHtml } from './day-index.js';
 import { weatherLabel } from '../../lib/weather.js';
 import { TRIP_FIXTURES } from '../fixtures/models.js';
 import { parseHtml, all, attr, textOf, classesOf, isElement } from '../fixtures/checks/html-tree.js';
@@ -241,6 +241,14 @@ describe('conditionPhrase (ruling R30)', () => {
     expect(conditionPhrase(undefined)).toBe('');
     expect(conditionPhrase(7)).toBe('');
     expect(conditionPhrase({})).toBe('');
+  });
+});
+
+describe('weatherIconsHtml', () => {
+  it('has an icon for the high, the low and every sky a day can have', () => {
+    for (const condition of ['sunny', 'clear', 'partly cloudy', 'partly sunny', 'cloudy', 'overcast', 'rainy', 'rain', 'showers', 'stormy', 'thunderstorm', 'snowy', 'snow', 'foggy', 'fog', 'windy']) {
+      expect(all(tree(weatherIconsHtml({ range: '', low: '-9°', high: '-2°', condition: weatherLabel(condition) })), 'svg'), condition).toHaveLength(3);
+    }
   });
 });
 

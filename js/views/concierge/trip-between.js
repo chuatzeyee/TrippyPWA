@@ -5,6 +5,7 @@ import { attr, button, esc } from '../shared/html.js';
 import { tileFrameHtml } from '../shared/photo-frame.js';
 import { capital, numberWord } from './words.js';
 import { secHead } from './parts.js';
+import { DAYS_HEADING_HTML } from '../shared/day-index.js';
 
 const TONES = 7;
 
@@ -46,7 +47,7 @@ function savesSection(tips) {
  */
 export function betweenHtml(model, ctx) {
   if (!model.days.length) return '';
-  const head = `<div class="con-sec con-daybyday">${secHead({ id: 'con-dbd-h', title: 'Day by day', line: 'Each day opens to its stops, times and costs.' })}</div>`;
+  const head = `<div class="con-sec con-daybyday tv-days-banner">${secHead({ id: 'con-dbd-h', titleHtml: DAYS_HEADING_HTML, line: 'Each day opens to its stops, times and costs.' })}</div>`;
   return `<div class="con-between">${townsSection(model.areas, ctx)}${savesSection(model.tips)}${head}</div>`;
 }
 
