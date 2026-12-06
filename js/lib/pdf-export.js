@@ -6,6 +6,7 @@ import { renderLogisticsPage } from './pdf/logistics-page.js';
 import { renderDayPages } from './pdf/day-page.js';
 import { renderSummaryPage } from './pdf/summary-page.js';
 import { drawAllFooters } from './pdf/layout.js';
+import { plainDashes } from './plain-text.js';
 
 export async function exportTripPdf(trip, { onProgress } = {}) {
   const days = trip.itinerary_days || [];
@@ -23,6 +24,9 @@ export async function exportTripPdf(trip, { onProgress } = {}) {
   const homeCurrency = getHomeCurrency();
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  // Every text the pages draw passes here, so no dash or middle dot of the saved plan is printed.
+  const drawText = doc.text.bind(doc);
+  doc.text = (text, ...rest) => drawText(Array.isArray(text) ? text.map(plainDashes) : plainDashes(text), ...rest);
 
   const ctx = { y: 0, page: 1, accentColor: null };
 

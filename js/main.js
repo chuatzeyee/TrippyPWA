@@ -13,6 +13,10 @@ import { scrollBehavior } from './lib/motion.js';
 import { initPrefs, onPrefsChange, syncPrefs, adoptUser } from './data/prefs-store.js';
 import { preloadActiveView, activeViewId } from './views/registry.js';
 import { saveProfileSummary, clearProfileSummary, trackProfileFetch } from './data/profile-cache.js';
+import { keepScreenPlain } from './lib/plain-screen.js';
+
+// Before anything is drawn: no dash or middle dot from a stored plan or an AI answer reaches the screen.
+keepScreenPlain();
 
 // How long the first screen waits for the stored session to be restored. Online
 // that takes well under a second, but offline with an expired access token
