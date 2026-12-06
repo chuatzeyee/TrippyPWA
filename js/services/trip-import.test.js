@@ -449,6 +449,12 @@ describe('luggage', () => {
     ]);
     expect(r.warnings.map(w => w.message)).toContain('Hop 2: the bags arrive on 14 Jan, before they are sent on 15 Jan.');
   });
+  it('reads a single hop written as an object, not a list', () => {
+    const b = base();
+    b.luggage = { from: 'Hotel A', to: 'Hotel B', sendOn: '2027-01-15' };
+    expect(validateTripImport(JSON.stringify(b)).data.itinerary.luggage).toMatchObject([{ from: 'Hotel A', to: 'Hotel B', sendOn: '2027-01-15' }]);
+  });
+
   it('leaves luggage out when the file has none', () => {
     expect(validateTripImport(JSON.stringify(base())).data.itinerary.luggage).toBeUndefined();
   });

@@ -597,8 +597,9 @@ function parseSavingsTips(raw, ctx) {
 
 // Luggage forwarded between stays (Yamato in Japan, for example): one hop per send, in order.
 function parseLuggage(raw, ctx) {
-  if (!Array.isArray(raw)) return null;
-  const hops = raw.filter(h => isObj(h) && (str(h.from) || str(h.to))).map((h, i) => {
+  const list = Array.isArray(raw) ? raw : isObj(raw) ? [raw] : null;
+  if (!list) return null;
+  const hops = list.filter(h => isObj(h) && (str(h.from) || str(h.to))).map((h, i) => {
     ctx.unknown(h, KNOWN.hop);
     const sendOn = normalizeDate(h.sendOn);
     const arrives = normalizeDate(h.arrives);

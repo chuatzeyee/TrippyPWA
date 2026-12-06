@@ -221,6 +221,23 @@ describe('saveTripWithItinerary', () => {
     expect(progress.map(p => p.label).join(' ')).not.toMatch(/[\u2014\u2013\u00B7\u2022]/);
   });
 
+  // The file the import guide hands to other AI tools, through the real parser and
+  // into both writes of the trip row: nothing the parser accepts may be lost on the way.
+  it('keeps every extra of the import template, luggage included', async () => {
+    const { validateTripImport } = await import('../services/trip-import.js');
+    const { TEMPLATE_JSON } = await import('../services/trip-import-guide.js');
+    const { ok, data: parsed } = validateTripImport(TEMPLATE_JSON);
+    expect(ok).toBe(true);
+    const { days, tripTitle, ...extras } = parsed.itinerary;
+    expect(extras.luggage).toHaveLength(1);
+    fake.respond = happyPath;
+    const { data, error } = await repo.saveTripWithItinerary(parsed.wizardState, parsed.itinerary);
+    expect(error).toBeNull();
+    expect(op(fake.calls[0], 'insert')[1].extras).toEqual({ ...extras, importPending: true });
+    expect(op(fake.calls.at(-1), 'update')[1].extras).toEqual(extras);
+    expect(data.extras.luggage).toEqual(extras.luggage);
+  });
+
   it('deletes the trip and returns a user-safe error when the activities insert fails', async () => {
     fake.respond = (call) => {
       if (isInsert('activities')(call)) return { data: null, error: { message: 'violates check constraint "activities_time_slot_check"', code: '23514' } };

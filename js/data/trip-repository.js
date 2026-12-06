@@ -721,7 +721,7 @@ export async function createTrip(wizardState, status = 'planning') {
 
 // ===== Import (trip + whole itinerary in one go) =====
 
-const EXTRA_KEYS = ['flights', 'transport', 'accommodation', 'bookingChecklist', 'savingsTips'];
+const EXTRA_KEYS = ['flights', 'transport', 'accommodation', 'bookingChecklist', 'savingsTips', 'luggage'];
 const SAVE_FAILED = "We couldn't save this trip. Check your connection and try again.";
 
 function pickExtras(itinerary) {
