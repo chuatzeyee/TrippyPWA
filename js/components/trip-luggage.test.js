@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { luggageHtml } from './trip-luggage.js';
-import { parseHtml, all, textOf } from '../views/fixtures/checks/html-tree.js';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { luggageHtml, carrierLogo, CARRIER_LOGOS } from './trip-luggage.js';
+import { parseHtml, all, attr, textOf } from '../views/fixtures/checks/html-tree.js';
 import { markupRules } from '../views/fixtures/checks/markup-rules.js';
 
 const HOPS = [
@@ -58,5 +60,40 @@ describe('luggageHtml', () => {
     const html = luggageHtml([{ from: '<img src=x onerror=1>', to: 'B' }]);
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img');
+  });
+});
+
+describe('carrier logos', () => {
+  it('finds a carrier by the names a plan writes for it', () => {
+    for (const name of ['Yamato', 'Yamato Transport (TA-Q-BIN)', 'Kuroneko Yamato', 'ヤマト運輸', 'takkyubin']) expect(carrierLogo(name)).toBe('yamato');
+    expect(carrierLogo('Sagawa Express')).toBe('sagawa');
+    expect(carrierLogo('Japan Post Yu-Pack')).toBe('japan-post');
+    expect(carrierLogo('JAL ABC')).toBe('jal-abc');
+    expect(carrierLogo('Send My Bag')).toBe('send-my-bag');
+    for (const name of ['', 'Hotel porter', 'Some Courier Co']) expect(carrierLogo(name)).toBe('');
+  });
+  it('does not take an ordinary phrase for a company name', () => {
+    for (const name of ['Send My Bag', 'SendMyBag.com', 'send my bag']) expect(carrierLogo(name), name).toBe('send-my-bag');
+    for (const name of ['Luggage Forward', 'LuggageForward (door to door)']) expect(carrierLogo(name), name).toBe('luggage-forward');
+    expect(carrierLogo('TA Q BIN')).toBe('yamato');
+    for (const name of ['Send my bag to the front desk', 'Hotel luggage forwarding', 'Luggage forwarded by the ryokan']) expect(carrierLogo(name), name).toBe('');
+  });
+  it('ships a picture for every carrier it knows', () => {
+    const folder = fileURLToPath(new URL('../../public/img/carriers/', import.meta.url));
+    expect(CARRIER_LOGOS.length).toBeGreaterThan(0);
+    for (const [slug] of CARRIER_LOGOS) expect(existsSync(`${folder}${slug}.webp`), slug).toBe(true);
+  });
+  it('draws the logo before the carrier name, as a picture a screen reader skips, and none for a carrier it does not know', () => {
+    const { root, errors } = parseHtml(luggageHtml([{ from: 'A', to: 'B', carrier: 'Yamato' }, { from: 'B', to: 'C', carrier: 'Hotel porter <b>' }]));
+    expect(errors).toEqual([]);
+    expect(markupRules(root)).toEqual([]);
+    const [known, unknown] = all(root, '.ui-lug-hop');
+    const [logo] = all(known, '.ui-lug-logo');
+    expect(logo.tag).toBe('img');
+    expect(attr(logo, 'src')).toMatch(/^\/(.+\/)?img\/carriers\/yamato\.webp$/);
+    expect(attr(logo, 'alt')).toBe('');
+    expect(textOf(all(known, 'dd')[0])).toBe('Yamato');
+    expect(all(unknown, '.ui-lug-logo')).toHaveLength(0);
+    expect(textOf(all(unknown, 'dd')[0])).toBe('Hotel porter <b>');
   });
 });

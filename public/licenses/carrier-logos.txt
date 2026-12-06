@@ -1,0 +1,22 @@
+Carrier logos (img/carriers)
+
+The logos shown beside a carrier's name on the Luggage tab are trademarks of
+their owners. Trippy shows them only to identify the carrier a plan names. It
+is not affiliated with, endorsed by or sponsored by any of these companies.
+
+Each picture is the icon the carrier publishes for its own website, fetched on
+6 December 2026 and scaled to 96 px:
+
+  yamato            Yamato Transport      kuronekoyamato.co.jp
+  sagawa            Sagawa Express        sagawa-exp.co.jp
+  japan-post        Japan Post            post.japanpost.jp
+  jal-abc           JAL ABC               jalabc.com
+  luggage-forward   Luggage Forward       luggageforward.com
+  send-my-bag       Send My Bag           sendmybag.com
+  lugless           LugLess               lugless.com
+  airportr          AirPortr              airportr.com
+  bellugg           Bellugg               bellugg.com
+  airportels        AIRPORTELs            airportels.asia
+
+A rights holder who wants a logo changed or removed can write to the contact
+address on the About page.

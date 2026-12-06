@@ -10,6 +10,29 @@ const text = (value) => (typeof value === 'string' ? plainDashes(value).trim() :
 const when = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? formatWeekdayDate(iso) : '');
 const upperFirst = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 
+// The carriers whose logo ships with the app (public/img/carriers/<slug>.webp), found by the names a plan
+// writes for them. The marks belong to the carriers: public/licenses/carrier-logos.txt.
+// ponytail: a fixed list. A carrier that is not here shows its name only; a new one is a line here and a file.
+// Two company names are also ordinary words, so they are matched narrowly: "luggage forwarding" and
+// "send my bag to the desk" name no company. A name that misses shows as text alone.
+export const CARRIER_LOGOS = [
+  ['yamato', /yamato|kuroneko|ta[-\s]?q[-\s]?bin|takkyubin|ヤマト|クロネコ|宅急便/i],
+  ['sagawa', /sagawa|佐川/i],
+  ['japan-post', /japan\s?post|yu-?pack|ゆうパック|日本郵便/i],
+  ['jal-abc', /jal\s?abc/i],
+  ['luggage-forward', /luggage\s?forward\b/i],
+  ['send-my-bag', /^send\s?my\s?bag$|sendmybag/i],
+  ['lugless', /lugless/i],
+  ['airportr', /airportr/i],
+  ['bellugg', /bellugg/i],
+  ['airportels', /airportels/i],
+];
+/** The slug of a carrier's logo, or '' for a carrier the app has no logo for. */
+export const carrierLogo = (carrier) => CARRIER_LOGOS.find(([, names]) => names.test(text(carrier)))?.[0] ?? '';
+// The picture is one of the app's own files (public/img/carriers), so it is saved for offline use with the rest.
+// alt is empty: the carrier's name is written right after it.
+const logoHtml = (slug) => (slug ? `<img class="ui-lug-logo" src="${import.meta.env.BASE_URL}img/carriers/${slug}.webp" alt="" width="28" height="28" loading="lazy" decoding="async">` : '');
+
 // ponytail: a note is cut at full stops and semicolons, so "approx. 2 cases" is cut early. Store the
 // notes as a list in extras.luggage if that ever shows.
 const noteItems = (note) => text(note).replace(/([!?])\s+/g, '$1\n').split(/[.;]\s+|\n/)
@@ -30,9 +53,9 @@ function hopHtml(hop) {
   const wait = stopHtml(arrives ? 'Arrives' : 'To', arrives, text(hop.to));
   const way = wait ? `<span class="ui-lug-way" aria-hidden="true">${icon('chevron-right', 16)}</span>` : '';
   const send = stopHtml(sendBy ? `Send by ${sendBy}` : sendOn ? 'Send' : 'From', sendOn, text(hop.from), way);
-  const facts = [['Carrier', [text(hop.carrier)]], ['Cost', [text(hop.cost)]], ['Reference', [text(hop.ref)]], ['Notes', noteItems(hop.note)]]
-    .map(([name, values]) => [name, values.filter(Boolean)]).filter(([, values]) => values.length)
-    .map(([name, values]) => `<div class="ui-lug-row${name === 'Notes' ? ' ui-lug-row--notes' : ''}"><dt>${name}</dt><dd>${values.map((value) => `<span class="ui-lug-fact">${esc(value)}</span>`).join('')}</dd></div>`).join('');
+  const facts = [['Carrier', [text(hop.carrier)], logoHtml(carrierLogo(hop.carrier))], ['Cost', [text(hop.cost)]], ['Reference', [text(hop.ref)]], ['Notes', noteItems(hop.note)]]
+    .map(([name, values, lead = '']) => [name, values.filter(Boolean), lead]).filter(([, values]) => values.length)
+    .map(([name, values, lead]) => `<div class="ui-lug-row ui-lug-row--${name.toLowerCase()}"><dt>${name}</dt><dd>${lead}${values.map((value) => `<span class="ui-lug-fact">${esc(value)}</span>`).join('')}</dd></div>`).join('');
   if (!send && !wait && !facts) return '';
   return `<li class="ui-lug-hop">
       ${send || wait ? `<div class="ui-lug-route">${send}${wait}</div>` : ''}
