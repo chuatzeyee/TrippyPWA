@@ -918,7 +918,7 @@
 [data-view="atlas"][data-view] .atl-before > .atl-checks { gap: var(--sp-2); }
 [data-view="atlas"][data-view] .atl-before:not(.atl-before--live) .ui-ready-head { display: none; }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-list { border-top: 1px solid var(--atl-rule); }
-[data-view="atlas"][data-view] .atl-checks .ui-ready-row { grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: var(--sp-2) var(--sp-3); padding: var(--sp-4) 0; border-top: 0; border-bottom: 1px solid var(--atl-rule); }
+[data-view="atlas"][data-view] .atl-checks .ui-ready-row { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-4) 0; border-top: 0; border-bottom: 1px solid var(--atl-rule); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-mark { width: 24px; height: 24px; margin-top: 1px; border: 0; border-radius: 0; background: var(--amber); mask: var(--atl-icon-ring) center / contain no-repeat; }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-row[data-state="done"] > .ui-ready-mark { background: var(--sage); mask-image: var(--atl-icon-check); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-row[data-state="checking"] > .ui-ready-mark { background: var(--ink-ghost); }
@@ -930,9 +930,16 @@
 [data-view="atlas"][data-view] .atl-checks .ui-ready-row[data-state="checking"] .ui-ready-status { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-detail { flex: 1 0 100%; font: 400 14px/1.45 var(--font-body); color: var(--ink-secondary); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-due { margin-top: 0; border-radius: var(--r-sm); font: 600 12px/1.6 var(--font-body); }
-[data-view="atlas"][data-view] .atl-checks .ui-ready-action { grid-column: 2; justify-self: start; padding: 0 var(--sp-4); border-radius: var(--r-md); background: color-mix(in srgb, var(--ink) 3%, transparent); font: 600 15px/1.2 var(--font-body); }
+[data-view="atlas"][data-view] .atl-checks .ui-ready-action { grid-column: 3; justify-self: end; padding: 0 var(--sp-4); border-radius: var(--r-md); background: color-mix(in srgb, var(--ink) 3%, transparent); font: 600 15px/1.2 var(--font-body); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-action:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 [data-view="atlas"][data-view] .atl-checks .ui-ready-action > .ui-icon { display: none; }
+/* A row with a sentence (the reservations) keeps its button under the sentence on a narrow page: beside it the sentence would have half the row. */
+@container tv-landing (max-width: 959.98px) {
+  [data-view="atlas"][data-view] .atl-checks .ui-ready-row:has(.ui-ready-detail) { align-items: start; }
+  /* The mark stays centred on the name, as in the one-line rows. */
+  [data-view="atlas"][data-view] .atl-checks .ui-ready-row:has(.ui-ready-detail) > .ui-ready-mark { margin-top: -1px; }
+  [data-view="atlas"][data-view] .atl-checks .ui-ready-row:has(.ui-ready-detail) > :is(.ui-ready-main, .ui-ready-action) { grid-column: 2 / -1; justify-self: start; }
+}
 [data-view="atlas"][data-view] .atl-checks .ui-ready-note { font: 400 12.5px/1.4 var(--font-body); color: var(--ink-secondary); }
 [data-view="atlas"][data-view] .atl-before--live { margin-top: var(--sp-6); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); border: 1px solid var(--atl-rule); border-radius: var(--r-md); background: var(--surface-solid); }
 [data-view="atlas"][data-view] .atl-before--live .ui-ready-line { font: 400 14px/1.4 var(--font-body); }
@@ -972,8 +979,6 @@
   [data-view="atlas"][data-view] .atl-before .atl-sec-title { font-size: 32px; }
   [data-view="atlas"][data-view] .atl-before { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--sp-10); margin-top: var(--sp-16); }
   [data-view="atlas"][data-view] .atl-before--live { grid-template-columns: minmax(0, 1fr); margin-top: var(--sp-8); }
-  [data-view="atlas"][data-view] .atl-checks .ui-ready-row { grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; }
-  [data-view="atlas"][data-view] .atl-checks .ui-ready-action { grid-column: 3; justify-self: end; }
 }
 
 /* ==== The classic cards in this skin (blueprint 8.1: td- card hooks only) ==== */

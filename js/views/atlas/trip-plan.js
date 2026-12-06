@@ -7,7 +7,7 @@ import { flapDigitsHtml } from '../shared/flap.js';
 import { readinessListHtml, readinessMeterHtml } from '../shared/readiness-list.js';
 import { mapCaptionHtml } from '../shared/trip-map.js';
 import { MAP_SPLIT } from './trip-hero.js';
-import { essentialsHtml } from './trip-essentials.js';
+import { ESSENTIALS, essentialsHtml } from './trip-essentials.js';
 import { jumpItems, readySentence } from './trip-words.js';
 
 // A row shows its cost only while it is open, so the cost has no column head.
@@ -22,6 +22,10 @@ function jumpHtml(model) {
     : `<button type="button" class="atl-jump-link"${attr('data-atl-jump', item.to)}${attr('data-focus-key', `jump-${item.to}`)}>${esc(item.label)}</button>`)).join('');
   return `<nav class="atl-jump" aria-label="On this page">${links}</nav>`;
 }
+
+const SECTIONS = new Set(ESSENTIALS.map((section) => section.target));
+/** The rows as Atlas tells them: a row of a section card says where it stands and no more; the reservations keep their sentence. */
+const brief = (readiness) => ({ ...readiness, items: readiness.items.map((item) => (SECTIONS.has(item.target) ? { ...item, detail: '' } : item)) });
 
 /** "Before you go": one line while the plan is live, the count, the meter, a sentence and the rows otherwise. */
 function beforeHtml(model) {
@@ -40,7 +44,7 @@ function beforeHtml(model) {
       ${readinessMeterHtml(readiness)}
       <p class="atl-before-text">${esc(readySentence(model))}</p>
     </div>
-    ${readinessListHtml(readiness, { heading: 'h3', cls: 'atl-checks' })}
+    ${readinessListHtml(brief(readiness), { heading: 'h3', cls: 'atl-checks' })}
   </section>`;
 }
 

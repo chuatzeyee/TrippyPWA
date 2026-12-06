@@ -174,10 +174,25 @@ describe.each(WITH_DAYS)('fixture %s, a plan with days', (key) => {
     const rows = all(before, '.ui-ready-row');
     expect(rows.map((row) => attr(row, 'data-area'))).toEqual(model.readiness.items.map((item) => item.area));
     rows.forEach((row, i) => {
-      expect(textOf(row)).toContain(model.readiness.items[i].status);
+      const item = model.readiness.items[i];
+      expect(textOf(row)).toContain(item.status);
       expect(all(row, '[data-section-jump]')).toHaveLength(1);
+      // A row of a section card (travel, entry, stay) says where it stands and no more; the reservations keep their sentence.
+      expect(all(row, '.ui-ready-detail'), item.target).toHaveLength(item.target === 'checklist' && item.detail ? 1 : 0);
     });
+    // The fixtures do have sentences to leave out, so the check above is not empty.
+    if (key === 'upcoming') expect(model.readiness.items.filter((item) => item.target !== 'checklist' && item.detail).length).toBeGreaterThan(0);
     expect(textOf(before).includes('Ticks are saved')).toBe(false);
+  });
+  it('the essentials row: a section card says where it stands and no more, the reservations card keeps its sentence', () => {
+    const cards = all(region(intro, 'essentials'), '.atl-ess-card');
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      const target = attr(card, 'data-key');
+      const item = (model.readiness?.items ?? []).find((entry) => entry.target === target);
+      const told = Boolean(model.readiness) && !model.readiness.collapsed;
+      expect(all(card, '.atl-ess-detail'), target).toHaveLength(target === 'checklist' && told && item?.detail ? 1 : 0);
+    }
   });
   it('the in-page links beside the tabs name what is on the page', () => {
     const jump = one(intro, 'nav.atl-jump');
