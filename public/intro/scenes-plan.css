@@ -1,0 +1,106 @@
+/* Trippy intro, chapter Plan: the fields "ask", "draft" and "views". Colours from the field contract only.
+   The rest state is here; scenes-plan.js only animates towards it. Compact forms are written against the figure's
+   own width (@container fig), so they hold on a phone, in a narrow frame and at the middle widths alike. */
+
+/* ---------- ask: seven ruled rows, a number circle, a label and the answer ----------
+   The plate's border and the rules between rows are children (ask-box, ask-rule): when the dates are carried out of
+   row 2, they leave with everything else. */
+.ask-plate { position: relative; display: grid; padding: 12px 20px; }
+.ask-box { position: absolute; inset: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.ask-row { position: relative; display: grid; grid-template-columns: 32px 104px minmax(0, 1fr); align-items: center;
+  column-gap: 12px; min-height: 48px; }
+.ask-rule { position: absolute; inset: 0 0 auto; height: 1px; background: var(--line); }
+.ask-v { display: flex; align-items: baseline; gap: 12px; min-width: 0; white-space: nowrap; }
+.ask-date { font: 600 13.5px/1.3 var(--font-mono); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ask-with { font: 400 14px/1.3 var(--font-body); color: var(--fg-2); }
+
+/* ---------- draft: the pill, the view chips, ten days over their segments, and day 1 open ---------- */
+.draft { --draft-ghost: 0.3; display: grid; justify-items: start; row-gap: 24px; }
+.draft-trip { display: flex; max-width: 100%; }
+.draft-view { display: flex; align-items: center; gap: 8px; }
+.draft-view .k-label { margin-right: 4px; }
+/* A chip draws its pill in a child, so that the name can be carried out of it and the pill stays behind to fade. The
+   chosen chip's pill lies over the name and repeats it in the inverted ink; the name beneath is in the field's own ink. */
+.draft-chip { position: relative; border-color: transparent; background: none; }
+.draft-chip.is-on { border-color: transparent; background: none; }
+.draft-chip__name { color: var(--fg); }
+.draft-chip__box { position: absolute; inset: -1px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line-2); border-radius: 999px; font-style: normal; }
+.draft-chip.is-on .draft-chip__box { border-color: var(--fg); background: var(--fg); color: var(--field); }
+.draft-chip.is-on .draft-chip__box::after { content: attr(data-name); }
+.draft-plan { display: grid; row-gap: 8px; width: 100%; }
+.draft-days { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); column-gap: 3px; justify-items: center; }
+.draft-day { display: grid; row-gap: 8px; margin-top: 16px; }
+.draft-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; row-gap: 2px; }
+.draft-date { color: var(--fg-2); }
+.draft-head .k-place { grid-column: 1 / -1; }
+
+/* ---------- views: the same plan in three frames ---------- */
+.views { --views-hold: 900ms; --views-h: max(160px, min(480px, 52dvh, 100dvh - 400px)); --views-w: calc(var(--views-h) * 0.8);
+  display: grid; row-gap: 12px; }
+.views-frames, .views-caps { display: flex; justify-content: space-between; gap: 24px; }
+.views-frame, .views-cap { flex: 0 1 var(--views-w); min-width: 0; }
+.views-frame { aspect-ratio: 4 / 5; overflow: hidden; border: 1px solid var(--line-2); border-radius: 20px; background: var(--night); }
+.views-frame img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+/* a caption is one row where there is room (name, then line); the note stands at the far right of the row of captions */
+.views-caps { position: relative; }
+.views-cap { display: flex; flex-wrap: wrap; align-items: baseline; align-content: start; column-gap: 12px; row-gap: 2px; }
+.views-name { flex: none; font: 600 15.5px/1.3 var(--font-body); color: var(--fg); }
+.views-note { position: absolute; right: 0; top: 0; line-height: 20px; }
+/* a short stage: the frames are small, so they stand together at the left and the note keeps the far right to itself */
+@media (min-width: 761px) and (max-height: 780px) {
+  .views-frames, .views-caps { justify-content: flex-start; }
+}
+
+@container fig (max-width: 470px) {
+  .ask-plate { padding: 8px 16px; }
+  /* every row has one shape: the answer under its label */
+  .ask-row { grid-template-columns: 32px minmax(0, 1fr); row-gap: 2px; min-height: 44px; padding: 6px 0; }
+  .ask-row .k-circle { grid-row: 1 / span 2; }
+  .ask-row .ask-v { grid-column: 2; }
+  .ask-v { flex-wrap: wrap; row-gap: 0; white-space: normal; }
+  .ask-date, .ask-with { white-space: nowrap; }
+  .draft { row-gap: 20px; }
+  .draft-view { gap: 8px; }
+  .draft-view .k-label { margin-right: 0; }
+  .draft-chip { height: 30px; padding: 0 10px; font-size: 13.5px; }
+  .draft-days .k-circle { width: 28px; height: 28px; font-size: 12.5px; }
+  .draft .k-stop { column-gap: 8px; }
+  .draft .k-stop__title { font-size: 14px; }
+  .draft .k-rail__line { left: 63px; }
+}
+/* the narrowest frame (320 wide): the chips and circles tighten (the pill drops its day count by the kit's own rule) */
+@container fig (max-width: 340px) {
+  .draft-trip .k-pill { gap: 6px; padding: 0 10px; font-size: 11.5px; }
+  .draft-view { gap: 6px; }
+  .draft-chip { height: 28px; padding: 0 8px; font-size: 12.5px; }
+  .draft-days .k-circle { width: 24px; height: 24px; font-size: 11.5px; }
+}
+/* a short stage (an embedded frame 600 high): the draft closes up so that it does not scroll */
+@media (max-height: 640px) {
+  .draft { row-gap: 16px; }
+  .draft-day { margin-top: 8px; padding-block: 16px; }
+}
+/* one frame: the three shots lie over one another and cross-fade (views-cycle), with the names in a row beneath */
+@container fig (max-width: 620px) {
+  .views { --views-cycle: 1; }
+  .views-frames { display: grid; justify-content: start; }
+  /* the one shot is as wide as the stage and as tall as the stage has left: whole on a tall phone, its upper part on a short one */
+  .views-frames { justify-content: stretch; }
+  .views-frame { grid-area: 1 / 1; aspect-ratio: auto; height: min(125cqw, max(240px, 100dvh - 385px)); }
+  .views-frame + .views-frame { opacity: 0; }
+  .views-caps { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); justify-content: start; column-gap: 20px;
+    row-gap: 4px; }
+  .views-cap { display: contents; }
+  .views-name { grid-row: 1; color: var(--fg-2); }
+  .views-cap:first-child .views-name { color: var(--fg); }
+  .views-line, .views-note { grid-row: 2; grid-column: 1 / -1; }
+  .views-note { position: static; justify-self: end; line-height: 1.4; }
+  .views-cap + .views-cap .views-line { opacity: 0; }
+}
+/* closing up (data-tight, see intro.css): 1 the gaps, 2 without the trip pill */
+[data-tight] .ask-plate { padding-block: 4px; }
+[data-tight] .ask-row { min-height: 40px; padding-block: 2px; }
+[data-tight] .draft { row-gap: 12px; }
+[data-tight] .draft-day { margin-top: 4px; }
+:is([data-tight="2"], [data-tight="3"]) .draft-trip { display: none; }

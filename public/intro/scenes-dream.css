@@ -1,0 +1,76 @@
+/* Trippy intro, chapter Dream: the fields "tabs" and "where". Colours from the field contract; the world plate's own
+   three greys are the --wm- tokens in intro.css. The rest state is here; scenes-dream.js only animates towards it. */
+
+/* ---------- tabs: twelve ghosts, the count, and the one tab left ---------- */
+.tabs { --tabs-gap: 70ms; display: grid; row-gap: 24px; }
+.tabs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tabs-tab { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px; overflow: hidden;
+  border: 1px solid var(--line-2); border-radius: 8px; font: 400 12.5px/1 var(--font-mono); letter-spacing: -0.01em;
+  color: var(--fg); white-space: nowrap; }
+.tabs-grid .tabs-tab { opacity: 0.42; }
+.tabs-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fg-2); }
+.tabs-count { display: grid; justify-items: start; row-gap: 8px; }
+.tabs-flap { font-size: 28px; }
+/* the count rests on one cell: the second turns to a blank and goes */
+.tabs-flap .k-flap__cell:last-child { opacity: 0; }
+.tabs-one { display: flex; }
+.tabs-tab--one { min-width: 120px; gap: 8px; padding: 0 12px; border-color: transparent; overflow: visible; }
+.tabs-tab--one .k-icon { color: var(--mark); }
+.tabs-one__box { position: absolute; inset: -1px; border: 1px solid var(--fg); border-radius: 8px; }
+.tabs-where { font: 400 16px/1.2 var(--font-display); letter-spacing: -0.01em; }
+
+/* ---------- where: the world plate ---------- */
+/* the plate is never taller than the stage has room for (a low, wide window), and keeps its shape */
+.where-plate { position: relative; aspect-ratio: 5 / 4; overflow: hidden; border: 1px solid var(--line); border-radius: 14px;
+  max-width: calc((100dvh - var(--bar-top) - var(--bar-bottom) - 80px) * 1.25); background: var(--wm-ground); }
+.where-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.where-ground { fill: var(--wm-ground); }
+.where-grat { fill: none; stroke: var(--wm-grat); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.where-land { fill: var(--wm-land); stroke: var(--wm-coast); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.where-pin { position: absolute; translate: -50% -50%; border-radius: 50%; }
+.where-pin--home { width: 10px; height: 10px; border: 2px solid var(--fg); background: var(--wm-ground); }
+.where-pin--stop { width: 6px; height: 6px; background: var(--mark); }
+.where-pin--to { width: 9px; height: 9px; background: var(--mark);
+  outline: 1.5px solid color-mix(in srgb, var(--mark) 55%, transparent); outline-offset: 3px; }
+.where-tag { position: absolute; translate: 12px calc(-100% - 10px); padding: 4px 8px; border-radius: 4px; background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--mark) 70%, transparent); font: 500 12px/1 var(--font-mono); letter-spacing: -0.01em;
+  color: var(--fg); white-space: nowrap; }
+.where-search { position: absolute; left: 16px; top: 16px; display: grid; row-gap: 8px; width: 240px; }
+.where-field { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 1px solid var(--line-2);
+  border-radius: 8px; background: var(--panel); font: 400 15px/1 var(--font-body); color: var(--fg); }
+.where-field .k-icon { color: var(--fg-2); }
+.where-typed { display: inline-flex; }
+.where-caret { width: 1px; height: 18px; margin-left: -8px; background: var(--mark); }
+.where-result, .where-route { border: 1px solid var(--line); background: var(--panel); }
+.where-result { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; height: 42px; padding: 0 12px;
+  border-radius: 8px 8px 0 0; }
+.where-result b { font: 600 15px/40px var(--font-body); }
+.where-result span { font: 400 12.5px/40px var(--font-body); color: var(--fg-2); }
+/* the route stands under the result as the lower half of one box; on a phone it goes to the far corner of the plate */
+.where-route { position: absolute; left: 16px; top: 109px; display: grid; row-gap: 2px; width: 240px; padding: 8px 12px;
+  border-radius: 0 0 8px 8px; }
+.where-route .k-value { white-space: nowrap; }
+
+/* the compact form, by the figure's own width: a phone, a narrow frame, the middle widths */
+@container fig (max-width: 470px) {
+  .tabs { row-gap: 16px; }
+  .tabs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tabs-tab { height: 36px; gap: 8px; font-size: 12px; }
+  .tabs-tab--one { min-width: 108px; }
+  .tabs-flap { font-size: 24px; }
+  .where-search { left: 10px; top: 10px; width: 200px; row-gap: 4px; }
+  .where-field { height: 40px; }
+  .where-result { height: 38px; border-radius: 8px; }
+  .where-result b, .where-result span { line-height: 36px; }
+  .where-route { left: auto; top: auto; right: 10px; bottom: 10px; width: auto; padding: 8px 12px; border-radius: 8px; }
+  .where-route .k-value { font-size: 14px; }
+  .where-tag { translate: -10% 14px; }
+}
+/* the narrowest figure (a frame from 320): the tag sits under its pin, not past the plate's edge */
+@container fig (max-width: 350px) {
+  .tabs-tab { gap: 6px; padding: 0 6px; font-size: 11.5px; }
+  .where-tag { translate: -62% 14px; }
+}
+/* closing up (data-tight, see intro.css) */
+[data-tight] .tabs { row-gap: 12px; }
+[data-tight] .tabs-tab { height: 32px; }

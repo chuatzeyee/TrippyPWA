@@ -1,0 +1,89 @@
+/* Trippy intro, the last field of Prepare and the chapter Go: the fields "bags", "day" and "free".
+   Colours from the field contract only. The rest state is here; scenes-go.js only animates towards it. */
+
+/* ---------- bags: the trip pill over one hop card ---------- */
+/* A card's box is its own element (bags-box, day-box), so that it can leave or arrive apart from a thing carried out of it. */
+.bags { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; row-gap: 16px; }
+.bags-card, .day { position: relative; isolation: isolate; display: grid; padding: 20px; }
+.bags-box, .day-box { position: absolute; inset: 0; z-index: -1; }
+.bags-card { justify-self: stretch; row-gap: 16px; }
+/* the way: a node at each end, the line between them, and the case at the line's tip */
+.bags-way { display: flex; align-items: center; gap: 8px; height: 24px; }
+.bags-line { flex: 1 1 0; height: 2px; border-radius: 1px; background: var(--fg); transform-origin: 0 50%; }
+.bags-case { flex: none; margin-inline: -2px 2px; color: var(--mark); }
+.bags-ends { display: flex; justify-content: space-between; gap: 16px; }
+.bags-end { display: grid; row-gap: 4px; }
+.bags-end--to { justify-items: end; text-align: right; }
+.bags-date { font-weight: 600; color: var(--fg); white-space: nowrap; }
+/* a place is a row of words, so that one of them can be carried on (a word in running text cannot be moved by itself) */
+.bags-place { display: flex; column-gap: 0.26em; font: 400 22px/1.2 var(--font-display); color: var(--fg); white-space: nowrap; }
+.bags-facts { border-top: 1px solid var(--line); padding-top: 8px; }
+.bags-facts .k-fact { align-items: center; min-height: 44px; }
+
+/* ---------- day: one day on a rail, and the marker that keeps time ---------- */
+.day { row-gap: 16px; }
+.day-head { display: flex; align-items: center; gap: 12px; }
+.day-when { display: grid; row-gap: 2px; margin-right: auto; }
+.day-live { display: inline-flex; align-items: center; gap: 8px; font: 500 12.5px/1 var(--font-body); color: var(--live-ink);
+  white-space: nowrap; }
+.day-live i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+.day-of { display: grid; row-gap: 8px; }
+/* behind the marker the rail is solid and the stops are past; ahead it is dashed and the stops keep the accent */
+.day-rail { --day-row: 40px; --day-now: 32px; }
+.day-rail .k-stop { min-height: var(--day-row); }
+.day-rail .k-rail__line { top: calc(var(--day-row) / 2); height: calc(100% - var(--day-row)); }
+.day-behind { position: absolute; left: 67px; top: calc(var(--day-row) / 2); width: 2px;
+  height: calc(2.5 * var(--day-row) + var(--day-now) / 2); background: color-mix(in srgb, var(--fg) 20%, var(--panel));
+  transform-origin: 50% 0; }
+.day-rail .k-dot { background: color-mix(in srgb, var(--fg) 55%, var(--panel)); }
+.day-now ~ .k-stop .k-dot { background: var(--mark); }
+.day-sun .k-node { justify-self: center; }
+.day-sun .k-stop__title { font-weight: 400; color: var(--fg-2); }
+.day-rail .day-now { min-height: var(--day-now); }
+.day-chip { justify-self: start; margin-left: -6px; padding: 4px 5px; border: 1px solid var(--live); border-radius: 4px;
+  background: var(--panel); font: 600 13.5px/1 var(--font-mono); letter-spacing: -0.01em; font-variant-numeric: tabular-nums;
+  color: var(--live-ink); white-space: nowrap; }
+.day-now__dot { justify-self: center; width: 14px; height: 14px; border-radius: 50%; background: var(--live);
+  outline: 4px solid var(--panel); }
+.day-now__line { grid-column: 3 / -1; height: 1px; background: var(--live); transform-origin: 0 50%; }
+.day-foot { border-top: 1px solid var(--line); padding-top: 8px; }
+
+/* ---------- free: three zeros, and the way out ---------- */
+.free { display: grid; row-gap: 32px; }
+.free-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
+.free-cell { display: grid; justify-items: start; row-gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+/* the three zeros are set in the body face: the flap face's zero is slashed, and at this size reads as an empty set */
+.free-flap { font-size: clamp(3rem, 6vw, 5.5rem); }
+.free-flap .k-flap__cell { font-family: var(--font-body); font-weight: 500; }
+.free-arc { position: relative; aspect-ratio: 516 / 160; }
+.free-arc svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.free-home { position: absolute; width: 12px; height: 12px; translate: -50% -50%; border: 2px solid var(--fg); border-radius: 50%;
+  background: var(--field); }
+.free-plane { position: absolute; width: 28px; height: 28px; translate: -50% -50%; color: var(--mark); }
+
+/* the compact form, by the figure's own width: a phone, a narrow frame, the middle widths */
+@container fig (max-width: 470px) {
+  .bags-place { font-size: 20px; }
+  .free { row-gap: 24px; }
+  .free-cells { column-gap: 16px; }
+}
+/* the narrowest form (a frame 320 wide); the pill drops its day count there by the kit's own rule */
+@container fig (max-width: 350px) {
+  .bags-place { font-size: 18px; }
+}
+@media (max-width: 760px) { .bags-card, .day { padding: 16px; } }
+/* closing up (data-tight, see intro.css): 1 the gaps and the rows; 2 without the trip pill and the day count; 3 without
+   the foot */
+[data-tight] :is(.bags, .bags-card, .day) { row-gap: 12px; }
+[data-tight] :is(.bags-card, .day) { padding: 12px; }
+[data-tight] .day-rail { --day-row: 32px; --day-now: 26px; }
+[data-tight] .free { row-gap: 16px; }
+:is([data-tight="2"], [data-tight="3"]) :is(.bags > .k-pill, .day-of) { display: none; }
+[data-tight="3"] .day-foot { display: none; }
+/* a short stage (a small laptop, a frame 600 high): the day closes up so that it does not scroll */
+@media (min-width: 761px) and (max-height: 640px) {
+  .day { row-gap: 12px; padding: 16px; }
+  .day-rail { --day-row: 34px; --day-now: 28px; }
+  .day-foot { padding-top: 4px; }
+  .day-foot .k-fact { padding: 4px 0; }
+}

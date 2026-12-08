@@ -1,0 +1,147 @@
+/* Trippy intro, the kit: the parts every figure is drawn with (intro-kit.js writes most of the markup).
+   Trippy's Atlas motifs, flat: hairlines, radii 4, 8, 14, 20 and pill, no shadow or gradient.
+   Colours come from the field contract only. The rest state of everything is here; the entrance is animation. */
+
+/* ---------- small type ---------- */
+.k-label { font: 400 12.5px/1.3 var(--font-body); color: var(--fg-2); }
+.k-value { font: 600 15.5px/1.3 var(--font-body); color: var(--fg); }
+.k-small { font: 400 12.5px/1.4 var(--font-body); color: var(--fg-2); }
+.k-mono { font-family: var(--font-mono); font-size: 13.5px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.k-place { font: 400 22px/1.2 var(--font-display); color: var(--fg); }
+.k-link { font: 600 15px/1 var(--font-body); color: var(--fg); text-decoration: underline; text-decoration-thickness: 1px;
+  text-underline-offset: 4px; text-decoration-color: var(--line-2); }
+.k-link:hover { text-decoration-color: var(--fg); }
+.k-icon { flex: none; }
+.k-rule { height: 1px; background: var(--line); transform-origin: 0 50%; }
+
+/* ---------- the logo: the plane and TRIPPY in six flap cells; every size is in em, so it scales as one piece ---------- */
+.k-logo { display: inline-flex; align-items: center; gap: 0.5em; font-size: 1rem; line-height: 1; color: var(--fg); }
+a.k-logo { min-height: 44px; pointer-events: auto; border-radius: 4px; }
+.k-logo__plane { width: 1.25em; height: 1.25em; color: var(--mark); }
+.k-logo .k-flap { gap: 0.125em; font-weight: 700; }
+.k-logo .k-flap__face, .k-logo .k-flap__top, .k-logo .k-flap__was, .k-logo .k-flap__bot { border-radius: 0.1875em; }
+
+/* the plane that flies over the bars: it rests unseen at the stage's top left corner and is placed by transform alone */
+.k-flyer { position: absolute; left: 0; top: 0; width: 20px; height: 20px; color: var(--mark); opacity: 0; transform-origin: 0 0; }
+.k-flyer .k-icon { width: 100%; height: 100%; }
+
+/* ---------- the split-flap, the same on every field ---------- */
+.k-flap { display: inline-flex; gap: 2px; vertical-align: baseline; }
+.k-flap__cells { display: inline-flex; gap: inherit; }
+.k-flap__cell { position: relative; display: inline-block; width: 0.72em; height: 1.2em; perspective: 300px;
+  font-family: var(--font-flap); line-height: 1; text-transform: uppercase; color: var(--flap-ink); }
+.k-flap__face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  border-radius: 0.11em; background: var(--flap-face); }
+.k-flap__top, .k-flap__was, .k-flap__bot { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden;
+  background: var(--flap-face); backface-visibility: hidden; }
+.k-flap__top { top: 0; border-radius: 0.11em 0.11em 0 0; transform-origin: 50% 100%; opacity: 0; }
+.k-flap__was { bottom: 0; border-radius: 0 0 0.11em 0.11em; opacity: 0; }
+.k-flap__bot { bottom: 0; border-radius: 0 0 0.11em 0.11em; transform-origin: 50% 0; }
+.k-flap__top > span, .k-flap__was > span, .k-flap__bot > span { position: absolute; left: 0; right: 0; height: 200%; display: flex;
+  align-items: center; justify-content: center; }
+.k-flap__top > span { top: 0; }
+.k-flap__was > span, .k-flap__bot > span { bottom: 0; }
+/* the seam, over every half */
+.k-flap__cell::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--flap-seam);
+  pointer-events: none; }
+
+/* ---------- the pill, the day circle, the segments bar ---------- */
+.k-pill { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 28px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--hover);
+  font: 500 12.5px/1 var(--font-mono); letter-spacing: -0.01em; color: var(--fg); white-space: nowrap; }
+.k-pill__bar { flex: none; width: 1px; height: 14px; background: var(--line-2); }
+.k-pill__part.is-quiet { color: var(--fg-2); }
+.k-circle { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border: 1px solid var(--line-2); border-radius: 50%; font: 600 14px/1 var(--font-mono); letter-spacing: -0.01em; color: var(--fg); }
+.k-circle.is-on { border-color: var(--fg); background: var(--fg); color: var(--field); }
+.k-segs { display: flex; gap: 3px; width: 100%; }
+.k-seg { flex: 1 1 0; min-width: 2px; height: 6px; border-radius: 2px; background: var(--seg-0); }
+.k-seg[data-seg="done"] { background: var(--seg); }
+.k-seg[data-seg="now"] { background: var(--fg); }
+
+/* ---------- the plate, rows, facts ---------- */
+.k-plate { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 20px; }
+.k-row { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); }
+.k-row:first-child { border-top: 0; }
+.k-facts { display: grid; margin: 0; }
+.k-fact { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 8px 0;
+  border-top: 1px solid var(--line); }
+.k-fact:first-child { border-top: 0; }
+.k-fact > dd { margin: 0; }
+.k-stat { display: grid; gap: 4px; margin-top: 32px; }
+.k-stat > b { font: 400 var(--reel-figure) / 1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--fg); }
+.k-stat > span { font: 400 12.5px/1.3 var(--font-body); color: var(--fg-2); }
+.k-stats { display: flex; flex-wrap: wrap; gap: 8px 48px; }
+
+/* ---------- the time rail and a stop on it ---------- */
+.k-rail { position: relative; display: grid; }
+.k-rail__line { position: absolute; left: 67px; top: 20px; width: 2px; height: calc(100% - 40px); overflow: visible; }
+.k-rail__line line { stroke: var(--line-2); stroke-width: 2; }
+.k-rail__line.is-dashed line { stroke: var(--mark); stroke-dasharray: 5 6; }
+.k-stop { position: relative; display: grid; grid-template-columns: 48px 16px minmax(0, 1fr) auto auto; align-items: center;
+  column-gap: 12px; min-height: 40px; }
+.k-stop__time { font: 600 13.5px/1 var(--font-mono); letter-spacing: -0.01em; color: var(--fg); white-space: nowrap; }
+.k-dot { justify-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); outline: 4px solid var(--panel); }
+.k-stop__title { display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 15px/1.3 var(--font-body); }
+.k-stop__title .k-icon { color: var(--fg-2); }
+.k-stop__cost { grid-column: 5; font: 400 12.5px/1 var(--font-mono); letter-spacing: -0.01em; color: var(--up); white-space: nowrap; }
+.k-stop__state { grid-column: 4; font: 400 12.5px/1 var(--font-body); color: var(--fg-2); white-space: nowrap; }
+.k-stop.is-added .k-stop__state { color: var(--ok); }
+/* a removed stop has no cost: its mark runs on to the edge the costs hold */
+.k-stop.is-removed .k-stop__state { grid-column: 4 / 6; justify-self: end; }
+.k-stop.is-removed .k-stop__title, .k-stop.is-removed .k-stop__time { color: var(--fg-2); }
+.k-stop.is-removed .k-dot { background: var(--fg-2); }
+.k-node { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--fg);
+  outline: 4px solid var(--panel); }
+.k-node.is-hollow { border: 2px solid var(--fg); background: var(--panel); }
+
+/* ---------- the stamp ---------- */
+.k-stamp { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; flex: none; width: 88px;
+  height: 100px; border: 1.5px solid var(--ok); border-radius: 10px; color: var(--ok); text-align: center; transform: rotate(-2deg); }
+.k-stamp::after { content: ""; position: absolute; inset: 3px; border: 1px solid var(--ok); border-radius: 7px; opacity: 0.6; }
+.k-stamp__code { font: 600 17px/1 var(--font-mono); letter-spacing: 0.04em; }
+.k-stamp__name { font: 600 12.5px/1.2 var(--font-body); }
+.k-stamp__note { font: 400 11.5px/1.2 var(--font-body); }
+
+/* ---------- chips, buttons, the icon tile ---------- */
+.k-chip { display: inline-flex; flex: none; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--line-2);
+  border-radius: 999px; font: 500 14px/1 var(--font-body); color: var(--fg); white-space: nowrap; }
+.k-chip.is-on { border-color: var(--fg); background: var(--fg); color: var(--field); font-weight: 600; }
+.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px;
+  border: 1px solid transparent; border-radius: 8px; font: 600 15px/1 var(--font-body); white-space: nowrap; }
+.k-btn--l { height: 48px; padding: 0 24px; font-size: 16px; }
+.k-btn--go { background: var(--go); color: var(--go-ink); }
+a.k-btn--go:hover { background: var(--go-h); }
+.k-btn--quiet { border-color: var(--line-2); color: var(--fg); }
+a.k-btn--quiet:hover { background: var(--hover); }
+a.k-btn { transition: background-color var(--dur-short) var(--arrive); }
+.k-tiled { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.k-tile { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--hover); color: var(--fg); }
+
+/* ---------- lines that draw ---------- */
+.k-arc__dash { fill: none; stroke: var(--mark); stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round;
+  vector-effect: non-scaling-stroke; }
+.k-arc__draw { fill: none; stroke: #fff; stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 0; }
+
+@media (max-width: 760px) {
+  .k-plate { padding: 16px; }
+  .k-pill { gap: 8px; font-size: 12px; }
+  .k-stat { margin-top: 20px; }
+  .k-fact { grid-template-columns: 96px minmax(0, 1fr); }
+}
+/* in the narrowest figure (a phone 360 wide and under, a frame from 320) a pill gives up its last part and the rule before it,
+   on every field alike, so that a pill carried across a cut is the same at both ends */
+@container fig (max-width: 350px) {
+  .k-pill__part:last-child:not(:first-child), .k-pill__bar:last-of-type { display: none; }
+}
+/* a field that closes up (data-tight, see intro.css): the plate, the stat, a stop and a fact each give a little */
+[data-tight] .k-plate { padding: 12px; }
+[data-tight] .k-stat { margin-top: 12px; }
+[data-tight] .k-stat > b { font-size: 2rem; }
+[data-tight] .k-stop { min-height: 34px; }
+[data-tight] .k-rail__line { top: 17px; height: calc(100% - 34px); }
+[data-tight] .k-fact { padding: 6px 0; }
+[data-tight] .k-btn:not(.k-btn--l) { height: 40px; }
+@media (prefers-reduced-motion: reduce) { a.k-btn { transition: none; } }
+html[data-motion="reduce"] a.k-btn { transition: none; }
