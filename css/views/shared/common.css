@@ -861,17 +861,20 @@
 [data-view] :where(.ui-sim-status > .ui-trn-state > .ui-icon) { color: var(--ink-secondary); }
 [data-view] :where(.ui-sim-list) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
 [data-view] :where(.ui-sim-opt) { min-width: 0; }
-/* A long name breaks into even lines, never with one word left over. */
-[data-view] :where(.ui-sim .ui-trn-operator) { text-wrap: balance; }
+/* A long name or fact breaks into even lines, never with one word left over. */
+[data-view] :where(.ui-sim .ui-trn-operator, .ui-sim-opt .ui-lug-fact) { text-wrap: balance; }
+/* Four cards in a row are narrow: the name and kind give way (the kind may take two lines) before the
+   longest pill drops under them, so the pill sits at the right of every card and the heads are one height. */
+[data-view] :where(.ui-sim .ui-trn-names) { flex-basis: 5rem; }
 [data-view] :where(.ui-sim-opt[data-tag="pick"], .ui-sim-opt[data-tag="check_plan"]) { background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--border-strong); }
 [data-view] :where(.ui-sim-mono) { font: 600 0.875rem/1 var(--font-body); color: var(--ink); }
-/* The labels take one width on every card, so the values start on one line down the page. */
-[data-view] :where(.ui-sim-opt > .ui-lug-facts) { grid-template-columns: 4.5rem minmax(0, 1fr); align-content: start; border-top: 0; }
+/* The labels take one width on every card (room for "Get it", the longest of the five), so the values
+   start on one line down the page. The source link under the facts brings its own room (a full touch
+   target), so the facts end close above it. */
+[data-view] :where(.ui-sim-opt > .ui-lug-facts) { grid-template-columns: 3.5rem minmax(0, 1fr); align-content: start; padding-bottom: var(--sp-1); border-top: 0; }
 [data-view] :where(.ui-sim-opt .ui-lug-row > dd) { gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 [data-view] :where(.ui-sim-sub, .ui-sim-unknown) { color: var(--ink-secondary); font-weight: 400; }
 [data-view] :where(.ui-sim-warn) { color: color-mix(in srgb, var(--amber) 78%, var(--ink)); }
-[data-view] :where(.ui-sim-nets) { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-[data-view] :where(.ui-sim-net) { padding: 0 var(--sp-2); border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--border-strong); font: var(--text-caption); line-height: 1.6; white-space: nowrap; }
 /* The need set against the allowance: the bar fills to the share of it the trip uses, and turns amber when the need is over it. */
 [data-view] :where(.ui-sim-meter) { display: block; width: min(100%, 12rem); height: 4px; margin: var(--sp-1) 0 2px; overflow: hidden; border-radius: var(--r-pill); background: var(--border-strong); }
 /* A floor, so a need that is a sliver of a large allowance still reads as a bar and not as a dot. */
@@ -903,8 +906,8 @@
 [data-view] :where(.ui-sim-foot:not(:has(.ui-sim-recheck))) { grid-template-areas: "home plan" "date toggle"; }
 @container ui-sim (max-width: 899.98px) {
   [data-view] :where(.ui-sim[data-open="false"] .ui-sim-opt:not([data-tag="pick"], [data-tag="check_plan"], [data-tag="fallback"])) { display: none; }
-  /* Folded, the pick keeps what decides it: why, cost, data, days, and whose it is when that is said. */
-  [data-view] :where(.ui-sim[data-open="false"] .ui-sim-opt .ui-lug-row:not([data-row="why"], [data-row="cost"], [data-row="data"], [data-row="days"], [data-row="for"]), .ui-sim[data-open="false"] .ui-sim-src) { display: none; }
+  /* Folded, a card that shows keeps its five facts; the link to its source comes with the rest. */
+  [data-view] :where(.ui-sim[data-open="false"] .ui-sim-src) { display: none; }
   [data-view] :where(.ui-sim[data-open="false"] .ui-sim-opt > .ui-lug-facts) { padding-bottom: var(--sp-4); }
   [data-view] :where(.ui-sim[data-open="false"] .ui-sim-foot) { grid-template-areas: "date toggle"; }
   [data-view] :where(.ui-sim[data-open="false"] .ui-sim-home, .ui-sim[data-open="false"] .ui-sim-plan, .ui-sim[data-open="false"] .ui-sim-recheck) { display: none; }
@@ -916,26 +919,12 @@
   [data-view] :where(.ui-sim[data-open="false"]:is([data-state="stale"], [data-state="error"], [data-state="checking"]) .ui-sim-foot:has(.ui-sim-recheck):has(.ui-sim-plan.ui-prep-book)) { grid-template-areas: "date plan" ". recheck" ". toggle"; }
   [data-view] :where(.ui-sim[data-open="false"] .ui-sim-plan.ui-prep-book) { display: inline-flex; }
 }
-/* From two cards a row, the parts of a card (its head, each fact, its foot) share their rows with the
-   card beside it, as the Trains cards do, so the same fact is on the same line across the row. A fact
-   that no card of the row has takes no room. */
+/* From two cards a row, the parts of a card (its head, each of its five facts, its foot) share their
+   rows with the card beside it, as the Trains cards do, so the same fact is on the same line across the row. */
 @container ui-sim (min-width: 640px) {
   [data-view] :where(.ui-sim-list) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; margin-bottom: calc(-1 * var(--sp-3)); }
-  [data-view] :where(.ui-sim-opt) { display: grid; grid-template-rows: subgrid; grid-row: span 15; margin-bottom: var(--sp-3); }
-  [data-view] :where(.ui-sim-opt > .ui-lug-facts) { grid-template-rows: subgrid; grid-row: span 13; row-gap: var(--sp-2); }
-  [data-view] :where(.ui-sim-opt [data-row="why"]) { grid-row: 1; }
-  [data-view] :where(.ui-sim-opt [data-row="cost"]) { grid-row: 2; }
-  [data-view] :where(.ui-sim-opt [data-row="for"]) { grid-row: 3; }
-  [data-view] :where(.ui-sim-opt [data-row="data"]) { grid-row: 4; }
-  [data-view] :where(.ui-sim-opt [data-row="days"]) { grid-row: 5; }
-  [data-view] :where(.ui-sim-opt [data-row="plan"]) { grid-row: 6; }
-  [data-view] :where(.ui-sim-opt [data-row="network"]) { grid-row: 7; }
-  [data-view] :where(.ui-sim-opt [data-row="number"]) { grid-row: 8; }
-  [data-view] :where(.ui-sim-opt [data-row="hotspot"]) { grid-row: 9; }
-  [data-view] :where(.ui-sim-opt [data-row="get"]) { grid-row: 10; }
-  [data-view] :where(.ui-sim-opt [data-row="needs"]) { grid-row: 11; }
-  [data-view] :where(.ui-sim-opt [data-row="setup"]) { grid-row: 12; }
-  [data-view] :where(.ui-sim-opt [data-row="watch"]) { grid-row: 13; }
+  [data-view] :where(.ui-sim-opt) { display: grid; grid-template-rows: subgrid; grid-row: span 7; margin-bottom: var(--sp-3); }
+  [data-view] :where(.ui-sim-opt > .ui-lug-facts) { grid-template-rows: subgrid; grid-row: span 5; row-gap: var(--sp-2); }
   [data-view] :where(.ui-sim-src) { align-self: end; }
 }
 @container ui-sim (min-width: 640px) and (max-width: 899.98px) {

@@ -203,9 +203,16 @@ describe('connectivityHtml: ready', () => {
     expect(chips(draw({ ...stored(), travelers: 2 }).root)).toEqual(['Japan', '14 days', 'Need about 12 GB each']);
     // The need is each traveller's, the home plan is one person's: its card says whose.
     const pick = (root) => all(root, '.ui-sim-opt')[0];
-    const whose = all(all(pick(draw({ ...stored(), travelers: 2 }).root), '[data-row="for"]')[0], '.ui-lug-fact');
-    expect(whose.map(textOf)).toEqual(['Plan holder']);
-    expect(all(pick(draw(stored()).root), '[data-row="for"]')).toHaveLength(0);
+    const cost = (root) => all(all(pick(root), '[data-row="cost"]')[0], '.ui-lug-fact').map(textOf);
+    expect(cost(draw({ ...stored(), travelers: 2 }).root)).toEqual(['About S$0 extra', 'Plan holder']);
+    expect(cost(draw(stored()).root)).toEqual(['About S$0 extra']);
+  });
+  it('every card carries the same five facts, whoever is travelling', () => {
+    for (const drawn of [draw(stored()), draw({ ...stored(), travelers: 4 }, { open: true })]) {
+      const cards = all(drawn.root, '.ui-sim-opt');
+      expect(cards).toHaveLength(4);
+      for (const li of cards) expect(all(li, 'dt').map(textOf)).toEqual(['Why', 'Cost', 'Data', 'Days', 'Get it']);
+    }
   });
 });
 

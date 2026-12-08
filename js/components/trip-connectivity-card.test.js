@@ -4,9 +4,9 @@ import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  optionCardHtml, simLogo, SIM_LOGOS, ROW_ORDER, TAG_WORDS, KIND_WORDS, WHY_WORDS, NEED_WORDS, CATCH_WORDS, NUMBER_WORDS, HOTSPOT_WORDS, WHEN_WORDS,
+  optionCardHtml, simLogo, SIM_LOGOS, ROW_ORDER, TAG_WORDS, KIND_WORDS, WHY_WORDS, WHEN_WORDS,
 } from './trip-connectivity-card.js';
-import { TAGS, KINDS, PICK_WHYS, OTHER_WHYS, NEEDS, CATCHES, NUMBERS, HOTSPOTS, WHENS } from '../../supabase/functions/_shared/connectivity.mjs';
+import { TAGS, KINDS, PICK_WHYS, OTHER_WHYS, WHENS } from '../../supabase/functions/_shared/connectivity.mjs';
 import { rankOptions } from '../../supabase/functions/_shared/connectivity-rank.mjs';
 import { japan, gomo, option, airalo, airportSim, pocketWifi, toSgd, toGbp, BANNED, SOURCES } from '../../supabase/functions/_shared/connectivity.test-kit.mjs';
 import { parseHtml, all, attr, textOf, classesOf } from '../views/fixtures/checks/html-tree.js';
@@ -30,16 +30,14 @@ const factsOf = (li) => Object.fromEntries(all(li, '.ui-lug-row').map((row) => [
 /** The elements matching `inner` under the fact row `key` (the tree helper reads one compound at a time). */
 const inRow = (li, key, inner = '.ui-lug-fact') => all(all(li, `[data-row="${key}"]`)[0], inner);
 const ALL = [gomo(), option(), airalo(), airportSim()];
+/** The five facts a traveller checks, as every card labels them, in the order every card writes them. */
+const FIVE = ['Why', 'Cost', 'Data', 'Days', 'Get it'];
 
 describe('the closed word lists', () => {
   it('has words for every value the rules and the stored block can give', () => {
     expect(Object.keys(TAG_WORDS)).toEqual([...TAGS]);
     expect(Object.keys(KIND_WORDS)).toEqual([...KINDS]);
     expect(Object.keys(WHY_WORDS)).toEqual([...PICK_WHYS, ...OTHER_WHYS]);
-    expect(Object.keys(NEED_WORDS)).toEqual([...NEEDS]);
-    expect(Object.keys(CATCH_WORDS)).toEqual([...CATCHES]);
-    expect(Object.keys(NUMBER_WORDS)).toEqual([...NUMBERS]);
-    expect(Object.keys(HOTSPOT_WORDS)).toEqual([...HOTSPOTS]);
     expect(Object.keys(WHEN_WORDS)).toEqual([...WHENS]);
   });
   it('says them as the spec writes them', () => {
@@ -47,16 +45,10 @@ describe('the closed word lists', () => {
     expect(Object.values(KIND_WORDS)).toEqual(['Home plan roaming', 'Travel eSIM', 'Local SIM', 'Pocket wifi']);
     expect(Object.values(WHY_WORDS)).toEqual(['In plan', 'Keeps home number', 'Cheapest that covers', 'Long stay', 'Only confirmed option',
       'May be in plan', 'Close second', 'Costs more', 'Less data', 'Shorter validity', 'Price unconfirmed', 'Cap unconfirmed', 'Behind firewall', 'Registration wait', 'For 3 or more']);
-    expect(Object.values(NEED_WORDS)).toEqual(['eSIM phone', 'Unlocked phone', 'Passport', 'Face scan', 'Visa', 'VPN installed first', 'Seller app']);
-    expect(Object.values(CATCH_WORDS)).toEqual(['Plan allowance varies', 'Renews by itself', 'Slows after cap', 'Install before flying', 'Daily fee', 'Behind firewall', 'Registration wait',
-      'In some plans', 'Roaming is data only', 'Starts if bought early', 'Sale price']);
-    // Whether SMS arrives abroad is not promised: a carrier's own guide says it depends on the network there.
-    expect(Object.values(NUMBER_WORDS)).toEqual(['Kept', 'Local number', 'Data only', 'Unconfirmed']);
-    expect(Object.values(HOTSPOT_WORDS)).toEqual(['Yes', 'No', 'Unconfirmed']);
     expect(Object.values(WHEN_WORDS)).toEqual(['Before flying', 'On arrival', 'Before or on arrival']);
   });
   it('holds no sentence and no banned glyph', () => {
-    for (const words of [TAG_WORDS, KIND_WORDS, WHY_WORDS, NEED_WORDS, CATCH_WORDS, NUMBER_WORDS, HOTSPOT_WORDS, WHEN_WORDS].flatMap(Object.values)) {
+    for (const words of [TAG_WORDS, KIND_WORDS, WHY_WORDS, WHEN_WORDS].flatMap(Object.values)) {
       expect(words).not.toMatch(BANNED);
       expect(words).not.toMatch(/[.!?]$/);
     }
@@ -88,14 +80,18 @@ describe('optionCardHtml: the pick', () => {
     expect(attr(tile, 'aria-hidden')).toBe('true');
     expect(all(li, 'img')).toHaveLength(0);
   });
-  it('writes the facts in the fixed order, as labelled values', () => {
-    // The hotspot is not known for this plan, so that row is left out.
-    expect(all(li, '.ui-lug-row').map((row) => attr(row, 'data-row'))).toEqual(['why', 'cost', 'data', 'days', 'plan', 'network', 'number', 'get', 'needs', 'setup', 'watch']);
-    expect(factsOf(li)).toEqual({
-      Why: ['In plan'], Cost: ['About S$0 extra'], Data: ['28 GB per 30 days'], Days: ['14 of 14'], Plan: ['5G+ Value allowance'],
-      Network: ['Docomo', 'KDDI', 'SoftBank'], Number: ['Kept'], 'Get it': ['GOMO app', 'Before flying'],
-      Needs: ['Nothing'], 'Set up': ['Data roaming on', 'APN sunsurf'], Watch: ['Plan allowance varies'],
-    });
+  it('writes the five facts in the fixed order, as labelled values', () => {
+    expect(all(li, '.ui-lug-row').map((row) => attr(row, 'data-row'))).toEqual(['why', 'cost', 'data', 'days', 'get']);
+    expect(all(li, 'dt').map(textOf)).toEqual(FIVE);
+    expect(factsOf(li)).toEqual({ Why: ['In plan'], Cost: ['About S$0 extra'], Data: ['28 GB per 30 days'], Days: ['14 of 14'], 'Get it': ['GOMO app', 'Before flying'] });
+  });
+  // The owner, 2026-12-08: the table was too long. The plan, the networks, the number, the hotspot, what is
+  // needed, the steps and the catches stay in the stored block and behind the source link, off the card.
+  it('leaves everything else the option holds off the card', () => {
+    const full = option({ plan: 'Japan 30 days', networks: ['Docomo', 'KDDI'], number: 'local', hotspot: 'no', needs: ['esim_phone', 'passport'], setup: ['Scan the QR code'], catches: ['throttled', 'auto_renew'] });
+    const text = textOf(card([full], 'Ubigi').li);
+    for (const gone of ['Japan 30 days', 'Docomo', 'KDDI', 'Local number', 'Hotspot', 'Passport', 'Scan the QR code', 'Slows after cap', 'Renews by itself']) expect(text).not.toContain(gone);
+    expect(Object.keys(factsOf(card([full], 'Ubigi').li))).toEqual(FIVE);
   });
   it('draws the allowance as a meter that says its numbers', () => {
     const [meter] = all(li, '.ui-sim-meter');
@@ -136,19 +132,17 @@ describe('optionCardHtml: the other tags', () => {
     expect(classesOf(cost[1])).toContain('ui-sim-sub');
     expect(facts.Data).toEqual(['20 GB']);
     expect(attr(all(li, '.ui-sim-meter')[0], 'style')).toBe('--ui-sim-share:0.6');
-    expect(facts.Number).toEqual(['Data only']);
-    expect(facts.Hotspot).toEqual(['Yes']);
-    expect(facts.Needs).toEqual(['eSIM phone', 'Unlocked phone']);
-    // "Before flying" is said once, under Get it: not again as a step or as a thing to watch.
+    // The place, then when, lighter.
     expect(facts['Get it']).toEqual(['Ubigi app', 'Before flying']);
-    expect(facts['Set up']).toBeUndefined();
-    expect(facts.Watch).toBeUndefined();
+    expect(classesOf(inRow(li, 'get')[0])).not.toContain('ui-sim-sub');
+    expect(classesOf(inRow(li, 'get')[1])).toContain('ui-sim-sub');
+    expect(Object.keys(facts)).toEqual(FIVE);
   });
-  it('says a thing once: a watch that Get it already says is left out, and a step that repeats a watch', () => {
-    const esim = (over) => factsOf(card([option({ setup: ['install BEFORE flying', 'Scan the QR code'], catches: ['install_before', 'throttled'], ...over })], 'Ubigi').li);
-    expect(esim({ when: 'before' })).toMatchObject({ 'Get it': ['Ubigi app', 'Before flying'], 'Set up': ['Scan the QR code'], Watch: ['Slows after cap'] });
-    expect(esim({ when: 'either' })).toMatchObject({ 'Get it': ['Ubigi app', 'Before or on arrival'], 'Set up': ['Scan the QR code'], Watch: ['Install before flying', 'Slows after cap'] });
-    expect(esim({ when: 'arrival', catches: ['install_before'] }).Watch).toEqual(['Install before flying']);
+  it('says when to get it for each time the block can hold', () => {
+    const got = (when) => factsOf(card([option({ when })], 'Ubigi').li)['Get it'];
+    expect(got('before')).toEqual(['Ubigi app', 'Before flying']);
+    expect(got('arrival')).toEqual(['Ubigi app', 'On arrival']);
+    expect(got('either')).toEqual(['Ubigi app', 'Before or on arrival']);
   });
   it('a home allowance too small for the trip: Part cover, a neutral pill, and the meter says the need is over it', () => {
     const { li } = card([gomo({ dataGb: 5 }), option()], 'GOMO');
@@ -162,14 +156,14 @@ describe('optionCardHtml: the other tags', () => {
     expect(attr(meter, 'style')).toBe('--ui-sim-share:1');
     expect(attr(meter, 'aria-label')).toBe('5 GB allowance, about 12 GB needed');
   });
-  it('a dearer local SIM: amber pill, the SIM icon as its tile, set up and watch left out when empty', () => {
+  it('a dearer local SIM: amber pill, the SIM icon as its tile, the same five facts', () => {
     const { li } = card(ALL, 'Airport SIM');
     expect(attr(li, 'data-tag')).toBe('dearer');
     expect(attr(all(li, '.ui-trn-state')[0], 'data-tone')).toBe('amber');
     expect(textOf(all(li, '.ui-trn-service')[0])).toBe('Local SIM');
     expect(all(all(li, '.ui-sim-mono')[0], 'svg')).toHaveLength(1);
     const facts = factsOf(li);
-    expect(Object.keys(facts)).toEqual(['Why', 'Cost', 'Data', 'Days', 'Plan', 'Network', 'Number', 'Hotspot', 'Get it', 'Needs']);
+    expect(Object.keys(facts)).toEqual(FIVE);
     expect(facts.Cost).toEqual(['About ¥5,000', 'About S$44']);
     expect(facts['Get it']).toEqual(['New Chitose counter', 'On arrival']);
   });
@@ -184,8 +178,7 @@ describe('optionCardHtml: the other tags', () => {
     expect(facts.Cost).toEqual(['Unconfirmed']);
     expect(facts.Data).toEqual(['Unconfirmed']);
     expect(facts.Days).toEqual(['Unconfirmed']);
-    // With no place to get it, the time alone is the fact; a network that is not known has no row.
-    expect(facts.Network).toBeUndefined();
+    // With no place to get it, the time alone is the fact.
     expect(facts['Get it']).toEqual(['Before flying']);
     expect(classesOf(inRow(li, 'get')[0])).not.toContain('ui-sim-sub');
     expect(all(li, '.ui-sim-meter')).toHaveLength(0);
@@ -194,24 +187,21 @@ describe('optionCardHtml: the other tags', () => {
     expect(all(li, '.ui-sim-src')).toHaveLength(1);
     for (const fact of [...inRow(li, 'cost'), ...inRow(li, 'data')]) expect(classesOf(fact)).toContain('ui-sim-unknown');
   });
-  // Review of 2026-12-08, real blocks: "Unconfirmed" stood twelve times in one country.
-  it('leaves out the network, the number and the hotspot when they are not known: only cost, data and days may say Unconfirmed', () => {
-    const bare = card([option({ known: false, price: null, dataGb: null, validDays: 7, networks: [], number: 'unknown', hotspot: 'unknown', where: '', when: 'either' })], 'Ubigi').li;
+  // Every card has the same five rows, so the facts line up across a row of cards; only cost, data and days may say Unconfirmed.
+  it('keeps the five rows when little is known', () => {
+    const bare = card([option({ known: false, price: null, dataGb: null, validDays: null, networks: [], number: 'unknown', hotspot: 'unknown', where: '', when: 'either' })], 'Ubigi').li;
     const facts = factsOf(bare);
-    expect(Object.keys(facts)).toEqual(['Why', 'Cost', 'Data', 'Days', 'Plan', 'Get it', 'Needs', 'Watch']);
+    expect(Object.keys(facts)).toEqual(FIVE);
     expect(facts['Get it']).toEqual(['Before or on arrival']);
-    expect(Object.entries(facts).filter(([, words]) => words.includes('Unconfirmed')).map(([label]) => label)).toEqual(['Cost', 'Data']);
-    const known = factsOf(card([option({ number: 'local', hotspot: 'no' })], 'Ubigi').li);
-    expect(known).toMatchObject({ Network: ['Docomo'], Number: ['Local number'], Hotspot: ['No'] });
+    expect(Object.entries(facts).filter(([, words]) => words.includes('Unconfirmed')).map(([label]) => label)).toEqual(['Cost', 'Data', 'Days']);
+    for (const row of all(bare, '.ui-lug-row')) expect(all(row, '.ui-lug-fact').length).toBeGreaterThan(0);
   });
-  it('does not say under Watch what Why already says', () => {
+  it('a SIM behind the firewall says so under Why', () => {
     const china = { code: 'cn', name: 'China', catches: ['firewall'], sources: SOURCES, options: [airalo(), airportSim({ catches: ['firewall', 'throttled'] })] };
     const row = rankOptions(china, { days: 14, travellers: 1, toHome: toSgd }).rows.find((r) => r.option.kind === 'local');
     const li = all(parseHtml(optionCardHtml(row, { sources: SOURCES, homeCurrency: 'SGD' })).root, 'li')[0];
     expect(factsOf(li).Why).toEqual(['Behind firewall']);
-    expect(factsOf(li).Watch).toEqual(['Slows after cap']);
-    const only = rankOptions({ ...china, options: [airportSim({ catches: ['firewall'] })] }, { days: 14, travellers: 1, toHome: toSgd }).rows[0];
-    expect(factsOf(all(parseHtml(optionCardHtml(only, { sources: SOURCES, homeCurrency: 'SGD' })).root, 'li')[0]).Watch).toBeUndefined();
+    expect(Object.keys(factsOf(li))).toEqual(FIVE);
   });
   it('an eSIM with no price: Unconfirmed', () => {
     const { li } = card([option({ known: false, price: null })], 'Ubigi');
@@ -228,16 +218,11 @@ describe('optionCardHtml: the other tags', () => {
     expect(attr(pill, 'data-tone')).toBe('outline');
     expect(all(pill, 'svg')).toHaveLength(0);
     expect(factsOf(first.li).Why).toEqual(['May be in plan']);
-    expect(factsOf(first.li).Watch).toEqual(['In some plans']);
     const second = card([maybe, option()], 'Ubigi');
     expect(attr(second.li, 'data-tag')).toBe('fallback');
     expect(textOf(all(second.li, '.ui-trn-state')[0])).toBe('If not in plan');
     expect(attr(all(second.li, '.ui-trn-state')[0], 'data-tone')).toBeNull();
     expect(factsOf(second.li).Why).toEqual(['Cheapest that covers']);
-  });
-  it('says what the checks found: a sale price, a pack that starts by itself, roaming that is data only', () => {
-    expect(factsOf(card([option({ catches: ['activate_by', 'sale_price'] })], 'Ubigi').li).Watch).toEqual(['Starts if bought early', 'Sale price']);
-    expect(factsOf(card(ALL.map((o) => (o.name === 'GOMO' ? gomo({ catches: ['plan_vintage', 'data_only'] }) : o)), 'GOMO').li).Watch).toEqual(['Plan allowance varies', 'Roaming is data only']);
   });
   it('pocket wifi for a couple: Not advised, the wifi icon, a daily price for the whole trip', () => {
     const { li } = card([option(), pocketWifi()], 'Pocket wifi', { travellers: 2 });
@@ -251,7 +236,6 @@ describe('optionCardHtml: the other tags', () => {
     expect(facts.Data).toEqual(['Unlimited', 'Cap unconfirmed']);
     expect(facts.Days).toEqual(['14 of 14']);
     expect(all(li, '.ui-sim-meter')).toHaveLength(0);
-    expect(facts.Watch).toEqual(['Daily fee']);
   });
 });
 
@@ -285,18 +269,28 @@ describe('optionCardHtml: cost, data and days wording', () => {
     expect(attr(all(li, '.ui-sim-meter')[0], 'aria-label')).toBe('42 GB allowance, about 12 GB needed');
     expect(factsOf(card([option({ dataGb: 1, dataPerDay: true })], 'Ubigi').li).Data).toEqual(['1 GB a day']);
   });
-  it('with more than one traveller, says whose a home plan is and that pocket wifi is shared', () => {
+  it('with more than one traveller, says whose the price is on a second lighter line under the cost', () => {
     const couple = card(ALL, 'GOMO', { travellers: 2 }, { travellers: 2 }).li;
-    // Whose the price is stands right under the price.
-    expect(all(couple, '.ui-lug-row').map((row) => attr(row, 'data-row')).slice(0, 6)).toEqual(['why', 'cost', 'for', 'data', 'days', 'plan']);
-    expect(factsOf(couple).For).toEqual(['Plan holder']);
+    // No row of its own: the five rows stay five.
+    expect(all(couple, '.ui-lug-row').map((row) => attr(row, 'data-row'))).toEqual(['why', 'cost', 'data', 'days', 'get']);
+    expect(factsOf(couple).Cost).toEqual(['About S$0 extra', 'Plan holder']);
+    expect(classesOf(inRow(couple, 'cost')[1])).toContain('ui-sim-sub');
     // A price of an eSIM or a SIM is one traveller's: the card says so, as the total of the group is what the cards are ordered by.
-    expect(factsOf(card(ALL, 'Airalo', { travellers: 2 }, { travellers: 2 }).li).For).toEqual(['Each traveller']);
-    expect(factsOf(card(ALL, 'Airport SIM', { travellers: 2 }, { travellers: 2 }).li).For).toEqual(['Each traveller']);
-    expect(factsOf(card(ALL, 'GOMO').li).For).toBeUndefined();
+    const esim = card(ALL, 'Airalo', { travellers: 2 }, { travellers: 2 }).li;
+    expect(factsOf(esim).Cost).toEqual(['About US$26', 'About S$35', 'Each traveller']);
+    expect(inRow(esim, 'cost').map((fact) => classesOf(fact).includes('ui-sim-sub'))).toEqual([false, true, true]);
+    expect(factsOf(card(ALL, 'Ubigi', { travellers: 2 }, { travellers: 2 }).li).Cost).toEqual(['About US$34', '2 packs, about S$46', 'Each traveller']);
+    expect(factsOf(card(ALL, 'Airport SIM', { travellers: 2 }, { travellers: 2 }).li).Cost).toEqual(['About ¥5,000', 'About S$44', 'Each traveller']);
+    // Alone, the price is the traveller's own and nothing says whose.
+    expect(factsOf(card(ALL, 'GOMO').li).Cost).toEqual(['About S$0 extra']);
+    expect(factsOf(card(ALL, 'Airalo').li).Cost).toEqual(['About US$26', 'About S$35']);
     const group = card([option(), pocketWifi({ unlimited: false, dataGb: 3 })], 'Pocket wifi', { travellers: 3 }, { travellers: 3 }).li;
-    expect(factsOf(group).For).toEqual(['Whole group']);
+    expect(factsOf(group).Cost.at(-1)).toBe('Whole group');
     expect(attr(all(group, '.ui-sim-meter')[0], 'aria-label')).toBe('42 GB allowance, about 36 GB needed');
+    // With no price confirmed there is no price to be anyone's: the one word, and the row is still there.
+    const unpriced = card([option({ known: false, price: null })], 'Ubigi', { travellers: 2 }, { travellers: 2 }).li;
+    expect(factsOf(unpriced).Cost).toEqual(['Unconfirmed']);
+    expect(all(unpriced, '.ui-lug-row').map((row) => attr(row, 'data-row'))).toEqual(['why', 'cost', 'data', 'days', 'get']);
   });
   it('a UK daily fee in pounds, for a home in pounds', () => {
     const fee = gomo({ name: 'EE', plan: 'Roam Abroad Pass', included: false, price: { amount: 7, currency: 'GBP' }, perDay: true, dataGb: 0.5, validDays: null, catches: ['daily_fee'] });
@@ -342,7 +336,7 @@ describe('optionCardHtml: safety', () => {
     expect(optionCardHtml({}, { need: 12, sources: [] })).toBe('');
   });
   it('lists the fact rows in the order the cards use', () => {
-    expect(ROW_ORDER).toEqual(['why', 'cost', 'for', 'data', 'days', 'plan', 'network', 'number', 'hotspot', 'get', 'needs', 'setup', 'watch']);
+    expect(ROW_ORDER).toEqual(['why', 'cost', 'data', 'days', 'get']);
   });
 });
 

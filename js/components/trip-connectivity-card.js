@@ -1,7 +1,9 @@
 // One option of SIM and data as a card (the section is js/components/trip-connectivity.js): who sells
-// it (the home plan by its carrier alone) and what kind it is, one pill that says where it stands, then labelled facts in a fixed order, so
+// it (the home plan by its carrier alone) and what kind it is, one pill that says where it stands, then the five
+// facts a traveller checks (why, cost, data, days, where to get it), the same five on every card, so
 // the same fact sits on the same line of every card, and a link to the page the facts were read from.
-// Nothing to read as a sentence. The card is the Trains card (ui-trn-head, ui-lug-facts) with its own
+// The rest of what the block holds for an option (its plan, networks, number, hotspot, needs, steps
+// and catches) is not drawn: the linked page has it. Nothing to read as a sentence. The card is the Trains card (ui-trn-head, ui-lug-facts) with its own
 // pill tones. Pure: a row of rankOptions() in, a string out.
 import { esc, attr } from '../views/shared/html.js';
 import { icon } from '../views/shared/icons.js';
@@ -15,28 +17,15 @@ export const WHY_WORDS = Object.freeze({
   may_be_in_plan: 'May be in plan', close_second: 'Close second', costs_more: 'Costs more', less_data: 'Less data', shorter_validity: 'Shorter validity', price_unconfirmed: 'Price unconfirmed', cap_unconfirmed: 'Cap unconfirmed',
   firewall: 'Behind firewall', registration_wait: 'Registration wait', group_only: 'For 3 or more',
 });
-export const NEED_WORDS = Object.freeze({
-  esim_phone: 'eSIM phone', unlocked_phone: 'Unlocked phone', passport: 'Passport', face_scan: 'Face scan', visa: 'Visa', vpn: 'VPN installed first', app: 'Seller app',
-});
-export const CATCH_WORDS = Object.freeze({
-  plan_vintage: 'Plan allowance varies', auto_renew: 'Renews by itself', throttled: 'Slows after cap', install_before: 'Install before flying',
-  daily_fee: 'Daily fee', firewall: 'Behind firewall', registration_wait: 'Registration wait',
-  in_some_plans: 'In some plans', data_only: 'Roaming is data only', activate_by: 'Starts if bought early', sale_price: 'Sale price',
-});
-// "Kept" says the home SIM stays in the phone; whether SMS arrives abroad is the carrier's to promise, and the card does not.
-export const NUMBER_WORDS = Object.freeze({ kept: 'Kept', local: 'Local number', none: 'Data only', unknown: 'Unconfirmed' });
-export const HOTSPOT_WORDS = Object.freeze({ yes: 'Yes', no: 'No', unknown: 'Unconfirmed' });
 export const WHEN_WORDS = Object.freeze({ before: 'Before flying', arrival: 'On arrival', either: 'Before or on arrival' });
 /**
- * The fact rows in the order every card writes them. Whose the price is stands right under the price.
- * A row with nothing to say is left out (for, plan, setup, watch, and a network, a number or a hotspot
- * that is not known): only the cost, the data and the days may read "Unconfirmed".
+ * The fact rows in the order every card writes them. Every card has all five, so they line up across
+ * a row of cards; only the cost, the data and the days may read "Unconfirmed".
  */
-export const ROW_ORDER = Object.freeze(['why', 'cost', 'for', 'data', 'days', 'plan', 'network', 'number', 'hotspot', 'get', 'needs', 'setup', 'watch']);
-const ROW_LABELS = Object.freeze({
-  why: 'Why', cost: 'Cost', data: 'Data', days: 'Days', for: 'For', plan: 'Plan', network: 'Network', number: 'Number', hotspot: 'Hotspot', get: 'Get it', needs: 'Needs', setup: 'Set up', watch: 'Watch',
-});
-// In a group every card says whose its price is: a home plan is its holder's, an eSIM or a SIM is bought for each traveller, one pocket wifi is everyone's.
+export const ROW_ORDER = Object.freeze(['why', 'cost', 'data', 'days', 'get']);
+const ROW_LABELS = Object.freeze({ why: 'Why', cost: 'Cost', data: 'Data', days: 'Days', get: 'Get it' });
+// In a group every card with a price says, under it, whose the price is: a home plan is its holder's, an eSIM or a SIM is bought for each traveller, one pocket wifi is everyone's.
+// A cost that is not confirmed stands alone: there is no price to be anyone's.
 const FOR_WORDS = Object.freeze({ home: 'Plan holder', esim: 'Each traveller', local: 'Each traveller', wifi: 'Whole group' });
 // The look of a pill: the pick is the one green, what costs more is amber, what is not confirmed is an amber outline.
 const TAG_TONES = Object.freeze({ pick: 'live', check_plan: 'outline', dearer: 'amber', check_app: 'outline', unconfirmed: 'outline' });
@@ -101,40 +90,18 @@ function daysHtml({ days, of }) {
   return fact(`${days} of ${of}`, days < of ? 'ui-sim-warn' : '');
 }
 
-// What to watch, and the steps, each said once: "Before flying" under Get it already says to install
-// before flying, the reason under Why is not said again, and a step that only repeats a watch line is not a step.
-function watchAndSetup(option, why) {
-  const said = (key) => key === why || (key === 'install_before' && option.when === 'before');
-  const caught = option.catches.map((key) => [key, CATCH_WORDS[key]]).filter(([, words]) => words);
-  const repeats = new Set(caught.map(([, words]) => words.toLowerCase()));
-  return {
-    watch: caught.filter(([key]) => !said(key)).map(([, words]) => words),
-    setup: option.setup.filter((line) => !repeats.has(String(line).trim().toLowerCase())),
-  };
-}
-
-// The values of each row by its key; '' leaves the row out. Written in ROW_ORDER.
+// The value of each row by its key, none of them empty. Written in ROW_ORDER.
 function rowsOf(row, { homeCurrency, travellers }) {
   const { option } = row;
-  const lines = (list) => list.map((words) => fact(words)).join('');
-  const known = (words, value) => (value !== 'unknown' && words[value] ? fact(words[value]) : '');
-  const { watch, setup } = watchAndSetup(option, row.why);
   const when = WHEN_WORDS[option.when] || WHEN_WORDS.either;
+  const whose = travellers > 1 && row.cost !== null && FOR_WORDS[option.kind] ? fact(FOR_WORDS[option.kind], 'ui-sim-sub') : '';
   const values = {
     why: fact(WHY_WORDS[row.why] || UNKNOWN),
-    cost: costHtml(row, homeCurrency),
-    for: travellers > 1 && FOR_WORDS[option.kind] ? fact(FOR_WORDS[option.kind]) : '',
+    cost: costHtml(row, homeCurrency) + whose,
     data: orUnknown(dataWords(row)) + (option.unlimited && !option.fullSpeedGb ? fact(NO_CAP, 'ui-sim-sub') : '') + meterHtml(row),
     days: daysHtml(row.covers),
-    plan: option.plan ? fact(option.plan) : '',
-    network: option.networks.length ? `<span class="ui-sim-nets">${option.networks.map((name) => fact(name, 'ui-sim-net')).join('')}</span>` : '',
-    number: known(NUMBER_WORDS, option.number),
-    hotspot: known(HOTSPOT_WORDS, option.hotspot),
     // With no place named, the time is the fact.
     get: option.where ? fact(option.where) + fact(when, 'ui-sim-sub') : fact(when),
-    needs: lines(option.needs.length ? option.needs.map((key) => NEED_WORDS[key]).filter(Boolean) : ['Nothing']),
-    setup: lines(setup),
-    watch: lines(watch),
   };
   return ROW_ORDER.map((key) => [key, values[key]]);
 }
@@ -174,13 +141,13 @@ function sourceHtml(option, sources) {
  *   data: { gb: number|null, need: number }, tag: string, why: string }} row a row of rankOptions()
  * @param {{ sources?: { url: string, host: string }[], homeCurrency?: string, travellers?: number }} ctx
  *   sources: the country's stored sources; homeCurrency: the ISO code `costHome` is in, '' when not known;
- *   travellers: more than one adds whose a home plan or a pocket wifi is
+ *   travellers: more than one adds, under a cost that is confirmed, whose the price is
  * @returns {string} '' for anything that is not a row
  */
 export function optionCardHtml(row, { sources = [], homeCurrency = '', travellers = 1 } = {}) {
   const option = row?.option;
   if (!option || typeof option !== 'object' || typeof option.name !== 'string') return '';
-  const facts = rowsOf(row, { homeCurrency, travellers }).filter(([, html]) => html)
+  const facts = rowsOf(row, { homeCurrency, travellers })
     .map(([key, html]) => `<div class="ui-lug-row" data-row="${key}"><dt>${ROW_LABELS[key]}</dt><dd>${html}</dd></div>`).join('');
   return `<li class="ui-lug-hop ui-sim-opt" data-kind="${esc(option.kind)}" data-tag="${esc(row.tag)}">
       ${headHtml(row)}

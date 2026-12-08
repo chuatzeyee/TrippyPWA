@@ -3,7 +3,7 @@
 // trips.extras.connectivity; the pick, the cost and the need are worked out here, at draw time, by
 // rankOptions (supabase/functions/_shared/connectivity-rank.mjs), so they stay true when the trip changes.
 // Nothing is fetched by drawing. One card per option (trip-connectivity-card.js), the pick first; on a
-// narrow screen the pick shows its first facts and the rest opens on a tap. Labelled facts and pills
+// narrow screen the pick shows alone and the other cards open on a tap. Labelled facts and pills
 // only: nothing to read as a sentence. Clicks are bound by js/components/trip-connectivity-actions.js.
 // Pure: a trip and what the page knows in, a string out.
 import { esc, attr } from '../views/shared/html.js';
