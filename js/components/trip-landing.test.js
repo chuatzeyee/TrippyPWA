@@ -110,6 +110,19 @@ describe('assembleSidePanels', () => {
     expect(ascending(order(html, 'td-spending-grid', 'SPEND', 'ui-prep-grid', 'QUICK', 'BOOK', 'td-visa-slot'))).toBe(true);
     expect(html).not.toContain('towns');
   });
+  it('puts SIM and data between the Trip prep panel and the bookings, in a slot the page can draw again', () => {
+    const html = assembleSidePanels({ landing: LANDING, ...parts, connectivityHtml: '<i>SIM</i>' });
+    expect(ascending(order(html, 'ui-prep-grid', 'QUICK', 'data-sim-slot', 'SIM', 'data-sim-status', 'BOOK', 'td-visa-slot'))).toBe(true);
+    expect(html).toContain('<div class="ui-sim-slot" data-sim-slot><i>SIM</i></div>');
+    // The line a screen reader hears a check on stays on the page while the section is drawn again.
+    expect(html).toContain('<p class="ui-vh" role="status" data-sim-status></p>');
+    // The slot is there for a trip that shows no section yet (the profile may arrive late).
+    expect(assembleSidePanels({ landing: LANDING, ...parts })).toContain('<div class="ui-sim-slot" data-sim-slot></div>');
+  });
+  it('the classic panels stay byte for byte whatever SIM and data is handed in', () => {
+    expect(assembleSidePanels({ landing: null, ...parts, connectivityHtml: '<i>SIM</i>' })).toBe(assembleSidePanels({ landing: null, ...parts }));
+    expect(assembleSidePanels({ landing: null, ...parts, connectivityHtml: '<i>SIM</i>' })).not.toContain('sim');
+  });
 });
 
 describe('assembleLandingWrap', () => {

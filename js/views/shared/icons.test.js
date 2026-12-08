@@ -36,6 +36,13 @@ describe('icon', () => {
     // The thin hand-drawn first set is gone.
     for (const old of ['wx-high', 'wx-low', 'arrow-up', 'arrow-down', 'rain', 'storm', 'fog', 'snow', 'wind', 'cloud-sun']) expect(ICON_NAMES).not.toContain(old);
   });
+  it('has the SIM and data set: Phosphor bold sim-card, cell-signal-high, wifi-high and arrow-square-out', () => {
+    const SIM = ['sim', 'signal', 'wifi', 'external'];
+    expect(ICON_NAMES).toEqual(expect.arrayContaining(SIM));
+    for (const name of SIM) expect(icon(name), name).toContain('<g transform="scale(.09375)" fill="currentColor" stroke="none"><path d="M');
+    // Four shapes, not one shape under four names.
+    expect(new Set(SIM.map((name) => icon(name))).size).toBe(4);
+  });
   it('is 20 px by default and takes a size', () => {
     expect(icon('plane')).toContain('width="20" height="20"');
     expect(icon('plane', 28)).toContain('width="28" height="28"');

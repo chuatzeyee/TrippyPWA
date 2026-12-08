@@ -17,9 +17,13 @@ export async function fetchProfile() {
 
 // Columns a user may edit on their own profile. Never id or role: role changes
 // go through the admin portal (and the DB rejects them from anyone else).
+// home_carrier and home_plan exist from migration 028. They are written here and read with
+// select('*'), and are never named in a column list (PROFILE_COLUMNS in js/main.js, the summary of
+// js/data/profile-cache.js): naming a column that is not there yet fails the whole read.
 const EDITABLE_PROFILE_FIELDS = [
   'display_name', 'avatar_url', 'home_city', 'home_country', 'home_flag', 'is_nomad',
   'home_currency', 'home_currency_symbol', 'nationality', 'onboarding_complete',
+  'home_carrier', 'home_plan',
 ];
 
 export async function updateProfile(fields) {

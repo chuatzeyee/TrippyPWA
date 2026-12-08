@@ -53,6 +53,31 @@ describe('the legal texts in Bahasa Melayu', () => {
     expect(pageText(privacyMs)).toContain('Akta Perlindungan Data Peribadi 2012 (Personal Data Protection Act 2012)');
     for (const name of ['Personal Data Protection Act 2012', 'Consumer Protection (Fair Trading) Act 2003', 'Unfair Contract Terms Act 1977', 'Contracts (Rights of Third Parties) Act 2001']) expect(pageText(termsMs)).toContain(`(${name})`);
   });
+  /** The row that stands where the English page has the row with this term. */
+  const twin = (page, id, term) => {
+    const rows = (from) => from.sections.find((entry) => entry.id === id).blocks.flatMap((block) => block.rows ?? []);
+    return pageText(rows(page)[rows(privacyEn).findIndex((entry) => entry.term === term)]);
+  };
+  it('carry the mobile carrier and plan, and what a request for SIM and data options sends', () => {
+    const section = (id) => pageText(privacyMs.sections.find((entry) => entry.id === id));
+    const profile = twin(privacyMs, 'what-we-collect', 'Profile');
+    expect(profile).toContain('kewarganegaraan pasport, syarikat telekomunikasi dan pelan mudah alih anda, dan sama ada');
+    expect(profile).toContain('perayauan (roaming) pada pelan anda sendiri');
+    expect(profile).toContain('pilihan SIM dan data (SIM and data)');
+    expect(profile).toContain('orang yang anda jemput ke perjalanan itu boleh melihatnya');
+    const sent = twin(privacyMs, 'ai-models', 'When you ask for SIM and data options');
+    for (const fact of ['Negara destinasi', 'bulan dan tempoh perjalanan', 'bilangan pengembara', 'halaman web awam', 'pelan mudah alih dan negara tempat tinggal anda']) expect(sent, fact).toContain(fact);
+    expect(twin(privacyMs, 'service-providers', 'Google Gemini')).toContain('pelan mudah alih dan negara tempat tinggal anda');
+    const search = twin(privacyMs, 'service-providers', 'Serper and Tavily');
+    expect(search).toContain('Carian web, apabila anda meminta pilihan SIM dan data');
+    expect(search).toContain('negara destinasi dan tahun perjalanan');
+    expect(search).not.toContain('negara tempat tinggal');
+    expect(twin(privacyMs, 'consent', 'Optional')).toContain('syarikat telekomunikasi dan pelan mudah alih');
+    expect(twin(privacyMs, 'withdrawal', 'In the app')).toContain('kosongkan syarikat telekomunikasi dan pelan mudah alih anda');
+    expect(twin(privacyMs, 'withdrawal', 'Our holding your mobile carrier and plan')).toContain('sehingga anda menyemaknya semula atau memadam perjalanan itu');
+    expect(section('transfer')).toContain('perkhidmatan carian web menerima negara destinasi');
+    expect(twin(privacyMs, 'on-device', 'Profile summary')).not.toMatch(/telekomunikasi|pelan mudah alih/);
+  });
   it('leave a pending contact at the end of its sentence or alone in its row', () => {
     for (const page of [privacyMs, termsMs, aboutMs]) {
       for (const line of pageTexts(withoutCustom(page))) {

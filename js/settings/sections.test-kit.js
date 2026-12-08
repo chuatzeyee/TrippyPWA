@@ -38,7 +38,7 @@ export const inside = (el, tag) => el.parents.some((parent) => parent.tag === ta
 
 export const PROFILE = Object.freeze({
   display_name: 'Avery Lindqvist', home_city: 'Lisbon', home_country: 'Portugal', home_flag: 'pt', is_nomad: false,
-  home_currency: 'EUR', home_currency_symbol: '€', nationality: 'pt',
+  home_currency: 'EUR', home_currency_symbol: '€', nationality: 'pt', home_carrier: 'GOMO', home_plan: '5G+ Value',
 });
 export const SAVED_TRIPS = [
   { id: 't1', title: 'Porto & the Douro <valley>', start_date: '2027-03-02', end_date: '2027-03-09', savedAt: new Date(2026, 10, 19, 10, 10).toISOString() },

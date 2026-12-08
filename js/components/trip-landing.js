@@ -155,11 +155,15 @@ export function assemblePlanPanel({
 </div>`;
 }
 
-// View mode's Prep tab: the readiness card first (what is left), then the bookings (most of the work),
-// then entry rules under a heading of their own. mountEntryCards fills #td-visa-slot.
-function viewPrepHtml(prepHtml, bookingsHtml) {
+// View mode's Prep tab: the readiness card first (what is left), then SIM and data, then the bookings
+// (most of the work), then entry rules under a heading of their own. mountEntryCards fills #td-visa-slot.
+// SIM and data sits in a slot that takes no room of its own: the page draws the section again there
+// (trip-connectivity-actions.js), and says a check to a screen reader on the line after it, which stays.
+function viewPrepHtml(prepHtml, connectivityHtml, bookingsHtml) {
   return `<div class="ui-prep-grid">
           ${prepHtml}
+          <div class="ui-sim-slot" data-sim-slot>${connectivityHtml}</div>
+          <p class="ui-vh" role="status" data-sim-status></p>
           ${bookingsHtml}
           <section class="ui-prep-entry" aria-labelledby="ui-prep-entry-title">
             <h3 class="ui-prep-entry-title" id="ui-prep-entry-title">Entry requirements</h3>
@@ -171,10 +175,11 @@ function viewPrepHtml(prepHtml, bookingsHtml) {
 /**
  * The Spending and Prep panels. Classic byte for byte without a landing; with one, each
  * panel is named for its tab (role, id td-panel-<key>, aria-labelledby td-tab-<key>) and starts hidden.
- * @param {{ landing?: object|null, spendingHtml?: string, quickChecklistHtml?: string, bookingChecklistHtml?: string, trainsHtml?: string, luggageHtml?: string }} [input]
+ * @param {{ landing?: object|null, spendingHtml?: string, quickChecklistHtml?: string, bookingChecklistHtml?: string, trainsHtml?: string, luggageHtml?: string, connectivityHtml?: string }} [input]
+ *   connectivityHtml: the SIM and data section of the Prep tab, view mode only ('' when the trip shows none)
  * @returns {string}
  */
-export function assembleSidePanels({ landing = null, spendingHtml = '', quickChecklistHtml = '', bookingChecklistHtml = '', trainsHtml = '', luggageHtml = '' } = {}) {
+export function assembleSidePanels({ landing = null, spendingHtml = '', quickChecklistHtml = '', bookingChecklistHtml = '', trainsHtml = '', luggageHtml = '', connectivityHtml = '' } = {}) {
   const extra = (key) => (landing ? `${panelAttrs(key)} hidden` : '');
   return `<div class="td-tab-panel" data-panel="spending"${extra('spending')}>
         <div class="td-spending-grid">
@@ -183,7 +188,7 @@ export function assembleSidePanels({ landing = null, spendingHtml = '', quickChe
       </div>
 
       <div class="td-tab-panel" data-panel="prep"${extra('prep')}>
-        ${landing ? viewPrepHtml(quickChecklistHtml, bookingChecklistHtml) : `<div class="td-prep-grid">
+        ${landing ? viewPrepHtml(quickChecklistHtml, connectivityHtml, bookingChecklistHtml) : `<div class="td-prep-grid">
           <div id="td-visa-slot"></div>
           ${quickChecklistHtml}
           ${bookingChecklistHtml}

@@ -157,6 +157,36 @@ describe('the legal texts in Chinese (Simplified)', () => {
     expect(section(termsZh, 'liability')).toContain('100新元');
     expect(section(termsZh, 'changes')).toContain('14天');
   });
+  /** The row that stands where the English page has the row with this term. */
+  const twin = (page, id, term) => {
+    const rows = (from) => from.sections.find((entry) => entry.id === id).blocks.flatMap((block) => block.rows ?? []);
+    return pageText(rows(page)[rows(privacyEn).findIndex((entry) => entry.term === term)]);
+  };
+  it('carry the mobile carrier and plan, and what a request for SIM and data options sends', () => {
+    const profile = twin(privacyZh, 'what-we-collect', 'Profile');
+    expect(profile).toContain('护照国籍、电信公司和手机配套，以及账户属于');
+    expect(profile).toContain('电信公司和手机配套也可以在行程页面上填写');
+    expect(profile).toContain('漫游');
+    expect(profile).toContain('SIM and data（SIM 卡和流动数据）');
+    expect(profile).toContain('你邀请加入该行程的人看得到');
+    const sent = twin(privacyZh, 'ai-models', 'When you ask for SIM and data options');
+    for (const fact of ['目的地国家', '行程的月份和天数', '旅客人数', '公开网页上的文字', '电信公司、手机配套和你的居住国家']) expect(sent, fact).toContain(fact);
+    expect(twin(privacyZh, 'service-providers', 'Google Gemini')).toContain('电信公司、手机配套和你的居住国家');
+    const search = twin(privacyZh, 'service-providers', 'Serper and Tavily');
+    expect(search).toContain('网络搜索');
+    expect(search).toContain('目的地国家和行程的年份');
+    expect(search).not.toContain('居住国家');
+    expect(twin(privacyZh, 'consent', 'Optional')).toContain('电信公司和手机配套');
+    expect(twin(privacyZh, 'withdrawal', 'In the app')).toContain('清空电信公司和手机配套');
+    expect(twin(privacyZh, 'withdrawal', 'Our holding your mobile carrier and plan')).toContain('直到你重新查询或删除该行程');
+    expect(section(privacyZh, 'transfer')).toContain('网络搜索服务会收到目的地国家');
+    expect(twin(privacyZh, 'on-device', 'Profile summary')).not.toMatch(/电信公司|配套/);
+    // The English label carries its meaning in brackets on first mention in each section that names it.
+    for (const id of ['what-we-collect', 'ai-models', 'consent', 'withdrawal', 'service-providers', 'transfer']) {
+      const text = section(privacyZh, id);
+      expect(text.slice(text.indexOf('SIM and data')), id).toMatch(/^SIM and data（SIM 卡和流动数据）/);
+    }
+  });
   it('name every third party the English policy names', () => {
     for (const name of [
       'Supabase', 'Google', 'Gemini', 'Mistral', 'Serper', 'Tavily', 'Wikimedia', 'Wikipedia', 'Wikidata', 'Openverse',

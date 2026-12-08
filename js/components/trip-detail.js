@@ -30,6 +30,8 @@ import { groundJourney, journeyMode, transportJourneyHtml, transportIcon as jour
 import { mountEntryCard, ENTRY_ICON } from './entry-card.js';
 import { luggageHtml } from './trip-luggage.js';
 import { trainsHtml } from './trip-trains.js';
+import { connectivityHtml } from './trip-connectivity.js';
+import { bindConnectivity, connectivityView } from './trip-connectivity-actions.js';
 import { trainLegs } from '../lib/trains.js';
 import { reservationsHtml, syncReservationCounts, reservationGroups, reservationEntry } from './trip-reservations.js';
 import { bookingActionHtml, stopBookingHtml, BOOK_ICON, EDIT_ICON } from './booking-sheet-html.js';
@@ -1447,7 +1449,7 @@ function renderBookingChecklist(extras, tripId, startDate) {
 }
 
 function bindChecklist(container, tripId) {
-  const list = container.querySelector('.ui-res');
+  const list = container.querySelector('.ui-res[data-section="checklist"]'); // not the SIM and data section above it
   syncReservationCounts(list);
   container.querySelectorAll('input[data-check-key]').forEach(cb => {
     cb.addEventListener('change', () => {
@@ -2559,7 +2561,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   const trip = extras === loaded.extras ? loaded : { ...loaded, extras };
   const view = {
     tripId: trip.id, trip, wrap: null, chat: null, refreshTimer: null,
-    cleanups: [], controller: new AbortController(), viewMod, landing: null, entry: carry?.entry ?? null,
+    cleanups: [], controller: new AbortController(), viewMod, landing: null, entry: carry?.entry ?? null, stale,
   };
   _view = view;
   const { signal } = view.controller;
@@ -2657,6 +2659,7 @@ function renderDayPicker(app, loaded, opts = {}) {
       : renderBookingChecklist(trip.extras, trip.id, trip.start_date),
     trainsHtml: landing ? trainsHtml(trainLegs(trip, { today: zonedToday(new Date(), '') }), { canBook: _canBook, currency: { code: tripCode, symbol: sym } }) : '',
     luggageHtml: landing ? luggageHtml(trip.extras?.luggage) : '',
+    connectivityHtml: landing ? simSectionHtml(view) : '',
   });
   const wrapOpen = `<div class="td-wrap${animate ? ' td-fade-in' : ''}${prefs.showVenuePhotos === false ? ' td-photos-off' : ''}" data-trip-id="${esc(trip.id)}"`;
 
@@ -2776,6 +2779,18 @@ function renderDayPicker(app, loaded, opts = {}) {
     }).catch(() => { /* viewer by default */ });
   }).catch(err => logger.warn('ui', 'Booking sheet unavailable', { tripId: trip.id, error: err?.message }));
 
+  // SIM and data (the Prep tab, view mode): taps in the section. A check that stored a block puts it in
+  // the trip in memory, and the section then draws itself again from it.
+  if (landing) {
+    bindConnectivity(wrap, {
+      getTrip: () => (_view === view ? view.trip : null),
+      isOwner: () => Boolean(view.trip.user_id && view.trip.user_id === getUser()?.id),
+      onStored: (block) => { if (_view === view) view.trip = { ...view.trip, extras: { ...(view.trip.extras || {}), connectivity: block } }; },
+      html: (_trip, sim) => simSectionHtml(view, sim),
+      signal,
+    });
+  }
+
   // Trippy Concierge (the chat panel): carried over from the previous render
   // on a refresh, so an open conversation survives; otherwise mounted fresh.
   if (chat) {
@@ -2872,7 +2887,14 @@ function renderDayPicker(app, loaded, opts = {}) {
   if (landing) {
     try { mountLanding(view, carry); } catch (err) { logger.warn('ui', 'Trip landing mount failed', { view: viewMod.id, error: err?.message }); }
     // The summary came late: the landing takes it, then the Spending tab prints the cost of the same model.
-    if (!view.landing.facts.profile) profileSummaryReady().then((profile) => { if (_view === view && profile) { setLandingProfile(view, profile); refreshTotals(view.wrap, view.trip); } });
+    if (!view.landing.facts.profile) profileSummaryReady().then((profile) => {
+      if (_view !== view || !profile) return;
+      setLandingProfile(view, profile);
+      refreshTotals(view.wrap, view.trip);
+      // SIM and data needs the home country to know the trip goes abroad.
+      const simSlot = view.wrap?.querySelector('[data-sim-slot]');
+      if (simSlot) simSlot.innerHTML = simSectionHtml(view);
+    });
   }
 
   // An untouched page (at the top, no day open, the Plan tab) takes the new layout's own first render below.
@@ -2910,6 +2932,23 @@ function renderDayPicker(app, loaded, opts = {}) {
       if (SECTION_TARGETS.includes(name)) openDayCard(grid, grid?.querySelector(`.td-day-card--section[data-section="${name}"]`));
     }
   }
+}
+
+// SIM and data (js/components/trip-connectivity.js) for the trip on screen and what this page knows:
+// who is looking, where home is, the day, and `sim`, what the section shows beyond its stored block.
+// Money is put in the currency of the home plan the block was checked for, which is what it prints.
+function simSectionHtml(view, sim = connectivityView(view.tripId)) {
+  const trip = view.trip;
+  const homeCode = String(trip.extras?.connectivity?.home?.currency || '');
+  return connectivityHtml(trip, {
+    isOwner: Boolean(trip.user_id && trip.user_id === getUser()?.id),
+    phase: tripPhase(trip, new Date()),
+    online: !view.stale && (typeof navigator === 'undefined' || navigator.onLine !== false),
+    homeFlag: getProfileSummary()?.home_flag || '',
+    toHome: (amount, currency) => (canConvert(currency) && canConvert(homeCode) ? convert(amount, currency, homeCode) : null),
+    today: new Date().toISOString().slice(0, 10),
+    check: sim.check, open: sim.open, country: sim.country,
+  });
 }
 
 // Put a day's sky rows back in their places after one of its stops changed (a new time, a delete).

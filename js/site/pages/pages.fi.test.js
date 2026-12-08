@@ -82,6 +82,30 @@ describe('the Finnish legal texts', () => {
     expect(figures(privacyFi)).toEqual(figures(privacyEn));
     expect(figures(termsFi)).toEqual(figures(termsEn));
   });
+  /** The row that stands where the English page has the row with this term. */
+  const twin = (page, id, term) => {
+    const rows = (from) => from.sections.find((entry) => entry.id === id).blocks.flatMap((block) => block.rows ?? []);
+    return pageText(rows(page)[rows(privacyEn).findIndex((entry) => entry.term === term)]);
+  };
+  it('carry the mobile carrier and plan, and what a request for SIM and data options sends', () => {
+    const profile = twin(privacyFi, 'what-we-collect', 'Profile');
+    expect(profile).toContain('passin maa, matkapuhelinoperaattori ja liittymä sekä');
+    expect(profile).toContain('verkkovierailun vertaaminen');
+    expect(profile).toContain('SIM and data');
+    expect(profile).toContain('matkalle kutsumasi henkilöt näkevät ne');
+    const sent = twin(privacyFi, 'ai-models', 'When you ask for SIM and data options');
+    for (const fact of ['Kohdemaa', 'matkan kuukausi ja pituus', 'matkustajien määrä', 'julkisten verkkosivujen teksti', 'operaattori, liittymä ja kotimaasi']) expect(sent, fact).toContain(fact);
+    expect(twin(privacyFi, 'service-providers', 'Google Gemini')).toContain('operaattorin, liittymän ja kotimaasi');
+    const search = twin(privacyFi, 'service-providers', 'Serper and Tavily');
+    expect(search).toContain('Verkkohaku, kun pyydät SIM- ja datavaihtoehtoja');
+    expect(search).toContain('kohdemaan ja matkan vuoden');
+    expect(search).not.toContain('kotimaa');
+    expect(twin(privacyFi, 'consent', 'Optional')).toContain('matkapuhelinoperaattori ja liittymä');
+    expect(twin(privacyFi, 'withdrawal', 'In the app')).toContain('tyhjennä matkapuhelinoperaattori ja liittymä');
+    expect(twin(privacyFi, 'withdrawal', 'Our holding your mobile carrier and plan')).toContain('kunnes tarkistat sen uudelleen tai poistat matkan');
+    expect(section(privacyFi, 'transfer')).toContain('verkkohakupalvelut saavat kohdemaan');
+    expect(twin(privacyFi, 'on-device', 'Profile summary')).not.toMatch(/operaattori|liittymä/);
+  });
   it('carry the consent and withdrawal clauses in the established Finnish terms', () => {
     expect(section(privacyFi, 'consent')).toMatch(/suostumu/);
     expect(section(privacyFi, 'consent')).toMatch(/Oletettu suostumus/);

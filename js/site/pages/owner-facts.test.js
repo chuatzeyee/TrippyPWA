@@ -164,8 +164,8 @@ describe('commission and partner links', () => {
 });
 
 describe('the dates and the glyphs', () => {
-  it('each legal text carries the date it last changed: the terms that of the owner\'s facts, the privacy text that of the day the Discover tab went', () => {
-    expect(updatedOn('privacy')).toBe('2026-12-06');
+  it('each legal text carries the date it last changed: the terms that of the owner\'s facts, the privacy text that of the day SIM and data added the mobile carrier and plan', () => {
+    expect(updatedOn('privacy')).toBe('2026-12-08');
     expect(updatedOn('terms')).toBe('2026-11-22');
     expect(SITE_INFO.operatorName).toBe('Chua Tze Yee');
   });

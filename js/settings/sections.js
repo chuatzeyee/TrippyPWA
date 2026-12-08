@@ -11,7 +11,7 @@ import { formatClock, formatTempRange, getLocale } from '../lib/locale.js';
 import { LANGUAGES, resolveLanguage } from '../lib/i18n.js';
 import { currencyOptions } from '../data/currency-list.js';
 import { notificationRow } from './notify.js';
-import { NAME_MAX, cityLabel, nationalityOptions } from './profile-fields.js';
+import { CARRIER_MAX, NAME_MAX, PLAN_MAX, cityLabel, nationalityOptions } from './profile-fields.js';
 import {
   actionButtonHtml, comboboxHtml, connectionNoticeHtml, segmentedHtml, selectHtml, statusLineHtml, switchHtml, textFieldHtml,
 } from './controls.js';
@@ -25,7 +25,7 @@ import {
  * @property {{ override: 'auto'|'on'|'off', active: boolean }} square   the stored choice, and whether square layout is on now
  * @property {{ status: 'ready'|'loading'|'offline'|'error', data: object|null }} profile   the profile row
  * @property {{ code: string, symbol: string }|null} home    the home currency known on this device
- * @property {Object<string, ''|'saving'|'saved'|'error'|{ error: string }>} saves   by control: name, city, nationality, nomad, currency
+ * @property {Object<string, ''|'saving'|'saved'|'error'|{ error: string }>} saves   by control: name, city, nationality, nomad, currency, carrier, plan
  * @property {{ remote: 'unknown'|'available'|'unavailable', pending: string[] }} sync
  * @property {{ state: string, message: string }} notify     notificationState() and the result of the last action
  * @property {Array<{ id: string, title: string, savedAt: string }>} offlineTrips
@@ -151,7 +151,7 @@ export function youSectionHtml(state) {
   const { profile, saves = {} } = state;
   const intro = 'Trippy uses these to greet you, to plan from your home city and to check entry rules for your passport.';
   if (profile.status !== 'ready') {
-    return section('you', card(`${part('name', connectionNoticeHtml(profile.status, 'you'))}${part('home', '')}${part('nationality', '')}`), intro);
+    return section('you', card(`${part('name', connectionNoticeHtml(profile.status, 'you'))}${part('home', '')}${part('nationality', '')}${part('plan', '')}`), intro);
   }
   const row = profile.data ?? {};
   const nomad = row.is_nomad === true;
@@ -174,7 +174,21 @@ export function youSectionHtml(state) {
     help: 'For visa and entry guidance on your trips.', inputAttrs: { 'data-st-field': 'nationality', autocomplete: 'off' },
     status: statusLineHtml('nationality', saves.nationality),
   });
-  return section('you', card(`${part('name', name)}${part('home', group('Where you are based', `${city}${traveller}`))}${part('nationality', passport)}`), intro);
+  const parts = `${part('name', name)}${part('home', group('Where you are based', `${city}${traveller}`))}${part('nationality', passport)}${part('plan', mobilePlanHtml(row, saves))}`;
+  return section('you', card(parts), intro);
+}
+
+/** The mobile plan at home: free text, both optional. The columns come with migration 028, so a row may hold neither. */
+function mobilePlanHtml(row, saves) {
+  const field = (key, max) => ({ 'data-st-field': key, maxlength: max, autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' });
+  const carrier = textFieldHtml({
+    id: 'st-carrier', label: 'Mobile carrier', value: row.home_carrier ?? '', help: 'For roaming advice on your trips.',
+    status: statusLineHtml('carrier', saves.carrier), inputAttrs: field('carrier', CARRIER_MAX),
+  });
+  const plan = textFieldHtml({
+    id: 'st-plan', label: 'Plan (optional)', value: row.home_plan ?? '', status: statusLineHtml('plan', saves.plan), inputAttrs: field('plan', PLAN_MAX),
+  });
+  return group('Mobile plan at home', `${carrier}${plan}`);
 }
 
 // ---- Money and units (6.3) ----

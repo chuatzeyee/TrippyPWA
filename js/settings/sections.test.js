@@ -125,7 +125,7 @@ describe('look and layout', () => {
   it('says what the legends say', () => {
     const legends = walk(lookSectionHtml(state())).filter((el) => el.tag === 'legend').map((el) => el.text.trim());
     expect(legends).toEqual(['View', 'Theme', 'Square layout', 'Motion']);
-    expect(walk(youSectionHtml(state())).filter((el) => el.tag === 'legend').map((el) => el.text.trim())).toEqual(['Where you are based']);
+    expect(walk(youSectionHtml(state())).filter((el) => el.tag === 'legend').map((el) => el.text.trim())).toEqual(['Where you are based', 'Mobile plan at home']);
     expect(walk(moneySectionHtml(state())).filter((el) => el.tag === 'legend').map((el) => el.text.trim())).toEqual(['Currency', 'Temperature', 'Time']);
     expect(walk(tripsSectionHtml(state())).filter((el) => el.tag === 'legend').map((el) => el.text.trim())).toEqual(['On the trip page']);
     const text = textOf(lookSectionHtml(state()));
@@ -205,7 +205,60 @@ describe('you', () => {
     const on = youSectionHtml(state({ profile: { status: 'ready', data: { ...PROFILE, is_nomad: true } } }));
     expect(byId(walk(on), 'st-nomad').attrs.checked).toBe(true);
     expect(textOf(on)).toContain('Home city (optional)');
-    expect(textOf(youSectionHtml(state()))).not.toContain('(optional)');
+    expect(textOf(youSectionHtml(state()))).toContain('Home city and country');
+    expect(textOf(youSectionHtml(state()))).not.toContain('Home city (optional)');
+  });
+  it('the mobile plan at home is one part under the passport: a carrier and a plan, both free text', () => {
+    const els = walk(youSectionHtml(state()));
+    expect(els.filter((el) => el.attrs['data-st-part']).map((el) => el.attrs['data-st-part'])).toEqual(['name', 'home', 'nationality', 'plan']);
+    const [group] = els.find((el) => el.attrs['data-st-part'] === 'plan').children;
+    expect(group.tag).toBe('fieldset');
+    expect(group.children[0].text.trim()).toBe('Mobile plan at home');
+    const [carrier, plan] = [byId(els, 'st-carrier'), byId(els, 'st-plan')];
+    for (const field of [carrier, plan]) {
+      expect(field.tag).toBe('input');
+      expect(field.attrs.type).toBe('text');
+      expect(field.parents).toContain(group);
+      expect(field.attrs.autocomplete).toBe('off');
+    }
+    expect(carrier.attrs).toMatchObject({ value: 'GOMO', maxlength: '40', 'data-st-field': 'carrier' });
+    expect(byId(els, carrier.attrs['aria-labelledby']).text.trim()).toBe('Mobile carrier');
+    expect(byId(els, carrier.attrs['aria-describedby']).text.trim()).toBe('For roaming advice on your trips.');
+    expect(plan.attrs).toMatchObject({ value: '5G+ Value', maxlength: '60', 'data-st-field': 'plan' });
+    expect(byId(els, plan.attrs['aria-labelledby']).text.trim()).toBe('Plan (optional)');
+    expect(plan.attrs['aria-describedby']).toBeUndefined();
+  });
+  it('a row read before migration 028 has neither column: both fields are there, empty', () => {
+    const { home_carrier: _carrier, home_plan: _plan, ...old } = PROFILE;
+    const html = youSectionHtml(state({ profile: { status: 'ready', data: old } }));
+    const els = walk(html);
+    expect(byId(els, 'st-carrier').attrs.value).toBe('');
+    expect(byId(els, 'st-plan').attrs.value).toBe('');
+    expect(html).not.toContain('undefined');
+    const empty = walk(youSectionHtml(state({ profile: { status: 'ready', data: { ...PROFILE, home_carrier: null, home_plan: '' } } })));
+    expect(byId(empty, 'st-carrier').attrs.value).toBe('');
+    expect(byId(empty, 'st-plan').attrs.value).toBe('');
+  });
+  it('the stored carrier and plan are escaped', () => {
+    const els = walk(youSectionHtml(state({ profile: { status: 'ready', data: { ...PROFILE, home_carrier: 'AT&T "Go"', home_plan: '<b>Max</b>' } } })));
+    expect(byId(els, 'st-carrier').attrs.value).toBe('AT&amp;T &quot;Go&quot;');
+    expect(byId(els, 'st-plan').attrs.value).toBe('&lt;b&gt;Max&lt;/b&gt;');
+  });
+  it('the carrier and the plan each have a status line of their own', () => {
+    const els = walk(youSectionHtml(state({ saves: { carrier: 'saved', plan: { error: 'Use 60 characters or fewer.' } } })));
+    const status = (key) => byId(els, `st-${key}-status`);
+    for (const key of ['carrier', 'plan']) {
+      expect(status(key).attrs.role).toBe('status');
+      expect(status(key).attrs['data-st-status']).toBe(key);
+      expect(status(key).parents.some((el) => el.attrs['data-st-part'] === 'plan')).toBe(true);
+    }
+    expect(status('carrier').text.trim()).toBe('Saved');
+    expect(status('carrier').attrs['data-kind']).toBe('saved');
+    expect(status('plan').text.trim()).toBe('Use 60 characters or fewer.');
+    expect(status('plan').attrs['data-kind']).toBe('error');
+    const idle = walk(youSectionHtml(state()));
+    expect(byId(idle, 'st-carrier-status').text.trim()).toBe('');
+    expect(byId(idle, 'st-plan-status').attrs['data-kind']).toBeUndefined();
   });
   it('each profile control has a status line that says "Saved" or the error', () => {
     const els = walk(youSectionHtml(state({ saves: { name: 'saved', city: 'error', nationality: 'saving', nomad: { error: 'Choose a city from the list.' } } })));

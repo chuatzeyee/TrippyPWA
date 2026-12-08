@@ -8,6 +8,8 @@ import { BANNED_GLYPHS, BANNED_WORDS, pageText, pageTexts, sectionIds, internalL
 
 const text = pageText(page);
 const section = (id) => pageText(page.sections.find((entry) => entry.id === id));
+/** One definition row of a section, found by its term. */
+const row = (id, term) => pageText(page.sections.find((entry) => entry.id === id).blocks.flatMap((block) => block.rows ?? []).find((entry) => entry.term === term));
 
 describe('privacy policy, English', () => {
   it('can be drawn in full by the frame', () => {
@@ -73,6 +75,36 @@ describe('privacy policy, English', () => {
     expect(section('complaints')).toContain('https://www.pdpc.gov.sg/');
     expect(section('changes')).toMatch(/English text governs/);
     expect(text).toMatch(/do not sell personal data/i);
+  });
+
+  it('lists the mobile carrier and plan with the profile, and says where a trip keeps them', () => {
+    const profile = row('what-we-collect', 'Profile');
+    expect(profile).toContain('passport nationality, mobile carrier and plan, and whether');
+    expect(profile).toContain('The mobile carrier and plan can also be entered on a trip page.');
+    expect(profile).toContain('comparing roaming on your own plan with other ways to get mobile data on a trip');
+    expect(profile).toContain('saved with that trip, where the people you invited to it can see them');
+    expect(row('consent', 'Optional')).toContain("companions' passports, mobile carrier and plan, dietary needs");
+    expect(row('withdrawal', 'In the app')).toContain('clear your mobile carrier and plan');
+    expect(row('withdrawal', 'Our holding your mobile carrier and plan')).toContain('until you check it again or delete the trip');
+    // The summary kept in the browser holds neither (js/data/profile-cache.js).
+    expect(row('on-device', 'Profile summary')).not.toMatch(/carrier/);
+  });
+
+  it('says what a request for SIM and data options sends to the search services and to the AI model', () => {
+    const sent = row('ai-models', 'When you ask for SIM and data options');
+    for (const fact of ['destination country', 'the month and length of the trip', 'the number of travellers', 'public web pages', 'the carrier, the plan and your home country']) expect(sent, fact).toContain(fact);
+    const gemini = row('service-providers', 'Google Gemini');
+    expect(gemini).toContain('reads web pages for SIM and data options');
+    for (const fact of ['For SIM and data options, the destination country', 'the text of public web pages', 'the carrier, the plan and your home country']) expect(gemini, fact).toContain(fact);
+    const search = row('service-providers', 'Serper and Tavily');
+    expect(search).toContain('Web search, when you ask for SIM and data options');
+    expect(search).toContain('the destination country and the year of the trip');
+    expect(search).toContain('the carrier and the plan');
+    expect(search).not.toContain('home country'); // the searches never name it
+    expect(section('consent')).toContain('a request for alternatives or a request for SIM and data options');
+    expect(section('transfer')).toContain('the web search services receive the destination country and, if you gave them, your mobile carrier and plan');
+    // Who you are still goes to no model.
+    expect(section('ai-models')).toContain('Your name, your email address, your account id, your passport nationality and your booking references are not part of what Trippy sends to an AI model.');
   });
 
   it('links only to sections that exist', () => {

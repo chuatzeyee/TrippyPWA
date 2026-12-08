@@ -136,6 +136,26 @@ No photo of the venue? The card shows a photo of the nearest landmark, labelled 
 
 Tools: `node scripts/photo-coverage.mjs` reports coverage on production. `node scripts/photo-eval.mjs` runs the chain offline over 200 real venues and builds a contact sheet to check by eye. `node scripts/backfill-photos.mjs --live` re-runs photos for live and upcoming trips.
 
+### SIM and data
+
+The Prep tab of a trip abroad has a SIM and data section: what mobile data costs in each country on your home plan's roaming, a travel eSIM, a local SIM or pocket wifi, with one pick. Nothing is looked up until the owner taps Find options, and a recheck is allowed once a day or after the home plan changes.
+
+The `trip-connectivity` edge function does the lookup, two countries per call:
+
+1. Up to four web searches per country through Serper, or Tavily when Serper has no credits (home plan roaming, eSIMs, local SIMs, and pocket wifi for three or more travellers).
+2. The top pages are fetched and read as text.
+3. Gemini extracts the options from those pages only. A price or an amount of data that the cited page does not print is dropped, and only eSIMs from a fixed list of sellers are kept.
+
+Only facts are stored, in `trips.extras.connectivity`, with the date of the check and a source link per option. The pick, the need and the costs are worked out when the page is drawn, so they follow the trip when its dates change. The home carrier and plan are two columns on `profiles` (`supabase/migrations/028_home_plan.sql`); the function also works before that migration is applied, without a home plan.
+
+Deploy (apply migration 028 first). The function checks the trip owner itself, like `park-guide`, so it is deployed without the gateway's JWT check:
+
+```bash
+npx supabase functions deploy trip-connectivity --no-verify-jwt --project-ref <project-ref> --yes
+```
+
+It needs `GEMINI_API_KEY` and `SERPER_API_KEY` (or `TAVILY_API_KEY`), and no new secrets. Its checks count in the same daily budget as suggested alternatives (150 a day per user).
+
 ### Site pages
 
 Footer with About, Privacy policy (written for Singapore's PDPA) and Terms of use (Singapore law), in English, Bahasa Melayu, Simplified Chinese and Finnish. Trippy is free and experimental. It does not sell tickets or take commission.
@@ -203,8 +223,8 @@ Edge functions (Supabase secrets):
 | `GEMINI_API_KEY` | Main AI provider, also checks web photos |
 | `MISTRAL_API_KEY` | Last resort AI provider (`ministral-8b-latest`) |
 | `GOOGLE_PLACES_API_KEY` | Optional. Venue photos from Google Places (New), capped inside the free tier |
-| `SERPER_API_KEY` | Optional. Venue photos from Google Maps listings (several keys, comma separated) |
-| `TAVILY_API_KEY` | Optional. Venue photos from the web |
+| `SERPER_API_KEY` | Optional. Venue photos from Google Maps listings, and the web searches for SIM and data (several keys, comma separated) |
+| `TAVILY_API_KEY` | Optional. Venue photos from the web, and SIM and data searches when Serper has no credits |
 | `BRAVE_API_KEY` | Optional. Venue photos from Brave image search |
 | `PHOTO_SOURCES_ENABLED` | Optional. Comma list to switch photo sources on or off (`places,serper,tavily,brave`) |
 | `PHOTO_WORKER_SECRET` | Lets the backfill script and scheduled runs call the photo worker (32+ characters) |

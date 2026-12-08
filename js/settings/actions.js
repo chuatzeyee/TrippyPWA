@@ -43,6 +43,12 @@ function setValue(page, selector, value) {
   if (control) control.value = value;
 }
 
+/** The fields that save typed text, and the column each writes. Their input is #st-<field>. (The city field is a combobox and shows cityLabel().) */
+const TEXT_COLUMNS = Object.freeze({ name: 'display_name', carrier: 'home_carrier', plan: 'home_plan' });
+const isTextField = (field) => Object.hasOwn(TEXT_COLUMNS, field);
+/** What such a field holds once saved: trimmed and cleaned, so not always what was typed. */
+const storedText = (page, field) => page.profile.data?.[TEXT_COLUMNS[field]] ?? '';
+
 /** The values a patch would replace, to go back to when the save fails. */
 const valuesBefore = (row, patch) => Object.fromEntries(Object.keys(patch).map((key) => [key, row?.[key] ?? null]));
 /** Nothing to write: every value is the stored one already (no value and '' are the same thing here). */
@@ -70,7 +76,7 @@ function afterProfileSave(page, patch) {
 /**
  * Saves one profile-backed control.
  * @param {object} page   the mounted page
- * @param {'name'|'city'|'nationality'|'nomad'|'currency'} field
+ * @param {'name'|'city'|'nationality'|'nomad'|'currency'|'carrier'|'plan'} field
  * @param {*} input       what profilePatch() takes for the field
  */
 export async function saveProfileField(page, field, input) {
@@ -107,7 +113,7 @@ export async function saveProfileField(page, field, input) {
     page.profile = { ...page.profile, data: mergeProfile(page.profile.data, undo) };
     setSave(page, field, 'error');
     // A text field with the focus in it is not redrawn, so its last saved value is put back by hand.
-    if (field === 'name') setValue(page, '#st-name', page.profile.data?.display_name ?? '');
+    if (isTextField(field)) setValue(page, `#st-${field}`, storedText(page, field));
     if (field === 'city') setValue(page, '#st-city', cityLabel(page.profile.data));
     page.refresh();
     return;
@@ -122,8 +128,8 @@ function onProfileChange(page, control) {
   control.removeAttribute('aria-invalid');
   const input = field === 'nomad' ? control.checked : control.value;
   saveProfileField(page, field, input).then(() => {
-    // A name is stored trimmed: show what was stored, unless the user is typing again.
-    if (field === 'name' && alive(page) && page.saves.name === 'saved' && document.activeElement !== control) control.value = page.profile.data?.display_name ?? '';
+    // Typed text is stored trimmed: show what was stored, unless the user is typing again.
+    if (isTextField(field) && alive(page) && page.saves[field] === 'saved' && document.activeElement !== control) control.value = storedText(page, field);
   });
 }
 
