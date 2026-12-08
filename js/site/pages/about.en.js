@@ -160,6 +160,9 @@ export default {
         { type: 'p', text: 'A real plan is longer than this and also carries addresses, photos, a map, flights or ground transport, places to stay and a list of things to book early. Pick a place and a length to see the outline of one.' },
         { type: 'custom', html: demoHtml(DEMO) },
         { type: 'p', text: 'The draft is a starting point. Most of the time spent in Trippy is spent after it: moving a museum to the rainy day, swapping a restaurant, adding the booking reference once the flight is paid for.' },
+        // ponytail: the reel's address in full, because a page text only links #/, https and mailto (LINK_TARGET in
+        // content.js). It opens in a new tab, and on localhost it leads to the live site.
+        { type: 'p', text: 'To see it on a sample trip, watch the [introduction](https://chuatzeyee.github.io/TrippyPWA/intro/). It takes about a minute.' },
       ],
     },
     {

@@ -38,4 +38,6 @@ export default Object.freeze({
   'site.retry': 'Try again',
   'site.print': 'Print this page',
   'signIn.consent': 'By signing in you agree to the [Terms of use](#/terms) and have read the [Privacy policy](#/privacy).',
+  'landing.watchIntro': 'Watch the intro',
+  'landing.watchIntroTime': '1 min',
 });

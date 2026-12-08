@@ -270,6 +270,7 @@ export default {
         { type: 'p', text: 'Oikea suunnitelma on tätä pidempi, ja siinä on lisäksi osoitteet, kuvat, kartta, lennot tai maakuljetukset, majoitukset ja lista ajoissa varattavista asioista. Valitse paikka ja pituus, niin näet, miltä suunnitelman runko näyttää.' },
         { type: 'custom', html: demoHtml(DEMO, { places: PLACES, sketchWords: SKETCH }) },
         { type: 'p', text: 'Luonnos on lähtökohta. Suurin osa Trippyssä vietetystä ajasta kuluu sen jälkeen: museo siirretään sadepäivälle, ravintola vaihdetaan toiseen, ja varausnumero lisätään, kun lento on maksettu.' },
+        { type: 'p', text: 'Sama näkyy esimerkkimatkalla [esittelyssä](https://chuatzeyee.github.io/TrippyPWA/intro/). Se kestää noin minuutin ja on englanninkielinen.' },
       ],
     },
     {

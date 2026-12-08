@@ -610,6 +610,18 @@
   transform: translateY(-3px);
 }
 
+/* The hero's two actions: side by side, and from 720 px down (the longest pair, Malay, is 600 px) one column as wide
+   as the sign-in button. */
+.landing-actions { display: grid; grid-auto-flow: column; justify-content: center; gap: var(--sp-3); }
+@media (max-width: 720px) { .landing-actions { grid-auto-flow: row; } }
+/* The link to the intro reel (js/components/landing-watch.js): a hairline pill with one flap tile. */
+.landing-watch { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); min-height: 44px; padding: 0 var(--sp-6) 0 var(--sp-4); border: 1px solid var(--border-strong); border-radius: var(--r-pill); color: var(--ink); font-size: 1rem; font-weight: 600; white-space: nowrap; transition: border-color var(--duration-fast), background var(--duration-fast); }
+.landing-watch:hover { border-color: var(--ink-ghost); background: var(--border); text-decoration: none; }
+.landing-watch:hover .flap-top { animation: flapFlipOut 0.15s ease-in; }
+.landing-watch .flap-cell { font-size: 1.5rem; width: 1.1em; }
+.landing-watch svg { fill: var(--terracotta); }
+.landing-watch-time { font: 400 0.8125rem 'Share Tech Mono', 'JetBrains Mono', monospace; color: var(--ink-secondary); }
+
 .landing-proof {
   display: flex;
   align-items: center;
@@ -1031,6 +1043,9 @@
   .dest-circle-grid { gap: var(--sp-4) var(--sp-3); }
   .landing-proof { flex-direction: column; gap: var(--sp-2); }
   .landing-proof-dot { display: none; }
+  /* The hero closes up by the height the intro link takes (56 px), so the sign-in consent line stays where it was. */
+  .landing-hero { padding-top: var(--sp-6); }
+  .landing-logo, .landing-tagline { margin-bottom: var(--sp-4); }
 }
 
 /* ===== Skeleton Loading ===== */

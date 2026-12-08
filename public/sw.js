@@ -159,7 +159,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin === SCOPE.origin) {
     if (!url.pathname.startsWith(SCOPE.pathname)) return;
     if (url.pathname.startsWith(`${SCOPE.pathname}functions/`)) return;
-    if (request.mode === 'navigate') { event.respondWith(handleNavigation(event)); return; }
+    // The intro reel is a page of its own, not an SPA route: the shell must never stand in for it.
+    if (request.mode === 'navigate' && !url.pathname.startsWith(`${SCOPE.pathname}intro/`)) { event.respondWith(handleNavigation(event)); return; }
     if (url.pathname.startsWith(ASSETS_PATH)) { event.respondWith(handleAsset(event)); return; }
     event.respondWith(handleRuntime(event));
     return;

@@ -221,6 +221,7 @@ export default {
         { type: 'p', text: '真正的计划比这个长，还附有地址、照片、地图、航班或陆路交通、住宿，以及一份需要提早预订的清单。选一个地点和天数，看看计划的大致模样。' },
         { type: 'custom', html: demoHtml(DEMO, { places: PLACES, sketchWords: SKETCH }) },
         { type: 'p', text: '初稿只是起点。用 Trippy 的时间，大多花在初稿之后：把博物馆挪到下雨那天，换一家餐馆，机票付款后补上预订编号。' },
+        { type: 'p', text: '想先看看示例行程，可以观看[介绍短片](https://chuatzeyee.github.io/TrippyPWA/intro/)，全长约1分钟，内容为英文。' },
       ],
     },
     {

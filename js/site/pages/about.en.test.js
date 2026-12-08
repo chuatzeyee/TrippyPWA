@@ -9,6 +9,7 @@ import { sitePageHtml } from '../site-page.js';
 import { ABOUT_DEFAULT_VIEW, ABOUT_VIEWS, demoHtml, limitsHtml, publicBase, squareHtml, stepsHtml, viewsHtml } from '../about/blocks.js';
 import { MAX_DAYS, MIN_DAYS, SKETCH_PLACES } from '../about/plan-sketch.js';
 import { DEFAULT_PREFS, VIEW_IDS } from '../../lib/prefs.js';
+import { SITE_INFO } from '../../data/site-info.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const INFO = { operatorName: '', contactEmail: '', dataProtectionEmail: '', country: 'Singapore', siteUrl: 'https://example.test/' };
@@ -59,6 +60,10 @@ describe('the About page', () => {
       'what-it-is', 'how-a-plan-is-made', 'what-it-does-and-does-not-do', 'views', 'your-data', 'who-makes-it', 'built-on', 'questions',
     ]);
     expect(html).toMatch(/id="site-your-data"[\s\S]*href="#\/privacy"/);
+  });
+  it('points to the intro reel from the first section, by its full address', () => {
+    const text = page.sections.find((section) => section.id === 'what-it-is').blocks.map((block) => block.text || '').join('\n');
+    expect(text).toContain(`](${SITE_INFO.siteUrl}intro/)`);
   });
   it('holds no banned glyph and no banned phrase, in the page as drawn or in its sources', () => {
     expect(glyphProblems(html)).toEqual([]);

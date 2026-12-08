@@ -38,4 +38,6 @@ export default Object.freeze({
   'site.retry': '再试一次',
   'site.print': '打印本页',
   'signIn.consent': '登录即表示你同意[使用条款](#/terms)，并已阅读[隐私政策](#/privacy)。',
+  'landing.watchIntro': '观看介绍',
+  'landing.watchIntroTime': '1分钟，英文',
 });

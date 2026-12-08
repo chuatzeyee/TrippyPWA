@@ -216,6 +216,7 @@ export default {
         { type: 'p', text: 'Rancangan sebenar lebih panjang daripada ini, dan turut memuatkan alamat, foto, peta, penerbangan atau pengangkutan darat, tempat menginap dan senarai perkara yang perlu ditempah awal. Pilih satu tempat dan tempoh untuk melihat rangkanya.' },
         { type: 'custom', html: demoHtml(DEMO, { places: PLACES, sketchWords: SKETCH }) },
         { type: 'p', text: 'Draf itu hanyalah titik permulaan. Kebanyakan masa dalam Trippy dihabiskan selepas itu: memindahkan muzium ke hari hujan, menukar restoran, menambah nombor rujukan tempahan selepas tiket penerbangan dibayar.' },
+        { type: 'p', text: 'Untuk melihatnya pada contoh perjalanan, tonton [pengenalan](https://chuatzeyee.github.io/TrippyPWA/intro/). Tempohnya lebih kurang seminit, dalam bahasa Inggeris.' },
       ],
     },
     {

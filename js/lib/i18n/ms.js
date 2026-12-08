@@ -37,4 +37,6 @@ export default Object.freeze({
   'site.retry': 'Cuba lagi',
   'site.print': 'Cetak halaman ini',
   'signIn.consent': 'Dengan log masuk, anda bersetuju dengan [Terma penggunaan](#/terms) dan telah membaca [Dasar privasi](#/privacy).',
+  'landing.watchIntro': 'Tonton pengenalan',
+  'landing.watchIntroTime': '1 min, EN',
 });

@@ -159,6 +159,13 @@
       else if (act === 'back') api.back();
       else if (act === 'play') setPlaying(!playing);
     });
+    // While a field moves in, the live bar is behind the moving edge and the bar still in view is a copy that takes no
+    // click. A click that lands on no control, at the place where Skip stands, is Skip.
+    document.addEventListener('click', (e) => {
+      const skip = part('[data-act="skip"]'), r = skip.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+      if (e.target.closest('a, button') || getComputedStyle(skip).visibility !== 'visible') return;
+      if (x > r.left && x < r.right && y > r.top && y < r.bottom) location.href = skip.href;
+    });
     // Holding a field holds the reel, as holding a story does; a finger dragged sideways turns the field.
     reel.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button, a')) return;
