@@ -823,6 +823,8 @@
    the line from the first place runs the rest of the way to it. */
 [data-view] :where(.ui-trn-leg > .ui-lug-route) { grid-template-columns: minmax(0, 1fr) fit-content(50%); grid-template-rows: auto auto; align-content: start; }
 [data-view] :where(.ui-trn-leg .ui-lug-stop) { display: grid; grid-template-rows: subgrid; grid-row: span 2; align-items: start; }
+/* Room to the right of the destination, so it reads as the end of the line and not as pinned to the card's edge. */
+[data-view] :where(.ui-trn-leg .ui-lug-stop + .ui-lug-stop) { padding-right: clamp(var(--sp-4), 8vw, 5rem); }
 [data-view] :where(.ui-trn-leg .ui-lug-label) { align-self: end; }
 [data-view] :where(.ui-trn-when) { display: inline-block; }
 [data-view] :where(.ui-trn-end) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
