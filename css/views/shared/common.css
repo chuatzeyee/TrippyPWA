@@ -819,7 +819,9 @@
 [data-view] :where(.ui-trn-leg > .ui-lug-facts) { grid-template-columns: 4.5rem minmax(0, 1fr); align-content: start; }
 /* The two ends share a line for when and a line for where, so the places stay level when a date wraps.
    What is under a place (its station, the way through) stays with that place. */
-[data-view] :where(.ui-trn-leg > .ui-lug-route) { grid-template-rows: auto auto; align-content: start; }
+/* The destination sits at the card's right edge, only as wide as its words, and its lines start together;
+   the line from the first place runs the rest of the way to it. */
+[data-view] :where(.ui-trn-leg > .ui-lug-route) { grid-template-columns: minmax(0, 1fr) fit-content(50%); grid-template-rows: auto auto; align-content: start; }
 [data-view] :where(.ui-trn-leg .ui-lug-stop) { display: grid; grid-template-rows: subgrid; grid-row: span 2; align-items: start; }
 [data-view] :where(.ui-trn-leg .ui-lug-label) { align-self: end; }
 [data-view] :where(.ui-trn-when) { display: inline-block; }
@@ -830,10 +832,10 @@
 /* What follows the first value of a fact is a note on it: the fare is for two, the site has counters too. */
 [data-view] :where(.ui-trn-leg .ui-lug-row > dd) { gap: 2px; }
 [data-view] :where(.ui-trn-leg .ui-lug-fact + .ui-lug-fact, .ui-trn-note) { color: var(--ink-secondary); font-weight: 400; }
-/* One button width: each is half the row, alone or in a pair, and a pair stacks where two do not fit.
+/* The buttons are as wide as their words and stand at the card's right edge; a pair that does not fit stacks.
    The link out to the operator is the first thing to do; recording the booking is the quieter one. */
-[data-view] :where(.ui-trn-actions) { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-4); }
-[data-view] :where(.ui-trn-actions > *) { flex: 0 1 calc(50% - var(--sp-2) / 2); min-width: min(100%, 8rem); padding-inline: var(--sp-2); justify-content: center; text-decoration: none; }
+[data-view] :where(.ui-trn-actions) { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-4); }
+[data-view] :where(.ui-trn-actions > *) { flex: none; padding-inline: var(--sp-5); justify-content: center; text-decoration: none; }
 [data-view] :where(.ui-trn-actions > button) { background: transparent; }
 [data-view] :where(.ui-trn-actions > button:hover) { background: color-mix(in srgb, var(--teal) 12%, transparent); }
 /* The sale rail: a dashed line with three points (today, the day sales open, the day of travel), each
