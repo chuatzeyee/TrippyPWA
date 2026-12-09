@@ -366,13 +366,6 @@ function renderEmpty() {
           </div>
           ${signInConsentHtml()}
         </div>
-        <div class="landing-proof">
-          <span class="landing-proof-item"><strong>2,000</strong> cities</span>
-          <span class="landing-proof-dot"></span>
-          <span class="landing-proof-item"><strong>64</strong> passports</span>
-          <span class="landing-proof-dot"></span>
-          <span class="landing-proof-item"><strong>57</strong> train operators</span>
-        </div>
         <button class="landing-scroll-hint" onclick="this.closest('.landing-hero').nextElementSibling.scrollIntoView({behavior:'smooth'})">
           <span class="landing-scroll-hint-label">Scroll for more</span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>

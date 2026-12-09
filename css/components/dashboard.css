@@ -622,34 +622,6 @@
 .landing-watch svg { fill: var(--terracotta); }
 .landing-watch-time { font: 400 0.8125rem 'Share Tech Mono', 'JetBrains Mono', monospace; color: var(--ink-secondary); }
 
-.landing-proof {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-4);
-  font: var(--text-small);
-  color: var(--ink-ghost);
-  animation: landingFadeIn 1s var(--ease-out) 0.6s both;
-}
-
-.landing-proof-item strong {
-  color: var(--ink-secondary);
-}
-
-.landing-proof-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--ink-ghost);
-  opacity: 0.5;
-}
-
-.landing-proof-gemini {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-1);
-}
-
 .landing-google-logo {
   flex-shrink: 0;
 }
@@ -1020,8 +992,6 @@
   .dest-circle-img { width: 64px; height: 64px; }
   .dest-circle { width: 80px; }
   .dest-circle-grid { gap: var(--sp-4) var(--sp-3); }
-  .landing-proof { flex-direction: column; gap: var(--sp-2); }
-  .landing-proof-dot { display: none; }
   /* The hero closes up by the height the intro link takes (56 px), so the sign-in consent line stays where it was. */
   .landing-hero { padding-top: var(--sp-6); }
   .landing-logo, .landing-tagline { margin-bottom: var(--sp-4); }
@@ -1114,7 +1084,6 @@
   .landing-tagline { font-size: 1rem; max-width: 480px; line-height: 1.85; margin-bottom: var(--sp-10); }
   .landing-cta .btn { font-size: 1rem; padding: var(--sp-4) var(--sp-10); height: 52px; }
   .landing-cta { margin-bottom: var(--sp-8); }
-  .landing-proof { font-size: 0.85rem; gap: var(--sp-5); }
   .landing-bg { transition: transform 0.15s ease-out; }
   .landing-scroll-hint {
     display: flex;

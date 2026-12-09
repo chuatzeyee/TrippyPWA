@@ -41,7 +41,7 @@
        The square rule (the stored override, else the media query) is a copy of STORAGE_KEY and QUERY in js/lib/square-mode.js: change both together. */
     try{var h=document.documentElement,v=localStorage.getItem('trippy-view'),q=localStorage.getItem('trippy-square-mode');h.setAttribute('data-view-pref',v==='departures'||v==='concierge'||v==='atlas'?v:'atlas');if(localStorage.getItem('trippy-motion')==='reduce')h.setAttribute('data-motion','reduce');if(q==='on'||(q!=='off'&&window.matchMedia('(min-aspect-ratio: 0.72/1) and (max-aspect-ratio: 1.12/1) and (max-width: 768px)').matches))h.setAttribute('data-square-mode','on')}catch(e){}
   </script>
-  <style>.app-skel{display:none}.has-session .app-splash{display:none!important}.has-session .app-skel{display:block}.app-skel--view{display:none;max-width:1200px;margin:0 auto;padding:var(--sp-4,16px) 0}html[data-view-pref]:not([data-square-mode="on"]) .app-skel--view{display:block}html[data-view-pref]:not([data-square-mode="on"]) .app-skel--classic{display:none}.app-skel-head{width:min(280px,70%);height:36px;border-radius:var(--r-md,8px);margin-bottom:var(--sp-5,20px)}.app-skel-lead{height:240px;border-radius:var(--r-xl,20px);margin-bottom:var(--sp-5,20px)}.app-skel-row{height:76px;border-radius:var(--r-lg,14px);margin-bottom:var(--sp-3,12px)}@media (min-width:768px){.app-skel-lead{height:300px}}@media (min-width:1024px){.app-skel--view{max-width:80%}}[data-prerendered] .landing-hero,[data-prerendered] .landing-headline,[data-prerendered] .landing-tagline,[data-prerendered] .landing-cta,[data-prerendered] .landing-proof{animation:none!important;opacity:1!important;transform:none!important}[data-prerendered] .landing-reveal{opacity:1!important;transform:none!important}</style>
+  <style>.app-skel{display:none}.has-session .app-splash{display:none!important}.has-session .app-skel{display:block}.app-skel--view{display:none;max-width:1200px;margin:0 auto;padding:var(--sp-4,16px) 0}html[data-view-pref]:not([data-square-mode="on"]) .app-skel--view{display:block}html[data-view-pref]:not([data-square-mode="on"]) .app-skel--classic{display:none}.app-skel-head{width:min(280px,70%);height:36px;border-radius:var(--r-md,8px);margin-bottom:var(--sp-5,20px)}.app-skel-lead{height:240px;border-radius:var(--r-xl,20px);margin-bottom:var(--sp-5,20px)}.app-skel-row{height:76px;border-radius:var(--r-lg,14px);margin-bottom:var(--sp-3,12px)}@media (min-width:768px){.app-skel-lead{height:300px}}@media (min-width:1024px){.app-skel--view{max-width:80%}}[data-prerendered] .landing-hero,[data-prerendered] .landing-headline,[data-prerendered] .landing-tagline,[data-prerendered] .landing-cta{animation:none!important;opacity:1!important;transform:none!important}[data-prerendered] .landing-reveal{opacity:1!important;transform:none!important}</style>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -103,13 +103,6 @@
               <a class="landing-watch" href="intro/index.html" data-watch-intro><span class="flap-cell"><span class="flap-face"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span class="flap-top"><span class="flap-top-text"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></span><span class="flap-bottom"><span class="flap-bottom-text"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></span></span><span>Watch the intro</span> <span class="landing-watch-time">1 min</span></a>
             </div>
             <p class="signin-consent" data-signin-consent>By signing in you agree to the <a class="signin-consent-link" href="#/terms">Terms of use</a> and have read the <a class="signin-consent-link" href="#/privacy">Privacy policy</a>.</p>
-          </div>
-          <div class="landing-proof">
-            <span class="landing-proof-item"><strong>2,000</strong> cities</span>
-            <span class="landing-proof-dot"></span>
-            <span class="landing-proof-item"><strong>64</strong> passports</span>
-            <span class="landing-proof-dot"></span>
-            <span class="landing-proof-item"><strong>57</strong> train operators</span>
           </div>
           <button class="landing-scroll-hint" onclick="this.closest('.landing-hero').nextElementSibling.scrollIntoView({behavior:'smooth'})">
             <span class="landing-scroll-hint-label">Scroll for more</span>

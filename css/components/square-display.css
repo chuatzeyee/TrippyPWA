@@ -57,14 +57,6 @@
     padding: 0 var(--sp-6);
   }
 
-  .landing-proof {
-    flex-wrap: wrap;
-    gap: var(--sp-2) var(--sp-3);
-    font-size: 0.72rem;
-    max-width: 360px;
-    margin: 0 auto;
-  }
-
   /* A visible nudge that there's more below the fold — the desktop variant is
      reused here, sitting just under the proof row. */
   .landing-scroll-hint {
