@@ -69,8 +69,11 @@ function operatorOf(words, local, { byCountry, oneCountry }) {
 
 // "JR Hokuto Hakodate → Sapporo" reads Hakodate to Sapporo; "JR Rapid Airport to New Chitose" starts at
 // the stop's venue. A venue that holds a route itself ("Sapporo Station → Otaru Station") is the route.
+// A stop on a train card is a station already: "Otaru Station" reads Otaru.
+const bare = (name) => name.replace(/\s+station$/i, '') || name;
+
 function routeOf(title, venue, operator) {
-  const inVenue = venue.split(BETWEEN).map((part) => part.trim()).filter(Boolean);
+  const inVenue = venue.split(BETWEEN).map((part) => bare(part.trim())).filter(Boolean);
   if (inVenue.length >= 2) return { from: inVenue[0], to: inVenue[inVenue.length - 1], via: inVenue.slice(1, -1), station: '' };
   let rest = title;
   for (let cut = true; cut;) {
@@ -86,7 +89,7 @@ function routeOf(title, venue, operator) {
   if (!to) return null;
   // A venue that only repeats the place ("Hakodate Station" for Hakodate) is not a second fact.
   const repeats = parts[0] && (venue.toLowerCase().includes(parts[0].toLowerCase()) || parts[0].toLowerCase().includes(venue.toLowerCase()));
-  return { from: parts[0] || venue, to, via: parts.slice(1, -1).filter(Boolean), station: parts[0] && !repeats ? venue : '' };
+  return { from: bare(parts[0] || venue), to: bare(to), via: parts.slice(1, -1).filter(Boolean).map(bare), station: parts[0] && !repeats ? venue : '' };
 }
 
 function kindOf(title, minutes, operator) {

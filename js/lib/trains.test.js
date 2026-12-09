@@ -38,7 +38,7 @@ const ride = (title, minutes = 120) => [2, '2027-05-02', stop({ title, duration_
 describe('trainLegs', () => {
   it('finds the train rides among a plan\'s transport stops, in order, and nothing else', () => {
     expect(legs().map((leg) => [leg.day, leg.from, leg.to])).toEqual([
-      [6, 'Sapporo Station', 'Otaru Station'], [8, 'Otaru', 'Hakodate'], [11, 'Hakodate', 'Sapporo'], [13, 'Sapporo Station', 'New Chitose'],
+      [6, 'Sapporo', 'Otaru'], [8, 'Otaru', 'Hakodate'], [11, 'Hakodate', 'Sapporo'], [13, 'Sapporo', 'New Chitose'],
     ]);
     expect(legs(trip([]))).toEqual([]);
     expect(trainLegs(null, { today: '2026-12-06', operators })).toEqual([]);
@@ -132,7 +132,7 @@ describe('trainLegs with the app\'s own operator list', () => {
   it('keeps a train whose own name holds a word for another way to travel, and still drops the bus', () => {
     const rides = (country, ...list) => trainLegs(trip(list, { wizard_state: { destination: { name: 'x', country } } }), { today: '2026-12-06' }).map((leg) => [leg.operator?.slug, leg.service, leg.to]);
     expect(rides('Japan', ride('Metro Hakone Kita-Senju to Hakone-Yumoto', 120), ride('Narita Express shuttle to Tokyo Station', 60), ride('Keisei bus Narita Airport to Tokyo Station', 70), ride('Odakyu Hakone Highway Bus Shinjuku to Togendai', 130)))
-      .toEqual([['odakyu', 'Metro Hakone', 'Hakone-Yumoto'], ['jr-east', 'Narita Express', 'Tokyo Station']]);
+      .toEqual([['odakyu', 'Metro Hakone', 'Hakone-Yumoto'], ['jr-east', 'Narita Express', 'Tokyo']]);
     expect(rides('Malaysia', ride('Shuttle Tebrau JB Sentral to Woodlands', 5), ride('Hotel shuttle to KL Sentral', 20))).toEqual([['ktmb', 'Shuttle Tebrau', 'Woodlands']]);
     expect(rides('Ireland', ride('Intercity coach Dublin to Galway', 150))).toEqual([]);
   });
