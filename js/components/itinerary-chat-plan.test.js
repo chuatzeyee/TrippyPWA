@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildChatRequest, planForChat, validateEdits, applyExtrasEdit, editWrite, proposalText, choiceText, tripCurrency, CHAT_LIMITS,
+  buildChatRequest, planForChat, validateEdits, applyExtrasEdit, editWrite, proposalText, proposalDays, choiceText, tripCurrency, CHAT_LIMITS,
 } from './itinerary-chat-plan.js';
+import { proposalHtml } from './itinerary-chat-ui.js';
 
 const AI_GLYPHS = /[–—·•…]|\.{3}/;
 
@@ -229,5 +230,69 @@ describe('proposalText and choiceText', () => {
     expect(choiceText({ activityId: 'a3' }, trip())).toBe('Kinkaku-ji on day 2 at 9:00 AM');
     expect(choiceText({ stayIndex: 0 }, trip())).toBe('Hotel Granvia, Kyoto Station');
     expect(choiceText({ activityId: 'zz' }, trip())).toBe('');
+  });
+});
+
+describe('proposalDays', () => {
+  const read = (day) => day.rows.map((r) => [r.state, r.activity.title, r.activity.start_time, r.activity.item]);
+
+  it('gives each changed day in place, in day order, with the edit behind every touched stop', () => {
+    const t = trip();
+    const edits = [
+      { kind: 'activity-add', dayNumber: 2, activity: { title: 'Tea at Ippodo', venueName: 'Ippodo Tea', startTime: '15:30', costAmount: 1200 } },
+      { kind: 'activity-remove', activityId: 'a2' },
+      // The model answers a move with the whole stop, at the cost it was shown.
+      { kind: 'activity-modify', activityId: 'a1', activity: { title: 'Market walk', venueName: 'Nishiki Market', startTime: '11:00', costAmount: 1500 } },
+      { kind: 'stay-note', stayIndex: 0, note: 'ask for a high floor' },
+    ].map((e) => valid(e, t));
+    const days = proposalDays(t, edits);
+    expect(days.map((d) => d.day.day_number)).toEqual([1, 2]);
+    expect(days[0].day).toBe(t.itinerary_days[0]);
+    expect(read(days[0])).toEqual([['changed', 'Market walk', '11:00', 2], ['removed', 'Dinner', '19:00', 1]]);
+    expect(days[0].rows[0]).toMatchObject({ retimed: true, repriced: false, was: { start_time: '10:00:00', cost_amount: 1500 } });
+    expect(read(days[1])).toEqual([['kept', 'Kinkaku-ji', '09:00', undefined], ['added', 'Tea at Ippodo', '15:30', 0]]);
+    expect(days[1].rows[1].activity).toMatchObject({ venue_name: 'Ippodo Tea', cost_amount: 1200, cost_currency: 'JPY' });
+  });
+
+  it('shows a stop that becomes another stop as one removed and one added, and another cost as a change', () => {
+    const t = trip();
+    const swap = valid({ kind: 'activity-modify', activityId: 'a2', activity: { title: 'Ramen at Ichiran', venueName: 'Ichiran', startTime: '19:00', costAmount: 1200 } }, t);
+    expect(read(proposalDays(t, [swap])[0])).toEqual([['kept', 'Market walk', '10:00:00', undefined], ['removed', 'Dinner', '19:00', 0], ['added', 'Ramen at Ichiran', '19:00', 0]]);
+    const cheaper = valid({ kind: 'activity-modify', activityId: 'a2', activity: { title: 'Dinner', venueName: 'Gion Karyo', startTime: '19:00', costAmount: 6000 } }, t);
+    expect(proposalDays(t, [cheaper])[0].rows[1]).toMatchObject({ state: 'changed', retimed: false, repriced: true, activity: { cost_amount: 6000, item: 0 }, was: { cost_amount: 9000 } });
+  });
+
+  it('names the stop each edit names when two stops share a venue', () => {
+    const t = trip();
+    const home = { venue_name: 'Apartment kitchen', category: 'food', cost_currency: 'JPY' };
+    t.itinerary_days[1].activities = [
+      { ...home, id: 'h1', start_time: '08:30', title: 'Breakfast at Home', cost_amount: 1000 },
+      t.itinerary_days[1].activities[0],
+      { ...home, id: 'h2', start_time: '19:30', title: 'Cook Dinner at Apartment', cost_amount: 0 },
+    ];
+    const edits = [
+      { kind: 'activity-remove', activityId: 'h1' },
+      { kind: 'activity-modify', activityId: 'h2', activity: { title: 'Cook Dinner at Apartment', venueName: 'Apartment kitchen', startTime: '20:30', costAmount: 0 } },
+    ].map((e) => valid(e, t));
+    const [day] = proposalDays(t, edits);
+    expect(read(day)).toEqual([['removed', 'Breakfast at Home', '08:30', 0], ['kept', 'Kinkaku-ji', '09:00', undefined], ['changed', 'Cook Dinner at Apartment', '20:30', 1]]);
+    expect(day.rows[2]).toMatchObject({ retimed: true, repriced: false, was: { id: 'h2', start_time: '19:30' } });
+    const html = proposalHtml('', edits.map((edit) => ({ text: proposalText(edit, t), state: 'pending' })), 'open', [day]);
+    expect(html).toMatch(/td-chat-apply">Apply 2 changes</);
+    expect(html).not.toContain('td-chat-edits');
+    // A stop added at the venue of the one that goes is a new stop, not that stop at another time.
+    const swap = [edits[0], valid({ kind: 'activity-add', dayNumber: 2, activity: { title: 'Brunch', venueName: 'Apartment kitchen', startTime: '10:00' } }, t)];
+    expect(read(proposalDays(t, swap)[0]).map((r) => r.slice(0, 2))).toEqual([['removed', 'Breakfast at Home'], ['kept', 'Kinkaku-ji'], ['added', 'Brunch'], ['kept', 'Cook Dinner at Apartment']]);
+  });
+
+  it('leaves out a day no stop edit changes and an edit that no longer fits, and never changes the trip', () => {
+    const t = trip();
+    const before = JSON.stringify(t);
+    const note = valid({ kind: 'activity-note', activityId: 'a1', note: 'bring cash' }, t);
+    const gone = valid({ kind: 'activity-remove', activityId: 'a3' }, t);
+    expect(proposalDays(t, [note, valid({ kind: 'stay-book', stayIndex: 0 }, t)])).toEqual([]);
+    expect(proposalDays({ ...t, itinerary_days: t.itinerary_days.slice(0, 1) }, [gone])).toEqual([]);
+    expect(proposalDays(t, [gone])).toHaveLength(1);
+    expect(JSON.stringify(t)).toBe(before);
   });
 });

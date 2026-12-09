@@ -229,3 +229,67 @@ describe('daySkySlots', () => {
     expect(daySkySlots(null, null)).toEqual(['']);
   });
 });
+
+describe('the clock marker (kind now)', () => {
+  const stops = [stop('09:30'), stop('12:00'), stop('15:00')];
+  const now = (time) => ({ kind: 'now', time });
+  const slotOf = (list, rows) => mergeSkyRows(list, rows).findIndex((slot) => slot.some((row) => row.kind === 'now'));
+  const tree = (html) => {
+    const { root, errors } = parseHtml(html);
+    expect(errors).toEqual([]);
+    return root;
+  };
+  it('sits between the stop that has begun and the next one', () => {
+    expect(slotOf(stops, [now('13:40')])).toBe(2);
+    expect(slotOf(stops, [now('12:00')])).toBe(2);
+    expect(slotOf(stops, [now('11:59')])).toBe(1);
+  });
+  it('sits above the first stop before it begins and below the last one after it has', () => {
+    expect(slotOf(stops, [now('00:00')])).toBe(0);
+    expect(slotOf(stops, [now('09:29')])).toBe(0);
+    expect(slotOf(stops, [now('15:00')])).toBe(3);
+    expect(slotOf(stops, [now('23:59')])).toBe(3);
+    expect(slotOf([], [now('13:40')])).toBe(0);
+  });
+  it('keeps its place by time among the sky rows of its gap', () => {
+    const sky = [{ kind: 'sunrise', time: '07:04' }, { kind: 'warmer', time: '13:00' }, { kind: 'sunset', time: '14:10' }];
+    const order = (time) => mergeSkyRows(stops, [...sky, now(time)]).map(kinds);
+    expect(order('13:40')).toEqual([['sunrise'], [], ['warmer', 'now', 'sunset'], []]);
+    expect(order('14:10')).toEqual([['sunrise'], [], ['warmer', 'sunset', 'now'], []]);
+    expect(order('06:00')).toEqual([['now', 'sunrise'], [], ['warmer', 'sunset'], []]);
+  });
+  it('stays before a stop after midnight on an evening that runs on', () => {
+    expect(slotOf([stop('19:00'), stop('22:00'), stop('00:30')], [now('23:10')])).toBe(2);
+  });
+  it('is drawn as a time in a box and a line, with one phrase for a screen reader and no other word', () => {
+    const root = tree(skyRowHtml(now('13:40')));
+    const top = root.children.filter(isElement);
+    expect(top).toHaveLength(1);
+    expect(classesOf(top[0])).toEqual(['tv-sky', 'tv-now']);
+    expect(top[0].attrs['data-sky']).toBe('now');
+    expect(textOf(all(root, '.tv-now-chip')[0])).toBe('1:40');
+    expect(textOf(all(root, '.td-activity-meridiem')[0])).toBe('PM');
+    expect(all(root, '.tv-sky-rail')).toHaveLength(1);
+    expect(all(root, '.tv-now-line')).toHaveLength(1);
+    for (const part of ['.tv-sky-time', '.tv-sky-rail', '.tv-now-line']) expect(all(root, part)[0].attrs['aria-hidden']).toBe('true');
+    expect(textOf(all(root, '.ui-vh')[0])).toBe('Now, 1:40 PM');
+    expect(all(root, '.ui-icon')).toHaveLength(0);
+    expect(skyRowHtml(now('13:40'))).not.toMatch(BANNED);
+    setDisplayPrefs({ timeFormat: '24h' });
+    const day = tree(skyRowHtml(now('13:40')));
+    expect(textOf(all(day, '.tv-sky-time')[0])).toBe('13:40');
+    expect(all(day, '.td-activity-meridiem')).toHaveLength(0);
+    expect(textOf(all(day, '.ui-vh')[0])).toBe('Now, 13:40');
+    expect(skyRowHtml(now('late'))).toBe('');
+  });
+  it('joins the slots of a day only when a time is passed', () => {
+    expect(daySkySlots(WINTER_DAY, TRIP).join('')).not.toContain('tv-now');
+    expect(daySkySlots(WINTER_DAY, TRIP, '').join('')).not.toContain('tv-now');
+    const slots = daySkySlots(WINTER_DAY, TRIP, '13:40');
+    expect(slots).toHaveLength(4);
+    expect(slots.map((html) => html.includes('data-sky="now"'))).toEqual([false, false, true, false]);
+    expect(slots.join('').match(/data-sky="now"/g)).toHaveLength(1);
+    expect(daySkySlots({ activities: [stop('09:00'), stop('10:00')] }, {}, '09:30')[1]).toContain('tv-now');
+    expect(daySkySlots(null, null, '09:30')).toEqual([skyRowHtml(now('09:30'))]);
+  });
+});

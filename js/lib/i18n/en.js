@@ -40,4 +40,8 @@ export default Object.freeze({
   'signIn.consent': 'By signing in you agree to the [Terms of use](#/terms) and have read the [Privacy policy](#/privacy).',
   'landing.watchIntro': 'Watch the intro',
   'landing.watchIntroTime': '1 min',
+  'signIn.price': 'Price',
+  'signIn.adverts': 'Adverts',
+  'signIn.commission': 'Commission',
+  'signIn.title': 'Sign in to continue',
 });

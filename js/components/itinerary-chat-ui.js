@@ -4,6 +4,7 @@
 // itinerary-chat.js so they can be tested without the Supabase client.
 import { escapeHtml } from '../data/day-builder.js';
 import { formatClock } from '../lib/locale.js';
+import { dayBlockHtml } from './day-preview.js';
 
 export const CONCIERGE_NAME = 'Trippy Concierge';
 
@@ -126,34 +127,58 @@ export function choicesHtml(reply, labels) {
 
 const ITEM_STATE = { saved: 'Saved', failed: 'Not saved' };
 
+// A proposal's changes as they are shown and counted: each changed day in place (one mark per stop
+// removed, added or moved) and, as a line of plain words, every change that no day shows.
+function proposalParts(items, days) {
+  const blocks = days.filter((d) => d.rows.some((row) => row.state !== 'kept'));
+  const marks = blocks.flatMap((d) => d.rows.filter((row) => row.state !== 'kept'));
+  const stateOf = (row) => items[row.activity?.item]?.state;
+  const inPlace = new Set(marks.map((row) => row.activity?.item));
+  const lines = items.filter((_, i) => !inPlace.has(i));
+  return {
+    blocks, lines, stateOf,
+    total: marks.length + lines.length,
+    open: marks.filter((row) => stateOf(row) !== 'saved').length + lines.filter((it) => it.state !== 'saved').length,
+  };
+}
+
+const lineHtml = (it) => `<div class="td-chat-edit td-chat-edit--${it.state}"><span>${escapeHtml(it.text)}</span>`
+  + `${it.reason ? `<span class="td-chat-edit-reason">${escapeHtml(formatClock(it.reason))}</span>` : ''}`
+  + `${ITEM_STATE[it.state] ? `<span class="td-chat-edit-state">${ITEM_STATE[it.state]}</span>` : ''}</div>`;
+
 /**
- * A proposal: what the concierge said, each change in plain words, and Apply
- * and Dismiss. After Apply every change says whether it was saved; one that
- * was not keeps the buttons when trying again could help.
+ * A proposal: what the concierge said, each changed day drawn in place (its stops in time order, with
+ * Removed, Added and what a moved stop was), every other change in plain words, and Apply and Dismiss
+ * at one width. Apply counts the marks and the lines. After Apply a change that was not saved says
+ * so, and keeps the buttons when trying again could help. A dismissed proposal is its sentences only.
  * @param {string} reply
  * @param {{ text: string, reason?: string, state: 'pending'|'saved'|'failed', error?: string }[]} items
  * @param {'open'|'saving'|'done'|'dismissed'} phase
+ * @param {{ day: object, rows: object[] }[]} [days]  proposalDays() of itinerary-chat-plan.js
+ * @param {{ code: string, symbol: string }} [money]  tripMoney() of day-preview.js
  */
-export function proposalHtml(reply, items, phase = 'open') {
-  const rows = items.map(it => `<div class="td-chat-edit td-chat-edit--${it.state}"><span>${escapeHtml(it.text)}</span>`
-    + `${it.reason ? `<span class="td-chat-edit-reason">${escapeHtml(formatClock(it.reason))}</span>` : ''}`
-    + `${ITEM_STATE[it.state] ? `<span class="td-chat-edit-state">${ITEM_STATE[it.state]}</span>` : ''}</div>`).join('');
+export function proposalHtml(reply, items, phase = 'open', days = [], money) {
+  // Dismissed: no day is drawn, so nothing looks pending; every change is back to its sentence.
+  const { blocks, lines, stateOf, total, open } = proposalParts(items, phase === 'dismissed' ? [] : days);
+  // Only a row that was not saved says so; that the rest were saved is the status line's to say.
+  const unsaved = (row) => (row.state !== 'kept' && stateOf(row) === 'failed' ? `<span class="dp-mark dp-mark--failed">${ITEM_STATE.failed}</span>` : '');
+  const inPlace = blocks.map((block) => dayBlockHtml(block, { money, markOf: unsaved })).join('');
   const failed = items.filter(it => it.state === 'failed');
-  const open = items.filter(it => it.state !== 'saved').length;
   let status = '';
   if (phase === 'dismissed') status = 'Dismissed. Nothing was changed.';
-  else if (phase === 'done') status = items.length === 1 ? 'Saved to your plan.' : `Saved ${items.length} changes to your plan.`;
+  else if (phase === 'done') status = total === 1 ? 'Saved to your plan.' : `Saved ${total} changes to your plan.`;
   else if (failed.length) status = proposalFailure(failed);
   const saving = phase === 'saving';
   const label = saving ? 'Saving' : failed.length ? 'Try again' : open === 1 ? 'Apply' : `Apply ${open} changes`;
   // A change that no longer fits, or notes that are not switched on: asking again cannot help.
   const stuck = failed.length > 0 && failed.every(it => it.error === 'stale' || it.error === 'no_column');
   const buttons = (phase === 'open' && !stuck) || saving
-    ? `<div class="td-chat-apply-row">
+    ? `<div class="td-chat-apply-row td-chat-apply-row--pair">
         <button type="button" class="btn btn--primary btn--sm btn--pill td-chat-apply"${saving ? ' disabled' : ''}>${label}</button>
         <button type="button" class="btn btn--ghost btn--sm btn--pill td-chat-discard"${saving ? ' disabled' : ''}>Dismiss</button>
       </div>` : '';
-  return `${replyHtml(reply)}<div class="td-chat-edits">${rows}</div>`
+  return `${replyHtml(reply)}${inPlace ? `<div class="td-chat-days">${inPlace}</div>` : ''}`
+    + `${lines.length ? `<div class="td-chat-edits">${lines.map(lineHtml).join('')}</div>` : ''}`
     + `${status ? `<p class="td-chat-status" role="status">${escapeHtml(status)}</p>` : ''}${buttons}`;
 }
 

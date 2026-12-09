@@ -786,6 +786,10 @@
   font-size: 0.78rem;
 }
 
+/* The reel's lines are short (js/components/landing-copy.test.js): balanced, so none ends on a word alone.
+   ponytail: a browser without text-wrap: balance wraps them as before. */
+.landing-tagline, .landing-feature-title, .landing-feature-desc { text-wrap: balance; }
+
 /* ===== Steps ===== */
 .landing-steps {
   position: relative;
@@ -979,31 +983,6 @@
 @keyframes cursorBlink {
   0%, 50% { opacity: 1; }
   51%, 100% { opacity: 0; }
-}
-
-/* ===== AI badge ===== */
-.landing-ai-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: 'Share Tech Mono', 'JetBrains Mono', monospace;
-  font-size: 0.72rem;
-  color: var(--teal);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.landing-ai-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--teal);
-  animation: aiDotPulse 2s ease-in-out infinite;
-}
-
-@keyframes aiDotPulse {
-  0%, 100% { opacity: 0.4; box-shadow: none; }
-  50% { opacity: 1; box-shadow: 0 0 6px rgba(74, 150, 132, 0.6); }
 }
 
 /* ===== Scroll Reveal ===== */

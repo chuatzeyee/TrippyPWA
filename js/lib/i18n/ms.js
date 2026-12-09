@@ -39,4 +39,8 @@ export default Object.freeze({
   'signIn.consent': 'Dengan log masuk, anda bersetuju dengan [Terma penggunaan](#/terms) dan telah membaca [Dasar privasi](#/privacy).',
   'landing.watchIntro': 'Tonton pengenalan',
   'landing.watchIntroTime': '1 min, EN',
+  'signIn.price': 'Harga',
+  'signIn.adverts': 'Iklan',
+  'signIn.commission': 'Komisen',
+  'signIn.title': 'Log masuk untuk meneruskan',
 });

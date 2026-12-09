@@ -7,6 +7,7 @@ import { convert, canConvert } from '../data/currencies.js';
 import { formatClock } from '../lib/locale.js';
 import { isBookedLeg, isoToUtc } from '../lib/trip-extras.js';
 import { boundedPlan, boundedHistory, validateEdits, validateChoices, CHAT_LIMITS } from '../../supabase/functions/_shared/chat-plan.mjs';
+import { dayRows } from '../lib/day-diff.js';
 
 export { validateEdits, validateChoices, CHAT_LIMITS };
 
@@ -187,6 +188,35 @@ export function editWrite(trip, edit) {
     default:
       return applyExtrasEdit(trip.extras, edit) ? { type: 'extras', change: extras => applyExtrasEdit(extras, edit) } : null;
   }
+}
+
+// ===== The proposal in place =====
+
+// What a stop write changes of what the preview shows, under the names a stored stop uses.
+const SHOWN = { title: 'title', venueName: 'venue_name', startTime: 'start_time', costAmount: 'cost_amount', costCurrency: 'cost_currency' };
+const asStop = (fields) => Object.fromEntries(Object.entries(SHOWN).filter(([key]) => fields[key] !== undefined).map(([key, name]) => [name, fields[key]]));
+
+/**
+ * The days the stop edits change, each in place (dayRows): the day's stops in time order with what
+ * Apply would remove, add or move. It shows what editWrite would write, so an edit that no longer
+ * fits the trip shows nothing. A touched stop carries `item`, the position of its edit in `edits`.
+ * @returns {{ day: object, rows: object[] }[]}  by day number; a day no stop edit changes is left out
+ */
+export function proposalDays(trip, edits) {
+  const writes = edits.map((edit) => (/^activity-(add|modify|remove)$/.test(edit.kind) ? editWrite(trip, edit) : null));
+  const numbers = [...new Set(edits.filter((_, i) => writes[i]).map((edit) => edit.dayNumber))].sort((a, b) => a - b);
+  return numbers.flatMap((number) => {
+    const day = (trip.itinerary_days || []).find((d) => d.day_number === number);
+    const here = edits.map((edit, i) => ({ edit, write: writes[i], i })).filter((e) => e.write && e.edit.dayNumber === number);
+    const byStop = new Map(here.filter((e) => e.write.id).map((e) => [e.write.id, e]));
+    const current = (day?.activities || []).map((a) => (byStop.has(a.id) ? { ...a, item: byStop.get(a.id).i } : a));
+    const proposed = [
+      ...current.filter((a) => byStop.get(a.id)?.write.type !== 'delete')
+        .map((a) => (byStop.has(a.id) ? { ...a, ...asStop(byStop.get(a.id).write.updates) } : a)),
+      ...here.filter((e) => e.write.type === 'add').map((e) => ({ ...asStop(e.write.activity), item: e.i })),
+    ];
+    return day ? [{ day, rows: dayRows(current, proposed, { byId: true }) }] : [];
+  });
 }
 
 // ===== The proposal in plain words =====

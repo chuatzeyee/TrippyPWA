@@ -39,4 +39,8 @@ export default Object.freeze({
   'signIn.consent': 'Kirjautumalla hyväksyt [käyttöehdot](#/terms) ja vahvistat lukeneesi [tietosuojakäytännön](#/privacy).',
   'landing.watchIntro': 'Katso esittely',
   'landing.watchIntroTime': '1 min, EN',
+  'signIn.price': 'Hinta',
+  'signIn.adverts': 'Mainokset',
+  'signIn.commission': 'Palkkio',
+  'signIn.title': 'Kirjaudu sisään jatkaaksesi',
 });

@@ -71,8 +71,37 @@ function actionsHtml(leg, canBook) {
   return link || book ? `<div class="ui-trn-actions">${link}${book}</div>` : '';
 }
 
-function legHtml(leg, canBook, currency) {
+const DAY = 86400000;
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
+
+// The sale rail: one line from today to the day of travel with the day sales open on it or, once they
+// are open, from that day to the day of travel with today on it. The filled point is the day to book
+// from. It stands where the days put it; the stylesheet keeps its words clear of the other two. Up to the
+// middle of the line its words run on from it; past the middle (--late) they hang back and end under it,
+// so it can stand nearer the day of travel. The side of the line with two labels on it is in two halves.
+// A screen reader gets the three days as one text (the label of the picture) and none of the drawing.
+function railHtml(leg, today) {
+  const soon = leg.state === 'soon';
+  if (!leg.opens || !leg.date || !today || (!soon && leg.state !== 'open')) return '';
+  const [start, middle] = soon ? [today, leg.opens] : [leg.opens, today];
+  const length = daysBetween(start, leg.date);
+  if (!(length > 0)) return '';
+  // Never 0 or 100: a part of the line with no length would lose its share of the width.
+  const before = Math.min(99, Math.max(1, Math.round((daysBetween(start, middle) / length) * 100)));
+  const late = before > 50;
+  // [the words drawn, the day, the words said]: "Opened" is the name of that day in the facts above.
+  const opened = soon ? ['Sales open', leg.opens] : ['Opened', leg.opens, 'Sales opened'];
+  const points = [...(soon ? [['Today', today], opened] : [opened, ['Today', today]]), ['Travel', leg.date]];
+  const tick = ([name, day], i) => `<span class="ui-trn-tick${i === 1 ? ' ui-trn-tick--on' : ''}" aria-hidden="true"><span>${name}</span>${name === 'Today' ? '' : `<span class="ui-trn-day">${esc(formatWeekdayDate(day))}</span>`}</span>`;
+  return `<div class="ui-trn-rail${late ? ' ui-trn-rail--late' : ''}" role="img" aria-label="${esc(points.map(([name, day, said]) => `${said || name} ${formatWeekdayDate(day)}`).join('; '))}" style="--a:${late ? before / 2 : before}fr;--b:${late ? 100 - before : (100 - before) / 2}fr">
+        <span class="ui-trn-track" aria-hidden="true"><i class="ui-trn-dot"></i><i class="ui-trn-dash"></i><i class="ui-trn-dot ui-trn-dot--on"></i><i class="ui-trn-dash"></i><i class="ui-trn-dot"></i></span>
+        ${points.map(tick).join('')}
+      </div>`;
+}
+
+function legHtml(leg, canBook, currency, today) {
   const operator = leg.operator;
+  const foot = `${railHtml(leg, today)}${actionsHtml(leg, canBook)}`;
   const way = `<span class="ui-lug-way" aria-hidden="true">${icon('chevron-right', 16)}</span>`;
   const when = [leg.date ? formatWeekdayDate(leg.date) : '', leg.depart ? formatClock(leg.depart) : ''].filter(Boolean);
   const leaves = when.map((part, i) => `<span class="ui-trn-when">${esc(part)}${i < when.length - 1 ? ',' : ''}</span>`).join(' ') || 'From';
@@ -90,17 +119,19 @@ function legHtml(leg, canBook, currency) {
         ${endHtml(esc(rideTime(leg.minutes)), text(leg.to), leg.via?.length ? `Via ${leg.via.map(text).join(', ')}` : '')}
       </div>
       <dl class="ui-lug-facts">${factsHtml(leg, currency)}</dl>
-      ${actionsHtml(leg, canBook)}
+      ${foot ? `<div class="ui-trn-foot">${foot}</div>` : ''}
     </li>`;
 }
 
 /**
  * @param {object[]|undefined} legs  trainLegs(trip, { today })
- * @param {{ canBook?: boolean, currency?: { code?: string, symbol?: string } }} [opts] canBook: the person may record a booking
- *   on this trip; currency: the trip's own, for the fares
+ * @param {{ canBook?: boolean, currency?: { code?: string, symbol?: string }, today?: string }} [opts] canBook: the person may
+ *   record a booking on this trip; currency: the trip's own, for the fares; today: the ISO day the legs were read on
+ *   (without it no sale rail is drawn). ponytail: the caller reads the clock once for the legs and once for this, so
+ *   a page drawn across midnight can set the rail a day off its pill until it is drawn again; pass one value if it shows.
  * @returns {string} '' for a plan with no train ride
  */
-export function trainsHtml(legs, { canBook = false, currency = {} } = {}) {
+export function trainsHtml(legs, { canBook = false, currency = {}, today = '' } = {}) {
   const list = Array.isArray(legs) ? legs : [];
   if (!list.length) return '';
   const toBook = list.filter((leg) => leg.state === 'soon' || leg.state === 'open').length;
@@ -113,7 +144,7 @@ export function trainsHtml(legs, { canBook = false, currency = {} } = {}) {
         <p class="ui-res-count">${count}</p>
       </div>
     </div>
-    <ul class="ui-lug-list" aria-labelledby="ui-trains-title">${list.map((leg) => legHtml(leg, canBook, currency)).join('')}</ul>
+    <ul class="ui-lug-list" aria-labelledby="ui-trains-title">${list.map((leg) => legHtml(leg, canBook, currency, today)).join('')}</ul>
     <dl class="ui-trn-checked"><dt>Booking rules checked</dt><dd>${esc(RULES_CHECKED)}</dd></dl>
   </section>`;
 }

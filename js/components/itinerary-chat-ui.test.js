@@ -3,6 +3,7 @@ import {
   chatExamples, chatEmptyHtml, CHAT_GREETING, CONCIERGE_NAME, CONCIERGE_MARK, CHAT_DAILY_LIMIT,
   conciergeAvatar, typingHtml, chatErrorStatus, chatError, replyHtml, choicesHtml, proposalHtml, CHAT_OFFLINE,
 } from './itinerary-chat-ui.js';
+import { dayRows, changeCount } from '../lib/day-diff.js';
 
 // Em dash, en dash, middle dot, bullet glyphs and ellipses never appear in UI copy.
 const AI_GLYPHS = /[–—·•…]|\.{3}/;
@@ -75,6 +76,9 @@ describe('replyHtml, choicesHtml and proposalHtml', () => {
     expect(html).toContain('<span class="td-chat-edit-reason">You asked at 3:00 PM</span>');
     expect(html).toMatch(/td-chat-apply">Apply<\/button>/);
     expect(html).toMatch(/td-chat-discard">Dismiss<\/button>/);
+    // Apply and Dismiss share one width.
+    expect(html).toContain('<div class="td-chat-apply-row td-chat-apply-row--pair">');
+    expect(html).not.toContain('dp-day');
     expect(html).not.toContain('td-chat-status');
   });
 
@@ -192,5 +196,90 @@ describe('chatError', () => {
     for (const status of [429, 413, 500, null]) expect(chatError(status).text).not.toMatch(AI_GLYPHS);
     expect(typingHtml()).not.toMatch(AI_GLYPHS);
     expect(CHAT_GREETING).not.toMatch(AI_GLYPHS);
+  });
+});
+
+describe('proposalHtml with stop changes shown in place', () => {
+  const HKD = { code: 'HKD', symbol: '$' };
+  const day = { day_number: 2, date: '2027-02-28', title: 'Peak Views' };
+  const stop = (title, time, extra = {}) => ({ title, venue_name: title, start_time: time, cost_amount: 0, ...extra });
+  // As proposalDays hands them over: a touched stop carries the position of its edit.
+  const current = [stop('Dim Sum', '08:30'), stop('Tai Kwun', '13:30', { item: 0 }), stop('Coffee Break', '16:00', { item: 1 })];
+  const proposed = [current[0], stop('Tai Kwun', '14:00', { item: 0 }), stop('LockCha Tea', '16:00', { item: 2, cost_amount: 180 })];
+  const days = [{ day, rows: dayRows(current, proposed) }];
+  const TEXTS = ['Move Tai Kwun on day 2 to 2:00 PM', 'Remove Coffee Break from day 2', 'Add to day 2: LockCha Tea at 4:00 PM', 'Add note to Dim Sum: bring cash'];
+  const items = (states = []) => TEXTS.map((text, i) => ({ text, reason: 'A slower day', state: states[i] || 'pending', ...(states[i] === 'failed' ? { error: 'failed' } : {}) }));
+  const rowOf = (html, title) => html.split('<li ').find((li) => li.includes(title));
+
+  it('draws the day in place of a sentence per stop change, and keeps the other changes as lines under it', () => {
+    const html = proposalHtml('Here is a slower day 2.', items(), 'open', days, HKD);
+    expect(html).toMatch(/^Here is a slower day 2\.<div class="td-chat-days"><section class="dp-day">/);
+    expect(rowOf(html, 'Coffee Break')).toContain('<del>Coffee Break</del></span> <span class="dp-marks"><span class="dp-mark">Removed</span></span>');
+    expect(rowOf(html, 'LockCha Tea')).toContain('<span class="dp-mark dp-mark--added">Added</span> <span class="td-cost-badge">$180</span>');
+    expect(rowOf(html, 'Tai Kwun')).toContain('<span class="dp-mark">Was 1:30 PM</span>');
+    for (const text of TEXTS.slice(0, 3)) expect(html).not.toContain(text);
+    expect(html).toContain('<div class="td-chat-edits"><div class="td-chat-edit td-chat-edit--pending"><span>Add note to Dim Sum: bring cash</span>');
+    expect(html.indexOf('dp-day')).toBeLessThan(html.indexOf('td-chat-edits'));
+    expect(html).not.toMatch(AI_GLYPHS);
+  });
+
+  it('counts every mark and every line on Apply, beside Dismiss at one width', () => {
+    const html = proposalHtml('', items(), 'open', days, HKD);
+    expect(html).toMatch(/<div class="td-chat-apply-row td-chat-apply-row--pair">\s*<button [^>]*td-chat-apply">Apply 4 changes<\/button>\s*<button [^>]*td-chat-discard">Dismiss<\/button>/);
+    const stopsOnly = proposalHtml('', items().slice(0, 3), 'open', days, HKD);
+    expect(changeCount(days[0].rows)).toBe(3);
+    expect(stopsOnly).toMatch(/td-chat-apply">Apply 3 changes</);
+    expect(stopsOnly).not.toContain('td-chat-edits');
+  });
+
+  it('counts a stop that becomes another stop as two: one removed, one added', () => {
+    const swapped = [{ day, rows: dayRows([stop('Dinner', '19:00', { item: 0 })], [stop('Ramen', '19:00', { item: 0 })]) }];
+    const html = proposalHtml('', [{ text: 'Change Dinner on day 2 to Ramen at 7:00 PM', state: 'pending' }], 'open', swapped, HKD);
+    expect(html).toMatch(/td-chat-apply">Apply 2 changes</);
+    expect(html).toContain('Removed');
+    expect(html).toContain('Added');
+  });
+
+  it('says Not saved on a row whose save failed and nothing on the rest, and counts what is left', () => {
+    const html = proposalHtml('', items(['saved', 'failed', 'saved', 'saved']), 'open', days, HKD);
+    expect(rowOf(html, 'Coffee Break')).toContain('<span class="dp-mark dp-mark--failed">Not saved</span> <span class="dp-mark">Removed</span>');
+    expect(rowOf(html, 'LockCha Tea')).toContain('<span class="dp-marks"><span class="dp-mark dp-mark--added">Added</span> <span class="td-cost-badge">$180</span></span>');
+    expect(rowOf(html, 'Tai Kwun')).not.toContain('aved');
+    expect(html).toContain('This change was not saved. Check your connection and try again.');
+    expect(html).toMatch(/td-chat-apply">Try again</);
+  });
+
+  it('leaves it to the status line to say that everything was saved', () => {
+    const done = proposalHtml('', items(['saved', 'saved', 'saved', 'saved']).slice(0, 3), 'done', days, HKD);
+    expect(done).toContain('<p class="td-chat-status" role="status">Saved 3 changes to your plan.</p>');
+    expect(done.match(/Saved/g)).toHaveLength(1);
+    expect(done).toContain('<del>Coffee Break</del>');
+    expect(done).not.toContain('td-chat-apply');
+  });
+
+  it('folds a dismissed proposal back into its sentences, with no day drawn', () => {
+    const html = proposalHtml('Here is a slower day 2.', items(), 'dismissed', days, HKD);
+    expect(html).not.toContain('dp-day');
+    expect(html).not.toContain('<del>');
+    for (const text of TEXTS) expect(html).toContain(`<span>${text}</span>`);
+    expect(html).toContain('<p class="td-chat-status" role="status">Dismissed. Nothing was changed.</p>');
+    expect(html).not.toContain('td-chat-apply');
+  });
+
+  it('keeps the sentence of a stop edit that shows nothing in place', () => {
+    const same = [{ day, rows: dayRows([stop('Dinner', '19:00', { item: 0 })], [stop('Dinner', '19:00', { item: 0, description: 'x' })]) }];
+    const html = proposalHtml('', [{ text: 'Update Dinner on day 2', state: 'pending' }], 'open', same, HKD);
+    expect(html).not.toContain('dp-day');
+    expect(html).toContain('<span>Update Dinner on day 2</span>');
+    expect(html).toMatch(/td-chat-apply">Apply</);
+  });
+
+  it('draws one block per day, in the order given', () => {
+    const two = [...days, { day: { day_number: 3, date: '2027-03-01', title: 'Waterfront' }, rows: dayRows([stop('Promenade', '14:30', { item: 3 })], []) }];
+    const html = proposalHtml('', items(), 'open', two, HKD);
+    expect(html.match(/<section class="dp-day">/g)).toHaveLength(2);
+    expect(html.indexOf('Peak Views')).toBeLessThan(html.indexOf('Waterfront'));
+    expect(html).toMatch(/td-chat-apply">Apply 4 changes</);
+    expect(html).not.toContain('td-chat-edits');
   });
 });

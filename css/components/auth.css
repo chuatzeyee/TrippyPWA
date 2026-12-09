@@ -214,3 +214,16 @@
   outline-offset: -8px;
   border-radius: 4px;
 }
+
+/* The sign-in gate's three zeros (gateZerosHtml in js/auth/auth-ui.js), after the last field of the intro
+   reel: a hairline, a label and one split-flap tile each. The tile is dashboard.css's, dark in both themes. */
+.gate-body { padding: var(--sp-6) var(--sp-4); text-align: center; }
+.gate-zeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--sp-3); margin: 0 0 var(--sp-6); text-align: left; }
+.gate-zero { display: grid; row-gap: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--border-strong); }
+.gate-zero dt { font: var(--text-small); color: var(--ink-secondary); overflow-wrap: anywhere; }
+.gate-zero dd { margin: 0; }
+.gate-zero .ui-flap { display: inline-flex; font-size: 3rem; line-height: 1; }
+/* The body face, as the reel sets its zeros: the mono face of the other tiles strikes its zero through. */
+.gate-zero .flap-cell { font-family: var(--font-body); font-weight: 500; }
+/* The number as text for a screen reader: common.css hides .ui-vh only inside a view, and the gate stands outside one. */
+.gate-zero .ui-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

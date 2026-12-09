@@ -1,12 +1,15 @@
 // "The plan follows my bookings" (spec 003, US2, FR-011 to FR-017). After a
 // booking is saved (event 'trippy:booking-saved'), offer to re-plan the days it
-// changes; Preview asks replan-days for a proposal and shows, per day, what is
-// added, moved, removed and kept, with clashes called out; Confirm replaces the
-// days. Nothing changes until Confirm. "Not now" leaves a reminder on each day.
+// changes; Preview asks replan-days for a proposal and shows each day in place
+// (day-preview.js): its stops in time order with what is removed, added and
+// moved, and clashes named; the button that counts the changes replaces the
+// days. Nothing changes until then. "Not now" leaves a reminder on each day.
 import '../../css/components/replan-preview.css';
 import { esc } from '../views/shared/html.js';
 import { bindModalA11y } from '../lib/modal-a11y.js';
-import { diffDay } from '../lib/day-diff.js';
+import { formatClock } from '../lib/locale.js';
+import { diffDay, dayRows, changeCount } from '../lib/day-diff.js';
+import { dayBlockHtml, tripMoney } from './day-preview.js';
 import { proposeReplan, confirmReplan } from '../data/replan-repository.js';
 import { affectedDays, dayOfDate } from '../../supabase/functions/_shared/booking-facts.mjs';
 
@@ -58,39 +61,30 @@ export function loadingHtml(days) {
     <div class="modal-footer">${button('Cancel', 'data-replan-cancel')}</div>`;
 }
 
-const stopName = (a) => a?.venue_name || a?.title || 'A stop';
-const timeText = (t) => String(t || '').trim() || 'no time';
-const row = (time, name, extra = '') => `<li class="rp-stop${extra ? ' rp-stop--clash' : ''}"><span class="rp-time">${esc(time)}</span><span class="rp-name">${esc(name)}</span>${extra}</li>`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-function groupHtml(label, items) {
-  if (!items.length) return '';
-  return `<div class="rp-group"><h4 class="rp-group-title">${esc(label)}</h4><ul class="rp-list">${items.join('')}</ul></div>`;
-}
-
-function dayHtml(currentDay, proposedDay) {
-  const diff = diffDay(currentDay?.activities, proposedDay?.activities);
-  const clashOf = new Map(diff.clashes.map((c) => [c.activity, c.reason]));
-  const note = (a) => (clashOf.has(a) ? `<span class="rp-clash">${esc(clashOf.get(a))}</span>` : '');
-  const changed = diff.added.length + diff.moved.length + diff.removed.length + diff.clashes.length > 0;
-  const title = proposedDay?.title || currentDay?.title || '';
-  const body = changed ? [
-    groupHtml('Added', diff.added.map((a) => row(timeText(a.start_time), stopName(a), note(a)))),
-    groupHtml('Moved', diff.moved.map((m) => row(`${timeText(m.from)} to ${timeText(m.to)}`, stopName(m.activity), note(m.activity)))),
-    groupHtml('Removed', diff.removed.map((a) => row(timeText(a.start_time), stopName(a)))),
-    groupHtml('Kept', diff.kept.map((a) => row(timeText(a.start_time), stopName(a), note(a)))),
-  ].join('') : '<p class="rp-note">No changes to this day.</p>';
-  return `<section class="rp-day">
-      <h3 class="rp-day-title">${esc(`Day ${proposedDay?.day_number}`)}${title ? `<span class="rp-day-sub">${esc(title)}</span>` : ''}</h3>
-      ${diff.clashes.length ? `<p class="rp-clash-summary">${esc(diff.clashes.length === 1 ? '1 stop clashes with a booking.' : `${diff.clashes.length} stops clash with a booking.`)}</p>` : ''}
-      ${body}
-    </section>`;
-}
-
-/** The preview of every proposed day against the trip on screen, with Confirm and Cancel. */
+/**
+ * The preview of every proposed day against the trip on screen: each day in place (day-preview.js),
+ * a clash named under its stop, then Cancel and a button that says how many changes it applies.
+ */
 export function previewHtml(trip, proposalDays) {
   const current = new Map((trip?.itinerary_days || []).map((d) => [Number(d.day_number), d]));
-  return `<div class="rp-days">${proposalDays.map((d) => dayHtml(current.get(Number(d.day_number)), d)).join('')}</div>
-    <div class="modal-footer">${button('Cancel', 'data-replan-cancel')}${button('Confirm', 'data-replan-confirm', 'primary')}</div>`;
+  const money = tripMoney(trip);
+  const blocks = proposalDays.map((d) => {
+    const now = current.get(Number(d.day_number));
+    return {
+      day: { day_number: d.day_number, date: d.date || now?.date, title: d.title || now?.title },
+      rows: dayRows(now?.activities, d.activities),
+      clashes: new Map(diffDay(now?.activities, d.activities).clashes.map((c) => [c.activity, c.reason])),
+    };
+  });
+  const total = blocks.reduce((n, b) => n + changeCount(b.rows), 0);
+  const days = blocks.map((b) => {
+    const mark = b.clashes.size ? plural(b.clashes.size, 'clash', 'clashes') : changeCount(b.rows) ? '' : 'No changes';
+    return dayBlockHtml(b, { money, mark, noteOf: (a) => formatClock(b.clashes.get(a)) });
+  }).join('');
+  return `<div class="rp-days">${days}</div>
+    <div class="modal-footer">${button('Cancel', 'data-replan-cancel')}${button(total ? `Apply ${plural(total, 'change', 'changes')}` : 'Confirm', 'data-replan-confirm', 'primary')}</div>`;
 }
 
 const ERRORS = {
@@ -233,7 +227,8 @@ export function mountReplanOffers({ getTrip, canEdit, refresh, restartPhotos, ro
       proposal = data;
       setBody(error ? errorHtml(error) : previewHtml(tripNow() || trip, data));
       current.retry = doPropose;
-      current.panel.querySelector('[data-replan-confirm], [data-replan-retry], [data-replan-cancel]')?.focus();
+      // The days are read from the top: focus goes to the foot without scrolling to it.
+      current.panel.querySelector('[data-replan-confirm], [data-replan-retry], [data-replan-cancel]')?.focus({ preventScroll: true });
     };
 
     const doConfirm = async () => {

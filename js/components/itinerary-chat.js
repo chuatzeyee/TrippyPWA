@@ -12,7 +12,8 @@ import {
   CONCIERGE_NAME, CONCIERGE_MARK, CHAT_OFFLINE, chatExamples, chatEmptyHtml, conciergeAvatar,
   typingHtml, chatErrorStatus, chatError, replyHtml, choicesHtml, proposalHtml,
 } from './itinerary-chat-ui.js';
-import { buildChatRequest, planForChat, validateEdits, validateChoices, editWrite, proposalText, choiceText } from './itinerary-chat-plan.js';
+import { buildChatRequest, planForChat, validateEdits, validateChoices, editWrite, proposalText, proposalDays, choiceText } from './itinerary-chat-plan.js';
+import { tripMoney } from './day-preview.js';
 import { logger } from '../lib/logger.js';
 
 // Write one applied edit. Returns '' when it was saved, else why not:
@@ -231,11 +232,22 @@ export function mountItineraryChat(container, trip, onApplied) {
     return el;
   };
 
-  const setBubble = (bubble, html, state = '') => {
+  // A message redrawn where the reader is (a proposal that is saving, saved or dismissed) keeps their
+  // place; only the news at its foot, when that is out of sight, is brought into view.
+  const settle = (bubble) => {
+    const view = scroller.getBoundingClientRect();
+    const box = bubble.getBoundingClientRect();
+    const status = bubble.querySelector('.td-chat-status');
+    const pad = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+    if (status && (box.bottom > view.bottom || status.getBoundingClientRect().top < view.top)) scroller.scrollTop += box.bottom - view.bottom + pad;
+    rememberScroll();
+  };
+
+  const setBubble = (bubble, html, state = '', keep = false) => {
     bubble.classList.toggle('td-chat-msg--typing', state === 'typing');
     bubble.classList.toggle('td-chat-msg--error', state === 'error');
     bubble.innerHTML = html;
-    reveal(bubble);
+    if (keep) settle(bubble); else reveal(bubble);
   };
 
   // iPhone Safari lays the keyboard over the page instead of shortening it, so a sheet pinned to the
@@ -280,14 +292,19 @@ export function mountItineraryChat(container, trip, onApplied) {
   // one" and "make it 8 PM instead" have something to refer to.
   const turns = [];
 
-  // The proposed changes in plain words, with Apply and Dismiss. Nothing is
-  // written before Apply; afterwards each change says whether it was saved,
-  // and one that was not keeps the buttons.
+  // The proposed changes, with Apply and Dismiss: each changed day in place,
+  // everything else in plain words. Nothing is written before Apply;
+  // afterwards each change says whether it was saved, and one that was not
+  // keeps the buttons.
   const offerEdits = (bubble, reply, edits) => {
     const items = edits.map(edit => ({ edit, text: proposalText(edit, currentTrip), reason: edit.reason, state: 'pending' }));
+    // The days as they stand when the proposal is made: a redraw after Apply shows the same rows, saved or not.
+    const days = proposalDays(currentTrip, edits);
+    const money = tripMoney(currentTrip);
     let phase = 'open';
-    const draw = () => setBubble(bubble, proposalHtml(reply, items, phase));
-    draw();
+    // The first draw shows the message from its top; a redraw leaves the log where it is.
+    const draw = (keep = true) => setBubble(bubble, proposalHtml(reply, items, phase, days, money), '', keep);
+    draw(false);
     bubble.addEventListener('click', async (e) => {
       if (phase !== 'open') return;
       if (e.target.closest('.td-chat-discard')) { phase = 'dismissed'; draw(); return; }

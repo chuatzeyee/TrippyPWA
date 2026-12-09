@@ -2,6 +2,8 @@
 // by time. Nothing here is stored or fetched: the sun comes from js/lib/sun.js, the temperature
 // through the day from js/lib/day-climate.js (an estimate from the day's typical low and high).
 // Pure: a day and its trip in, rows or markup out. A day with nothing to go on gives no row.
+// The clock marker of the live day is one more row here (kind 'now'): the caller passes its time
+// (day-now-row.js says which day is live and what the clock reads); it is merged and drawn like the rest.
 import { attr, esc, visuallyHidden } from './html.js';
 import { icon } from './icons.js';
 import { sunTimes } from '../../lib/sun.js';
@@ -167,6 +169,22 @@ function timeHtml(time) {
 }
 
 /**
+ * The clock marker: the time now in a box in the stops' time column (AM or PM hangs under the box, as
+ * under any time of the list), a mark on their rail and a line across the row. No word is drawn; a
+ * screen reader gets "Now, 13:40".
+ * @param {{ kind: 'now', time: string }} row time is 'HH:MM', 24 hour
+ * @returns {string} one <div class="tv-sky tv-now" data-sky="now">; '' without a clock time
+ */
+function nowRowHtml(row) {
+  if (rowMinutes(row) === null) return '';
+  const [clock, meridiem] = formatClock(row.time).split(' ');
+  return '<div class="tv-sky tv-now" data-sky="now">'
+    + `<div class="tv-sky-time" aria-hidden="true"><b class="tv-now-chip">${esc(clock)}</b>${meridiem ? `<span class="td-activity-meridiem">${esc(meridiem)}</span>` : ''}</div>`
+    + '<div class="tv-sky-rail" aria-hidden="true"></div><div class="tv-now-line" aria-hidden="true"></div>'
+    + `${visuallyHidden(`Now, ${formatClock(row.time)}`)}</div>`;
+}
+
+/**
  * One sky row: the time in the stops' time column, a mark on their rail, then icon, label and the
  * estimated temperature. A screen reader gets the row as one phrase; the drawn parts are hidden from it.
  * The time and the temperature follow the user's display preferences.
@@ -174,6 +192,7 @@ function timeHtml(time) {
  * @returns {string} one <div class="tv-sky" data-sky="<kind>">; '' for a row it cannot draw
  */
 export function skyRowHtml(row) {
+  if (isObject(row) && row.kind === 'now') return nowRowHtml(row);
   if (!isObject(row) || !Object.hasOwn(KINDS, row.kind) || rowMinutes(row) === null) return '';
   const { label, glyph } = KINDS[row.kind];
   const temp = formatTemp(row.tempC);
@@ -190,9 +209,11 @@ export function skyRowHtml(row) {
  * The sky rows of a day as markup, ready to set into its stop list.
  * @param {object} day an itinerary day
  * @param {object} trip the trips row
+ * @param {string} [nowTime] 'HH:MM' on the live day: the clock marker joins the rows, after a row of the same minute
  * @returns {string[]} one string per stop (what goes before it; often '') and one for the end of the list
  */
-export function daySkySlots(day, trip) {
+export function daySkySlots(day, trip, nowTime = '') {
   const stops = isObject(day) ? listOf(day.activities) : [];
-  return mergeSkyRows(stops, daySkyRows(day, trip)).map((rows) => rows.map(skyRowHtml).join(''));
+  const rows = nowTime ? [...daySkyRows(day, trip), { kind: 'now', time: nowTime }] : daySkyRows(day, trip);
+  return mergeSkyRows(stops, rows).map((slot) => slot.map(skyRowHtml).join(''));
 }

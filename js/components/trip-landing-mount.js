@@ -25,12 +25,12 @@ import { dayCardExtrasHtml } from '../views/shared/day-extras.js';
 import { TICKS_EVENT, readTicks } from '../data/tick-store.js';
 import { logger } from '../lib/logger.js';
 import { scrollBehavior } from '../lib/motion.js';
+import { everyMinute } from '../views/shared/day-now-row.js';
 import {
   LANDING_PARTS, REFRESH_PARTS, ENTRY_TIMEOUT_MS, landingParts, entryInputFrom, tabsDocked, mapSlotIndex, mapSlotOptions, sameCover,
   clockKey, redrawLanding, markActiveDay, syncSectionJumps, placeAnchor, patchesEveryRegion,
 } from './trip-landing.js';
 
-const MINUTE_MS = 60000;
 const PHOTO_SETTLE_MS = 500;
 /** The parts of a landing that hold nothing the trip page bound itself, so they can be drawn again whole. */
 const PART_BOXES = Object.freeze({ planIntro: '.tv-landing--intro', between: '.tv-between', planOutro: '.tv-landing--outro' });
@@ -619,14 +619,15 @@ export function mountLanding(view, carry = null) {
   const clock = () => {
     if (document.visibilityState === 'hidden') return;
     if (refreshLanding(view, landingParts('clock'), { when: (next) => clockKey(next) !== clockShown })) clockShown = clockKey(landing.model);
+    view.onMinute?.();   // the clock marker of the open day (keepNowRow in trip-detail.js): the page has this one minute timer
   };
-  const minute = setInterval(clock, MINUTE_MS);
+  const stopMinute = everyMinute(clock);   // on the stroke of the minute
   document.addEventListener('visibilitychange', clock, { signal });
   // Ruling R28: an entry check that has not answered by now reads "Could not check".
   const entryWait = setTimeout(() => { if (!view.entry) landingChanged(view, 'entry'); }, ENTRY_TIMEOUT_MS);
 
   view.cleanups.push(() => {
-    clearInterval(minute);
+    stopMinute();
     clearTimeout(entryWait);
     clearTimeout(landing.settling);
     if (!landing.held) landing.map?.handle?.destroy();

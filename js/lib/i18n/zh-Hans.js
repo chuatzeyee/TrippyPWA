@@ -40,4 +40,8 @@ export default Object.freeze({
   'signIn.consent': '登录即表示你同意[使用条款](#/terms)，并已阅读[隐私政策](#/privacy)。',
   'landing.watchIntro': '观看介绍',
   'landing.watchIntroTime': '1分钟，英文',
+  'signIn.price': '价格',
+  'signIn.adverts': '广告',
+  'signIn.commission': '佣金',
+  'signIn.title': '登录后继续',
 });

@@ -639,6 +639,31 @@
   [data-view]:where(.td-wrap) :where(.tv-sky-time) { padding-right: 10px; }
 }
 
+/* ---- The clock marker of the live day (day-sky-rows.js, kind now): a sky row with no words. Its time
+   sits in a teal box whose digits keep the column of the other times (the box grows outwards by its
+   own padding and border; AM or PM hangs under it), its mark on the rail is teal, and a hairline runs
+   level with the mark, as wide as what a stop's card holds. One colour for all of it: the live colour
+   drawn towards the ink (the mix of --atl-live-ink), so the time reads at 4.5:1 or better and the box
+   and the line at 3:1 or better in each view and theme. ---- */
+[data-view]:where(.td-wrap) :where(.tv-now) { --now-ink: color-mix(in srgb, var(--live) 62%, var(--ink)); }
+[data-view]:where(.td-wrap) :where(.tv-now > .tv-sky-time) { font-weight: 600; color: var(--now-ink); }
+[data-view]:where(.td-wrap) :where(.tv-now-chip) {
+  display: inline-block;
+  margin: -4px -5px;
+  padding: 3px 4px;
+  border: 1px solid var(--now-ink);
+  border-radius: var(--r-sm, 4px);
+  font-weight: inherit;
+}
+[data-view]:where(.td-wrap) :where(.tv-now > .tv-sky-rail)::after {
+  width: 10px;
+  height: 10px;
+  background: var(--now-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 30%, transparent);
+}
+[data-view]:where(.td-wrap) :where(.tv-now > .tv-sky-time > .td-activity-meridiem) { margin-top: 7px; }
+[data-view]:where(.td-wrap) :where(.tv-now-line) { height: 1px; margin: var(--sky-mid) var(--sp-4) 0; background: var(--now-ink); translate: 0 -50%; }
+
 /* ---- The page foot (credits.js fills it). It stays in the markup, redrawn as photos and the map
    arrive, and is not displayed here: the photo credits dialog of the site footer reads it
    (js/site/credits-dialog.js). ---- */

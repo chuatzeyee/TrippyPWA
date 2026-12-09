@@ -1,0 +1,141 @@
+/* A day with proposed changes shown in place (js/components/day-preview.js): the concierge proposal
+   in the chat panel and the re-plan sheet. The rows are the trip timeline's own (td-activity, its
+   time, dot and title, td-cost-badge in trip-detail.css), made compact here. Colours are tokens
+   only, so both themes and all three views need no rules of their own. State is always words
+   ("Removed", "Added", "Was 1:30 PM"); the strike and the colour only repeat them. */
+
+.dp-day { container-type: inline-size; min-width: 0; }
+.dp-day + .dp-day { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+
+/* The head, as the day list writes a day: its number in a circle, the date, the title. */
+.dp-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: 2px;
+  margin: 0 0 var(--sp-1);
+  font: var(--text-small);
+  color: var(--ink);
+}
+.dp-num {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--parchment);
+  font: 600 14px/1 var(--font-mono);
+  letter-spacing: -0.04em;
+}
+.dp-date { grid-column: 2; font: 400 12.5px/1.4 var(--font-mono); letter-spacing: -0.02em; color: var(--ink-secondary); }
+.dp-name { grid-column: 2; font: 400 18px/1.2 var(--font-heading); overflow-wrap: anywhere; }
+.dp-head-mark { grid-column: 3; grid-row: 1 / span 2; }
+.dp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The stops: the timeline row with a fourth column for the marks and the cost. */
+.dp-stops { margin: 0; padding: 0; list-style: none; }
+.dp-stop.td-activity { grid-template-columns: 52px 16px minmax(0, 1fr) auto; min-height: 36px; }
+.dp-stop .td-activity-time { padding-top: 11px; padding-right: var(--sp-2); font-size: 0.8rem; }
+.dp-stop .td-activity-dot { padding-top: 14px; }
+.dp-stop .td-activity-dot::before { width: 8px; height: 8px; }
+/* The line runs on to the next stop's dot, so the day reads as one rail. */
+.dp-stop .td-activity-dot::after { top: 22px; bottom: -14px; }
+.dp-stop .td-activity-title {
+  padding: 8px 0 8px var(--sp-2);
+  font: 400 0.875rem/1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.dp-marks {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px var(--sp-2);
+  padding: 9px 0 0 var(--sp-3);
+}
+.dp-mark { font: 400 12.5px/1.3 var(--font-body); color: var(--ink-secondary); white-space: nowrap; }
+/* A stop that stays is quiet: its cost is a plain figure. */
+.dp-marks .td-cost-badge { font-size: 0.8rem; font-weight: 400; line-height: 1.3; white-space: nowrap; color: var(--ink-secondary); }
+
+/* A stop that changes stands out: full ink, the timeline's weight and its cost colour, mixed towards
+   the ink so the figure passes 4.5 to 1 on the inset surface and the sheet in both themes. */
+.dp-stop--added .td-activity-time, .dp-stop--changed .td-activity-time { color: var(--ink); }
+.dp-stop--added .td-activity-title, .dp-stop--changed .td-activity-title { font-weight: 600; }
+.dp-stop--added .td-cost-badge, .dp-stop--changed .td-cost-badge { font-weight: 600; color: color-mix(in srgb, var(--terracotta) 60%, var(--ink)); }
+.dp-stop--removed .td-activity-title { color: var(--ink-secondary); }
+.dp-stop--removed .td-activity-title > del { text-decoration: line-through; text-decoration-thickness: 1px; }
+.dp-stop--removed .td-activity-dot::before { background: var(--ink-secondary); }
+/* Mixed towards the ink so the word passes 4.5 to 1 on the inset surface in both themes. */
+.dp-mark--added { color: color-mix(in srgb, var(--success) 55%, var(--ink)); }
+.dp-mark--failed { font-weight: 600; color: var(--ink); }
+
+/* A note under a stop (a clash with a booking in the re-plan sheet): words on a tinted row. The tint
+   bleeds past the row, so its time and cost stay on the edges every other row keeps. */
+.dp-stop--noted { margin-inline: calc(-1 * var(--sp-2)); padding-inline: var(--sp-2); border-radius: var(--r-md); background: var(--amber-light); }
+/* Grey on the tint falls under 4.5 to 1 in the dark theme: the row's time and cost take the ink. */
+.dp-stop--noted .td-activity-time, .dp-stop--noted .td-cost-badge { color: var(--ink); }
+.dp-note { display: block; margin-top: 2px; font: var(--text-caption); font-weight: 600; color: var(--ink); }
+
+/* A narrow block (the chat panel, a phone): the cost goes under the mark, so the title keeps its room. */
+@container (max-width: 400px) {
+  .dp-marks { flex-direction: column; align-items: flex-end; }
+}
+/* Narrower still (the chat on a 320 px phone): the marks go in a line under the title, which takes the whole column. */
+@container (max-width: 260px) {
+  .dp-stop.td-activity { grid-template-columns: 52px 16px minmax(0, 1fr); }
+  .dp-stop .td-activity-time { grid-column: 1; }
+  .dp-stop .td-activity-dot { grid-column: 2; grid-row: 1 / span 2; }
+  .dp-stop .td-activity-title { grid-column: 3; }
+  .dp-stop .td-activity-title:has(+ .dp-marks) { padding-bottom: 0; }
+  .dp-marks { grid-column: 3; flex-flow: row wrap; align-items: baseline; justify-content: flex-start; padding: 2px 0 8px var(--sp-2); }
+}
+
+/* In the concierge's message: the days between two rules, the message as wide as the log, and Apply
+   and Dismiss at one width (176 px each at most). */
+.td-chat-row:has(.td-chat-days) { align-self: stretch; }
+.td-chat-msg--bot:has(.td-chat-days) { flex: 1 1 auto; }
+.td-chat-days { margin: var(--sp-3) 0; padding: var(--sp-3) 0 var(--sp-1); border-block: 1px solid var(--border-strong); }
+.td-chat-apply-row.td-chat-apply-row--pair { display: grid; grid-template-columns: repeat(2, minmax(0, 176px)); }
+.td-chat-apply-row.td-chat-apply-row--pair .btn { padding-inline: var(--sp-2); }
+.td-chat-apply-row--pair .td-chat-discard { border: 1px solid var(--border-strong); }
+/* Under a day the pair is the message's foot and stays in sight at the bottom of the log while the day
+   scrolls under it, as the re-plan sheet's foot does: the message's surface, edge to edge, its rule
+   in place of the days' lower one, over the timeline dots (which sit at 1). */
+.td-chat-msg--bot:has(.td-chat-days) .td-chat-apply-row--pair {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2));
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--border-strong);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  background: var(--surface-inset);
+}
+/* A sticky box stops short of its scroller's padding, and the day would show under the pair there:
+   while a day is in the log, the log carries the scroller's bottom padding. */
+.td-chat-scroll:has(.td-chat-days) { padding-bottom: 0; }
+.td-chat-scroll:has(.td-chat-days) .td-chat-log { padding-bottom: var(--sp-4); }
+.td-chat-days:has(~ .td-chat-apply-row--pair) { margin-bottom: 0; border-bottom: 0; }
+.td-chat-msg--bot:has(.td-chat-days) :is(.td-chat-edits, .td-chat-status):has(+ .td-chat-apply-row--pair) { margin-bottom: var(--sp-2); }
+
+/* Square 1440x1440 screens: a larger type step. */
+:root[data-square-mode="on"] .dp-stop .td-activity-title { font-size: 1rem; }
+
+/* A day to read through needs the room: the bottom sheet (under 1024 px; wider, the panel is docked
+   at full height) may then use everything below the nav, as it does on square screens. Not while the
+   keyboard is up (itinerary-chat.js sizes it then). */
+@media (max-width: 1023px) {
+  .td-chat-drawer:has(.td-chat-days):not(.td-chat-drawer--kb) { max-height: calc(100dvh - var(--nav-h) - var(--sp-2)); }
+}

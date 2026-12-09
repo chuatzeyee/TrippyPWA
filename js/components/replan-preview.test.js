@@ -65,30 +65,55 @@ describe('previewHtml', () => {
   ] };
   const proposal = [{ day_number: 1, title: 'Arrival', activities: [
     { venue_name: 'Museum', start_time: '09:00' },
-    { venue_name: 'Park', start_time: '15:00', clash: true, clashReason: 'Clashes with <dinner>' },
+    { venue_name: 'Park', start_time: '15:00', clash: true, clashReason: 'Overlaps <dinner> at 19:30' },
     { venue_name: 'Hotel', start_time: '18:00' },
   ] }];
 
-  it('lists added, moved, removed, kept and clashes, escaped', () => {
+  const rowOf = (html, name) => html.split('<li ').find((li) => li.includes(name));
+
+  it('draws each day in place: every stop once in time order, with Removed, Added and what a moved stop was', () => {
     const html = previewHtml(trip, proposal);
-    expect(html).toContain('Day 1');
-    expect(html).toContain('Added');
-    expect(html).toContain('Hotel');
-    expect(html).toContain('Moved');
-    expect(html).toMatch(/13:00 to 15:00/);
-    expect(html).toContain('Removed');
-    expect(html).toContain('Old &lt;Cafe&gt;');
-    expect(html).toContain('Kept');
-    expect(html).toContain('Clashes with &lt;dinner&gt;');
-    expect(html).toContain('rp-clash');
-    expect(html).toContain('data-replan-confirm');
-    expect(html).toContain('data-replan-cancel');
+    expect(html.match(/<section class="dp-day">/g)).toHaveLength(1);
+    expect(html).toContain('<span class="dp-num"><span class="dp-sr">Day</span> 1</span>');
+    expect(html).toContain('<span class="dp-name">Arrival</span>');
+    expect([...html.matchAll(/class="td-activity-title">(?:<del>)?([^<]+)/g)].map((m) => m[1])).toEqual(['Museum', 'Park', 'Old &lt;Cafe&gt;', 'Hotel']);
+    expect(rowOf(html, 'Museum')).not.toContain('dp-mark');
+    expect(rowOf(html, 'Park')).toContain('<span class="dp-mark">Was 1:00 PM</span>');
+    expect(rowOf(html, 'Park')).toContain('3:00<span class="td-activity-meridiem">PM</span>');
+    expect(rowOf(html, 'Cafe')).toContain('<del>Old &lt;Cafe&gt;</del></span> <span class="dp-marks"><span class="dp-mark">Removed</span>');
+    expect(rowOf(html, 'Hotel')).toContain('<span class="dp-mark dp-mark--added">Added</span>');
+    for (const group of ['Moved', 'Kept', 'rp-group']) expect(html).not.toContain(group);
     expect(html).not.toMatch(GLYPHS);
   });
 
-  it('says when a day does not change', () => {
+  it('names a clash under its stop and counts the clashes at the head of the day', () => {
+    const html = previewHtml(trip, proposal);
+    expect(rowOf(html, 'Park')).toContain('dp-stop--noted');
+    // The reason comes from the server with a 24 hour time: it is written the way the traveller chose.
+    expect(rowOf(html, 'Park')).toContain('<span class="dp-note">Overlaps &lt;dinner&gt; at 7:30 PM</span>');
+    expect(html).toContain('<span class="dp-mark dp-head-mark">1 clash</span>');
+    const twice = [{ ...proposal[0], activities: proposal[0].activities.map((a) => ({ ...a, clash: true })) }];
+    expect(previewHtml(trip, twice)).toContain('<span class="dp-mark dp-head-mark">3 clashes</span>');
+  });
+
+  it('counts the changes of every day on the button that applies them, beside Cancel', () => {
+    const html = previewHtml(trip, proposal);
+    expect(html).toMatch(/data-replan-cancel>Cancel<\/button><button [^>]*data-replan-confirm>Apply 3 changes<\/button>/);
+    const one = [{ day_number: 1, activities: trip.itinerary_days[0].activities.slice(0, 2) }];
+    expect(previewHtml(trip, one)).toMatch(/data-replan-confirm>Apply 1 change</);
+    const twoDays = { itinerary_days: [...trip.itinerary_days, { id: 'd2', day_number: 2, date: '2027-03-02', title: 'Temples', activities: [{ id: 'b1', venue_name: 'Shrine', start_time: '10:00' }] }] };
+    const both = previewHtml(twoDays, [...proposal, { day_number: 2, activities: [] }]);
+    expect(both.match(/<section class="dp-day">/g)).toHaveLength(2);
+    expect(both).toContain('<span class="dp-name">Temples</span>');
+    expect(both).toMatch(/data-replan-confirm>Apply 4 changes</);
+  });
+
+  it('says when a day does not change, and still shows it', () => {
     const same = [{ day_number: 1, activities: trip.itinerary_days[0].activities }];
-    expect(previewHtml(trip, same)).toContain('No changes to this day');
+    const html = previewHtml(trip, same);
+    expect(html).toContain('<span class="dp-mark dp-head-mark">No changes</span>');
+    expect(html.match(/<li class="td-activity dp-stop">/g)).toHaveLength(3);
+    expect(html).toMatch(/data-replan-confirm>Confirm</);
   });
 });
 

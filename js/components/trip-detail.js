@@ -49,6 +49,7 @@ import { getPrefs, prefsReady } from '../data/prefs-store.js';
 import { activeViewId, loadView } from '../views/registry.js';
 import { confirmDialog } from '../views/shared/confirm-dialog.js';
 import { daySkySlots } from '../views/shared/day-sky-rows.js';
+import { liveDayClock, nowTimeFor } from '../views/shared/day-now-row.js';
 import { getProfileSummary, profileSummaryReady, mergeProfileSummary } from '../data/profile-cache.js';
 import { nationalityName } from '../data/nationalities.js';
 import {
@@ -654,10 +655,11 @@ function activityTimeHtml(time) {
     : esc(to12h(time));
 }
 
-// The sky rows of a day's stop list. They are an extra: a day that breaks them still shows its stops.
+// The sky rows of a day's stop list, and on the live day the clock marker among them (day-now-row.js).
+// They are an extra: a day that breaks them still shows its stops.
 function skySlots(day, trip) {
   try {
-    return daySkySlots(day, trip);
+    return daySkySlots(day, trip, nowTimeFor(trip, day, new Date()));
   } catch (err) {
     logger.warn('ui', 'Sky rows failed', { day: day?.day_number, error: String(err?.message || err) });
     return [];
@@ -2657,7 +2659,7 @@ function renderDayPicker(app, loaded, opts = {}) {
     quickChecklistHtml: landing ? view.landing.prepHtml : renderTripQuickChecklist(trip.extras, trip.id), bookingChecklistHtml: landing
       ? reservationsHtml(trip.extras?.bookingChecklist, { stored: readTicks(trip.id).checklist, startDate: trip.start_date })
       : renderBookingChecklist(trip.extras, trip.id, trip.start_date),
-    trainsHtml: landing ? trainsHtml(trainLegs(trip, { today: zonedToday(new Date(), '') }), { canBook: _canBook, currency: { code: tripCode, symbol: sym } }) : '',
+    trainsHtml: landing ? trainsHtml(trainLegs(trip, { today: zonedToday(new Date(), '') }), { canBook: _canBook, currency: { code: tripCode, symbol: sym }, today: zonedToday(new Date(), '') }) : '',
     luggageHtml: landing ? luggageHtml(trip.extras?.luggage) : '',
     connectivityHtml: landing ? simSectionHtml(view) : '',
   });
@@ -2885,6 +2887,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   }
 
   if (landing) {
+    keepNowRow(view);
     try { mountLanding(view, carry); } catch (err) { logger.warn('ui', 'Trip landing mount failed', { view: viewMod.id, error: err?.message }); }
     // The summary came late: the landing takes it, then the Spending tab prints the cost of the same model.
     if (!view.landing.facts.profile) profileSummaryReady().then((profile) => {
@@ -2922,7 +2925,10 @@ function renderDayPicker(app, loaded, opts = {}) {
       openDayCard(grid, dayCard);
       setTimeout(() => {
         if (!dayCard.isConnected) return;
-        scrollCardToTop(dayCard);
+        // Once a stop of today has begun the jump lands on the clock marker; until then the top of the day holds it.
+        const mark = dayCard.querySelector('.td-timeline > .td-activity ~ .tv-now');
+        if (mark) mark.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+        else scrollCardToTop(dayCard);
         injectNowKnob(dayCard);
       }, 500);
     }
@@ -2968,6 +2974,20 @@ function refreshSkyRows(trip, dayCard) {
   const tail = slots[stops.length];
   if (tail && stops.length) stops[stops.length - 1].insertAdjacentHTML('afterend', tail);
   else if (tail) timeline.insertAdjacentHTML('afterbegin', tail);
+}
+
+// The clock marker keeps time while the page is open: on each stroke of the minute, and when the page
+// is shown again, the sky rows are set again in the day that held the marker and in the day that holds
+// it now (two days at the midnight of the trip). No stop is redrawn. The page has one minute timer, the
+// landing's (the clock of mountLanding, trip-landing-mount.js): it calls view.onMinute after its own work.
+// ponytail: all sky rows of that day are set again, not the marker alone; patch the one row if a sky row ever holds state.
+function keepNowRow(view) {
+  view.onMinute = () => {
+    if (_view !== view) return;
+    const now = liveDayClock(view.trip, view.trip.itinerary_days, new Date());
+    const cards = [view.wrap.querySelector('.tv-now')?.closest('.td-day-card'), now && view.wrap.querySelector(`.td-day-card[data-day-index="${now.index}"]`)];
+    new Set(cards.filter(Boolean)).forEach(card => refreshSkyRows(view.trip, card));
+  };
 }
 
 // Re-render one activity (and the "Getting there" block that leads to it) from
@@ -3478,6 +3498,7 @@ function parseTimeToMinutes(timeStr) {
 
 function injectNowKnob(card) {
   card.querySelectorAll('.td-now-knob').forEach(el => el.remove());
+  if (_view?.landing) return;   // a view keeps time with the clock marker row of the day (day-now-row.js)
 
   const dayDate = card.dataset.dayDate;
   if (!dayDate) return;
