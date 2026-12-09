@@ -251,7 +251,6 @@
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
-.st-page .st-select option { background: var(--surface-solid); color: var(--ink); }
 .st-page .st-combo { position: relative; min-width: 0; }
 .st-page .st-combo-list {
   position: absolute;

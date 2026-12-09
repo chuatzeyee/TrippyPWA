@@ -537,3 +537,6 @@ html[data-motion="reduce"] *::after {
 }
 
 .app-update-close:hover { background: var(--border); }
+
+/* A native select list takes the theme's surface and ink where the browser lets the page say (Chrome on Windows and Linux). */
+option, optgroup { background: var(--surface-solid); color: var(--ink); }
