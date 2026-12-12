@@ -1,0 +1,121 @@
+/* The calendar prompt: one card between the app bar and the page (js/components/calendar-prompt.js).
+   It is outside #app and outside every view root, so it takes the global tokens and the global
+   buttons of base.css, not the views' ui- classes. Its left and right edges are the app bar's
+   (css/components/nav.css): the same rule, at every width and in all three views. */
+.cal-prompt {
+  padding: var(--sp-3) max(var(--sp-4), calc((100% - var(--nav-max, 1228px)) / 2)) 0;
+}
+
+/* Wider: more air under the app bar, so the card sits with the page and not against the bar. */
+@media (min-width: 768px) {
+  .cal-prompt { padding: var(--sp-5) max(var(--sp-6), calc((100% - var(--nav-max, 1228px)) / 2)) 0; }
+}
+
+/* A trip page drawn by a view starts with its own bar, flush under the card: keep a little air between them. */
+html[data-trip-view] .cal-prompt { padding-bottom: var(--sp-2); }
+
+.cal-prompt[hidden] { display: none; }
+/* Square layout sizes its pages from the bar down, with no room for a block between them. */
+html[data-square-mode="on"] .cal-prompt { display: none; }
+
+.cal-prompt-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  animation: cal-prompt-in var(--duration-slow) var(--ease-out);
+}
+
+@keyframes cal-prompt-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+/* Bare, as the views draw their section icons. */
+.cal-prompt-icon {
+  display: grid;
+  color: var(--terracotta);
+}
+
+.cal-prompt-text { padding-block: var(--sp-1); }
+
+.cal-prompt-title {
+  font: var(--text-small);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cal-prompt-line {
+  margin-top: 2px;
+  font: var(--text-small);
+  font-weight: 400;
+  color: var(--ink-secondary);
+}
+
+.cal-prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* 44 px to tap, whatever the pointer. */
+.cal-prompt-actions .btn {
+  min-height: 44px;
+  padding-inline: var(--sp-4);
+  gap: 0;
+}
+
+/* Tinted, not filled: the page below keeps its one filled button. */
+.cal-prompt-go {
+  background: var(--terracotta-light);
+  box-shadow: inset 0 0 0 1px var(--terracotta);
+  color: var(--ink);
+}
+
+/* The global focus ring squares a control's corners: keep the button's own. */
+.cal-prompt-actions .btn:focus-visible { border-radius: var(--r-md); }
+.cal-prompt-go:hover { background: color-mix(in srgb, var(--terracotta) 28%, transparent); }
+
+.cal-prompt-go[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* The second part of a label keeps the space it starts with. */
+.cal-prompt-rest { white-space: pre; }
+.cal-prompt-dismiss .ui-icon { display: none; }
+
+/* Phone: one compact row, so the page below keeps its place. The buttons show the first part of
+   their labels and "Not now" is its cross; each keeps its full name (aria-label). */
+@media (max-width: 639px) {
+  .cal-prompt-card {
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-3);
+  }
+  .cal-prompt-title { font-size: 0.9375rem; }
+  .cal-prompt-line { font-size: 0.8125rem; }
+  .cal-prompt-go .cal-prompt-rest,
+  .cal-prompt-dismiss .cal-prompt-rest { display: none; }
+  .cal-prompt-dismiss .ui-icon { display: block; }
+  .cal-prompt-actions .btn { padding-inline: var(--sp-3); }
+  .cal-prompt-actions .cal-prompt-dismiss { width: 44px; padding-inline: 0; }
+}
+
+/* ponytail: under 360 px the line goes; the title and the two controls say enough there. */
+@media (max-width: 359px) {
+  .cal-prompt-line { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-prompt-card { animation: none; }
+}
+
+@media print {
+  .cal-prompt { display: none; }
+}

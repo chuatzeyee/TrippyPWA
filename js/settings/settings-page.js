@@ -26,6 +26,7 @@ import { mountCityCombobox } from './city-combobox.js';
 import { patchParts, readParts } from './part-patch.js';
 import { bindActions, saveProfileField } from './actions.js';
 import { mountToc } from './toc.js';
+import { takeSettingsSection } from './open-at.js';
 
 /**
  * Whether the six preview images of the picker exist (public/img/views/<id>-<dark|light>.webp). They
@@ -294,6 +295,15 @@ function listen(current) {
   onRouteLeave(() => outside.abort());
 }
 
+/** Opens the page at one section when another page asked for it (js/settings/open-at.js). */
+function openAt(current, key) {
+  const section = key ? current.root.querySelector(`[data-st-section="${key}"]`) : null;
+  if (!section) return;
+  section.scrollIntoView({ block: 'start' });
+  // After the router has given the focus to the page's h1: the section's heading is where the visitor was sent.
+  setTimeout(() => { if (page === current) section.querySelector('h2[tabindex]')?.focus({ preventScroll: true }); }, 0);
+}
+
 function mount(app) {
   page?.unmountPicker?.();
   page?.cityBinding?.abort();
@@ -327,6 +337,7 @@ function mount(app) {
   loadCalendar(current);
   loadAdmin(current);
   loadBuildId(current);
+  openAt(current, takeSettingsSection());
 }
 
 /**

@@ -91,9 +91,9 @@ const NEW_LIB = [
 ].map((name) => `js/lib/${name}.js`);
 const SOURCES = [
   ...filesUnder('js/views'), ...filesUnder('js/settings'),
-  'js/components/dashboard-views.js', 'js/components/trip-landing.js', 'js/components/trip-landing-mount.js', ...NEW_LIB,
+  'js/components/dashboard-views.js', 'js/components/trip-landing.js', 'js/components/trip-landing-mount.js', 'js/components/calendar-prompt.js', ...NEW_LIB,
 ].filter(isSource);
-const STYLES = [...filesUnder('css/views'), 'css/components/settings.css', ...filesUnder('js/views').filter((file) => file.endsWith('.css'))]
+const STYLES = [...filesUnder('css/views'), 'css/components/settings.css', 'css/components/calendar-prompt.css', ...filesUnder('js/views').filter((file) => file.endsWith('.css'))]
   .filter((file) => file.endsWith('.css'));
 
 const VIEWS = { stub, departures, concierge, atlas };

@@ -33,6 +33,9 @@ const AUTH_BOOT_TIMEOUT_OFFLINE_MS = 300;
 // Captured before supabase-js strips the OAuth callback from the URL.
 const isOAuthReturn = /(?:^|[#&?])(?:access_token|code)=/.test(location.hash + location.search);
 
+// The calendar prompt above the page (js/components/calendar-prompt.js): loaded apart from this file, and quiet when it cannot load.
+const renderCalendarPrompt = () => import('./components/calendar-prompt.js').then((m) => m.renderCalendarPrompt()).catch(() => {});
+
 // The route in the address bar, without its query.
 function currentPath() {
   return (location.hash.slice(1) || '/').split('?')[0];
@@ -72,6 +75,7 @@ onSquareModeChange(() => {
   const focusedId = focused?.closest?.('#app-nav') ? focused.id : '';
   renderNav();
   renderFooter(); // Atlas is not a page in square layout
+  renderCalendarPrompt(); // not drawn in square layout
   // The square control itself may have caused the flip: keep the focus on it.
   if (focusedId) document.getElementById(focusedId)?.focus();
   reloadCurrentRoute();
@@ -264,6 +268,7 @@ async function onUserChanged(userId, { fromSignIn }) {
   renderNav();
   renderFooter(); // its links follow who is signed in
   if (!userId) {
+    renderCalendarPrompt(); // signed out: the card goes at once
     clearProfileSummary();
     setIcloudFlag(null, false);
     const { clearOfflineTripCache } = await import('./data/trip-repository.js');
@@ -279,6 +284,7 @@ async function onUserChanged(userId, { fromSignIn }) {
     if (state && !state.onboarded) { navigate('/profile'); return; }
     applyProfilePrefs(state?.profile);
   }
+  renderCalendarPrompt(); // after the onboarding check, so a new account does not see it flash on the way to its profile
   reloadCurrentRoute();
   prefetchTripView();
 }
@@ -609,6 +615,7 @@ async function boot() {
   routesStarted = true;
   renderNav();
   renderFooter();
+  renderCalendarPrompt(); // before the first route, so its two reads are on their way early
   start();
 
   const hash = location.hash.slice(1) || '/';
