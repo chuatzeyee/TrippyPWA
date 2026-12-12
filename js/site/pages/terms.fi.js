@@ -53,7 +53,7 @@ export default {
       id: 'account',
       heading: 'Tilisi',
       blocks: [
-        { type: 'p', text: 'Kirjaudut Google-tilillä. Trippyllä ei ole omia salasanoja, joten Trippy-tilisi on juuri niin turvassa kuin Google-tilisi.' },
+        { type: 'p', text: 'Kirjaudut Google-tilillä. Trippyllä ei ole omaa kirjautumissalasanaa, joten Trippy-tilisi on juuri niin turvassa kuin Google-tilisi.' },
         {
           type: 'list',
           items: [
@@ -105,6 +105,7 @@ export default {
             'matkojesi säilyttäminen ja näyttäminen sinulle omilla laitteillasi;',
             'matkapyynnön lähettäminen tekoälymallille, jotta suunnitelma voidaan kirjoittaa tai sitä voidaan muuttaa;',
             'matkan näyttäminen ihmisille, jotka kutsut, ja kenelle tahansa, jolla on luomasi jakolinkki;',
+            'matkojesi kirjoittaminen yhdistämääsi iCloud-kalenteriin ja niiden näyttäminen kalenterisovellukselle, jolla on kalenterilinkkisi;',
             'Trippyn pitäminen toimivana, turvallisena ja virheettömänä.',
           ],
         },
@@ -132,6 +133,7 @@ export default {
           type: 'list',
           items: [
             '**Jakolinkit:** Jakolinkillä kuka tahansa, jolla se on, voi lukea matkasta suppeamman kopion kirjautumatta. Sinä vastaat siitä, kenelle lähetät sen. Linkki lakkaa toimimasta 7 päivän kuluttua sen luomisesta tai aiemmin, jos painat Stop sharing. Voit luoda uuden linkin milloin tahansa.',
+            '**Kalenterilinkki:** Asetuksissa käyttöön ottamallasi kalenterilinkillä kuka tahansa, jolla se on, voi lukea meneillään olevat ja tulevat matkasi kalenterisovelluksessa kirjautumatta. Sinä vastaat siitä, kenellä linkki on. Se toimii, kunnes nollaat sen tai poistat sen käytöstä.',
             '**Yhteiskäyttäjät:** Sähköpostiosoitteella kutsumasi henkilö näkee koko matkan, myös matkapyyntösi ja huomiosi, ja muokkaaja voi muuttaa matkaa. Muokkaajan tekemät muutokset tallentuvat matkaasi. Kutsu vain ihmisiä, joihin luotat, ja vain heidän suostumuksellaan.',
             '**Sinulle jaetut matkat:** Matka, jonka joku jakaa kanssasi, kuuluu hänelle. Hän voi muuttaa sitä, poistaa pääsysi tai poistaa matkan milloin tahansa. Älä välitä eteenpäin sitä, mitä näet siellä, ilman hänen lupaansa.',
           ],
@@ -165,7 +167,7 @@ export default {
       id: 'third-parties',
       heading: 'Muut palvelut ja linkit',
       blocks: [
-        { type: 'p', text: 'Trippy on rakennettu muiden ylläpitämien palvelujen varaan. Supabase ylläpitää kirjautumista ja tietokantaa Singaporessa. Google tarjoaa kirjautumisen ja Gemini-tekoälymallit, joita Trippy käyttää Googlen palvelun maksuttomalla tasolla, ja Mistral on varamalli. Kartat tulevat OpenStreetMapista, ja kuvat ja paikkatiedot tulevat esimerkiksi Wikimediasta, Openversestä, Pexelsistä ja Google Mapsista. GitHub ylläpitää verkkosivustoa. Koko luettelo on tietosuojakäytännön kohdassa [Kuka saa tietojasi](#/privacy/service-providers).' },
+        { type: 'p', text: 'Trippy on rakennettu muiden ylläpitämien palvelujen varaan. Supabase ylläpitää kirjautumista ja tietokantaa Singaporessa. Google tarjoaa kirjautumisen ja Gemini-tekoälymallit, joita Trippy käyttää Googlen palvelun maksuttomalla tasolla, ja Mistral on varamalli. Kartat tulevat OpenStreetMapista, ja kuvat ja paikkatiedot tulevat esimerkiksi Wikimediasta, Openversestä, Pexelsistä ja Google Mapsista. GitHub ylläpitää verkkosivustoa. Jos yhdistät iCloud-kalenterin, Apple säilyttää Trippy-kalenteria omalla iCloud-tililläsi. Jos otat kalenterilinkin käyttöön, valitsemasi kalenterisovellus, esimerkiksi Applen Kalenteri tai Google Kalenteri, lukee matkasi siitä. Koko luettelo on tietosuojakäytännön kohdassa [Kuka saa tietojasi](#/privacy/service-providers).' },
         { type: 'p', text: 'Valitsemme nämä palvelut huolella, mutta emme hallitse niitä. Ne voivat muuttua, vikaantua tai lakata, ja se voi vaikuttaa Trippyyn.' },
         { type: 'p', text: 'Maksuttomalla tasolla Google voi käyttää sitä, mitä Trippy lähettää sen malleille, tuotteidensa parantamiseen, ja ihmiset voivat lukea sitä tarkistustyössä. Älä kirjoita arkaluonteisia henkilökohtaisia tietoja matkapyyntöön. Tietosuojakäytäntö kertoo kohdassa [Tekoälymallit ja Googlen maksuton taso](#/privacy/ai-models), mitä lähetetään.' },
         { type: 'subheading', text: 'Linkit muille sivustoille' },

@@ -14,11 +14,13 @@ import { getHomeCurrency } from '../data/user-prefs.js';
 import { getProfileSummary, saveProfileSummary } from '../data/profile-cache.js';
 import { fetchProfile } from '../data/profile-repository.js';
 import { listOfflineTrips } from '../data/trip-repository.js';
+import { feedUrls, readFeed, readIcloud } from '../data/calendar-repository.js';
 import { VIEW_IDS, VIEW_META, setActiveView } from '../views/registry.js';
 import { mountViewPicker } from '../views/shared/view-picker.js';
 import { onRouteLeave } from '../router.js';
 import { entryBuildId, settingsPageHtml, syncStatusText } from './sections.js';
 import { notificationState, readNotificationEnv } from './notify.js';
+import { icloudState, isAppleDevice, keepCalendar, startCalendar } from './calendar.js';
 import { cityLabel, homeCurrencyOf } from './profile-fields.js';
 import { mountCityCombobox } from './city-combobox.js';
 import { patchParts, readParts } from './part-patch.js';
@@ -34,10 +36,18 @@ const PICKER_IMAGES = true;
 const SYNC_POLL_MS = 700;
 const SYNC_POLL_TRIES = 20;
 const VERSION_TIMEOUT_MS = 1500;
+/** While iCloud Calendar is being written, the page looks again this often, for at most three minutes. */
+const ICLOUD_POLL_MS = 4000;
+const ICLOUD_POLL_TRIES = 45;
 const VIEWS = VIEW_IDS.map((id) => VIEW_META[id]);
 
 /** The one mounted page, or null. Everything that outlives a redraw hangs on it. */
 let page = null;
+/**
+ * The calendar link and the iCloud connection as last read, for this session (keepCalendar): Settings
+ * opened again without a connection still shows the link. In memory only, never written to the device.
+ */
+let keptCalendar = null;
 
 const isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
 
@@ -59,6 +69,12 @@ function readState(current) {
     dataMessage: current.dataMessage,
     accountMessage: current.accountMessage,
     account: { email: getUser()?.email ?? null, admin: current.admin },
+    calendar: {
+      ...current.calendar,
+      apple: isAppleDevice(typeof navigator === 'undefined' ? {} : navigator),
+      now: Date.now(),
+      urls: current.calendar.feed.row ? feedUrls(current.calendar.feed.row.token) : null,
+    },
     buildId: current.buildId,
   };
 }
@@ -100,6 +116,7 @@ function mountParts(current, names) {
  */
 function refresh(current, { adopt = [] } = {}) {
   if (page !== current || !current.root.isConnected) return;
+  keptCalendar = keepCalendar(keptCalendar, getUser()?.id ?? '', current.calendar);
   const state = readState(current);
   const taken = current.picking > 0 ? [...adopt, 'picker'] : adopt;
   const result = patchParts(current.root, settingsPageHtml(state), current.known, { adopt: taken });
@@ -204,6 +221,56 @@ async function loadBuildId(current) {
   refresh(current);
 }
 
+// ---- The Calendar section: the link's row and the iCloud connection, read when the page opens ----
+
+/** How a read went, as the section's state names it; a row read earlier stays when a later read fails. */
+function afterRead(part, { data, error }) {
+  if (error === 'unavailable') return { ...part, load: 'unavailable', row: null };
+  return error ? { ...part, load: 'error' } : { ...part, load: 'ready', row: data };
+}
+
+const icloudUpdating = (current) => icloudState({ online: isOnline(), ...current.calendar.icloud }, Date.now()) === 'updating';
+
+function stopIcloudPoll(current) {
+  if (current.icloudPoll) clearInterval(current.icloudPoll);
+  current.icloudPoll = null;
+}
+
+/** While the server writes the calendar, look again until it says it is done (or the page is left). */
+function watchIcloud(current) {
+  if (current.icloudPoll || !icloudUpdating(current)) return;
+  let tries = 0;
+  current.icloudPoll = setInterval(() => {
+    tries += 1;
+    const gone = page !== current || !current.root.isConnected;
+    if (gone || tries >= ICLOUD_POLL_TRIES || !icloudUpdating(current)) { stopIcloudPoll(current); return; }
+    loadIcloud(current);
+  }, ICLOUD_POLL_MS);
+}
+
+/** Reads the iCloud connection alone: after connecting, after "Update now", and while an update runs. */
+async function loadIcloud(current) {
+  if (!isOnline() || !getUser()) return;
+  const answer = await readIcloud();
+  if (page !== current) return;
+  current.calendar = { ...current.calendar, icloud: afterRead(current.calendar.icloud, answer) };
+  refresh(current);
+  watchIcloud(current);
+}
+
+/** Reads both parts. Offline, or before the session is confirmed, each part says it needs a connection. */
+async function loadCalendar(current) {
+  if (!isOnline() || !getUser()) { refresh(current); return; }
+  const loading = (part) => (part.load === 'ready' || part.load === 'unavailable' ? part : { ...part, load: 'loading' });
+  current.calendar = { ...current.calendar, feed: loading(current.calendar.feed), icloud: loading(current.calendar.icloud) };
+  refresh(current);
+  const [feed, icloud] = await Promise.all([readFeed(), readIcloud()]);
+  if (page !== current) return;
+  current.calendar = { ...current.calendar, feed: afterRead(current.calendar.feed, feed), icloud: afterRead(current.calendar.icloud, icloud) };
+  refresh(current);
+  watchIcloud(current);
+}
+
 // ---- Listeners outside the page: they end when the route is left and start again on a rebuild ----
 
 function listen(current) {
@@ -213,11 +280,16 @@ function listen(current) {
   const { signal } = outside;
   const offPrefs = onPrefsChange(() => refresh(current));
   signal.addEventListener('abort', offPrefs, { once: true });
-  window.addEventListener('online', () => loadProfile(current), { signal });
-  window.addEventListener('offline', () => loadProfile(current), { signal });
+  window.addEventListener('online', () => { loadProfile(current); loadCalendar(current); }, { signal });
+  window.addEventListener('offline', () => loadProfile(current), { signal }); // its redraw also turns the Calendar section's buttons off
   window.addEventListener(THEME_EVENT, () => refresh(current), { signal });
   // Back from the browser's settings, or from another tab: the permission and the saved copies may differ.
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(current); }, { signal });
+  // A connected iCloud calendar may have been written meanwhile (the lazy update of js/main.js).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    refresh(current);
+    if (current.calendar.icloud.row) loadIcloud(current);
+  }, { signal });
   mountToc(current.root, { signal });
   onRouteLeave(() => outside.abort());
 }
@@ -227,15 +299,19 @@ function mount(app) {
   page?.cityBinding?.abort();
   page?.outside?.abort();
   if (page?.syncPoll) clearInterval(page.syncPoll);
+  if (page) stopIcloudPoll(page);
   const summary = getProfileSummary();
   const ready = Boolean(summary) && isOnline() && Boolean(getUser());
   const current = {
     root: null, known: {}, held: false, soon: 0, picking: 0, edits: 0, syncPoll: null, syncText: '', outside: null, unmountPicker: null, cityBinding: null,
     profile: { status: ready ? 'ready' : isOnline() && getUser() ? 'loading' : 'offline', data: summary },
     saves: {}, notifyMessage: '', dataMessage: '', accountMessage: '', admin: false, buildId: import.meta.env.DEV ? 'dev' : '',
+    calendar: startCalendar(keptCalendar, getUser()?.id ?? ''), icloudPoll: null,
     refresh: (opts) => refresh(current, opts),
     refreshSoon: () => refreshSoon(current),
     reloadProfile: () => loadProfile(current),
+    reloadCalendar: () => loadCalendar(current),
+    reloadIcloud: () => loadIcloud(current),
   };
   page = current;
   app.innerHTML = settingsPageHtml(readState(current));
@@ -248,6 +324,7 @@ function mount(app) {
   refresh(current); // records the status line and starts the sync watch when a change is waiting
   listen(current);
   loadProfile(current);
+  loadCalendar(current);
   loadAdmin(current);
   loadBuildId(current);
 }
@@ -266,6 +343,7 @@ export async function renderSettings({ reload = false } = {}) {
     listen(current); // the route's leave handlers ran before this rebuild
     refresh(current);
     if (current.profile.status !== 'ready') loadProfile(current);
+    if (current.calendar.feed.load !== 'ready' || current.calendar.icloud.load !== 'ready') loadCalendar(current);
     if (!current.admin) loadAdmin(current);
     return;
   }

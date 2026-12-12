@@ -115,6 +115,7 @@ Every place across all your trips on one map: what is happening now, what is com
 - Your name, home city and currency
 - Time format and temperature unit
 - Synced to your account, so your phone and laptop match
+- Show your trips in your calendar app through a private link, or have them written straight into iCloud Calendar
 - Delete your own account and everything in it, no need to email anyone
 
 <br clear="right">
@@ -155,6 +156,15 @@ npx supabase functions deploy trip-connectivity --no-verify-jwt --project-ref <p
 ```
 
 It needs `GEMINI_API_KEY` and `SERPER_API_KEY` (or `TAVILY_API_KEY`), and no new secrets. Its checks count in the same daily budget as suggested alternatives (150 a day per user).
+
+### Calendar
+
+Settings has a Calendar section with two ways to get your trips into a calendar app. Both show the trips you own that are current or coming: days, timed stops, stays, flights and ground legs, luggage forwarding and book-by dates, with alerts.
+
+- **Calendar link.** A private link that Apple Calendar, Google Calendar or any other calendar app subscribes to, and the app keeps itself up to date. Anyone who has the link can read the trips, so it can be reset or turned off, and booking references are left out unless you switch them on. The `trip-calendar` edge function answers the link. A link that was reset or turned off gets an empty calendar, not an error.
+- **iCloud Calendar.** Connect with your Apple ID email and an app-specific password, and the `icloud-calendar` edge function writes a calendar named Trippy into your iCloud account and keeps it up to date. Only what changed is sent, and it waits when Apple asks it to. The password is stored encrypted and is deleted when you disconnect or delete your account.
+
+Tables and functions are in `supabase/migrations/029_calendar.sql`. Deploy steps and the `ICLOUD_KEY` secret are in `DEVELOPMENT.md`.
 
 ### Site pages
 
@@ -231,6 +241,8 @@ Edge functions (Supabase secrets):
 | `PEXELS_API_KEY` | Optional. Trip cover photos |
 | `MAPILLARY_TOKEN` | Optional. Street level photos |
 | `ALLOWED_ORIGINS` | Optional. Comma separated CORS allowlist for the proxies |
+| `ICLOUD_KEY` | Needed for iCloud Calendar only. Base64 of 32 random bytes, used to encrypt the stored app-specific passwords. Without it, connecting answers "not available" |
+| `APP_URL` | Optional. The address calendar events link back to. Defaults to the live site |
 
 Maps, search and walking directions use free OpenStreetMap based services. Google Places is used only for venue photos, inside its free monthly allowance (set a daily quota in Google Cloud as a hard stop).
 
@@ -261,6 +273,7 @@ Maps, search and walking directions use free OpenStreetMap based services. Googl
 - Edge proxies need a valid login, have a CORS allowlist and timeouts
 - All user text goes through `escapeHtml()` before it touches `innerHTML`
 - Outside URLs (venue websites, photo sources) go through an SSRF check
+- The calendar link is a random 64 character code that can be reset. An iCloud app-specific password is encrypted with AES-256-GCM before it is stored, the key lives only in the function secrets, and it is sent to Apple's calendar hosts and nowhere else
 - Database is in Singapore (`ap-southeast-1`). Logs are kept up to one year, then deleted automatically.
 
 ---

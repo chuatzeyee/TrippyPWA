@@ -191,8 +191,26 @@ describe('the legal texts in Chinese (Simplified)', () => {
     for (const name of [
       'Supabase', 'Google', 'Gemini', 'Mistral', 'Serper', 'Tavily', 'Wikimedia', 'Wikipedia', 'Wikidata', 'Openverse',
       'Pexels', 'Mapillary', 'Overpass', 'OpenStreetMap', 'Photon', 'Komoot', 'Open-Meteo', 'OSRM', 'Google Fonts',
-      'flagcdn.com', 'Aviasales', 'Booking.com', 'Trip.com', 'Skyscanner', 'Google Search', 'Google Maps', 'Rome2Rio', 'GitHub Pages',
+      'flagcdn.com', 'Aviasales', 'Booking.com', 'Trip.com', 'Skyscanner', 'Google Search', 'Google Maps', 'Rome2Rio', 'GitHub Pages', 'Apple', 'iCloud', 'Apple Calendar', 'Google Calendar',
     ]) expect(section(privacyZh, 'service-providers'), name).toContain(name);
+    for (const name of ['Apple', 'iCloud', 'Apple Calendar', 'Google Calendar']) expect(section(termsZh, 'third-parties'), name).toContain(name);
+  });
+  it('carry the calendar link and the iCloud Calendar connection, and say which password Trippy holds', () => {
+    expect(section(privacyZh, 'at-a-glance')).toContain('Trippy 不设自己的登录密码');
+    expect(section(privacyZh, 'at-a-glance')).toContain('唯一的例外是 Apple 的 App 专用密码');
+    expect(section(termsZh, 'account')).toContain('Trippy 不设自己的登录密码');
+    expect(pageText(privacyZh)).not.toContain('从不接触或保存密码');
+    const link = twin(privacyZh, 'what-we-collect', 'Calendar link');
+    for (const fact of ['一个随机代码', 'Set up my calendar（设置我的日历）', '不必登录', '除非你开启，否则不包含预订编号', '直到你重设或关闭链接为止']) expect(link, fact).toContain(fact);
+    const connection = twin(privacyZh, 'what-we-collect', 'iCloud Calendar connection');
+    for (const fact of ['App 专用密码', 'Connect iCloud Calendar（连接 iCloud 日历）', '名为 Trippy 的日历', '不限于日历', '经加密保存', '你断开连接或删除账户时', '[account.apple.com](https://account.apple.com)']) expect(connection, fact).toContain(fact);
+    const apple = twin(privacyZh, 'service-providers', 'Apple, for iCloud Calendar');
+    for (const fact of ['只在你连接 iCloud 日历时才会用到', '预订编号', '登录 Apple']) expect(apple, fact).toContain(fact);
+    expect(twin(privacyZh, 'withdrawal', 'In the app')).toContain('关闭日历链接，或断开 iCloud 日历连接');
+    expect(twin(privacyZh, 'retention', 'What it removes')).toContain('你的日历链接，以及你的 iCloud 日历连接');
+    expect(twin(privacyZh, 'shared-links', 'A calendar link')).toContain('这个链接不会过期');
+    expect(section(privacyZh, 'transfer')).toContain('会发给 Apple');
+    for (const id of ['withdrawal', 'retention']) expect(section(privacyZh, id), id).toContain('account.apple.com');
   });
 });
 

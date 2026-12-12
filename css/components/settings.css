@@ -219,6 +219,7 @@
 .st-page .st-row--switch > .st-help,
 .st-page .st-row--switch > .st-example,
 .st-page .st-row--switch > .st-status { padding-right: calc(52px + var(--sp-4)); }
+.st-page .st-row--switch > .st-help { text-wrap: pretty; }
 
 /* ---- Text field, select, the city search ---- */
 .st-page .st-input,
@@ -302,6 +303,85 @@
 .st-page .st-btn--danger { border-color: var(--st-danger); color: var(--st-error-ink); }
 .st-page .st-btn--danger:hover:not([disabled]) { background: rgba(200, 82, 82, 0.14); }
 .st-page .st-btn--danger:focus-visible { outline-color: var(--st-danger); }
+
+/* ---- Calendar: the link in its field, the facts of a connection, the connect form ---- */
+.st-page .st-link { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; margin-top: var(--sp-2); }
+.st-page .st-link-input { flex: 1; min-width: 0; font: var(--text-small); text-overflow: ellipsis; }
+.st-page .st-link > .ui-btn { flex: none; }
+.st-page .st-row--link > .st-actions { margin-top: var(--sp-3); }
+.st-page .st-facts { display: grid; gap: var(--sp-1); min-width: 0; }
+.st-page .st-input:disabled { opacity: 0.6; }
+.st-page .st-sub { font: var(--text-small); font-weight: 600; color: var(--ink); }
+.st-page .st-steps {
+  display: grid;
+  gap: var(--sp-1);
+  padding-left: var(--sp-5);
+  list-style: decimal;
+  font: var(--text-body);
+  color: var(--ink);
+}
+.st-page .st-steps a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* What Trippy keeps is read before the box is ticked: body size and full ink, set apart by a frame. */
+.st-page .st-disclosure {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-inset);
+  font: var(--text-body);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+/* The tick box: a native checkbox under its drawn box. The whole line is the label, so it is the target. */
+.st-page .st-check {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: var(--sp-2) 0;
+  cursor: pointer;
+}
+.st-page .st-check-input {
+  position: absolute;
+  top: 0;
+  left: -10px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.st-page .st-check-box {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border: 1.5px solid var(--ink-secondary);
+  border-radius: 6px;
+  background: var(--surface-inset);
+}
+.st-page .st-check-input:checked + .st-check-box { border-color: var(--terracotta); background: var(--terracotta); }
+.st-page .st-check-input:checked + .st-check-box::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  width: 6px;
+  height: 12px;
+  border-right: 2px solid var(--st-knob);
+  border-bottom: 2px solid var(--st-knob);
+  transform: rotate(45deg);
+}
+.st-page .st-check-input:focus-visible + .st-check-box { outline: 2px solid var(--terracotta); outline-offset: 3px; }
+.st-page .st-check-input:disabled + .st-check-box { opacity: 0.6; }
+.st-page .st-check-text { min-width: 0; font: var(--text-body); color: var(--ink); text-wrap: pretty; }
+.st-page .st-check + .st-actions { margin-top: var(--sp-3); }
+/* The line that says what Connect waits for goes once Connect is on. */
+.st-page .st-help[hidden] { display: none; }
 
 /* ---- Data: the trips saved on this device ---- */
 .st-page .st-saved-list { display: grid; margin-top: var(--sp-2); }
@@ -422,6 +502,13 @@
   .st-page .st-row--field > .st-status,
   .st-page .st-row--field > .st-combo-note { justify-self: end; width: min(340px, 100%); }
   .st-page .st-combo-list { left: auto; width: min(340px, 100%); }
+  /* The link's field and its button take the control column, as every other field does. */
+  .st-page .st-row--link { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); align-items: center; }
+  .st-page .st-row--link > .st-label { grid-column: 1; grid-row: 1; }
+  .st-page .st-row--link > .st-help { grid-column: 1; grid-row: 2; }
+  .st-page .st-row--link > .st-link { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+  .st-page .st-row--link > .st-actions { grid-column: 2; grid-row: 3; }
+  .st-page .st-disclosure { padding: var(--sp-5); }
   .st-page .st-seg-face { padding: var(--sp-1) var(--sp-2); }
   /* The preview fills the top of the card, so the radio sits beside the name and not over the picture. */
   .st-page .ui-picker-card {
@@ -475,6 +562,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .st-page .st-seg-face,
   .st-page .st-switch-track,
+  .st-page .st-check-box,
   .st-page .st-combo-option { transition: background-color var(--duration-fast), border-color var(--duration-fast), color var(--duration-fast), box-shadow var(--duration-fast); }
   .st-page .st-switch-track::after { transition: transform var(--duration-normal) var(--ease-out); }
 }

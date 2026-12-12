@@ -1,8 +1,8 @@
-// The Settings page as markup (blueprint 6.1 to 6.7): the page frame and its eight sections. Pure:
+// The Settings page as markup (blueprint 6.1 to 6.7): the page frame and its nine sections. Pure:
 // a state object in, a string out, every value escaped. Each section is made of parts
 // (data-st-part), the unit js/settings/settings-page.js patches, so a change redraws one control and
 // the focus stays where it is. Owner: F12.
-import { attr, cls, esc, link } from '../views/shared/html.js';
+import { attr, button, cls, esc, link } from '../views/shared/html.js';
 import { icon } from '../views/shared/icons.js';
 import { viewPickerHtml } from '../views/shared/view-picker.js';
 import { PHOTO_SOURCES_HTML, MAP_ATTRIBUTION_HTML } from '../views/shared/credits.js';
@@ -11,6 +11,7 @@ import { formatClock, formatTempRange, getLocale } from '../lib/locale.js';
 import { LANGUAGES, resolveLanguage } from '../lib/i18n.js';
 import { currencyOptions } from '../data/currency-list.js';
 import { notificationRow } from './notify.js';
+import { FEED_LABEL, ICLOUD_LABEL, feedHelp, feedState, icloudActions, icloudLines, icloudState, startCalendar } from './calendar.js';
 import { CARRIER_MAX, NAME_MAX, PLAN_MAX, cityLabel, nationalityOptions } from './profile-fields.js';
 import {
   actionButtonHtml, comboboxHtml, connectionNoticeHtml, segmentedHtml, selectHtml, statusLineHtml, switchHtml, textFieldHtml,
@@ -32,16 +33,19 @@ import {
  * @property {string} dataMessage    the result of the last action in the Data section
  * @property {string} [accountMessage]  the result of "Delete my account" when it did not happen
  * @property {{ email: string|null, admin: boolean }} account
+ * @property {object} [calendar]   startCalendar() of js/settings/calendar.js as the page holds it, with
+ *   apple (isAppleDevice()), now (ms) and urls (feedUrls() of the link, or null)
  * @property {string} buildId
  */
 
-/** The eight sections, in page order. */
+/** The nine sections, in page order. */
 export const SECTIONS = Object.freeze([
   { key: 'look', title: 'Look and layout' },
   { key: 'you', title: 'You' },
   { key: 'money', title: 'Money and units' },
   { key: 'trips', title: 'Trips' },
   { key: 'notifications', title: 'Notifications' },
+  { key: 'calendar', title: 'Calendar' },
   { key: 'data', title: 'Data' },
   { key: 'account', title: 'Account' },
   { key: 'about', title: 'About' },
@@ -253,6 +257,160 @@ export function notificationsSectionHtml(state) {
   return section('notifications', card(`${part('notify', body)}${statusPart('notify-status', 'st-notify-status', state.notify?.message)}`));
 }
 
+// ---- Calendar: the calendar link, and iCloud Calendar (js/settings/calendar.js holds the states and the words) ----
+
+const LOADING_NOTICE = '<p class="st-notice st-notice--loading" role="status">Loading</p>';
+const retryButton = (key) => button('Try again', { cls: 'ui-btn', focusKey: `${key}-retry`, attrs: { 'data-st-action': 'calendar-retry', id: `st-${key}-retry` } });
+const helpLine = (id, sentences) => (sentences.length ? `<p class="st-help" id="${id}">${esc(sentences.join(' '))}</p>` : '');
+
+/** The three addresses when each is the kind of address its control needs, else null: nothing unsafe becomes a link. */
+function usableUrls(urls) {
+  const ok = /^https?:\/\/\S+$/i.test(urls?.https ?? '') && /^webcal:\/\/\S+$/i.test(urls?.webcal ?? '') && /^https:\/\/calendar\.google\.com\/\S+$/i.test(urls?.google ?? '');
+  return ok ? urls : null;
+}
+
+/** The link once it is on: the way into the calendar app, the address itself, what it shows, and the two ways to end it. */
+function feedOnHtml(cal, urls, online) {
+  const { apple, feed } = cal;
+  const off = !online || Boolean(feed.busy);
+  // A real anchor, written by hand: link() refuses webcal, and the tap must open the calendar app itself.
+  const add = apple ? `<a class="ui-btn ui-btn--primary" id="st-feed-add" href="${esc(urls.webcal)}" data-focus-key="feed-add" aria-describedby="st-feed-help">Add to Calendar</a>` : '';
+  const google = apple ? '' : `<div class="st-actions">${link(urls.google, 'Open Google Calendar', { cls: 'ui-btn', focusKey: 'feed-google', attrs: { id: 'st-feed-google' } })}</div>`;
+  const address = `<div class="st-row st-row--link">
+      <p class="st-label" id="st-feed-url-label">My calendar link</p>
+      <p class="st-help" id="st-feed-url-help">Anyone who has this link can read your trips.</p>
+      <div class="st-link">
+        <input class="st-input st-link-input" type="text" id="st-feed-url" readonly${attr('value', urls.https)} aria-labelledby="st-feed-url-label" aria-describedby="st-feed-url-help">
+        ${actionButtonHtml('Copy link', { action: 'feed-copy', primary: !apple })}
+      </div>
+      ${google}
+    </div>`;
+  const refs = switchHtml({
+    id: 'st-feed-refs', label: 'Show booking references', checked: feed.row?.show_refs === true, help: 'Booking references are left out unless this is on.',
+    inputAttrs: { 'data-st-calendar': 'refs', disabled: off }, status: statusLineHtml('feed-refs', feed.refs),
+  });
+  const end = `<div class="st-row st-row--action">
+      <p class="st-help" id="st-feed-reset-help">Reset link makes a new link. The old one stops working, and calendars that use it go empty.</p>
+      <div class="st-actions">${actionButtonHtml('Reset link', { action: 'feed-reset', disabled: off, describedBy: 'st-feed-reset-help' })}${actionButtonHtml('Turn off', { action: 'feed-stop', danger: true, disabled: off })}</div>
+    </div>`;
+  return `<div class="st-row st-row--action">
+      <h3 class="st-label">${FEED_LABEL}</h3>
+      ${helpLine('st-feed-help', feedHelp('on', { apple }))}
+      ${add}
+    </div>${address}${refs}${end}`;
+}
+
+function feedPartHtml(cal, online) {
+  const { feed } = cal;
+  const read = feedState({ online, ...feed });
+  const urls = read === 'on' ? usableUrls(cal.urls) : null;
+  if (urls) return feedOnHtml(cal, urls, online);
+  const state = read === 'on' ? 'error' : read; // a link whose address cannot be built is not shown
+  const start = state === 'off'
+    ? actionButtonHtml(feed.busy === 'start' ? 'Setting up' : 'Set up my calendar', { action: 'feed-start', primary: true, disabled: Boolean(feed.busy), describedBy: 'st-feed-help' })
+    : '';
+  return `<div class="st-row st-row--action">
+      <h3 class="st-label">${FEED_LABEL}</h3>
+      ${state === 'loading' ? LOADING_NOTICE : helpLine('st-feed-help', feedHelp(state, cal))}
+      ${start}${state === 'error' ? retryButton('feed') : ''}
+    </div>`;
+}
+
+const ICLOUD_FIELD = Object.freeze({ autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+// Exact on purpose: the password is stored encrypted, the Apple ID is not (the owner reads it back to see who is connected).
+const ICLOUD_KEEPS = Object.freeze([
+  'Trippy stores your Apple ID and this password on its server. The password is encrypted. Trippy uses them only to write its own calendar.',
+  'An app-specific password is not limited to calendars. It can also reach your iCloud mail and contacts.',
+  'Never enter your main Apple Account password here.',
+  'Disconnect deletes the password from Trippy. You can also remove it at account.apple.com.',
+]);
+
+const ICLOUD_NEED = 'Fill in both fields and tick the box to connect.';
+
+/** Why the last try did not connect, right under the password field: an alert, in the page from the start and empty until there is a reason. */
+const icloudErrorHtml = (sentence) => `<p class="st-status" id="st-icloud-error" role="alert"${attr('data-kind', sentence ? 'error' : null)}>${esc(sentence)}</p>`;
+
+/**
+ * The connect form, inline, in the order a first-time reader needs: how to get the password, the two
+ * fields, what Trippy keeps, the tick. The password field never carries a value: the page reads it once, on Connect.
+ */
+function icloudFormHtml(form, busy) {
+  const error = busy ? '' : String(form.error ?? '');
+  const id = textFieldHtml({
+    id: 'st-icloud-id', type: 'email', label: 'Apple ID email', value: form.appleId ?? '',
+    inputAttrs: { ...ICLOUD_FIELD, inputmode: 'email', enterkeyhint: 'next', 'data-st-icloud': 'id', disabled: busy },
+  });
+  const secret = textFieldHtml({
+    id: 'st-icloud-password', type: 'password', label: 'App-specific password', help: 'Not your main Apple Account password. Use the one you made in step 3.',
+    describedBy: error ? ['st-icloud-error'] : [], status: icloudErrorHtml(error),
+    inputAttrs: { ...ICLOUD_FIELD, enterkeyhint: 'done', 'data-st-icloud': 'password', disabled: busy, 'aria-invalid': error ? 'true' : null },
+  });
+  const steps = [`Open ${link('https://account.apple.com', 'account.apple.com')}.`, 'Choose Sign-In and Security, then App-Specific Passwords.', 'Create one named Trippy and paste it here.'];
+  // Connect is drawn off (the password is never in the state) and the line above it says what it waits for.
+  const need = busy ? '' : `<p class="st-help" id="st-icloud-need">${ICLOUD_NEED}</p>`;
+  return `<div class="st-form" role="group" aria-labelledby="st-icloud-title" data-st-form="icloud">
+      <div class="st-row">
+        <h3 class="st-label" id="st-icloud-title">${ICLOUD_LABEL}</h3>
+        ${helpLine('st-icloud-text', icloudLines({ load: 'ready' }, 0))}
+      </div>
+      <div class="st-row st-row--about">
+        <h4 class="st-sub" id="st-icloud-steps-title">How to get an app-specific password</h4>
+        <ol class="st-steps" aria-labelledby="st-icloud-steps-title">${steps.map((step) => `<li>${step}</li>`).join('')}</ol>
+      </div>
+      ${id}${secret}
+      <div class="st-row st-row--about">
+        <div class="st-disclosure" id="st-icloud-keeps">
+          <h4 class="st-sub">What Trippy keeps</h4>
+          ${ICLOUD_KEEPS.map((sentence) => `<p>${esc(sentence)}</p>`).join('')}
+        </div>
+      </div>
+      <div class="st-row st-row--action">
+        <label class="st-check" for="st-icloud-consent">
+          <input class="st-check-input" type="checkbox" id="st-icloud-consent" required aria-describedby="st-icloud-keeps" data-st-icloud="consent"${attr('checked', form.consent === true)}${attr('disabled', busy)}>
+          <span class="st-check-box" aria-hidden="true"></span>
+          <span class="st-check-text">I agree that Trippy stores this password to write my trips into my iCloud calendar</span>
+        </label>
+        ${need}
+        <div class="st-actions">${actionButtonHtml(busy ? 'Connecting' : 'Connect', { action: 'icloud-connect', primary: true, disabled: true, describedBy: need ? 'st-icloud-need' : null })}${actionButtonHtml('Cancel', { action: 'icloud-cancel', disabled: busy })}</div>
+      </div>
+    </div>`;
+}
+
+const ICLOUD_NOTE_ICON = Object.freeze({ waiting: 'clock', auth_failed: 'warning', error: 'warning' });
+
+function icloudPartHtml(cal, online) {
+  const facts = { online, ...cal.icloud };
+  const state = icloudState(facts, cal.now);
+  if (state === 'form' || state === 'connecting') return icloudFormHtml(cal.icloud, state === 'connecting');
+  const row = cal.icloud.row;
+  const lines = icloudLines(facts, cal.now);
+  // With a connection the first line says who, and what needs attention is marked; without one the lines are one paragraph.
+  const noted = row ? lines.at(-1) : '';
+  const noteIcon = Object.hasOwn(ICLOUD_NOTE_ICON, state) ? ICLOUD_NOTE_ICON[state] : '';
+  const text = row
+    ? `<div class="st-facts" id="st-icloud-text">${lines.map((line) => (noteIcon && line === noted
+      ? `<p class="st-note">${icon(noteIcon, 16)}<span>${esc(line)}</span></p>`
+      : `<p class="${line === lines[0] ? 'st-account-line' : 'st-help'}">${esc(line)}</p>`)).join('')}</div>`
+    : helpLine('st-icloud-text', lines);
+  const buttons = icloudActions(state, { row: Boolean(row), online, busy: cal.icloud.busy }).map((action) => (action.key === 'calendar-retry'
+    ? retryButton('icloud')
+    : actionButtonHtml(action.label, { action: action.key, primary: action.primary, danger: action.danger, disabled: action.disabled, describedBy: lines.length ? 'st-icloud-text' : null })));
+  return `<div class="st-row st-row--action">
+      <h3 class="st-label">${ICLOUD_LABEL}</h3>
+      ${state === 'loading' ? LOADING_NOTICE : text}
+      ${buttons.length ? `<div class="st-actions">${buttons.join('')}</div>` : ''}
+    </div>`;
+}
+
+export function calendarSectionHtml(state) {
+  const cal = { apple: false, now: 0, urls: null, ...startCalendar(), ...(state.calendar ?? {}) };
+  const online = state.online !== false;
+  // Each half says how its own actions went right under itself: the link's line is not below iCloud Calendar.
+  const linkHalf = `${part('calendar-link', feedPartHtml(cal, online))}${statusPart('feed-status', 'st-feed-status', cal.feedMessage)}`;
+  const icloudHalf = `${part('calendar-icloud', icloudPartHtml(cal, online))}${statusPart('calendar-status', 'st-calendar-status', cal.message)}`;
+  return section('calendar', card(`${linkHalf}${icloudHalf}`));
+}
+
 // ---- Data (6.6) ----
 
 /** "Saved 19 Nov 2026, 10:10 AM" in the device's zone; '' when the time is missing or not a time. */
@@ -328,7 +486,7 @@ export function aboutSectionHtml(state) {
 
 const BUILDERS = Object.freeze({
   look: lookSectionHtml, you: youSectionHtml, money: moneySectionHtml, trips: tripsSectionHtml,
-  notifications: notificationsSectionHtml, data: dataSectionHtml, account: accountSectionHtml, about: aboutSectionHtml,
+  notifications: notificationsSectionHtml, calendar: calendarSectionHtml, data: dataSectionHtml, account: accountSectionHtml, about: aboutSectionHtml,
 });
 
 /** One section by its key; '' for a key that is not a section. */
@@ -338,7 +496,7 @@ export function sectionHtml(key, state) {
 
 /**
  * The whole page: the root, the title with Done, the status line, the "On this page" chips and the
- * eight sections.
+ * nine sections.
  * @param {SettingsState} state
  */
 export function settingsPageHtml(state) {

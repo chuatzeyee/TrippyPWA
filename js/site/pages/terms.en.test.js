@@ -32,8 +32,10 @@ describe('terms of use, English', () => {
   it('names the services Trippy is built on and the sites it links to', () => {
     for (const name of [
       'Supabase', 'Google', 'Gemini', 'Mistral', 'OpenStreetMap', 'Wikimedia', 'Openverse', 'Pexels', 'Google Maps', 'GitHub',
-      'Booking.com', 'Trip.com', 'Skyscanner', 'Rome2Rio',
+      'Booking.com', 'Trip.com', 'Skyscanner', 'Rome2Rio', 'Apple', 'iCloud', 'Apple Calendar', 'Google Calendar',
     ]) expect(section('third-parties'), name).toContain(name);
+    expect(section('sharing')).toContain('**Calendar link:**');
+    expect(section('your-content')).toContain('writing your trips into an iCloud calendar you connect');
     // The full list is the privacy policy's, and the terms point at it.
     expect(section('third-parties')).toContain('(#/privacy/service-providers)');
   });

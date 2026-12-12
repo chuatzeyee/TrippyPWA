@@ -166,10 +166,34 @@ describe('commission and partner links', () => {
   });
 });
 
+describe('the calendar link and the iCloud Calendar connection, in the three languages', () => {
+  const SAYS = [
+    ['en', privacyEn, termsEn, { ownPassword: /has no password of its own for signing in/, exception: /The one exception is an Apple app-specific password/, notOnlyCalendars: /not limited to calendars/, encrypted: /stored encrypted/, calendarApp: /Google Calendar/ }],
+    ['ms', privacyMs, termsMs, { ownPassword: /tidak mempunyai kata laluan sendiri untuk log masuk/, exception: /Satu-satunya pengecualian ialah kata laluan khusus aplikasi Apple/, notOnlyCalendars: /tidak terhad kepada kalendar/, encrypted: /disimpan dalam bentuk tersulit/, calendarApp: /Google Calendar/ }],
+    ['fi', privacyFi, termsFi, { ownPassword: /ei ole omaa kirjautumissalasanaa/, exception: /Ainoa poikkeus on Applen sovelluskohtainen salasana/, notOnlyCalendars: /ei rajoitu kalentereihin/, encrypted: /tallennetaan salattuna/, calendarApp: /Google Kalenteri/ }],
+  ];
+  it.each(SAYS)('%s: says which password Trippy holds, names Apple and the calendar apps, and where to remove the password', (code, privacy, terms, says) => {
+    expect(section(privacy, 'at-a-glance')).toMatch(says.ownPassword);
+    expect(section(privacy, 'at-a-glance')).toMatch(says.exception);
+    expect(section(terms, 'account')).toMatch(says.ownPassword);
+    const collect = section(privacy, 'what-we-collect');
+    expect(collect).toMatch(says.notOnlyCalendars);
+    expect(collect).toMatch(says.encrypted);
+    expect(collect).toContain('[account.apple.com](https://account.apple.com)');
+    for (const page of [section(privacy, 'service-providers'), section(terms, 'third-parties')]) {
+      expect(page).toContain('Apple');
+      expect(page).toContain('iCloud');
+      expect(page).toMatch(says.calendarApp);
+    }
+    expect(section(privacy, 'transfer')).toContain('Apple');
+    for (const id of ['withdrawal', 'retention']) expect(section(privacy, id), id).toContain('account.apple.com');
+  });
+});
+
 describe('the dates and the glyphs', () => {
-  it('each legal text carries the date it last changed: the terms that of the owner\'s facts, the privacy text that of the day SIM and data added the mobile carrier and plan', () => {
-    expect(updatedOn('privacy')).toBe('2026-12-08');
-    expect(updatedOn('terms')).toBe('2026-11-22');
+  it('each legal text carries the date it last changed: both that of the day the calendar link and the iCloud Calendar connection were added', () => {
+    expect(updatedOn('privacy')).toBe('2026-12-12');
+    expect(updatedOn('terms')).toBe('2026-12-12');
     expect(SITE_INFO.operatorName).toBe('Chua Tze Yee');
   });
   it('no privacy text speaks of the Discover tab, which is gone: nothing of it is kept on the device or sent from it', () => {

@@ -1,7 +1,8 @@
 // Privacy policy, in English: the reference text, and the one that governs if a translation differs.
 // Written for the Personal Data Protection Act 2012 of Singapore. Every statement of fact follows the
-// code as audited on 2026-11-22 (the lines about town groups went with their tab on 2026-12-06, and
-// the lines about the mobile carrier and plan came with SIM and data on 2026-12-08); when
+// code as audited on 2026-11-22 (the lines about town groups went with their tab on 2026-12-06, the
+// lines about the mobile carrier and plan came with SIM and data on 2026-12-08, and the lines about
+// the calendar link and the iCloud Calendar connection came with the Calendar section on 2026-12-12); when
 // the app changes what it collects, where it keeps it or who receives it, change this text and
 // SITE_INFO.updated.privacy (js/data/site-info.js) together.
 // The operator's name and the two contact addresses come from js/data/site-info.js, never from here.
@@ -39,7 +40,7 @@ export default {
         {
           type: 'cards',
           items: [
-            { title: 'You sign in with Google', text: 'Google gives us your email address, your name and your profile picture. Trippy has no passwords of its own, so it never sees or stores one.' },
+            { title: 'You sign in with Google', text: 'Google gives us your email address, your name and your profile picture. Trippy has no password of its own for signing in, so it never sees or stores the one you sign in with. The one exception is an Apple app-specific password, which Trippy holds only if you choose to give one when you connect iCloud Calendar.' },
             { title: 'An AI model writes your plan', text: 'What you type into a trip request, free text included, is sent to Google Gemini on the free tier of Google\'s service, or to Mistral if Gemini fails. On the free tier Google may use it to improve its products and human reviewers may read it, so keep sensitive personal details out of it. Your name, email address and passport nationality are not sent.' },
             { title: 'No advertising and no tracking', text: 'Trippy sets no cookies and has no analytics script, no advertising and no tracking pixel. We do not sell personal data, and Trippy earns no commission from the sites it links to.' },
             { title: 'Your account is kept in Singapore', text: 'The database, the sign-in service and the stored photos are hosted in Singapore. The AI models, the photo search services and the map and font hosts are outside Singapore. The section on transfers says what that means.' },
@@ -90,6 +91,8 @@ export default {
             ['The plan', 'Days, activities, venues, addresses, times, costs, flights, places to stay, a booking checklist and photo credits', 'The AI model, your edits, the edits of people you invite, or a plan you import', 'The trip pages, the dashboard, the briefing cards and the PDF export', 'In our database. Copies of your recent trips are kept in your browser for use offline.'],
             ['Collaborators', 'The email address of each person you invite, whether they may view or edit, and their account id once they open the trip', 'You, about another person', 'Giving that person access to one trip when they sign in with that address', 'In our database with the trip'],
             ['Share links', 'A random code for each trip you share, with who created it and when', 'Created when you press Share', 'Letting anyone who has the link read a cut-down copy of the trip without signing in', 'In our database, until the link stops working 7 days after it is made'],
+            ['Calendar link', 'A random code that makes a private link to your trips, whether booking references are shown in it, and when a calendar app last read it', 'Created when you press Set up my calendar in Settings', 'Letting a calendar app read your current and coming trips without signing in, and keep itself up to date. Anyone who has the link can read them. Booking references are left out unless you switch them on.', 'In our database, until you reset the link or turn it off'],
+            ['iCloud Calendar connection', 'Your Apple ID email address and an app-specific password that you create at Apple, when you agreed to their being stored, the address of the Trippy calendar in your iCloud account, a record of the events written to it, and the times of your recent tries to connect', 'You, when you press Connect iCloud Calendar in Settings', 'Only writing your trips into a calendar named Trippy in your iCloud account and keeping it up to date. An app-specific password is not limited to calendars: it can also reach your iCloud mail and contacts. Trippy uses it for the calendar and nothing else. Never give Trippy the main password of your Apple Account.', 'In our database. The password is stored encrypted and is never sent back to your browser. The Apple ID and the password are deleted when you disconnect or delete your account. You can also remove the password yourself at [account.apple.com](https://account.apple.com), under Sign-In and Security, App-Specific Passwords.'],
             ['Chat edits', 'The message you type to the itinerary editor, up to 500 characters, and the days of the trip it concerns', 'You, on a trip page', 'Changing activities by chat', 'Not kept by Trippy. The message is passed to the AI model and the answer comes back to your page. The provider of the model handles it under its own terms.'],
             ['Ticks', 'Items you tick off in trip preparation, the booking checklist and the entry requirements', 'Your taps on a trip page', 'Remembering what you have done', 'In your browser only. They are never sent to our servers.'],
             ['Usage counts', 'How many chat and alternative requests your account made each day, and a record of each plan writing run with its status and any error', 'Our servers, when you use those features', 'Daily limits that keep the service free, and resuming a plan that was interrupted', 'In our database'],
@@ -170,7 +173,7 @@ export default {
           type: 'list',
           items: [
             '**When you create an account:** By pressing Sign in with Google you consent to the collection of your account identity, and to the usage counts and diagnostic logs that the app records while you use it, for the purposes listed above.',
-            '**When you use a feature:** This policy lists what each answer is used for. When you fill in your profile, send a trip request, invite a collaborator or create a share link, you consent to the use of that information for that feature, including sending it to the providers that the feature relies on. For a trip request, a chat edit, a request for alternatives or a request for SIM and data options, that includes Google\'s Gemini models on the free tier, on the terms set out under [AI models and Google\'s free tier](#/privacy/ai-models).',
+            '**When you use a feature:** This policy lists what each answer is used for. When you fill in your profile, send a trip request, invite a collaborator, create a share link or set up the calendar link, you consent to the use of that information for that feature, including sending it to the providers that the feature relies on. For a trip request, a chat edit, a request for alternatives or a request for SIM and data options, that includes Google\'s Gemini models on the free tier, on the terms set out under [AI models and Google\'s free tier](#/privacy/ai-models). To connect iCloud Calendar you tick a box to agree that Trippy stores your app-specific password.',
             '**When your browser asks:** Notifications are off until you allow them at the browser prompt.',
           ],
         },
@@ -189,7 +192,7 @@ export default {
           type: 'defs',
           rows: [
             { term: 'Required', text: 'A Google account, which supplies your email address, name and picture. For a plan, the trip request needs at least where you are going, when or for how long, and how many people are travelling.' },
-            { term: 'Optional', text: 'Passport nationality and companions\' passports, mobile carrier and plan, dietary needs, notes, must-do items, things to avoid, pasted research, a booked hotel, booked flights, flight and accommodation preferences, collaborators, share links and notifications. Leaving these out means a less tailored plan or a feature you do not use. It does not stop you using Trippy.' },
+            { term: 'Optional', text: 'Passport nationality and companions\' passports, mobile carrier and plan, dietary needs, notes, must-do items, things to avoid, pasted research, a booked hotel, booked flights, flight and accommodation preferences, collaborators, share links, the calendar link, the iCloud Calendar connection and notifications. Leaving these out means a less tailored plan or a feature you do not use. It does not stop you using Trippy.' },
           ],
         },
         { type: 'p', text: 'We do not ask for more than a feature needs, and we do not make consent to anything else a condition of using Trippy.' },
@@ -206,7 +209,7 @@ export default {
         {
           type: 'defs',
           rows: [
-            { term: 'In the app', text: ['Remove a collaborator, or press Stop sharing, on the trip page.', 'Delete a trip from the dashboard or the trip page. Delete all your trips in Settings, under Data.', 'Set your passport nationality to Not set, clear your mobile carrier and plan, or change your name and home city, in Settings, under You.', 'Clear the copies kept on your device in Settings, under Data, or sign out.', 'Turn notifications off for this site in your browser settings.', 'Delete your account in Settings, under Account, with Delete my account. That withdraws your consent to everything at once.'] },
+            { term: 'In the app', text: ['Remove a collaborator, or press Stop sharing, on the trip page.', 'Turn off the calendar link, or disconnect iCloud Calendar, in Settings, under Calendar.', 'Delete a trip from the dashboard or the trip page. Delete all your trips in Settings, under Data.', 'Set your passport nationality to Not set, clear your mobile carrier and plan, or change your name and home city, in Settings, under You.', 'Clear the copies kept on your device in Settings, under Data, or sign out.', 'Turn notifications off for this site in your browser settings.', 'Delete your account in Settings, under Account, with Delete my account. That withdraws your consent to everything at once.'] },
             { term: 'By writing to us', text: 'For anything the app cannot do, write to our data protection contact: {dpoEmail}. Say which use of your data you want to stop.' },
           ],
         },
@@ -221,6 +224,8 @@ export default {
             ['Our holding your home city and currency', 'Plans no longer start from your home city and prices are not shown in your currency.'],
             ['Our holding your mobile carrier and plan', 'SIM and data options can no longer say what roaming on your own plan costs. A trip that was already checked keeps the carrier and plan it was checked with until you check it again or delete the trip.'],
             ['Sharing a trip', 'The link stops working for everyone who has it, or the collaborator loses access.'],
+            ['The calendar link', 'The link stops working, and a calendar that uses it goes empty the next time it updates.'],
+            ['The iCloud Calendar connection', 'Trippy deletes your Apple ID and the app-specific password and stops writing to your iCloud calendar. You choose whether the Trippy calendar is removed from iCloud as well. If it stays, its events stay as they are. The app-specific password still exists at Apple until you remove it at account.apple.com.'],
             ['Diagnostic logs about your account', 'Deleting your account deletes the log entries of your account. The app writes logs while you are signed in, so stopping new ones means deleting the account.'],
         ]),
         { type: 'p', text: 'Once you withdraw, we stop the use you objected to and tell the providers that process the data for us to stop as well. We cannot call back a trip request that an AI model has already received.' },
@@ -233,7 +238,7 @@ export default {
       heading: 'Seeing and correcting your data',
       blocks: [
         { type: 'subheading', text: 'In the app' },
-        { type: 'p', text: 'Most of what Trippy holds about you is on screen. Your profile is in Settings, under You and under Money and units, and you can change it there. The account you are signed in with is shown under Account. Every trip, with its plan, its collaborators and its share link, is on its trip page, where you can edit it. Trips saved on your device are listed in Settings, under Data. The app does not show the trip request as it was stored, the usage counts or the diagnostic logs. Ask us for those.' },
+        { type: 'p', text: 'Most of what Trippy holds about you is on screen. Your profile is in Settings, under You and under Money and units, and you can change it there. The account you are signed in with is shown under Account. Every trip, with its plan, its collaborators and its share link, is on its trip page, where you can edit it. Your calendar link and your iCloud Calendar connection are in Settings, under Calendar. The app-specific password is never shown again. Trips saved on your device are listed in Settings, under Data. The app does not show the trip request as it was stored, the usage counts or the diagnostic logs. Ask us for those.' },
         { type: 'p', text: 'Your name and picture come from your Google account. To change the picture, change it at Google. You can change the name Trippy shows in Settings.' },
         { type: 'subheading', text: 'By request' },
         { type: 'p', text: 'You have the right to ask us for the personal data we hold about you, and for information about how we have used or disclosed it in the year before your request. You also have the right to ask us to correct an error or an omission. Write to our data protection contact: {dpoEmail}.' },
@@ -267,7 +272,7 @@ export default {
           type: 'list',
           items: [
             '**Encrypted connections:** The site and every request to our database, sign-in service and server functions travel over HTTPS.',
-            '**No passwords held by Trippy:** Sign-in is by Google only. Google checks your password and tells us who you are.',
+            '**No sign-in password held by Trippy:** Sign-in is by Google only. Google checks your password and tells us who you are. The one password Trippy holds is the Apple app-specific password of a person who connects iCloud Calendar. It is stored encrypted, the key is kept apart from the database, and it is never sent back to the browser.',
             '**Access rules in the database:** Every table has row-level rules: an account can read and change only its own profile and trips, and the trips it has been invited to, within the role it was given.',
             '**Checks on the server:** The functions that write plans, answer chat edits and look up photos accept requests only from a signed-in account, and the plan writer and the chat editor have daily limits.',
             '**Cut-down share links:** A share link shows a reduced copy of a trip. See [Shared links and collaborators](#/privacy/shared-links).',
@@ -281,7 +286,7 @@ export default {
           items: [
             'Your sign-in session, and the copies of trips kept for offline use, are stored in your browser unencrypted, as is usual for web apps. On a shared or borrowed device, sign out when you finish. Signing out removes the session, the profile summary and the offline trips from that device.',
             'Trip photos that our servers copy from licensed sources are kept in a public file store. They are pictures of places, not of you, and the store cannot be browsed, but anyone who has the address of a photo can open it.',
-            'A share link works for anyone who has it, so send it only to people you trust with the plan.',
+            'A share link works for anyone who has it, so send it only to people you trust with the plan. The same goes for your calendar link, which works until you reset it or turn it off.',
             'No method of storage or transmission is completely secure. We cannot promise that a breach will never happen. The section on [data breaches](#/privacy/breach) says what we do if one does.',
           ],
         },
@@ -296,6 +301,8 @@ export default {
             ['Account identity and profile', 'You delete your account.'],
             ['Trips, with their requests, plans, collaborators and share links', 'You delete the trip or your account. Deleting a trip also deletes its plan writing runs, its collaborators and its share link.'],
             ['Share links', 'A share link stops working 7 days after it is made and is then deleted. It ends sooner if you press Stop sharing or delete the trip. You can make a new link at any time.'],
+            ['Calendar link', 'You reset it, turn it off or delete your account. A reset makes a new link, and the old one stops working.'],
+            ['iCloud Calendar connection, with your Apple ID and the app-specific password', 'You disconnect or delete your account. The times of your tries to connect are kept a little longer, to limit how often a connection can be tried, and are removed when you delete your account.'],
             ['Collaborator email addresses', 'You remove the collaborator, or the trip is deleted.'],
             ['Chat edit messages', 'Not stored by Trippy. They are gone from the app when you close the page.'],
             ['Daily usage counts', 'About 7 days while you keep using the feature: counts older than that are removed the next time your account uses it. Counts left over after you stop are removed when you delete your account.'],
@@ -312,8 +319,8 @@ export default {
         {
           type: 'defs',
           rows: [
-            { term: 'What it removes', text: ['Your sign-in at Trippy and your profile.', 'Every trip you own, with its days, stops, share links and collaborators.', 'Your usage counts and the diagnostic log entries of your account.', 'The stored photos of those trips.', 'Everything Trippy keeps on the device you do it on: the sign-in session, the profile summary, offline trips, preferences and ticks.'] },
-            { term: 'What it cannot remove', text: ['Copies in our hosting provider\'s backups. They go when those backups expire.', 'What the AI and photo providers had already received when your plans were written. They keep or delete it under their own terms.', 'Copies that you or other people saved, such as a PDF.', 'Trips that belong to other people and were shared with you. They stay with their owners.'] },
+            { term: 'What it removes', text: ['Your sign-in at Trippy and your profile.', 'Every trip you own, with its days, stops, share links and collaborators.', 'Your calendar link, and your iCloud Calendar connection with the stored Apple ID and app-specific password.', 'Your usage counts and the diagnostic log entries of your account.', 'The stored photos of those trips.', 'Everything Trippy keeps on the device you do it on: the sign-in session, the profile summary, offline trips, preferences and ticks.'] },
+            { term: 'What it cannot remove', text: ['Copies in our hosting provider\'s backups. They go when those backups expire.', 'What the AI and photo providers had already received when your plans were written. They keep or delete it under their own terms.', 'Copies that you or other people saved, such as a PDF.', 'The Trippy calendar in your iCloud account and the app-specific password at Apple, if you connected iCloud Calendar. Disconnect first and choose to remove the calendar, or delete it in your calendar app, and remove the password at account.apple.com.', 'Trips that belong to other people and were shared with you. They stay with their owners.'] },
           ],
         },
         { type: 'p', text: 'On any other device you used, sign out or clear the site data in the browser to remove what is kept there.' },
@@ -328,7 +335,7 @@ export default {
       blocks: [
         { type: 'p', text: 'We do not sell personal data, rent it out or give it to advertisers. Trippy does rely on other services to work, and each receives only what its task needs. The first list is of the services our servers send data to. The second is of the hosts your own browser contacts while you use Trippy.' },
         facts(['Receives:'], [
-            ['Supabase', 'Hosts sign-in, the database, the file store and the server functions. The database, sign-in and stored photos are kept in Singapore, on Amazon Web Services in its Singapore region.', 'Everything in your account: identity from Google, profile, trips, collaborator email addresses, share links, usage counts and logs'],
+            ['Supabase', 'Hosts sign-in, the database, the file store and the server functions. The database, sign-in and stored photos are kept in Singapore, on Amazon Web Services in its Singapore region.', 'Everything in your account: identity from Google, profile, trips, collaborator email addresses, share links, the calendar link, an iCloud Calendar connection with its encrypted password, usage counts and logs'],
             ['Google, for sign-in', 'Confirms who you are when you press Sign in with Google', 'You sign in on Google\'s own page. Google learns that you use Trippy and sends your email address, name and picture to our sign-in service.'],
             ['Google Gemini', 'The main AI model, used on the free tier of Google\'s service. It writes plans, answers chat edits, suggests alternatives, checks candidate photos and reads web pages for SIM and data options.', 'The trip request: destinations, dates, free days, number of travellers, budget, departure city and home country, accommodation preferences, a booked hotel address and check-in date, booked flight numbers, routes and times, interests, and your free text including dietary needs. For chat edits, your message and the trip\'s activities. For photos, venue names and candidate pictures. When you import a document, the text of the document is sent to Google Gemini to be turned into a plan, and the file itself is not stored. For SIM and data options, the destination country, the month and length of the trip, the number of travellers and the text of public web pages, and if you gave a mobile carrier, the carrier, the plan and your home country.'],
             ['Mistral AI', 'The fallback AI model, used for a plan only if Gemini fails', 'The same trip request as Gemini'],
@@ -337,6 +344,7 @@ export default {
             ['Overpass, a search service for OpenStreetMap data', 'Finding places near a venue', 'Place names and map coordinates'],
             ['Photon by Komoot', 'Place search and naming the town a venue is in', 'Place names you search for and map coordinates of venues'],
             ['OSRM public router', 'Walking directions when you edit an activity', 'Two sets of map coordinates'],
+            ['Apple, for iCloud Calendar', 'Keeps the calendar named Trippy in your own iCloud account, only if you connect iCloud Calendar', 'The trip events written to that calendar: days, stops, stays, flights and other travel, with their places, times, notes and booking references. Your Apple ID and app-specific password, sent as the sign-in to Apple each time Trippy writes.'],
             ['GitHub Pages', 'Hosts the files of the Trippy website', 'Your page requests. No account data is stored there.'],
         ]),
         { type: 'subheading', text: 'What the AI models do not receive' },
@@ -352,6 +360,8 @@ export default {
             ['Hosts of venue photos found through Google Maps or the web, and Google\'s image host for your profile picture', 'Those photos, loaded from where they are published', 'Your IP address and which photo is loaded'],
         ]),
         { type: 'p', text: 'These hosts may set cookies of their own on their own domains. Trippy cannot read them.' },
+        { type: 'subheading', text: 'Your calendar app' },
+        { type: 'p', text: 'If you set up the calendar link, the calendar app or service you subscribe with, for example Apple Calendar or Google Calendar, fetches your trip events from the link. It receives what the calendar shows: days, stops, stays, flights and other travel, with their places, times and notes, and booking references only if you switched them on. That app or service handles them under its own terms. Trippy records only when the link was last read.' },
         { type: 'subheading', text: 'Links you choose to follow' },
         { type: 'p', text: 'A trip page offers links to Booking.com, Trip.com, Skyscanner, Google Search, Google Maps and Rome2Rio. They are plain links to other sites: they carry no partner code, and Trippy earns nothing when you follow one or book there. Nothing is sent until you press one. The link then carries what the search needs, such as the name of a stay or a city, your dates, the number of adults or map coordinates. What you do on those sites is covered by their privacy policies, not this one.' },
         { type: 'subheading', text: 'Other disclosures' },
@@ -366,6 +376,7 @@ export default {
         { type: 'p', text: 'This section is about the services outside Singapore: the AI models (Google, with Mistral as the fallback), the photo search services, and the map and font hosts. Their systems can be in other countries, including the United States and countries of the European Union.' },
         { type: 'p', text: 'The PDPA lets us send personal data out of Singapore only if we take appropriate steps to see that it is protected there to a standard comparable to the PDPA, unless an exception in the law applies. For the providers that receive your trip requests, which are Google and Mistral, we rely on the terms those providers bind themselves to, and on the transfer being necessary to do what you asked Trippy to do. On the free tier, Google\'s terms let it use what is sent to improve its products, as the section [AI models and Google\'s free tier](#/privacy/ai-models) says. We cannot promise that every country a provider uses has a law like the PDPA.' },
         { type: 'p', text: 'The photo, place and routing services receive venue names and map coordinates only, with nothing that identifies your account. For SIM and data options, the web search services receive the destination country and, if you gave them, your mobile carrier and plan, again with nothing that identifies your account.' },
+        { type: 'p', text: 'If you connect iCloud Calendar, your trip events, your Apple ID and the app-specific password go to Apple, whose systems can be outside Singapore. We rely on the transfer being necessary to do what you asked Trippy to do, and Apple keeps the calendar under the terms of your own iCloud account. A calendar app that reads your calendar link fetches the events to wherever that app or service runs.' },
         { type: 'p', text: 'If you ask, we will tell you what we know about where a provider keeps your data and which terms it is bound by.' },
         { type: 'p', text: 'Fonts, map tiles, flags and photos are fetched by your own browser straight from their hosts, which can be anywhere in the world. Those hosts see your IP address and handle it under their own privacy policies.' },
       ],
@@ -379,6 +390,7 @@ export default {
           rows: [
             { term: 'A share link', text: ['Anyone who has the link can read the trip without signing in. They see the title, the dates, the number of travellers, the currency, the name, area and price range of each stay, and the days with their activities.', 'They do not see flights, booking references, manage-booking links, the addresses of stays, the booking checklist, your trip request or your name. The link stops working 7 days after it is made, or sooner if you press Stop sharing. You can make a new one at any time.'] },
             { term: 'A collaborator', text: ['A person you invite by email sees the whole trip when signed in. That includes flights, stays and any booking references in it, and the trip request itself, with your notes, dietary needs and the passports of the group. An editor can also change the plan. The invited person can see the invitation and their role.', 'You can remove a collaborator at any time on the trip page.'] },
+            { term: 'A calendar link', text: 'This is a separate link, set up in Settings under Calendar, for a calendar app. Anyone who has it can read the events of your current and coming trips without signing in, flights and the addresses of stays included. Booking references are left out unless you switch them on. It does not expire: it works until you reset it or turn it off.' },
             { term: 'A trip shared with you', text: 'It belongs to the person who shared it. They decide how long it exists and who else sees it.' },
           ],
         },
@@ -395,6 +407,7 @@ export default {
             ['Profile summary', 'Lets the app open with your name, home city, currency and passport nationality before the server answers', 'You sign out'],
             ['Offline trips: up to 5 recent trips, the trip list and briefing cards', 'Lets you read a plan with no connection', 'You sign out, or clear them in Settings under Data'],
             ['Ticks and town groups', 'Remembers what you ticked off on each trip', 'You delete all your trips in Settings, or clear the site data'],
+            ['iCloud Calendar marker', 'Remembers that this account has an iCloud Calendar connection, so that the app can ask for the calendar to be updated', 'You disconnect or sign out'],
             ['Import draft', 'Keeps a plan you pasted until you finish importing it', 'It expires, or you sign out'],
             ['Trip request in progress', 'Keeps the planner\'s answers while you move between steps', 'You close the tab'],
             ['App files', 'A service worker keeps a copy of the app so it opens offline', 'You clear the site data, or remove the installed app'],

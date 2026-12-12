@@ -16,6 +16,7 @@ vi.mock('../data/profile-cache.js', () => ({ saveProfileSummary: mocks.saveProfi
 vi.mock('../data/profile-repository.js', () => ({ updateProfile: mocks.updateProfile }));
 vi.mock('../data/trip-repository.js', () => ({ clearAllUserData: vi.fn(), clearOfflineTripCache: vi.fn(), fetchAllTrips: vi.fn() }));
 vi.mock('../data/account-repository.js', () => ({ deleteMyAccount: vi.fn(), signOutThisDevice: vi.fn() }));
+vi.mock('../data/calendar-repository.js', () => ({ setIcloudFlag: vi.fn() }));
 vi.mock('../data/device-data.js', () => ({ clearDeviceData: vi.fn() }));
 vi.mock('../views/shared/confirm-dialog.js', () => ({ confirmDialog: vi.fn() }));
 vi.mock('../router.js', () => ({ navigate: vi.fn() }));

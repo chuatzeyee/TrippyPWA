@@ -106,6 +106,21 @@ describe('the Finnish legal texts', () => {
     expect(section(privacyFi, 'transfer')).toContain('verkkohakupalvelut saavat kohdemaan');
     expect(twin(privacyFi, 'on-device', 'Profile summary')).not.toMatch(/operaattori|liittymä/);
   });
+  it('carry the calendar link and the iCloud Calendar connection', () => {
+    const link = twin(privacyFi, 'what-we-collect', 'Calendar link');
+    for (const fact of ['Satunnainen koodi', 'Set up my calendar', 'kirjautumatta', 'Varausnumerot jätetään pois, ellet kytke niitä päälle', 'kunnes nollaat linkin tai poistat sen käytöstä']) expect(link, fact).toContain(fact);
+    const connection = twin(privacyFi, 'what-we-collect', 'iCloud Calendar connection');
+    for (const fact of ['sovelluskohtainen salasana', 'Connect iCloud Calendar', 'Trippy-nimiseen kalenteriin', 'ei rajoitu kalentereihin', 'tallennetaan salattuna', 'kun katkaiset yhteyden tai poistat tilisi', 'account.apple.com']) expect(connection, fact).toContain(fact);
+    const apple = twin(privacyFi, 'service-providers', 'Apple, for iCloud Calendar');
+    for (const fact of ['vain jos yhdistät iCloud-kalenterin', 'varausnumeroineen', 'kirjautumistietoina']) expect(apple, fact).toContain(fact);
+    expect(section(privacyFi, 'service-providers')).toContain('esimerkiksi Applen Kalenteri tai Google Kalenteri, hakee matkatapahtumasi linkistä');
+    expect(twin(privacyFi, 'withdrawal', 'In the app')).toContain('Poista kalenterilinkki käytöstä tai katkaise iCloud-kalenterin yhteys');
+    expect(twin(privacyFi, 'retention', 'What it removes')).toContain('Kalenterilinkkisi sekä iCloud-kalenterin yhteytesi');
+    expect(twin(privacyFi, 'shared-links', 'A calendar link')).toContain('Linkki ei vanhene');
+    expect(section(privacyFi, 'transfer')).toContain('lähetetään Applelle');
+    expect(section(termsFi, 'third-parties')).toContain('Apple säilyttää Trippy-kalenteria omalla iCloud-tililläsi');
+    expect(pageText(privacyFi)).not.toContain('ei ole omia salasanoja');
+  });
   it('carry the consent and withdrawal clauses in the established Finnish terms', () => {
     expect(section(privacyFi, 'consent')).toMatch(/suostumu/);
     expect(section(privacyFi, 'consent')).toMatch(/Oletettu suostumus/);

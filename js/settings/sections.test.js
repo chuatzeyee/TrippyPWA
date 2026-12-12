@@ -1,10 +1,10 @@
-// The eight sections of the Settings page (blueprint 6.1 to 6.7) as markup: each one in its normal,
+// The nine sections of the Settings page (blueprint 6.1 to 6.7) as markup: each one in its normal,
 // offline, error and loading state, then Look and layout, You, and Money and units in detail. The
 // other sections and the page frame are in sections.page.test.js. Owner: F12.
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   SECTIONS, sectionHtml, exampleTexts,
-  lookSectionHtml, youSectionHtml, moneySectionHtml, tripsSectionHtml, notificationsSectionHtml, dataSectionHtml,
+  lookSectionHtml, youSectionHtml, moneySectionHtml, tripsSectionHtml, notificationsSectionHtml, calendarSectionHtml, dataSectionHtml,
   accountSectionHtml, aboutSectionHtml,
 } from './sections.js';
 import { saveStatusText } from './controls.js';
@@ -20,13 +20,13 @@ beforeEach(() => {
   setLocaleFromFlag('sg');
 });
 
-describe('the eight sections', () => {
+describe('the nine sections', () => {
   it('are these, in this order', () => {
-    expect(KEYS).toEqual(['look', 'you', 'money', 'trips', 'notifications', 'data', 'account', 'about']);
-    expect(SECTIONS.map((section) => section.title)).toEqual(['Look and layout', 'You', 'Money and units', 'Trips', 'Notifications', 'Data', 'Account', 'About']);
+    expect(KEYS).toEqual(['look', 'you', 'money', 'trips', 'notifications', 'calendar', 'data', 'account', 'about']);
+    expect(SECTIONS.map((section) => section.title)).toEqual(['Look and layout', 'You', 'Money and units', 'Trips', 'Notifications', 'Calendar', 'Data', 'Account', 'About']);
   });
   it('each has its own builder, and sectionHtml() calls it', () => {
-    const builders = { look: lookSectionHtml, you: youSectionHtml, money: moneySectionHtml, trips: tripsSectionHtml, notifications: notificationsSectionHtml, data: dataSectionHtml, account: accountSectionHtml, about: aboutSectionHtml };
+    const builders = { look: lookSectionHtml, you: youSectionHtml, money: moneySectionHtml, trips: tripsSectionHtml, notifications: notificationsSectionHtml, calendar: calendarSectionHtml, data: dataSectionHtml, account: accountSectionHtml, about: aboutSectionHtml };
     for (const key of KEYS) expect(sectionHtml(key, state())).toBe(builders[key](state()));
     expect(sectionHtml('nonsense', state())).toBe('');
   });

@@ -33,6 +33,7 @@ vi.mock('../data/trip-repository.js', () => ({
   clearAllUserData: mocks.clearAllUserData, clearOfflineTripCache: mocks.clearOfflineTripCache, fetchAllTrips: mocks.fetchAllTrips,
 }));
 vi.mock('../data/account-repository.js', () => ({ deleteMyAccount: mocks.deleteMyAccount, signOutThisDevice: mocks.signOutThisDevice }));
+vi.mock('../data/calendar-repository.js', () => ({ setIcloudFlag: vi.fn() }));
 vi.mock('../data/device-data.js', () => ({ clearDeviceData: mocks.clearDeviceData }));
 vi.mock('../views/shared/confirm-dialog.js', () => ({ confirmDialog: mocks.confirmDialog }));
 vi.mock('../router.js', () => ({ navigate: mocks.navigate }));

@@ -38,7 +38,7 @@ describe('privacy policy, English', () => {
     for (const name of [
       'Supabase', 'Google', 'Gemini', 'Mistral', 'Serper', 'Tavily', 'Wikimedia', 'Wikipedia', 'Wikidata', 'Openverse',
       'Pexels', 'Mapillary', 'Overpass', 'OpenStreetMap', 'Photon', 'Komoot', 'Open-Meteo', 'OSRM', 'Google Fonts',
-      'flagcdn.com', 'Aviasales', 'Booking.com', 'Trip.com', 'Skyscanner', 'Google Search', 'Google Maps', 'Rome2Rio', 'GitHub Pages',
+      'flagcdn.com', 'Aviasales', 'Booking.com', 'Trip.com', 'Skyscanner', 'Google Search', 'Google Maps', 'Rome2Rio', 'GitHub Pages', 'Apple', 'iCloud', 'Apple Calendar', 'Google Calendar',
     ]) expect(section('service-providers'), name).toContain(name);
   });
 
@@ -105,6 +105,48 @@ describe('privacy policy, English', () => {
     expect(section('transfer')).toContain('the web search services receive the destination country and, if you gave them, your mobile carrier and plan');
     // Who you are still goes to no model.
     expect(section('ai-models')).toContain('Your name, your email address, your account id, your passport nationality and your booking references are not part of what Trippy sends to an AI model.');
+  });
+
+  it('says truthfully which password Trippy holds', () => {
+    expect(text).not.toMatch(/never sees or stores one|has no passwords of its own/);
+    const glance = section('at-a-glance');
+    expect(glance).toContain('Trippy has no password of its own for signing in');
+    expect(glance).toContain('The one exception is an Apple app-specific password');
+    expect(section('protection')).toContain('**No sign-in password held by Trippy:**');
+    expect(section('protection')).toContain('It is stored encrypted');
+    expect(terms.sections.find((entry) => entry.id === 'account').blocks[0].text).toContain('Trippy has no password of its own for signing in');
+  });
+
+  it('lists the calendar link: what it is, who can read it, and when it ends', () => {
+    const link = row('what-we-collect', 'Calendar link');
+    for (const fact of ['A random code', 'Set up my calendar', 'without signing in', 'Anyone who has the link can read them', 'Booking references are left out unless you switch them on', 'until you reset the link or turn it off']) expect(link, fact).toContain(fact);
+    expect(row('retention', 'Calendar link')).toContain('You reset it, turn it off or delete your account');
+    expect(row('withdrawal', 'The calendar link')).toContain('goes empty');
+    expect(row('shared-links', 'A calendar link')).toContain('It does not expire');
+    expect(section('service-providers')).toContain('for example Apple Calendar or Google Calendar, fetches your trip events from the link');
+  });
+
+  it('lists the iCloud Calendar connection: what Apple receives, how the password is kept and how to remove it', () => {
+    const connection = row('what-we-collect', 'iCloud Calendar connection');
+    for (const fact of [
+      'Your Apple ID email address and an app-specific password', 'Connect iCloud Calendar', 'a calendar named Trippy in your iCloud account',
+      'An app-specific password is not limited to calendars', 'iCloud mail and contacts', 'Never give Trippy the main password of your Apple Account',
+      'stored encrypted', 'deleted when you disconnect or delete your account', '[account.apple.com](https://account.apple.com)',
+    ]) expect(connection, fact).toContain(fact);
+    const apple = row('service-providers', 'Apple, for iCloud Calendar');
+    for (const fact of ['only if you connect iCloud Calendar', 'The trip events written to that calendar', 'booking references', 'Your Apple ID and app-specific password, sent as the sign-in to Apple']) expect(apple, fact).toContain(fact);
+    expect(row('service-providers', 'Supabase')).toContain('the calendar link, an iCloud Calendar connection with its encrypted password');
+    expect(row('retention', 'iCloud Calendar connection, with your Apple ID and the app-specific password')).toContain('You disconnect or delete your account');
+    expect(row('withdrawal', 'In the app')).toContain('Turn off the calendar link, or disconnect iCloud Calendar, in Settings, under Calendar.');
+    expect(row('withdrawal', 'The iCloud Calendar connection')).toContain('until you remove it at account.apple.com');
+    expect(row('retention', 'What it removes')).toContain('Your calendar link, and your iCloud Calendar connection');
+    expect(row('retention', 'What it cannot remove')).toContain('The Trippy calendar in your iCloud account');
+    expect(row('consent', 'Optional')).toContain('the calendar link, the iCloud Calendar connection and notifications');
+    expect(section('consent')).toContain('you tick a box to agree that Trippy stores your app-specific password');
+    expect(section('transfer')).toContain('go to Apple, whose systems can be outside Singapore');
+    expect(row('on-device', 'iCloud Calendar marker')).toContain('You disconnect or sign out');
+    // No AI model receives any of it.
+    expect(section('ai-models')).not.toMatch(/Apple|iCloud/);
   });
 
   it('links only to sections that exist', () => {

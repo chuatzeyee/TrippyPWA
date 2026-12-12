@@ -56,7 +56,7 @@ export default {
       id: 'account',
       heading: '你的账户',
       blocks: [
-        { type: 'p', text: '你用 Google 账户登录。Trippy 不设自己的密码，所以你的 Trippy 账户安不安全，全看你的 Google 账户安不安全。' },
+        { type: 'p', text: '你用 Google 账户登录。Trippy 不设自己的登录密码，所以你的 Trippy 账户安不安全，全看你的 Google 账户安不安全。' },
         {
           type: 'list',
           items: [
@@ -108,6 +108,7 @@ export default {
             '保存你的行程，并在你的设备上显示给你看；',
             '把行程要求发给 AI 模型，以便写出或更改计划；',
             '把行程显示给你邀请的人，以及持有你所建立的分享链接的人；',
+            '把你的行程写进你所连接的 iCloud 日历，并显示给持有你日历链接的日历应用；',
             '维持 Trippy 正常运作、安全和没有故障。',
           ],
         },
@@ -135,6 +136,7 @@ export default {
           type: 'list',
           items: [
             '**分享链接：**任何人拿到分享链接，不必登录就能阅读行程的精简版。链接发给谁，由你负责。链接在建立7天后失效；如果你按 Stop sharing（停止分享），会提早失效。你随时可以建立新链接。',
+            '**日历链接：**你在设置里设置的日历链接，让任何持有链接的人不必登录，就能在日历应用里读取你正在进行和即将出发的行程。链接落在谁手上，由你负责。在你重设或关闭之前，链接一直有效。',
             '**协作者：**你用电邮邀请的人看得到整个行程，包括你的行程要求和备注；编辑者还可以更改行程。编辑者所作的更改会保存到你的行程里。请只邀请你信任的人，而且要先得到对方同意。',
             '**别人分享给你的行程：**别人分享给你的行程属于对方。对方随时可以更改行程、取消你的权限或删除行程。未经对方许可，请不要把你看到的内容转给别人。',
           ],
@@ -168,7 +170,7 @@ export default {
       id: 'third-parties',
       heading: '其他服务与链接',
       blocks: [
-        { type: 'p', text: 'Trippy 建立在他人营运的服务之上。Supabase 托管登录服务和数据库，设在新加坡。Google 提供登录服务和 Gemini AI 模型，Trippy 使用的是 Google 服务的免费层级，并以 Mistral 作为后备模型。地图来自 OpenStreetMap，照片和地点资料来自 Wikimedia、Openverse、Pexels 和 Google Maps 等来源。网站由 GitHub 托管。完整名单见隐私政策的[谁会收到你的资料](#/privacy/service-providers)一节。' },
+        { type: 'p', text: 'Trippy 建立在他人营运的服务之上。Supabase 托管登录服务和数据库，设在新加坡。Google 提供登录服务和 Gemini AI 模型，Trippy 使用的是 Google 服务的免费层级，并以 Mistral 作为后备模型。地图来自 OpenStreetMap，照片和地点资料来自 Wikimedia、Openverse、Pexels 和 Google Maps 等来源。网站由 GitHub 托管。如果你连接 iCloud 日历，Trippy 日历由 Apple 保存在你自己的 iCloud 账户里。如果你设置了日历链接，你选用的日历应用（例如 Apple Calendar 或 Google Calendar）会从链接读取你的行程。完整名单见隐私政策的[谁会收到你的资料](#/privacy/service-providers)一节。' },
         { type: 'p', text: '我们谨慎挑选这些服务，但无法控制它们。它们可能更改、出故障或停办，Trippy 也可能因此受到影响。' },
         { type: 'p', text: '在免费层级下，Google 可以用 Trippy 发给其模型的内容改进产品，人工审核员也可能读到。请不要在行程要求里写敏感的个人资料。发送哪些内容，隐私政策有说明，见 [AI 模型与 Google 的免费层级](#/privacy/ai-models)一节。' },
         { type: 'subheading', text: '通往其他网站的链接' },

@@ -52,7 +52,7 @@ export default {
       id: 'account',
       heading: 'Your account',
       blocks: [
-        { type: 'p', text: 'You sign in with a Google account. Trippy has no passwords of its own, so the security of your Trippy account is the security of your Google account.' },
+        { type: 'p', text: 'You sign in with a Google account. Trippy has no password of its own for signing in, so the security of your Trippy account is the security of your Google account.' },
         {
           type: 'list',
           items: [
@@ -104,6 +104,7 @@ export default {
             'keeping your trips and showing them to you on your devices;',
             'sending a trip request to an AI model so that a plan can be written or changed;',
             'showing a trip to the people you invite and to anyone who has a share link you created;',
+            'writing your trips into an iCloud calendar you connect, and showing them to a calendar app that has your calendar link;',
             'keeping Trippy working, secure and free of faults.',
           ],
         },
@@ -131,6 +132,7 @@ export default {
           type: 'list',
           items: [
             '**Share links:** A share link lets anyone who has it read a reduced copy of the trip without signing in. You are responsible for who you send it to. It stops working 7 days after it is made, or sooner if you press Stop sharing. You can make a new link at any time.',
+            '**Calendar link:** The calendar link you set up in Settings lets anyone who has it read your current and coming trips in a calendar app without signing in. You are responsible for who has it. It works until you reset it or turn it off.',
             '**Collaborators:** A person you invite by email can see the whole trip, including your trip request and notes, and an editor can change it. Changes an editor makes are saved to your trip. Invite only people you trust, and only with their agreement.',
             '**Trips shared with you:** A trip someone shares with you belongs to them. They can change it, remove your access or delete it at any time. Do not pass on what you see there without their permission.',
           ],
@@ -164,7 +166,7 @@ export default {
       id: 'third-parties',
       heading: 'Other services and links',
       blocks: [
-        { type: 'p', text: 'Trippy is built on services run by others. Supabase hosts sign-in and the database, in Singapore. Google provides sign-in and the Gemini AI models, which Trippy uses on the free tier of Google\'s service, with Mistral as a fallback model. Maps come from OpenStreetMap, and photos and place information come from sources such as Wikimedia, Openverse, Pexels and Google Maps. GitHub hosts the website. The full list is in the Privacy policy under [Who receives your data](#/privacy/service-providers).' },
+        { type: 'p', text: 'Trippy is built on services run by others. Supabase hosts sign-in and the database, in Singapore. Google provides sign-in and the Gemini AI models, which Trippy uses on the free tier of Google\'s service, with Mistral as a fallback model. Maps come from OpenStreetMap, and photos and place information come from sources such as Wikimedia, Openverse, Pexels and Google Maps. GitHub hosts the website. If you connect iCloud Calendar, Apple keeps the Trippy calendar in your own iCloud account. If you set up the calendar link, the calendar app you choose, such as Apple Calendar or Google Calendar, reads your trips from it. The full list is in the Privacy policy under [Who receives your data](#/privacy/service-providers).' },
         { type: 'p', text: 'We choose these services with care, but we do not control them. They can change, fail or stop, and Trippy can be affected when they do.' },
         { type: 'p', text: 'On the free tier, Google may use what Trippy sends to its models to improve its products, and human reviewers may read it. Do not put sensitive personal details in a trip request. The Privacy policy says what is sent, under [AI models and Google\'s free tier](#/privacy/ai-models).' },
         { type: 'subheading', text: 'Links to other sites' },

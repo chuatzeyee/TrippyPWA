@@ -4,6 +4,7 @@
 // out, every value escaped. Owner: F12.
 import { attr, attrs, button, cls, esc } from '../views/shared/html.js';
 
+const FIELD_TYPES = Object.freeze(['text', 'email', 'password']);
 const SAVE_TEXT = Object.freeze({ saving: 'Saving', saved: 'Saved', error: 'Could not save. Try again.' });
 
 /** What the status line next to a control says: 'saving', 'saved' or 'error'; anything else is ''. */
@@ -85,7 +86,11 @@ function fieldLabelHtml({ id, label, help, control }) {
         ${control}
       </label>`;
 }
-const fieldNames = (id, help) => `${attr('id', id)}${attr('aria-labelledby', `${id}-label`)}${attr('aria-describedby', describedBy(id, { help }))}`;
+/** @param {string[]} [more] ids of further lines that describe the control (the line that says what is wrong with it) */
+function fieldNames(id, help, more = []) {
+  const described = [describedBy(id, { help }), ...more].filter(Boolean).join(' ') || null;
+  return `${attr('id', id)}${attr('aria-labelledby', `${id}-label`)}${attr('aria-describedby', described)}`;
+}
 
 /**
  * A native select with its label.
@@ -116,9 +121,12 @@ export function selectHtml({ id, label, options, value, help = '', inputAttrs = 
  * @param {string} [opts.help]
  * @param {object} [opts.inputAttrs] maxlength, autocomplete and the page's hook
  * @param {string} [opts.status]
+ * @param {'text'|'email'|'password'} [opts.type] a password field never carries a value in its markup
+ * @param {string[]} [opts.describedBy] ids of further lines that describe the field, after its help
  */
-export function textFieldHtml({ id, label, value, help = '', inputAttrs = {}, status = '' }) {
-  const control = `<input class="st-input" type="text"${fieldNames(id, help)}${attr('value', value ?? '')}${attrs(inputAttrs)}>`;
+export function textFieldHtml({ id, label, value, help = '', inputAttrs = {}, status = '', type = 'text', describedBy: more = [] }) {
+  const kind = FIELD_TYPES.includes(type) ? type : 'text';
+  const control = `<input class="st-input"${attr('type', kind)}${fieldNames(id, help, more)}${kind === 'password' ? '' : attr('value', value ?? '')}${attrs(inputAttrs)}>`;
   return `<div class="st-row st-row--field">
       ${fieldLabelHtml({ id, label, help, control })}
       ${status}

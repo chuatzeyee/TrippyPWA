@@ -53,7 +53,7 @@ export default {
       id: 'account',
       heading: 'Akaun anda',
       blocks: [
-        { type: 'p', text: 'Anda log masuk dengan akaun Google. Trippy tidak mempunyai kata laluan sendiri, jadi keselamatan akaun Trippy anda bergantung pada keselamatan akaun Google anda.' },
+        { type: 'p', text: 'Anda log masuk dengan akaun Google. Trippy tidak mempunyai kata laluan sendiri untuk log masuk, jadi keselamatan akaun Trippy anda bergantung pada keselamatan akaun Google anda.' },
         {
           type: 'list',
           items: [
@@ -105,6 +105,7 @@ export default {
             'menyimpan perjalanan anda dan memaparkannya kepada anda pada peranti anda;',
             'menghantar permintaan perjalanan kepada model AI supaya rancangan dapat ditulis atau diubah;',
             'memaparkan perjalanan kepada orang yang anda jemput dan kepada sesiapa yang mempunyai pautan kongsi yang anda buat;',
+            'menulis perjalanan anda ke dalam kalendar iCloud yang anda sambungkan, dan memaparkannya kepada aplikasi kalendar yang mempunyai pautan kalendar anda;',
             'memastikan Trippy terus berfungsi, selamat dan bebas daripada kerosakan.',
           ],
         },
@@ -132,6 +133,7 @@ export default {
           type: 'list',
           items: [
             '**Pautan kongsi:** Pautan kongsi membolehkan sesiapa yang memilikinya membaca salinan ringkas perjalanan tanpa log masuk. Anda bertanggungjawab atas siapa yang menerima pautan itu daripada anda. Pautan itu berhenti berfungsi 7 hari selepas dibuat, atau lebih awal jika anda menekan Stop sharing (henti berkongsi). Anda boleh membuat pautan baharu pada bila-bila masa.',
+            '**Pautan kalendar:** Pautan kalendar yang anda sediakan dalam Settings membolehkan sesiapa yang memilikinya membaca perjalanan semasa dan akan datang anda dalam aplikasi kalendar tanpa log masuk. Anda bertanggungjawab atas siapa yang memilikinya. Pautan itu berfungsi sehingga anda menetapkannya semula atau mematikannya.',
             '**Kolaborator:** Orang yang anda jemput melalui e-mel boleh melihat keseluruhan perjalanan, termasuk permintaan perjalanan dan catatan anda, dan penyunting boleh mengubahnya. Perubahan yang dibuat oleh penyunting disimpan pada perjalanan anda. Jemput hanya orang yang anda percayai, dan hanya dengan persetujuan mereka.',
             '**Perjalanan yang dikongsi dengan anda:** Perjalanan yang dikongsi oleh seseorang dengan anda ialah milik orang itu. Dia boleh mengubahnya, menarik balik akses anda atau memadamnya pada bila-bila masa. Jangan sebarkan apa yang anda lihat di situ tanpa kebenarannya.',
           ],
@@ -165,7 +167,7 @@ export default {
       id: 'third-parties',
       heading: 'Perkhidmatan lain dan pautan',
       blocks: [
-        { type: 'p', text: 'Trippy dibina di atas perkhidmatan yang dikendalikan oleh pihak lain. Supabase mengehos log masuk dan pangkalan data, di Singapura. Google menyediakan log masuk dan model AI Gemini, yang digunakan oleh Trippy pada peringkat percuma perkhidmatan Google, dengan Mistral sebagai model sandaran. Peta datang daripada OpenStreetMap, dan foto serta maklumat tempat datang daripada sumber seperti Wikimedia, Openverse, Pexels dan Google Maps. GitHub mengehos laman web ini. Senarai penuhnya ada dalam Dasar privasi di bawah [Siapa yang menerima data anda](#/privacy/service-providers).' },
+        { type: 'p', text: 'Trippy dibina di atas perkhidmatan yang dikendalikan oleh pihak lain. Supabase mengehos log masuk dan pangkalan data, di Singapura. Google menyediakan log masuk dan model AI Gemini, yang digunakan oleh Trippy pada peringkat percuma perkhidmatan Google, dengan Mistral sebagai model sandaran. Peta datang daripada OpenStreetMap, dan foto serta maklumat tempat datang daripada sumber seperti Wikimedia, Openverse, Pexels dan Google Maps. GitHub mengehos laman web ini. Jika anda menyambungkan Kalendar iCloud, Apple menyimpan kalendar Trippy dalam akaun iCloud anda sendiri. Jika anda menyediakan pautan kalendar, aplikasi kalendar pilihan anda, seperti Apple Calendar atau Google Calendar, membaca perjalanan anda daripadanya. Senarai penuhnya ada dalam Dasar privasi di bawah [Siapa yang menerima data anda](#/privacy/service-providers).' },
         { type: 'p', text: 'Kami memilih perkhidmatan ini dengan teliti, tetapi kami tidak mengawalnya. Perkhidmatan itu boleh berubah, gagal atau dihentikan, dan Trippy boleh terjejas apabila itu berlaku.' },
         { type: 'p', text: 'Pada peringkat percuma, Google boleh menggunakan apa yang dihantar oleh Trippy kepada modelnya untuk menambah baik produknya, dan penyemak manusia boleh membacanya. Jangan masukkan butiran peribadi yang sensitif dalam permintaan perjalanan. Dasar privasi menerangkan apa yang dihantar, di bawah [Model AI dan peringkat percuma Google](#/privacy/ai-models).' },
         { type: 'subheading', text: 'Pautan ke laman lain' },

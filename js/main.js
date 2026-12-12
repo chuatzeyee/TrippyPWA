@@ -11,6 +11,7 @@ import { escapeHtml } from './data/day-builder.js';
 import { shouldReloadForRemotePrefs } from './lib/prefs.js';
 import { scrollBehavior } from './lib/motion.js';
 import { initPrefs, onPrefsChange, syncPrefs, adoptUser } from './data/prefs-store.js';
+import { lazySyncIcloud, setIcloudFlag } from './data/calendar-repository.js';
 import { preloadActiveView, activeViewId } from './views/registry.js';
 import { saveProfileSummary, clearProfileSummary, trackProfileFetch } from './data/profile-cache.js';
 import { keepScreenPlain } from './lib/plain-screen.js';
@@ -253,6 +254,7 @@ function startUserSession(userId) {
   hydrateProfile();
   adoptUser(userId);
   syncPrefs(); // never rejects
+  lazySyncIcloud(); // never rejects; does nothing unless this account has an iCloud calendar
 }
 
 // Runs when the signed-in user differs from the one the screen was built for:
@@ -263,6 +265,7 @@ async function onUserChanged(userId, { fromSignIn }) {
   renderFooter(); // its links follow who is signed in
   if (!userId) {
     clearProfileSummary();
+    setIcloudFlag(null, false);
     const { clearOfflineTripCache } = await import('./data/trip-repository.js');
     clearOfflineTripCache();
     reloadCurrentRoute();
@@ -363,9 +366,14 @@ function handlePrefsChange(prefs, changedKeys, { origin } = {}) {
 // stay open for days, so that last one runs at most once a minute. Signed out,
 // syncPrefs() does nothing.
 const PREFS_VISIBLE_SYNC_MIN_MS = 60_000;
-window.addEventListener('online', () => { syncPrefs(); });
+// A connected iCloud calendar is brought up to date on the same two occasions, at most once every ten
+// minutes and only for an account this device knows to be connected (js/data/calendar-repository.js).
+// It is silent and never holds the app up.
+window.addEventListener('online', () => { syncPrefs(); lazySyncIcloud(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') syncPrefs({ minIntervalMs: PREFS_VISIBLE_SYNC_MIN_MS });
+  if (document.visibilityState !== 'visible') return;
+  syncPrefs({ minIntervalMs: PREFS_VISIBLE_SYNC_MIN_MS });
+  lazySyncIcloud();
 });
 
 // ===== Offline screens =====

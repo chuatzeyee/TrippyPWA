@@ -3,12 +3,14 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   SECTIONS, settingsPageHtml, syncStatusText, savedAtText, entryBuildId,
-  tripsSectionHtml, notificationsSectionHtml, dataSectionHtml, accountSectionHtml, aboutSectionHtml,
+  tripsSectionHtml, notificationsSectionHtml, calendarSectionHtml, dataSectionHtml, accountSectionHtml, aboutSectionHtml,
 } from './sections.js';
 import { DEFAULT_PREFS } from '../lib/prefs.js';
 import { setDisplayPrefs, setLocaleFromFlag } from '../lib/locale.js';
 import { NOTIFY_STATES, notificationRow } from './notify.js';
-import { BANNED, ERROR, KEYS, OFFLINE, VARIANTS, byId, byIdHtml, state, textOf, walk } from './sections.test-kit.js';
+import {
+  BANNED, CAL_NOW, ERROR, FEED_URLS, ICLOUD_ROW, KEYS, LOADING, OFFLINE, VARIANTS, byId, byIdHtml, calendar, calendarOn, state, textOf, walk,
+} from './sections.test-kit.js';
 
 beforeEach(() => {
   setDisplayPrefs({ timeFormat: '12h', temperatureUnit: 'C' });
@@ -59,6 +61,245 @@ describe('notifications', () => {
     const quiet = byId(walk(notificationsSectionHtml(state())), 'st-notify-status');
     expect(quiet.attrs.role).toBe('status');
     expect(quiet.children).toEqual([]);
+  });
+});
+
+describe('calendar', () => {
+  const draw = (cal, over = {}) => calendarSectionHtml(state({ calendar: cal, ...over }));
+  const actionsOf = (html) => walk(html).filter((el) => el.attrs['data-st-action']).map((el) => el.attrs['data-st-action']);
+  const primaries = (html) => walk(html).filter((el) => String(el.attrs.class ?? '').split(' ').includes('ui-btn--primary'));
+  const partHtml = (html, name) => html.slice(html.indexOf(`data-st-part="${name}"`), html.indexOf('data-st-part="', html.indexOf(`data-st-part="${name}"`) + 20));
+  const connected = (row = {}, more = {}) => calendar({ icloud: { row: { ...ICLOUD_ROW, ...row }, ...more } });
+  const FORM = calendar({ icloud: { form: true } });
+
+  it('has the same four parts in every state: the link and its live region, iCloud Calendar and its live region', () => {
+    const states = [calendar(), calendarOn(), calendarOn({ apple: true }), FORM, connected(), connected({ status: 'waiting' }), LOADING().calendar, ERROR().calendar,
+      calendar({ feed: { load: 'unavailable' }, icloud: { load: 'unavailable' } })];
+    for (const cal of states) {
+      const parts = walk(draw(cal)).filter((el) => el.attrs['data-st-part']).map((el) => el.attrs['data-st-part']);
+      expect(parts).toEqual(['calendar-link', 'feed-status', 'calendar-icloud', 'calendar-status']);
+    }
+    expect(walk(calendarSectionHtml({ ...state(), calendar: undefined })).filter((el) => el.attrs['data-st-part'])).toHaveLength(4);
+  });
+  it('off: the two labels, what each does, one primary button and a quiet second one', () => {
+    const html = draw(calendar());
+    const text = textOf(html);
+    expect(text).toContain('Show my trips in my calendar');
+    expect(text).toContain('Your calendar app keeps itself up to date from a private link. Anyone who has the link can read your trips.');
+    expect(text).toContain('Write my trips into iCloud Calendar');
+    expect(text).toContain('Trippy adds a calendar named Trippy to your iCloud and keeps it up to date. It carries alerts for trains, flights and bookings. Use this or the link above, not both. With both on, each trip shows twice.');
+    expect(actionsOf(html)).toEqual(['feed-start', 'icloud-open']);
+    expect(primaries(html).map((el) => el.text.trim())).toEqual(['Set up my calendar']);
+    expect(walk(html).find((el) => el.attrs['data-st-action'] === 'icloud-open').text.trim()).toBe('Connect iCloud Calendar');
+  });
+  it('on, on an Apple device: a real webcal anchor is the one primary action', () => {
+    const html = draw(calendarOn({ apple: true }));
+    const add = byId(walk(html), 'st-feed-add');
+    expect(add.tag).toBe('a');
+    expect(add.attrs.href).toBe(FEED_URLS.webcal);
+    expect(add.attrs.target).toBeUndefined(); // the tap itself opens the calendar app
+    expect(add.text.trim()).toBe('Add to Calendar');
+    expect(primaries(partHtml(html, 'calendar-link')).map((el) => el.attrs.id)).toEqual(['st-feed-add']);
+    expect(textOf(html)).toContain('Tap Add to Calendar, then Subscribe. On the next screen, choose iCloud as the account so your Mac shows it too, and leave Remove Alarms off so alerts arrive. The Calendar app decides how often it updates.');
+    expect(html).not.toContain('calendar.google.com');
+  });
+  it('on, elsewhere: Copy link is the primary action, with a link to Google Calendar', () => {
+    const html = draw(calendarOn());
+    const els = walk(html);
+    expect(byId(els, 'st-feed-add')).toBeUndefined();
+    expect(primaries(partHtml(html, 'calendar-link')).map((el) => [el.attrs['data-st-action'], el.text.trim()])).toEqual([['feed-copy', 'Copy link']]);
+    const google = byId(els, 'st-feed-google');
+    expect(google.tag).toBe('a');
+    expect(google.attrs.href).toBe(FEED_URLS.google.replace(/&/g, '&amp;'));
+    expect(google.attrs.rel).toBe('noopener noreferrer');
+    expect(google.text.trim()).toBe('Open Google Calendar');
+    expect(textOf(html)).toContain('Google Calendar adds it from a computer and updates about once a day.');
+  });
+  it('on, always: the link in a read-only field, the references switch off, Reset link and Turn off', () => {
+    for (const apple of [true, false]) {
+      const html = draw(calendarOn({ apple }));
+      const els = walk(html);
+      const field = byId(els, 'st-feed-url');
+      expect(field.attrs.readonly).toBe(true);
+      expect(field.attrs.value).toBe(FEED_URLS.https);
+      expect(byId(els, field.attrs['aria-labelledby']).text.trim()).toBe('My calendar link'); // words, not a second target beside the field
+      const refs = byId(els, 'st-feed-refs');
+      expect(refs.attrs.role).toBe('switch');
+      expect(refs.attrs.checked).toBeUndefined();
+      expect(byId(els, refs.attrs['aria-describedby']).text.trim()).toBe('Booking references are left out unless this is on.');
+      expect(actionsOf(partHtml(html, 'calendar-link'))).toEqual(['feed-copy', 'feed-reset', 'feed-stop']);
+      expect(byId(els, 'st-feed-stop').attrs.class).toContain('st-btn--danger');
+      expect(textOf(html)).toContain('Anyone who has this link can read your trips.');
+    }
+    const on = byId(walk(draw(calendarOn({ feed: { row: { token: 'x', show_refs: true } } }))), 'st-feed-refs');
+    expect(on.attrs.checked).toBe(true);
+  });
+  it('the references switch says how its save went, beside it', () => {
+    const quiet = byId(walk(draw(calendarOn())), 'st-feed-refs-status');
+    expect(quiet).toMatchObject({ attrs: { role: 'status' }, text: '' });
+    const failed = byId(walk(draw(calendarOn({ feed: { row: { token: 'x', show_refs: false }, refs: 'error' } }))), 'st-feed-refs-status');
+    expect(failed).toMatchObject({ attrs: { 'data-kind': 'error' }, text: 'Could not save. Try again.' });
+    expect(byId(walk(draw(calendarOn({ feed: { row: { token: 'x', show_refs: true }, refs: 'saved' } }))), 'st-feed-refs-status').text).toBe('Saved');
+  });
+  it('escapes the addresses, and draws no link for an address that is not one', () => {
+    const urls = { https: 'https://x.co/a"><b>', webcal: 'webcal://x.co/a"><b>', google: 'https://calendar.google.com/calendar/r?cid=a"><b>' };
+    const html = draw(calendarOn({ apple: true, urls }));
+    expect(html).not.toContain('"><b>');
+    expect(html).toContain('webcal://x.co/a&quot;&gt;&lt;b&gt;');
+    const bad = draw(calendarOn({ apple: true, urls: { https: 'javascript:1', webcal: 'javascript:1', google: 'javascript:1' } }));
+    expect(bad).not.toContain('javascript:');
+    expect(actionsOf(partHtml(bad, 'calendar-link'))).toEqual(['calendar-retry']);
+  });
+  it('while a request runs, or offline, what writes is off', () => {
+    expect(byId(walk(draw(calendar({ feed: { busy: 'start' } }))), 'st-feed-start')).toMatchObject({ attrs: { disabled: true }, text: 'Setting up' });
+    for (const html of [draw(calendarOn({ feed: { row: { token: 'x', show_refs: false }, busy: 'reset' } })), draw(calendarOn(), { online: false })]) {
+      const els = walk(html);
+      for (const id of ['st-feed-refs', 'st-feed-reset', 'st-feed-stop']) expect(byId(els, id).attrs.disabled, id).toBe(true);
+      expect(byId(els, 'st-feed-copy').attrs.disabled).toBeUndefined(); // copying needs no server
+    }
+  });
+  it('loading, offline, not there yet and a failed read each say so, with Try again only after a failure', () => {
+    expect(textOf(draw(LOADING().calendar))).toContain('Loading');
+    expect(actionsOf(draw(LOADING().calendar))).toEqual([]);
+    const offline = calendarSectionHtml(OFFLINE());
+    expect(textOf(offline).match(/This needs a connection\./g)).toHaveLength(2);
+    expect(actionsOf(offline)).toEqual([]);
+    const missing = draw(calendar({ feed: { load: 'unavailable' }, icloud: { load: 'unavailable' } }));
+    expect(textOf(missing).match(/This is not available yet\./g)).toHaveLength(2);
+    expect(actionsOf(missing)).toEqual([]);
+    const failed = calendarSectionHtml(ERROR());
+    expect(textOf(failed)).toContain('Your calendar link could not be loaded.');
+    expect(textOf(failed)).toContain('Your iCloud Calendar details could not be loaded.');
+    expect(walk(failed).filter((el) => el.attrs['data-st-action'] === 'calendar-retry').map((el) => el.attrs.id)).toEqual(['st-feed-retry', 'st-icloud-retry']);
+  });
+  it('the form: two labelled fields, the how-to, what Trippy keeps, the tick and two buttons', () => {
+    const html = draw(FORM);
+    const els = walk(html);
+    const id = byId(els, 'st-icloud-id');
+    expect(id.attrs).toMatchObject({ type: 'email', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    const secret = byId(els, 'st-icloud-password');
+    expect(secret.attrs).toMatchObject({ type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    expect(secret.attrs.value).toBeUndefined();
+    expect(byId(els, id.attrs['aria-labelledby']).text.trim()).toBe('Apple ID email');
+    expect(byId(els, secret.attrs['aria-labelledby']).text.trim()).toBe('App-specific password');
+    expect(els.filter((el) => el.tag === 'li' && el.parents.at(-1).tag === 'ol')).toHaveLength(3);
+    const text = textOf(html);
+    expect(text).toContain('Open account.apple.com .');
+    expect(text).toContain('Choose Sign-In and Security, then App-Specific Passwords.');
+    expect(text).toContain('Create one named Trippy and paste it here.');
+    expect(els.filter((el) => el.tag === 'a').map((el) => [el.attrs.href, el.attrs.rel])).toEqual([['https://account.apple.com', 'noopener noreferrer']]);
+    // Exact: the password is encrypted, the Apple ID is not.
+    expect(text).toContain('Trippy stores your Apple ID and this password on its server. The password is encrypted. Trippy uses them only to write its own calendar.');
+    expect(text).not.toMatch(/Apple ID and this password on its server, encrypted/);
+    expect(text).toContain('An app-specific password is not limited to calendars. It can also reach your iCloud mail and contacts.');
+    expect(text).toContain('Never enter your main Apple Account password here.');
+    expect(text).toContain('Disconnect deletes the password from Trippy. You can also remove it at account.apple.com.');
+    const tick = byId(els, 'st-icloud-consent');
+    expect(tick.attrs).toMatchObject({ type: 'checkbox', required: true });
+    expect(tick.attrs.checked).toBeUndefined();
+    expect(text).toContain('I agree that Trippy stores this password to write my trips into my iCloud calendar');
+    const buttons = walk(partHtml(html, 'calendar-icloud')).filter((el) => el.tag === 'button').map((el) => [el.attrs['data-st-action'], el.text.trim(), el.attrs.disabled === true]);
+    expect(buttons).toEqual([['icloud-connect', 'Connect', true], ['icloud-cancel', 'Cancel', false]]);
+    expect(primaries(partHtml(html, 'calendar-icloud')).map((el) => el.attrs.id)).toEqual(['st-icloud-connect']);
+  });
+  it('the form says how to get the password before it asks for it, and warns at the field', () => {
+    const html = draw(FORM);
+    const order = ['st-icloud-steps-title', 'id="st-icloud-id"', 'id="st-icloud-password"', 'id="st-icloud-keeps"', 'id="st-icloud-consent"', 'id="st-icloud-need"', 'id="st-icloud-connect"'].map((mark) => html.indexOf(mark));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    const els = walk(html);
+    const secret = byId(els, 'st-icloud-password');
+    expect(secret.attrs['aria-describedby']).toBe('st-icloud-password-help');
+    expect(secret.attrs['aria-invalid']).toBeUndefined();
+    expect(byId(els, 'st-icloud-password-help').text.trim()).toBe('Not your main Apple Account password. Use the one you made in step 3.');
+  });
+  it('Connect says why it is off', () => {
+    const els = walk(draw(FORM));
+    expect(byId(els, 'st-icloud-need').text.trim()).toBe('Fill in both fields and tick the box to connect.');
+    expect(byId(els, 'st-icloud-connect').attrs['aria-describedby']).toBe('st-icloud-need');
+    const busy = walk(draw(calendar({ icloud: { form: true, busy: 'connect' } })));
+    expect(byId(busy, 'st-icloud-need')).toBeUndefined();
+    expect(byId(busy, 'st-icloud-connect').attrs['aria-describedby']).toBeUndefined();
+  });
+  it('a refused try says why under the password field, which is marked and described by it', () => {
+    const quiet = byId(walk(draw(FORM)), 'st-icloud-error');
+    expect(quiet).toMatchObject({ attrs: { role: 'alert' }, text: '' });
+    const html = draw(calendar({ icloud: { form: true, appleId: 'jamie@icloud.com', consent: true, error: 'Too many <tries>.' } }));
+    const els = walk(html);
+    expect(html).toContain('Too many &lt;tries&gt;.');
+    expect(byId(els, 'st-icloud-error').attrs).toMatchObject({ role: 'alert', 'data-kind': 'error' });
+    const secret = byId(els, 'st-icloud-password');
+    expect(secret.attrs['aria-invalid']).toBe('true');
+    expect(secret.attrs['aria-describedby']).toBe('st-icloud-password-help st-icloud-error');
+    expect(html.indexOf('id="st-icloud-error"')).toBeGreaterThan(html.indexOf('id="st-icloud-password"'));
+    expect(html.indexOf('id="st-icloud-error"')).toBeLessThan(html.indexOf('id="st-icloud-keeps"'));
+    expect(byId(els, 'st-calendar-status').children).toEqual([]);
+  });
+  it('the form keeps the Apple ID and the tick of a failed try, escaped, and never a password', () => {
+    const html = draw(calendar({ icloud: { form: true, appleId: 'a"b@icloud.com', consent: true } }));
+    const els = walk(html);
+    expect(byId(els, 'st-icloud-id').attrs.value).toBe('a&quot;b@icloud.com');
+    expect(byId(els, 'st-icloud-consent').attrs.checked).toBe(true);
+    expect(byId(els, 'st-icloud-password').attrs.value).toBeUndefined();
+    expect(byId(els, 'st-icloud-connect').attrs.disabled).toBe(true); // the password is empty again
+  });
+  it('connecting: the fields and both buttons are off and the button says so', () => {
+    const els = walk(draw(calendar({ icloud: { form: true, busy: 'connect', appleId: 'jamie@icloud.com', consent: true } })));
+    for (const id of ['st-icloud-id', 'st-icloud-password', 'st-icloud-consent', 'st-icloud-connect', 'st-icloud-cancel']) expect(byId(els, id).attrs.disabled, id).toBe(true);
+    expect(byId(els, 'st-icloud-connect').text.trim()).toBe('Connecting');
+  });
+  it('connected: the masked Apple ID, when it was updated, what is left, Update now and Disconnect', () => {
+    const html = draw(connected({ pending: 3 }));
+    const text = textOf(html);
+    expect(text).toContain('Connected as j***@icloud.com');
+    expect(text).toContain('Updated today 2:05 PM');
+    expect(text).toContain('3 events still to write');
+    expect(html).not.toContain('jamie');
+    expect(actionsOf(partHtml(html, 'calendar-icloud'))).toEqual(['icloud-sync', 'icloud-disconnect']);
+    expect(byId(walk(html), 'st-icloud-disconnect').attrs.class).toContain('st-btn--danger');
+  });
+  it('waiting says when it carries on; a refused password offers Connect again', () => {
+    const waiting = draw(connected({ status: 'waiting', next_attempt_at: new Date(CAL_NOW + 30 * 60000).toISOString() }));
+    expect(textOf(waiting)).toContain('Apple asked Trippy to wait. Updating carries on at about 3:30 PM.');
+    expect(actionsOf(partHtml(waiting, 'calendar-icloud'))).toEqual(['icloud-disconnect']);
+    const owed = textOf(draw(connected({ status: 'waiting', pending: 3, next_attempt_at: new Date(CAL_NOW + 30 * 60000).toISOString() })));
+    expect(owed).toContain('3 events still to write');
+    const refused = draw(connected({ status: 'auth_failed' }));
+    expect(textOf(refused)).toContain('Apple no longer accepts the password. Connect again with a new one.');
+    expect(primaries(partHtml(refused, 'calendar-icloud')).map((el) => el.text.trim())).toEqual(['Connect again']);
+    const updating = draw(connected({ status: 'updating' }));
+    expect(byId(walk(updating), 'st-icloud-sync').attrs.disabled).toBe(true);
+  });
+  it('says the result of an action in the live region, escaped', () => {
+    const status = byId(walk(draw(calendar({ message: 'Your calendar link is ready.' }))), 'st-calendar-status');
+    expect(status.attrs.role).toBe('status');
+    expect(status.children.map((el) => el.text.trim())).toEqual(['Your calendar link is ready.']);
+    expect(byId(walk(draw(calendar())), 'st-calendar-status').children).toEqual([]);
+    expect(draw(calendar({ message: '<b>' }))).toContain('&lt;b&gt;');
+  });
+  it('says the result of an action on the link right under the link, not under iCloud Calendar', () => {
+    const html = draw(calendarOn({ feedMessage: 'Link <copied>.' }));
+    const status = byId(walk(html), 'st-feed-status');
+    expect(status.attrs.role).toBe('status');
+    expect(html).toContain('Link &lt;copied&gt;.');
+    expect(html.indexOf('id="st-feed-status"')).toBeLessThan(html.indexOf('data-st-part="calendar-icloud"'));
+    expect(byId(walk(html), 'st-calendar-status').children).toEqual([]);
+    expect(byId(walk(draw(calendarOn())), 'st-feed-status').children).toEqual([]);
+  });
+  it('keeps the copy rules and the page voice in every state', () => {
+    const states = [calendar(), calendarOn(), calendarOn({ apple: true }), FORM, connected({ pending: 2 }), connected({ status: 'waiting', next_attempt_at: new Date(CAL_NOW + 60000).toISOString() }),
+      connected({ status: 'auth_failed' }), connected({ status: 'error', last_error: 'calendar_missing' }), connected({ status: 'updating' })];
+    for (const cal of states) {
+      const html = draw(cal);
+      expect(html).not.toMatch(BANNED);
+      expect(html).not.toMatch(/\.\.\./);
+      expect(html).not.toContain('undefined');
+      expect(html).not.toContain('[object');
+      expect(textOf(html)).not.toMatch(/caldav|\bics\b|token|\bfeed\b|\bsync|endpoint|calendar_missing/i);
+      const ids = walk(html).map((el) => el.attrs.id).filter(Boolean);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const button of walk(html).filter((el) => el.tag === 'button')) expect(button.attrs.type).toBe('button');
+    }
   });
 });
 
@@ -224,7 +465,7 @@ describe('syncStatusText', () => {
 });
 
 describe('settingsPageHtml', () => {
-  it('is the page root with one h1, the Done link, the status line and the eight sections', () => {
+  it('is the page root with one h1, the Done link, the status line and the nine sections', () => {
     const html = settingsPageHtml(state());
     const els = walk(html);
     const [root] = els;

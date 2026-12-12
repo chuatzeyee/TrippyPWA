@@ -78,6 +78,22 @@ describe('the legal texts in Bahasa Melayu', () => {
     expect(section('transfer')).toContain('perkhidmatan carian web menerima negara destinasi');
     expect(twin(privacyMs, 'on-device', 'Profile summary')).not.toMatch(/telekomunikasi|pelan mudah alih/);
   });
+  it('carry the calendar link and the iCloud Calendar connection', () => {
+    const section = (page, id) => pageText(page.sections.find((entry) => entry.id === id));
+    const link = twin(privacyMs, 'what-we-collect', 'Calendar link');
+    for (const fact of ['Kod rawak', 'Set up my calendar (sediakan kalendar saya)', 'tanpa log masuk', 'Nombor rujukan tempahan tidak disertakan melainkan anda menghidupkannya', 'sehingga anda menetapkan semula pautan itu atau mematikannya']) expect(link, fact).toContain(fact);
+    const connection = twin(privacyMs, 'what-we-collect', 'iCloud Calendar connection');
+    for (const fact of ['kata laluan khusus aplikasi', 'Connect iCloud Calendar (sambungkan Kalendar iCloud)', 'kalendar bernama Trippy', 'tidak terhad kepada kalendar', 'disimpan dalam bentuk tersulit', 'apabila anda memutuskan sambungan atau memadam akaun anda', 'account.apple.com']) expect(connection, fact).toContain(fact);
+    const apple = twin(privacyMs, 'service-providers', 'Apple, for iCloud Calendar');
+    for (const fact of ['hanya jika anda menyambungkan Kalendar iCloud', 'nombor rujukan tempahannya', 'sebagai log masuk ke Apple']) expect(apple, fact).toContain(fact);
+    expect(section(privacyMs, 'service-providers')).toContain('contohnya Apple Calendar atau Google Calendar, mengambil acara perjalanan anda daripada pautan itu');
+    expect(twin(privacyMs, 'withdrawal', 'In the app')).toContain('Matikan pautan kalendar, atau putuskan sambungan Kalendar iCloud');
+    expect(twin(privacyMs, 'retention', 'What it removes')).toContain('Pautan kalendar anda, dan sambungan Kalendar iCloud anda');
+    expect(twin(privacyMs, 'shared-links', 'A calendar link')).toContain('Pautan ini tidak luput');
+    expect(section(privacyMs, 'transfer')).toContain('dihantar kepada Apple');
+    expect(section(termsMs, 'third-parties')).toContain('Apple menyimpan kalendar Trippy dalam akaun iCloud anda sendiri');
+    expect(pageText(privacyMs)).not.toContain('tidak pernah melihat atau menyimpan kata laluan.');
+  });
   it('leave a pending contact at the end of its sentence or alone in its row', () => {
     for (const page of [privacyMs, termsMs, aboutMs]) {
       for (const line of pageTexts(withoutCustom(page))) {

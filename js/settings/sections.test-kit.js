@@ -45,6 +45,29 @@ export const SAVED_TRIPS = [
   { id: 't2', title: 'Kyoto in autumn', start_date: null, end_date: null, savedAt: new Date(2026, 10, 18, 21, 5).toISOString() },
 ];
 
+export const FEED_TOKEN = 'c0ffee'.repeat(10) + 'beef';
+export const FEED_URLS = Object.freeze({
+  https: `https://example.supabase.co/functions/v1/trip-calendar/${FEED_TOKEN}.ics`,
+  webcal: `webcal://example.supabase.co/functions/v1/trip-calendar/${FEED_TOKEN}.ics`,
+  google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`webcal://example.supabase.co/functions/v1/trip-calendar/${FEED_TOKEN}.ics`)}`,
+});
+export const CAL_NOW = new Date(2026, 11, 12, 15, 0).getTime();
+export const ICLOUD_ROW = Object.freeze({
+  apple_id: 'jamie@icloud.com', status: 'connected', last_sync_at: new Date(2026, 11, 12, 14, 5).toISOString(), last_error: null, next_attempt_at: null, pending: 0,
+});
+
+/** The Calendar section's state: both parts read, nothing set up. `feed` and `icloud` are merged over that. */
+export function calendar({ feed = {}, icloud = {}, ...over } = {}) {
+  return {
+    apple: false, now: CAL_NOW, urls: null, message: '', feedMessage: '',
+    feed: { load: 'ready', row: null, busy: '', refs: '', ...feed },
+    icloud: { load: 'ready', row: null, form: false, busy: '', appleId: '', consent: false, error: '', ...icloud },
+    ...over,
+  };
+}
+/** The link is on. */
+export const calendarOn = (over = {}) => calendar({ urls: FEED_URLS, feed: { row: { token: FEED_TOKEN, show_refs: false } }, ...over });
+
 /** A whole state: signed in, online, profile loaded, nothing pending. */
 export function state(over = {}) {
   return {
@@ -60,13 +83,20 @@ export function state(over = {}) {
     offlineTrips: SAVED_TRIPS,
     dataMessage: '',
     account: { email: 'avery@example.com', admin: false },
+    calendar: calendar(),
     buildId: 'dev',
     ...over,
   };
 }
-export const OFFLINE = () => state({ online: false, profile: { status: 'offline', data: null }, sync: { remote: 'unknown', pending: ['theme'] } });
-export const ERROR = () => state({ profile: { status: 'error', data: null }, saves: { name: 'error', currency: 'error' }, dataMessage: 'Your trips could not be deleted. Try again.' });
-export const LOADING = () => state({ profile: { status: 'loading', data: null } });
+export const OFFLINE = () => state({
+  online: false, profile: { status: 'offline', data: null }, sync: { remote: 'unknown', pending: ['theme'] },
+  calendar: calendar({ feed: { load: 'loading' }, icloud: { load: 'loading' } }),
+});
+export const ERROR = () => state({
+  profile: { status: 'error', data: null }, saves: { name: 'error', currency: 'error' }, dataMessage: 'Your trips could not be deleted. Try again.',
+  calendar: calendar({ feed: { load: 'error' }, icloud: { load: 'error' }, feedMessage: 'Could not set up your calendar. Try again.' }),
+});
+export const LOADING = () => state({ profile: { status: 'loading', data: null }, calendar: calendar({ feed: { load: 'loading' }, icloud: { load: 'loading' } }) });
 export const VARIANTS = { normal: state, offline: OFFLINE, error: ERROR, loading: LOADING };
 export const KEYS = SECTIONS.map((section) => section.key);
 
