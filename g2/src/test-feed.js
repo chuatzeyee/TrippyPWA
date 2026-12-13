@@ -85,12 +85,17 @@ export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok
 export function screenOf(bridge) {
   const words = bridge.words();
   if (words.card !== undefined) return 'menu';
-  if (bridge.page?.listObject) return { Stops: 'stops', Days: 'days', Trips: 'trips' }[['Stops', 'Days', 'Trips'].find((name) => words.head.includes(name))] ?? 'probe';
-  if (words.head?.startsWith('Display test')) return 'probe';
+  if (bridge.page?.listObject) return { Stops: 'stops', Days: 'days', Trips: 'trips' }[['Stops', 'Days', 'Trips'].find((name) => words.head.startsWith(`${name} `))] ?? 'probe';
+  if (words.head?.startsWith('Test ')) return 'probe';
   if (words.under !== undefined) return 'fixed';
   if (words.body !== undefined) return 'detail';
   return words.anames !== undefined ? 'day' : 'other';
 }
+
+/** The header now on the glasses with its columns three spaces apart: "Home   Thu 11 Mar   Day 2 of 5". */
+export const headOf = (bridge) => (bridge.words().head ?? '').split(/ {2,}/).join('   ');
+/** The parts of the footer now on the glasses. */
+export const footOf = (bridge) => (bridge.words().foot ?? '').split('   ');
 
 const texts = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
 const LIST = threeTrips().map(entryOf);
@@ -102,6 +107,17 @@ export const linkedStore = (over = {}) => texts({
   [KEYS.a]: { v: 1, id: LIVE_ID, syncedAt: MORNING, refs: false, trip: sampleTrip({ id: LIVE_ID }) },
   ...over,
 });
+
+/**
+ * The live trip with twelve timed stops on its second day (16 rows with the stays and the luggage):
+ * at 10:00 that today is three pages, Home in the middle. Returns what readyApp takes.
+ */
+export function longToday() {
+  const base = sampleTrip({ id: LIVE_ID });
+  const stops = Array.from({ length: 12 }, (unused, i) => ({ id: `x${i}`, sort_order: i, start_time: `${String(7 + i).padStart(2, '0')}:00`, time_slot: 'morning', title: `Stop ${i}`, category: 'sightseeing' }));
+  const trip = { ...base, itinerary_days: base.itinerary_days.map((day) => (day.id === 'd2' ? { ...day, activities: stops } : day)) };
+  return { trips: [trip, ...threeTrips().slice(1)], stored: linkedStore({ [KEYS.a]: { v: 1, id: LIVE_ID, syncedAt: MORNING, refs: false, trip } }) };
+}
 
 /** The plugin started on that storage, with nothing on its way. */
 export async function readyApp(given = {}) {

@@ -236,6 +236,23 @@ export function glassesList(trips, nowMs) {
 }
 
 /**
+ * Which trip an answer is about: the automatic one, the listed ones, and the one asked for by id.
+ * One rule for version 2 and for the Dashboard card (trip-widget.mjs). The id is matched here,
+ * against rows already read for the owner of the link: an id of another account, of no trip or of
+ * a trip outside the list finds nothing, and `chosen` is then the automatic trip.
+ * @param {object[]} trips  the full trips rows of the link's owner
+ * @param {number} nowMs  the instant, epoch ms; required, the clock is never read
+ * @param {unknown} [tripId]  the id asked for; anything but a string with something in it asks for none
+ * @returns {{ auto: object|null, listed: object[], asked: object|undefined, chosen: object|null }} rows as given
+ */
+export function glassesChoice(trips, nowMs, tripId = '') {
+  const auto = glassesTrip(trips, nowMs);
+  const listed = listedTrips(trips, nowMs);
+  const asked = typeof tripId === 'string' && tripId !== '' ? listed.find((trip) => String(trip.id) === tripId) : undefined;
+  return { auto, listed, asked, chosen: asked ?? auto };
+}
+
+/**
  * The version 2 answer for a link that was found: the list, and one whole trip.
  * The whole trip is the listed one whose id is `tripId`; in every other case (no id, an id of
  * another account, of no trip, of a trip outside the list) it is the automatic trip. The id is
@@ -247,10 +264,7 @@ export function glassesList(trips, nowMs) {
  */
 export function glassesAnswer2(trips, options) {
   const { nowMs, refs = false, tripId = '' } = options ?? {};
-  const auto = glassesTrip(trips, nowMs);
-  const listed = listedTrips(trips, nowMs);
-  const asked = typeof tripId === 'string' && tripId !== '' ? listed.find((trip) => String(trip.id) === tripId) : undefined;
-  const chosen = asked ?? auto;
+  const { auto, listed, asked, chosen } = glassesChoice(trips, nowMs, tripId);
   const shown = refs === true;
   const head = { v: GLASSES_VERSION_2, linked: true };
   const rest = {

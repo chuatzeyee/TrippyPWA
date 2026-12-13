@@ -2,16 +2,19 @@
 // stored trips, kept in step with storage (store.js). One read of the feed is applied here.
 // Everything that changes the state runs in one queue, so an answer that arrives after an unlink
 // or another choice is dropped and never written back. Nothing here draws, and nothing is logged.
+// The link, the pinned trip and the zone of the phone are also kept where the Even app reads them
+// for the Dashboard card (card.js): after the load, a link, an unlink and every change of the pin.
 import { zonedToday } from '../../js/lib/trip-status.js';
 import { feedUrl } from './link.js';
 import { fetchFeed } from './sync.js';
 import { DEFAULT_SETTINGS, withSetting } from './settings.js';
 import { AUTOMATIC, EMPTY_SLOTS, resolveTrip, choiceKind, pinHolds, placeTrip, listedSlots } from './choice.js';
 import { KEYS, loadState, saveItem, saveTrip, clearSlot, clearState, clearTrips } from './store.js';
+import { saveCard } from './card.js';
 
 const START = Object.freeze({
   link: '', refused: false, settings: DEFAULT_SETTINGS, choice: AUTOMATIC, sessionId: null, list: null, slots: EMPTY_SLOTS,
-  stored: 'none', syncFailed: false, lastReadAt: -Infinity,
+  stored: 'none', syncFailed: false, lastReadAt: -Infinity, card: null,
 });
 const UNLINKED = Object.freeze({ link: '', refused: false, choice: AUTOMATIC, sessionId: null, list: null, slots: EMPTY_SLOTS, stored: 'none', syncFailed: false });
 const idOf = (trip) => (trip && trip.id !== null && trip.id !== undefined && trip.id !== '' ? String(trip.id) : null);
@@ -37,10 +40,18 @@ export function createData({ bridge, backup = null, fetchImpl, origin, now, devi
     return want.id && s.list && want.id !== s.list.auto && (s.list.trips ?? []).some((entry) => entry.id === want.id) ? want.id : '';
   }
 
+  // What the Dashboard card is asked with; `card` says whether the Even app's storage read it back.
+  // ponytail: the card follows the pin alone. A trip opened for the session (one that has ended)
+  // and a trip this phone places differently from the server stay on the server's automatic rule.
+  async function mirror() {
+    set({ card: await saveCard(bridge, { code: s.link, trip: s.choice.tripId ?? '', zone: deviceZone }) });
+  }
+
   async function pin(tripId) {
     if (s.choice.tripId === tripId) return;
     set({ choice: tripId ? { v: 1, tripId } : AUTOMATIC });
     await saveItem(bridge, backup, KEYS.choice, s.choice);
+    await mirror();
   }
 
   async function apply(answer, asked) {
@@ -49,6 +60,7 @@ export function createData({ bridge, backup = null, fetchImpl, origin, now, devi
       set({ ...UNLINKED, link: s.link, refused: true });
       await saveItem(bridge, backup, KEYS.link, { v: 2, link: s.link, refused: true });
       await clearTrips(bridge, backup);
+      await mirror();
       return;
     }
     const syncedAt = now();
@@ -91,6 +103,7 @@ export function createData({ bridge, backup = null, fetchImpl, origin, now, devi
       const kept = await loadState(bridge, backup, today());
       const { migrated, ...state } = kept;
       set({ ...state, stored: state.slots.a || state.slots.b ? 'full' : 'none' });
+      await mirror();
       return migrated;
     }),
     /**
@@ -142,10 +155,12 @@ export function createData({ bridge, backup = null, fetchImpl, origin, now, devi
       await clearState(bridge, backup);
       set({ ...UNLINKED, link: token, lastReadAt: -Infinity });
       await saveItem(bridge, backup, KEYS.link, { v: 2, link: token, refused: false });
+      await mirror();
     }),
     unlink: () => queued(async () => {
       set({ ...UNLINKED, lastReadAt: -Infinity });
       await clearState(bridge, backup);
+      await mirror();
     }),
   };
 }

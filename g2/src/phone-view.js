@@ -9,6 +9,7 @@ export const PHONE_WORDS = Object.freeze({
   shown: 'Shown', automatic: 'Automatic', chosen: 'Chosen', session: 'Chosen, until closed', byDate: 'By date',
   rail: 'Rail', drawn: 'Drawn', dots: 'Dots', tapGap: 'Tap gap', ms: 'ms', dim: 'Dim passed rows', on: 'On', off: 'Off',
   railFailed: 'Dots, images failed', railSlow: 'Dots, images slow',
+  card: 'Dashboard card', ready: 'Ready', notCleared: 'Not cleared',
   linkSaved: 'Link saved', unlink: 'Unlink', confirmUnlink: 'Confirm unlink', unlinked: 'Unlinked', tripShown: 'Trip shown', testStarted: 'Display test on the glasses', testEnded: 'Display test ended', test: 'Display test', endTest: 'End test',
 });
 const P = PHONE_WORDS;
@@ -17,6 +18,15 @@ const STORED = { full: 'Saved', trimmed: 'Saved, from today on', backup: 'Saved,
 const REASONS = { empty: 'Paste the link first', host: 'Not a Trippy calendar link', unknown: 'Not a Trippy calendar link' };
 const CHOICE = { auto: P.automatic, pin: P.chosen, session: P.session };
 const TROUBLE = { failed: P.railFailed, slow: P.railSlow };
+
+// The Dashboard card reads three values from the Even app's storage (card.js). `card` is whether
+// they read back: null before the first write. With a link in use the row says so; without one it
+// appears only when the code of the old link could not be taken away.
+function cardWords(status, accepted) {
+  if (typeof status.card !== 'boolean') return '';
+  if (accepted) return status.card ? P.ready : STORED.none;
+  return status.linked || status.card ? '' : P.notCleared;
+}
 
 /** The words for a link the page could not take. */
 export const linkProblem = (reason) => REASONS[reason] ?? REASONS.unknown;
@@ -75,6 +85,7 @@ export function phoneView(status) {
     [P.sync, status.syncing ? P.syncing : status.syncFailed ? P.failed : ''],
     [P.synced, accepted ? status.synced : ''],
     [P.copy, ready && status.synced ? STORED[status.stored] ?? '' : ''],
+    [P.card, cardWords(status, accepted)],
     [P.rail, TROUBLE[status.trouble] ?? ''],
   ];
   return {

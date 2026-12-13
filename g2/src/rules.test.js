@@ -5,9 +5,12 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { originOf, supabaseUrlIn, feedOrigin } from '../scripts/feed-origin.mjs';
+import { WORDS, PROBE_WORDS } from './words.js';
+import { HUD_WORDS } from '../../js/lib/hud-rows.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const SKIP = new Set(['node_modules', 'dist', 'package-lock.json', 'app.json']);
+// app.json and public/widget/manifest.json are written at build time and name the project address.
+const SKIP = new Set(['node_modules', 'dist', 'package-lock.json', 'app.json', 'manifest.json']);
 const TEXT = /\.(js|mjs|json|html|css|md)$|^\.gitignore$|^\.npmrc$/;
 
 function filesIn(dir) {
@@ -37,6 +40,33 @@ describe('copy rules', () => {
     expect(hasBanned(`a ${String.fromCodePoint(0x2014)} b`)).toBe(true);
     expect(ELLIPSIS.test('Loading' + '.'.repeat(3))).toBe(true);
     expect(ELLIPSIS.test('[' + '.'.repeat(3) + 'rows]')).toBe(false);
+  });
+});
+
+describe('the words on the glasses', () => {
+  const CHROME = Object.entries({ ...WORDS, ...Object.fromEntries(Object.entries(PROBE_WORDS).map(([key, value]) => [`probe.${key}`, value])) });
+  const MODEL = Object.entries(HUD_WORDS);
+
+  it('are labelled facts and hints, never a sentence: a few words, no full stop, no question, no banned glyph', () => {
+    const bad = [...CHROME, ...MODEL].filter(([, words]) => typeof words !== 'string' || !words || hasBanned(words) || /[.!?;:]|\s{2,}|^\s|\s$/.test(words) || words.split(' ').length > 5);
+    expect(bad).toEqual([]);
+    expect(CHROME.length).toBeGreaterThan(40);
+  });
+
+  it('the double tap has three words with one meaning each, and the old ones are gone', () => {
+    const double = CHROME.map(([, words]) => words).filter((words) => words.startsWith('Double tap ') && !/^Double tap$/.test(words));
+    expect(double.sort()).toEqual(['Double tap Back', 'Double tap Exit', 'Double tap Home']);
+    const all = [...CHROME, ...MODEL].map(([, words]) => words);
+    for (const gone of ['Double tap Today', 'Tap Open day', 'Tap Show trip', 'Tap More', 'Tap Next stop', 'Tap Back', 'Next day']) expect(all).not.toContain(gone);
+  });
+
+  it('every footer hint starts with its gesture, and Home is written once, in the model', () => {
+    const hints = CHROME.filter(([key]) => /^(swipe|tap|back$|exit$|toHome$)/.test(key)).map(([, words]) => words);
+    expect(hints.length).toBeGreaterThanOrEqual(10);
+    expect(hints.filter((words) => !/^(Swipe|Tap|Double tap) [A-Z]/.test(words))).toEqual([]);
+    expect(HUD_WORDS.home).toBe('Home');
+    const written = SOURCES.filter((file) => /['"`]Home['"`]/.test(file.text)).map((file) => file.path);
+    expect(written).toEqual([]);
   });
 });
 
@@ -72,6 +102,13 @@ describe('boundaries', () => {
     expect(writers).toEqual(['src/data.js', 'src/store.js']);
   });
 
+  it('the bare copy of the code for the Dashboard card is written in card.js, called from data.js alone', () => {
+    const named = (pattern) => SOURCES.filter((file) => !file.path.startsWith('src/test-') && pattern.test(file.text)).map((file) => file.path).sort();
+    expect(named(/trippy\.widget\./)).toEqual(['src/card.js']);
+    expect(named(/\bsaveCard\(/)).toEqual(['src/card.js', 'src/data.js']);
+    expect(named(/CARD_KEYS/)).toEqual(['src/card.js']);
+  });
+
   it('the screens of the first version are gone, and every screen is drawn through views.js', () => {
     expect(FILES.map((file) => file.path)).not.toContain('src/screens.js');
     const app = FILES.find((file) => file.path === 'src/app.js').text;
@@ -90,12 +127,24 @@ describe('boundaries', () => {
     expect(calls(/console\./)).toEqual([]);
   });
 
+  it('the code of the link is never logged, shown or sent anywhere but the feed', () => {
+    const all = FILES.filter((file) => /\.m?js$/.test(file.path) && !file.path.endsWith('.test.js'));
+    expect(all.filter((file) => file.path.startsWith('src/') && /console\.|\balert\(|debugger/.test(file.text)).map((file) => file.path)).toEqual([]);
+    // Only the files that keep, read or send the link name its code at all.
+    const holders = SOURCES.filter((file) => !file.path.startsWith('src/test-') && /\btoken\b/i.test(file.text)).map((file) => file.path).sort();
+    expect(holders).toEqual(['src/app.js', 'src/data.js', 'src/link.js']);
+  });
+
   it('no committed file names a real project address, and app.json stays out of git', () => {
     expect(FILES.filter((file) => /[a-z0-9]{20}\.supabase\.co/.test(file.text)).map((file) => file.path)).toEqual([]);
     const ignored = FILES.find((file) => file.path === '.gitignore').text.split('\n');
-    expect(ignored).toEqual(expect.arrayContaining(['node_modules', 'dist', '*.ehpk', 'app.json']));
+    expect(ignored).toEqual(expect.arrayContaining(['node_modules', 'dist', '*.ehpk', 'app.json', 'public/widget/manifest.json']));
+    expect(FILES.map((file) => file.path)).toEqual(expect.arrayContaining(['widget.manifest.template.json', 'public/widget/layout.json']));
     const template = JSON.parse(FILES.find((file) => file.path === 'app.template.json').text);
     expect(template.permissions).toEqual([expect.objectContaining({ name: 'network', whitelist: ['FEED_ORIGIN'] })]);
+    // Dashboard widgets need Even app 2.5.0; the CLI would stamp the SDK's lower floor.
+    expect([template.min_app_version, template.min_sdk_version]).toEqual(['2.5.0', '0.0.16']);
+    expect(template.version).toBe(JSON.parse(FILES.find((file) => file.path === 'package.json').text).version);
     expect(template.name.length).toBeLessThanOrEqual(20);
     expect(template.package_id).toMatch(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/);
   });

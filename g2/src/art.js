@@ -15,7 +15,10 @@ const MID = 150;
 const LOW = 90;
 
 export const RAIL = Object.freeze({ x: 62, y: 30, w: 48, h: 222, half: 111, centre: 12, iconX: 26, pitch: 27, middle: 13, gap: 6 });
-export const PIPS = Object.freeze({ y: 4, h: 20, gap: 4, wide: 16, narrow: 8, wideUpTo: 8 });
+// Wide pips up to a week, narrow above: 13 days are then 145 px, clear of the day number beside them.
+export const PIPS = Object.freeze({ y: 4, h: 20, gap: 4, wide: 16, narrow: 7, wideUpTo: 7 });
+
+const MORE_TAIL = 20;
 
 const pipWidth = (count) => (count <= PIPS.wideUpTo ? PIPS.wide : PIPS.narrow);
 
@@ -55,7 +58,7 @@ function nodeOps(y, state) {
  * The rail column, 48 by 222: a line through the nodes, a node and a category mark for each row.
  * @param {Array<{ y: number, state: 'passed'|'next'|'later', mark: string }>} nodes  y is the
  *   middle of the row's text line, from the top of the column
- * @param {{ more?: boolean }} [given]  more: rows were left out below, drawn as a dotted line
+ * @param {{ more?: boolean }} [given]  more: the day goes on with another page, drawn as a few dots
  */
 export function railOps(nodes, { more = false } = {}) {
   const x = RAIL.centre;
@@ -65,7 +68,8 @@ export function railOps(nodes, { more = false } = {}) {
   }));
   const last = nodes.at(-1);
   const dots = [];
-  if (more && last) for (let y = last.y + 9; y < RAIL.h; y += 5) dots.push({ op: 'rect', x: x - 1, y, w: 2, h: 3, fill: MID });
+  // A short tail of dots under the last node (a page with few rows does not get a long dotted line).
+  if (more && last) for (let y = last.y + 9; y < Math.min(RAIL.h, last.y + 9 + MORE_TAIL); y += 5) dots.push({ op: 'rect', x: x - 1, y, w: 2, h: 3, fill: MID });
   const marks = nodes.flatMap((node) => [
     ...nodeOps(node.y, node.state),
     ...iconOps(node.mark, RAIL.iconX, node.y - 10, node.state === 'passed' ? MID : BRIGHT),

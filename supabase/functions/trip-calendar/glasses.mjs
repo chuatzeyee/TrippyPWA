@@ -3,17 +3,24 @@
 // which version of the .json answer and which trip (?v=2&trip=<id>), and the headers of that answer.
 // Pure (Deno and Node, tested in glasses.test.mjs). The body comes from ../_shared/trip-glasses.mjs.
 //
+// The Dashboard card of the glasses (the Even app's widget) is a third answer, at one fixed path:
+// widget.json?t=<token>&trip=<id>&z=<zone>. The Even app can only add query parameters to a fixed
+// address, so here the token is read from ?t=. Tested in widget.test.mjs; the body comes from
+// ../_shared/trip-widget.mjs.
+//
 // ponytail: one link for calendar and glasses. Resetting or turning off the link in Settings
 // unlinks both; a separate glasses link when someone needs to end one without the other.
 import { TOKEN_PATTERN, tokenFromUrl } from './feed.mjs';
 
 const JSON_END = '.json';
+const WIDGET_PATH = 'widget.json';
 
 /**
  * Which answer a request asks for and the token it carries.
- * The .json kind reads its token from the last part of the path alone (never from ?t=).
+ * The .json kind reads its token from the last part of the path alone (never from ?t=). The widget
+ * kind is the one path `widget.json`, and reads its token from ?t= alone.
  * @param {string | URL} url  the full request URL
- * @returns {{ kind: 'ics' | 'json', token: string }} token is '' when there is none or it is malformed
+ * @returns {{ kind: 'ics' | 'json' | 'widget', token: string }} token is '' when there is none or it is malformed
  */
 export function feedRequest(url) {
   let last = '';
@@ -22,6 +29,7 @@ export function feedRequest(url) {
   } catch {
     return { kind: 'ics', token: '' };
   }
+  if (last === WIDGET_PATH) return { kind: 'widget', token: tokenFromUrl(url) };
   if (!last.endsWith(JSON_END)) return { kind: 'ics', token: tokenFromUrl(url) };
   const token = last.slice(0, -JSON_END.length);
   return { kind: 'json', token: TOKEN_PATTERN.test(token) ? token : '' };
@@ -48,6 +56,55 @@ export function glassesQuery(url) {
   const tripId = params.get('trip') ?? '';
   return { version: 2, tripId: TRIP_ID_PATTERN.test(tripId) ? tripId : '' };
 }
+
+// A zone name as IANA writes one, before Intl is asked whether it is real.
+const ZONE_PATTERN = /^[A-Za-z0-9_+\-/]{1,64}$/;
+
+// The name Intl itself gives a zone, or '' when it knows none by that name. Anyone can send `z`,
+// with no token, and Intl takes a name in any letter case, so the spelling of the caller is never
+// kept and nothing is remembered here: the lists further in (the zone check and the clock formats of
+// trip-widget-text.mjs) then hold real zone names only, however many spellings are tried.
+function zoneNamed(value) {
+  if (!ZONE_PATTERN.test(value)) return '';
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * What a request for the Dashboard card names besides its token: the trip picked on the phone and
+ * the zone of the phone. Both are optional; the Even app sends a setting that was never stored as
+ * an empty value or leaves it out, and either way it reads as none. Only the first value of each
+ * parameter counts.
+ * @param {string | URL} url  the full request URL
+ * @returns {{ tripId: string, zone: string }} tripId is '' unless `trip` is a well-formed id; zone
+ *   is '' unless `z` is a short plain name that Intl accepts as a time zone, and is then the name
+ *   Intl gives that zone, not the spelling that was sent
+ */
+export function widgetQuery(url) {
+  let params;
+  try {
+    params = new URL(typeof url === 'string' ? url : String(url?.href ?? '')).searchParams;
+  } catch {
+    return { tripId: '', zone: '' };
+  }
+  const tripId = params.get('trip') ?? '';
+  const zone = params.get('z') ?? '';
+  return { tripId: TRIP_ID_PATTERN.test(tripId) ? tripId : '', zone: zoneNamed(zone) };
+}
+
+/**
+ * The headers of the Dashboard card. It is read by the Even app on the phone, not by a page, so
+ * there is no CORS; the body changes every minute (its "As of" line), so it is never stored and
+ * carries no tag: the app asks for a 2xx every time, and a 304 would not be one.
+ */
+export const WIDGET_HEADERS = Object.freeze({
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+});
 
 /**
  * The headers every .json answer carries, the 503 and the 204 to OPTIONS included. Any origin may

@@ -3,3 +3,5 @@ dist
 *.ehpk
 # written by `npm run manifest` from app.template.json and the project address in ../.env.local
 app.json
+# written by the same script from widget.manifest.template.json
+public/widget/manifest.json

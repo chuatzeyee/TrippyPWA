@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { fakeMeasure } from './test-kit.js';
+import { fakeMeasure, shapedMeasure } from './test-kit.js';
 import { specProblems } from './spec-check.js';
 import { dayScreen } from './views.js';
 import { MARKS } from './words.js';
-import { winterAt, midMorning, longDay, otherDay, beforeTrip, LOOKS, DRAWN, DOTS, VIEW, box, lines, picture } from './test-models.js';
+import { winterAt, midMorning, longDay, otherDay, beforeTrip, LOOKS, DRAWN, DOTS, VIEW, box, lines, picture, headParts, footParts } from './test-models.js';
 
 const draw = (model, look = DRAWN, view = VIEW) => dayScreen(model, view, fakeMeasure, look);
+const drawPage = (model, page, look = DRAWN, measure = fakeMeasure) => dayScreen(model, { ...VIEW, page }, measure, look);
+const DATES = ['2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-02-12', '2027-02-13'];
+const ended = () => winterAt('2027-02-20', '09:00', { showEnded: true });
 const MOMENTS = {
   midMorning, longDay, otherDay, beforeTrip,
   dawn: () => winterAt('2027-02-09', '06:00'),
@@ -23,6 +26,34 @@ describe('the limits of the display', () => {
     }
   });
 
+  it('the container that takes the input never overflows: every page of every day, at four hours, in both fonts and both rail modes', () => {
+    let pages = 0;
+    for (const measure of [fakeMeasure, shapedMeasure]) {
+      for (const now of ['06:00', '10:05', '13:40', '23:30']) {
+        for (const date of DATES) {
+          const model = winterAt('2027-02-11', now, { date });
+          for (const look of [DRAWN, DOTS]) {
+            const count = drawPage(model, null, look, measure).pages;
+            for (let page = 0; page < count; page += 1) {
+              pages += 1;
+              const spec = drawPage(model, page, look, measure);
+              const where = [date, now, look.rail, page];
+              expect([...where, specProblems(spec, measure)]).toEqual([...where, []]);
+              const takers = spec.containers.filter((entry) => entry.capture);
+              expect([...where, takers.length]).toEqual([...where, 1]);
+              const taker = takers[0];
+              const shown = taker.content.split('\n');
+              expect([...where, shown.length * 27]).toEqual([...where, taker.h]);
+              expect([...where, shown.length <= 8, Math.max(...shown.map(measure.width)) <= taker.w - 8]).toEqual([...where, true, true]);
+              expect(['anames', 'pnames']).toContain(taker.name);
+            }
+          }
+        }
+      }
+    }
+    expect(pages).toBeGreaterThan(100);
+  });
+
   it('has no image at all in dots mode, and three at most when drawn', () => {
     for (const make of Object.values(MOMENTS)) {
       expect(draw(make(), DOTS).images).toEqual([]);
@@ -34,10 +65,11 @@ describe('the limits of the display', () => {
 describe('Now, the day view of today', () => {
   const spec = draw(midMorning());
 
-  it('heads the page with the state word, the date and the day of the trip', () => {
-    expect(box(spec, 'head').content).toBe('Today   Tue 9 Feb   Day 2 of 6');
+  it('heads the page with Home, the date and the day of the trip', () => {
+    expect(headParts(spec)).toEqual(['Home', 'Tue 9 Feb', 'Day 2 of 6']);
     expect(box(spec, 'clock').content).toBe('10:05');
-    expect(box(spec, 'foot').content).toBe('Tap Menu   Double tap Exit   Shinshū winter   Synced 10:02');
+    expect(box(spec, 'foot').content).toBe('Swipe Days   Tap Menu   Double tap Exit   Shinshū winter');
+    expect(spec).toMatchObject({ pages: 1, page: 0, home: true });
   });
 
   it('shows what has passed first and dim, though an open row stands before it in the day', () => {
@@ -65,20 +97,40 @@ describe('Now, the day view of today', () => {
     expect(box(first, 'ptimes')).toBeUndefined();
   });
 
-  it('keeps eight lines: the earliest passed rows go first, one stays', () => {
-    // Nine lines at 10:05 (two passed, seven open): the luggage row, passed first, gives way.
+  it('keeps eight lines: the earliest passed rows give way, one stays; one row left over is no page of its own', () => {
+    // Nine lines at 10:05 (two passed, seven open): the luggage row, passed first, has no room.
     expect(lines(spec, 'pnames')).toHaveLength(1);
     expect(lines(spec, 'pnames').length + lines(spec, 'anames').length).toBe(8);
-    expect(box(spec, 'foot').content).not.toContain('More');
+    expect(box(spec, 'foot').content).not.toContain('Page');
+    expect(drawPage(midMorning(), 0)).toEqual(spec);
   });
 
-  it('then drops rows from the end, never the next one, and counts them in the footer', () => {
+  it('a long today is three pages in the order of the day, Home in the middle', () => {
     const long = draw(longDay());
+    expect(long).toMatchObject({ pages: 3, page: 1, home: true });
     expect(lines(long, 'pnames')).toHaveLength(1);
     expect(lines(long, 'anames')).toHaveLength(7);
     expect(lines(long, 'anames')[1]).toBe('In 50 min');
     expect(lines(long, 'anames').at(-1)).toBe('Night walk in yukata');
-    expect(box(long, 'foot').content).toBe('Tap Menu   Double tap Exit   More 2   Shinshū   Synced 10:02');
+    expect(headParts(long)).toEqual(['Home', 'Thu 11 Feb', 'Day 4 of 6']);
+    expect(footParts(long).slice(0, 4)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Exit', 'Page 2 of 3']);
+    const before = drawPage(longDay(), 0);
+    expect(headParts(before)).toEqual(['Today', 'Thu 11 Feb', 'Day 4 of 6']);
+    expect(lines(before, 'ptimes')).toEqual([' ', '08:10', '09:30', '11:00']);
+    expect(before.containers.some((entry) => entry.name === 'box' || entry.name === 'anames')).toBe(false);
+    expect(footParts(before).slice(0, 4)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 1 of 3']);
+    const after = drawPage(longDay(), 2);
+    expect(headParts(after)).toEqual(['Today', 'Thu 11 Feb', 'Day 4 of 6']);
+    expect(lines(after, 'anames')).toEqual(['Late bath', 'Check in   Ryokan Yukimidō']);
+    expect(box(after, 'anames')).toMatchObject({ y: 30, color: 4, capture: true });
+    expect(footParts(after).slice(0, 4)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 3 of 3']);
+    expect(box(long, 'foot').content).not.toContain('More');
+  });
+
+  it('a page asked for below zero is the last one, and one past the end too', () => {
+    expect(drawPage(longDay(), -1).page).toBe(2);
+    expect(drawPage(longDay(), 9).page).toBe(2);
+    expect(drawPage(otherDay(), -1)).toMatchObject({ page: 1, pages: 2, home: false });
   });
 
   it('shows passed rows bright when dim is off', () => {
@@ -101,7 +153,7 @@ describe('the rail', () => {
 
   it('is two halves of one column beside the times, and the pips', () => {
     expect(spec.images.map((image) => [image.id, image.name, image.x, image.y, image.w, image.h])).toEqual([
-      [10, 'pips', 4 + fakeMeasure.width('Today   Tue 9 Feb   Day 2 of 6') + 24, 4, 122, 20], [11, 'railA', 62, 30, 48, 111], [12, 'railB', 62, 141, 48, 111],
+      [10, 'pips', 382, 4, 122, 20], [11, 'railA', 62, 30, 48, 111], [12, 'railB', 62, 141, 48, 111],
     ]);
   });
 
@@ -124,10 +176,12 @@ describe('the rail', () => {
     expect(lines(later, 'anames')[2]).toBe('In 34 min   Booked');
   });
 
-  it('dots the line on when rows were left out at the end', () => {
+  it('dots the line on when the day goes on with another page', () => {
     const dotted = (image) => image.ops.filter((op) => op.op === 'rect' && op.w === 2 && op.h === 3).length;
     expect(dotted(picture(draw(longDay()), 'railB'))).toBeGreaterThan(0);
+    expect(dotted(picture(drawPage(otherDay(), 0), 'railB'))).toBeGreaterThan(0);
     expect(dotted(picture(spec, 'railB'))).toBe(0);
+    expect(drawPage(otherDay(), 1).images.filter((image) => image.name !== 'pips').reduce((sum, image) => sum + dotted(image), 0)).toBe(0);
   });
 
   it('a short day sends one half only', () => {
@@ -164,40 +218,164 @@ describe('dots mode', () => {
 describe('a day that is not today', () => {
   it('is one plain group: nothing passed, nothing boxed, no countdown', () => {
     const spec = draw(otherDay());
-    expect(box(spec, 'head').content).toBe('In 2 days   Thu 11 Feb   Day 4 of 6');
+    expect(headParts(spec)).toEqual(['In 2 days', 'Thu 11 Feb', 'Day 4 of 6']);
     expect(spec.containers.map((entry) => entry.name)).toEqual(['head', 'clock', 'atimes', 'anames', 'foot']);
     expect(box(spec, 'anames')).toMatchObject({ y: 30, color: 3, capture: true });
     expect(lines(spec, 'anames')).toHaveLength(8);
     expect(box(spec, 'anames').content).not.toContain('min   ');
-    expect(box(spec, 'foot').content).toContain('Double tap Today');
+    expect(footParts(spec).slice(0, 4)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 1 of 2']);
     expect(lines(draw(otherDay(), DOTS), 'anames').every((line) => line.startsWith(MARKS.later))).toBe(true);
   });
 
-  it('before the trip the root is day 1, and double tap leaves', () => {
-    const spec = draw(beforeTrip());
-    expect(box(spec, 'head').content).toBe('In 31 days   Mon 8 Feb   Day 1 of 6');
-    expect(box(spec, 'foot').content).toContain('Double tap Exit');
-    expect(box(spec, 'box')).toBeUndefined();
+  it('its second page holds the rest of the day', () => {
+    const spec = drawPage(otherDay(), 1);
+    expect(lines(spec, 'atimes')).toEqual(['17:00', '18:30', '20:30', '21:30', ' ']);
+    expect(footParts(spec).slice(0, 4)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 2 of 2']);
   });
 
-  it('another day of a trip not yet started goes back with a double tap', () => {
-    expect(box(draw(winterAt('2027-01-08', '10:05', { date: '2027-02-10' })), 'foot').content).toContain('Double tap Back');
-  });
-
-  it('a day with no row says so in one labelled line', () => {
+  it('a day with no row says so in one labelled line that takes the input', () => {
     const spec = draw(MOMENTS.noRows());
-    expect(box(spec, 'anames').content).toBe('Stops   None');
+    expect(box(spec, 'anames')).toMatchObject({ content: 'Stops   None', capture: true, h: 27 });
     expect(spec.images.map((image) => image.name)).toEqual(['pips']);
+    expect(spec).toMatchObject({ pages: 1, page: 0 });
+  });
+});
+
+describe('the header says which page this is', () => {
+  it('starts Home only on the home page of the home day: live, before and ended trips alike', () => {
+    for (const [name, make] of Object.entries({ midMorning, longDay, beforeTrip, ended, dawn: MOMENTS.dawn, night: MOMENTS.night })) {
+      const model = make();
+      const count = draw(model).pages;
+      const words = Array.from({ length: count }, (unused, page) => headParts(drawPage(model, page))[0]);
+      const home = draw(model).page;
+      expect([name, words.filter((word) => word === 'Home').length, words[home], headParts(draw(model))[0]]).toEqual([name, 1, 'Home', 'Home']);
+      expect([name, words.filter((word, page) => page !== home).every((word) => word === model.day.stateWord)]).toEqual([name, true]);
+    }
+  });
+
+  it('another day starts with its relative word, on every page of it', () => {
+    const live = (date) => winterAt('2027-02-11', '13:40', { date });
+    const words = DATES.map((date) => headParts(draw(live(date)))[0]);
+    expect(words).toEqual(['3 days ago', '2 days ago', 'Yesterday', 'Home', 'Tomorrow', 'In 2 days']);
+    expect(headParts(drawPage(otherDay(), 1))[0]).toBe('In 2 days');
+    expect(headParts(draw(winterAt('2027-01-08', '10:05', { date: '2027-02-10' })))).toEqual(['In 33 days', 'Wed 10 Feb', 'Day 3 of 6']);
+    expect(headParts(draw(winterAt('2027-02-20', '09:00', { showEnded: true, date: '2027-02-09' })))[0]).toBe('11 days ago');
+  });
+
+  it('today off its home page starts Today', () => {
+    expect([0, 2].map((page) => headParts(drawPage(longDay(), page))[0])).toEqual(['Today', 'Today']);
+  });
+
+  it('keeps the date and the day number in their columns whatever the page word', () => {
+    const startOf = (spec, part) => 4 + shapedMeasure.width(box(spec, 'head').content.slice(0, box(spec, 'head').content.indexOf(part)));
+    for (const date of DATES) {
+      const model = winterAt('2027-02-11', '13:40', { date });
+      const spec = dayScreen(model, VIEW, shapedMeasure, DRAWN);
+      expect([date, Math.abs(startOf(spec, model.day.dateLine) - 124) <= 3, Math.abs(startOf(spec, model.day.dayOf) - 244) <= 3]).toEqual([date, true, true]);
+      expect(picture(spec, 'pips')).toMatchObject({ x: 382, w: 122 });
+    }
   });
 });
 
 describe('the footer of the day', () => {
-  it('says Syncing while a read runs and Sync failed after one failed', () => {
-    expect(box(draw(midMorning(), DRAWN, { syncing: true, synced: '10:02' }), 'foot').content).toContain('Syncing');
-    expect(box(draw(winterAt('2027-02-09', '10:05', { syncFailed: true })), 'foot').content).toContain('Sync failed   Synced 10:02');
+  const live = (date, more = {}) => winterAt('2027-02-11', '13:40', { date, ...more });
+
+  it('reads Double tap Exit exactly when the header starts Home, else Double tap Home', () => {
+    for (const make of [midMorning, longDay, otherDay, beforeTrip, ended, () => winterAt('2027-01-08', '10:05', { date: '2027-02-10' })]) {
+      const model = make();
+      for (let page = 0; page < draw(model).pages; page += 1) {
+        const spec = drawPage(model, page);
+        const home = headParts(spec)[0] === 'Home';
+        expect(footParts(spec).includes('Double tap Exit')).toBe(home);
+        expect(footParts(spec).includes('Double tap Home')).toBe(!home);
+        expect(footParts(spec)).toContain('Tap Menu');
+        expect(box(spec, 'foot').content).not.toMatch(/Double tap (Today|Back)|Synced|More/);
+      }
+    }
+  });
+
+  it('says Swipe Days first on every page a swipe can move, and names an end as a fact on the page that is one', () => {
+    expect(footParts(draw(live('2027-02-10')))).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Shinshū winter']);
+    expect(footParts(draw(live('2027-02-08')))).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'First day', 'Shinshū']);
+    expect(footParts(draw(live('2027-02-13')))).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Last day', 'Shinshū']);
+    for (const make of [midMorning, longDay, otherDay, beforeTrip, ended]) expect(footParts(draw(make()))[0]).toBe('Swipe Days');
+    // An end is the page, not the day: a first day of two pages ends at its first page only.
+    const long = { itinerary_days: [{ id: 'x', day_number: 1, date: '2027-02-08', title: 'Long', activities: Array.from({ length: 11 }, (unused, i) => ({ id: `x${i}`, sort_order: i, start_time: `${String(8 + i).padStart(2, '0')}:00`, title: `Stop ${i}` })) }], extras: {} };
+    const first = winterAt('2027-02-11', '13:40', { date: '2027-02-08', trip: { ...long, title: '' } });
+    const shaped = (model, page) => footParts(dayScreen(model, { ...VIEW, page }, shapedMeasure, DRAWN));
+    expect([0, 1].map((page) => shaped(first, page).slice(0, 5))).toEqual([
+      ['Swipe Days', 'Tap Menu', 'Double tap Home', 'First day', 'Page 1 of 2'], ['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 2 of 2']]);
+    const one = winterAt('2027-02-08', '07:00', { trip: { ...long, end_date: '2027-02-08' } });
+    expect(draw(one).pages).toBe(2);
+    // With the page and the trip name the mark has no room: the header says "Day 1 of 1".
+    expect([0, 1].map((page) => shaped(one, page))).toEqual([
+      ['Swipe Days', 'Tap Menu', 'Double tap Exit', 'Page 1 of 2', 'Shinshū'], ['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 2 of 2', 'Shinshū']]);
+    const unnamed = winterAt('2027-02-08', '07:00', { trip: { ...long, end_date: '2027-02-08', title: '' } });
+    expect([0, 1].map((page) => shaped(unnamed, page))).toEqual([
+      ['Swipe Days', 'Tap Menu', 'Double tap Exit', 'First day', 'Page 1 of 2'], ['Swipe Days', 'Tap Menu', 'Double tap Home', 'Last day', 'Page 2 of 2']]);
+  });
+
+  it('a trip of one day with one page says One day', () => {
+    const one = winterAt('2027-02-08', '10:05', { trip: { end_date: '2027-02-08' } });
+    expect(footParts(draw(one))).toEqual(['One day', 'Tap Menu', 'Double tap Exit', 'Shinshū winter']);
+    expect(draw(one).images.map((image) => image.name)).not.toContain('pips');
+  });
+
+  it('shows Page only when the day has more than one', () => {
+    expect(box(draw(live('2027-02-10')), 'foot').content).not.toContain('Page');
+    expect(footParts(draw(live('2027-02-11')))).toContain('Page 2 of 3');
+  });
+
+  it('before the trip Home carries how far off it is as a fact, and the header does not', () => {
+    const spec = draw(beforeTrip());
+    expect(headParts(spec)).toEqual(['Home', 'Mon 8 Feb', 'Day 1 of 6']);
+    // The header says "Day 1 of 6", so the end mark gives way to the first word of the trip name.
+    expect(footParts(spec)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Exit', 'In 31 days', 'Shinshū']);
+    expect(footParts(dayScreen(beforeTrip(), VIEW, shapedMeasure, DRAWN))).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Exit', 'In 31 days', 'Shinshū']);
+    const unnamed = winterAt('2027-01-08', '10:05', { trip: { title: '' } });
+    expect(footParts(dayScreen(unnamed, VIEW, shapedMeasure, DRAWN))).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Exit', 'First day', 'In 31 days']);
+    expect(box(spec, 'box')).toBeUndefined();
+    expect(footParts(draw(ended()))).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Exit', '7 days ago', 'Shinshū']);
+    expect(box(draw(midMorning()), 'foot').content).not.toContain('Today');
+    expect(box(draw(winterAt('2027-01-08', '10:05', { date: '2027-02-10' })), 'foot').content).not.toContain('In 33 days');
+  });
+
+  it('says Syncing while a read runs and Sync failed after one failed, and never when it was synced', () => {
+    expect(footParts(draw(live('2027-02-10'), DRAWN, { syncing: true, synced: '10:02' }))).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Syncing', 'Shinshū']);
+    const failed = draw(live('2027-02-10', { syncFailed: true }));
+    expect(footParts(failed)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Sync failed']);
+    expect(box(failed, 'foot').content).not.toContain('Synced');
+  });
+
+  it('gives way in order when the line is too wide: the trip name to its first word, Syncing, that word, Page, the relative word', () => {
+    // Home of an ended trip whose last day has two pages: every part of the footer at once.
+    const stops = Array.from({ length: 11 }, (unused, i) => ({ id: `x${i}`, sort_order: i, start_time: `${String(8 + i).padStart(2, '0')}:00`, title: `Stop ${i}` }));
+    const model = winterAt('2027-02-20', '09:00', { showEnded: true, trip: { extras: {}, itinerary_days: [{ id: 'x', day_number: 6, date: '2027-02-13', title: 'Long', activities: stops }] } });
+    const parts = ['Shinshū', 'Syncing', '7 days ago', 'Swipe Days', 'Page 1 of 2', 'Tap Menu', 'Double tap Exit'];
+    const whole = box(dayScreen(model, { syncing: true }, { ...fakeMeasure, width: (words) => fakeMeasure.width(words) * 0.5 }, DOTS), 'foot').content;
+    expect(whole).toBe('Swipe Days   Tap Menu   Double tap Exit   Page 1 of 2   7 days ago   Syncing   Shinshū winter');
+    const gone = [];
+    // Up to the scale at which the three hints alone still fit.
+    for (let scale = 0.5; scale <= 1.55; scale += 0.01) {
+      const measure = { ...fakeMeasure, width: (words) => fakeMeasure.width(words) * scale };
+      const line = box(dayScreen(model, { syncing: true }, measure, DOTS), 'foot').content;
+      for (const words of parts) if (!line.includes(words) && !gone.includes(words)) gone.push(words);
+    }
+    expect(gone).toEqual(['Syncing', 'Shinshū', 'Page 1 of 2', '7 days ago']);
+    // The end mark goes before the first word of the name, and the page after it.
+    const end = (scale) => footParts(dayScreen(model, { page: 1 }, { ...fakeMeasure, width: (words) => fakeMeasure.width(words) * scale }, DOTS));
+    expect(end(0.8)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Last day', 'Page 2 of 2', 'Shinshū']);
+    expect(end(0.9)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 2 of 2', 'Shinshū']);
+    expect(end(1.1)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Page 2 of 2']);
+  });
+
+  it('never gives up the swipe word, the tap hint, the double tap hint or Sync failed', () => {
+    const measure = { ...fakeMeasure, width: (words) => fakeMeasure.width(words) * 1.1 };
+    const last = winterAt('2027-02-11', '13:40', { date: '2027-02-13', syncFailed: true, trip: { title: 'A winter trip with a name much longer than the footer of the glasses has room for' } });
+    expect(box(dayScreen(last, VIEW, measure, DRAWN), 'foot').content).toBe('Swipe Days   Tap Menu   Double tap Home   Sync failed');
   });
 
   it('cuts a long trip name at a word before anything else gives way', () => {
-    expect(box(draw(MOMENTS.longNames()), 'foot').content).toBe('Tap Menu   Double tap Exit   A winter trip   Synced 10:02');
+    expect(box(draw(winterAt('2027-02-11', '13:40', { date: '2027-02-10', trip: { title: 'A winter trip with a name much longer than the footer of the glasses has room for' } })), 'foot').content).toBe('Swipe Days   Tap Menu   Double tap Home   A winter trip');
   });
 });

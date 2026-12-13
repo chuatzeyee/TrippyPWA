@@ -2,9 +2,9 @@
 // (bridge, measure, painter, fetch, clock, zone), so it runs under a fake bridge in tests.
 // Read only: nothing here writes trip data anywhere but the plugin's own storage (data.js).
 //
-// The glasses: a day view (Now is the day view of today), its menu, the stops, a stop in detail,
-// the days and the trips (nav.js says what a tap does on each). A launch draws from storage before
-// any read of the feed. Once the system has closed the page nothing is drawn until someone opens
+// The glasses: a day view in pages (Home is the opening page of the home day), its menu, the
+// stops, a stop in detail, the days and the trips (nav.js says what each gesture does on each, and
+// gate.js which gestures count). A launch draws from storage before any read of the feed. Once the system has closed the page nothing is drawn until someone opens
 // the plugin again. The Display test (probe.js) is entered and left from the phone page.
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { dateLine } from '../../js/lib/hud-rows.js';
@@ -15,7 +15,9 @@ import { parseLink } from './link.js';
 import { createData } from './data.js';
 import { knownTrips, storedIds } from './choice.js';
 import { lookOf } from './settings.js';
-import { startStack, topOf, shownDate, isListView, navStep, settle } from './nav.js';
+import { startStack, topOf, shownDate, shownPage, isListView, navStep, settle } from './nav.js';
+import { startGate, gate } from './gate.js';
+import { dayPages } from './day-pages.js';
 import { dayScreen, menuScreen, stopsScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen } from './views.js';
 import { probeStart, probeStep, probeResults } from './probe.js';
 import { imageTrouble } from './images.js';
@@ -24,7 +26,8 @@ import { createRenderer } from './render.js';
 const EXIT_WITH_DIALOG = 1;   // the system asks before closing; never 0 (close at once)
 // Coming back to the front reads the feed again when the last read is older than this.
 const STALE_MS = 15 * 60000;
-// A swipe on a day view reads the feed again, at most this often.
+// A swipe that moved the day view reads the feed again after the page is drawn, at most this
+// often: nothing else reads it while the plugin stays in front.
 const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
 const SCREENS = Object.freeze({ day: dayScreen, menu: menuScreen, stops: stopsScreen, days: daysScreen });
@@ -48,7 +51,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   let stack = startStack();
   let syncing = false;
   let running = null;          // the read of the feed under way
-  let lastTapAt = -Infinity;
+  let gates = startGate();     // when the last swipe and the last tap counted (gate.js)
   let lastTripId = null;       // the trip of the last draw: another one starts at the root
   let shown = null;            // { model, spec, facts, trips } of the last draw
   let closed = false;          // the system took the page away (an exit); only an explicit opening draws again
@@ -127,15 +130,25 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const want = data.resolved();
     let { model, syncedAt } = modelOf(want);
     const ready = model.state === 'ready';
-    const settled = settle(stack, {
-      ready, sameTrip: !ready || lastTripId === null || model.trip.id === lastTripId,
-      homeDate: model.day?.homeDate, start: model.trip?.start, end: model.trip?.end, rowKeys: model.rows.map((row) => row.key),
-    });
+    // The stack against the day it shows: its pages, and which of them is Home (nav.js, settle).
+    const settledOn = (shownModel) => {
+      const paged = ready ? dayPages(shownModel) : { pages: [[]], home: 0 };
+      return settle(stack, {
+        ready, sameTrip: !ready || lastTripId === null || shownModel.trip.id === lastTripId,
+        homeDate: shownModel.day?.homeDate, start: shownModel.trip?.start, end: shownModel.trip?.end, rowKeys: shownModel.rows.map((row) => row.key),
+        pages: paged.pages.length, homePage: shownModel.day?.isHome ? paged.home : -1,
+      });
+    };
+    const settled = settledOn(model);
     const moved = shownDate(settled) !== shownDate(stack);
     stack = settled;
-    if (moved) ({ model, syncedAt } = modelOf(want));
+    if (moved) {
+      // Another day than the model was built for (back at the root): build it, and settle on it.
+      ({ model, syncedAt } = modelOf(want));
+      stack = settledOn(model);
+    }
     if (ready) lastTripId = model.trip.id;
-    const view = { syncing, synced: syncedWords(model, syncedAt) };
+    const view = { syncing, synced: syncedWords(model, syncedAt), page: shownPage(stack) };
     const top = topOf(stack);
     const trips = tripsNow(want);
     if (!ready) return { model, trips, synced: view.synced, spec: fixedScreen(model, view, measure, look()) };
@@ -155,6 +168,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       tripTitle: at.model.trip?.title ?? '', dayLine: at.model.trip?.dayLine ?? '', synced: at.synced, stored: st.stored,
       trips: pickerRows(at.trips), choice: data.resolved().source, settings: st.settings, trouble: trouble.verdict,
       probe: { running: Boolean(probe), rows: probe ? probeResults(probe) : found },
+      card: st.card,
     };
   }
 
@@ -205,9 +219,10 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   function navContext() {
     const { model, spec, facts, trips } = shown;
     return {
-      fixed: model.state !== 'ready', picks: spec.picks ?? [], pages: spec.pages ?? 1,
-      homeDate: model.day?.homeDate ?? '', nextDate: model.day?.nextDate ?? '', nextKey: model.rows[model.nextIndex]?.key ?? '',
-      followKey: facts?.nextKey ?? '', openable: trips.filter((row) => row.openable).map((row) => row.id),
+      fixed: model.state !== 'ready', picks: spec.picks ?? [], pages: spec.pages ?? 1, page: spec.page ?? 0,
+      date: model.day?.date ?? '', homeDate: model.day?.homeDate ?? '', nextDate: model.day?.nextDate ?? '', prevDate: model.day?.prevDate ?? '',
+      nextKey: model.rows[model.nextIndex]?.key ?? '', followKey: facts?.nextKey ?? '', prevKey: facts?.prevKey ?? '',
+      openable: trips.filter((row) => row.openable).map((row) => row.id),
     };
   }
 
@@ -230,18 +245,25 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       return render();
     }
     const context = navContext();
-    if (input.type === 'tap') {
-      // On a list only the list's own event names the item; any other tap there is ignored.
-      if (!context.fixed && isListView(topOf(stack).view) && input.source !== 'list') return null;
-      // Hardware may report one tap twice; a second tap this soon is the same tap.
-      if (now() - lastTapAt < data.state.settings.tapGap) return null;
-      lastTapAt = now();
-    }
+    const onList = !context.fixed && isListView(topOf(stack).view);
+    const swipe = input.type === 'up' || input.type === 'down';
+    // On a list only the list's own event names the item; any other tap there is ignored.
+    if (input.type === 'tap' && onList && input.source !== 'list') return null;
+    // A swipe is an action on a day page and on a stop only: the firmware keeps it on a list, and
+    // a fixed screen has nowhere to go. Anywhere else it is no input at all.
+    if (swipe && (onList || context.fixed)) return null;
+    // Hardware may report one gesture twice, or a tap behind a swipe: gate.js folds them.
+    const gated = gate(gates, input, now(), data.state.settings.tapGap);
+    gates = gated.state;
+    if (!gated.pass) return null;
     const step = navStep(stack, input, context);
     stack = step.stack;
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
     if (step.effect === 'sync') return sync();
-    if (step.effect === 'refresh') return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();
+    if (step.effect === 'refresh') {
+      await render();
+      return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();
+    }
     if (step.effect?.trip) return chooseTrip(step.effect.trip, { fromList: true });
     return render();
   }

@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { zonedInstant } from './trip-calendar.mjs';
 import { sampleTrip, REFS, TRIP_ID } from './trip-calendar.test-kit.mjs';
-import { GLASSES_VERSION_2, NOT_LINKED_BODY_2, glassesAnswer2, glassesList, glassesTrip, trimTrip } from './trip-glasses.mjs';
+import { GLASSES_VERSION_2, NOT_LINKED_BODY_2, glassesAnswer2, glassesChoice, glassesList, glassesTrip, trimTrip } from './trip-glasses.mjs';
 
 const DAY = 86_400_000;
 const at = (date, time, zone = 'Asia/Tokyo') => zonedInstant(date, time, zone);
@@ -237,5 +237,45 @@ describe('glassesAnswer2', () => {
     expect(NOT_LINKED_BODY_2).toBe('{"v":2,"linked":false}');
     expect(() => glassesAnswer2(rows(), {})).toThrow(TypeError);
     expect(() => glassesAnswer2(rows())).toThrow(TypeError);
+  });
+});
+
+describe('glassesChoice', () => {
+  const live = trip(2, '2027-01-10', '2027-01-20');
+  const soon = trip(3, '2027-02-01', '2027-02-03');
+  const past = trip(1, '2026-12-28', '2027-01-08');
+  const all = [soon, past, live];
+  const now = at('2027-01-14', '09:00');
+
+  it('gives the automatic trip, the listed rows and the one asked for, as the rows given', () => {
+    const choice = glassesChoice(all, now, uuid(3));
+    expect(choice.auto).toBe(live);
+    expect(choice.listed).toEqual([live, soon, past]);
+    expect(choice.asked).toBe(soon);
+    expect(choice.chosen).toBe(soon);
+    expect(glassesChoice(all, now, uuid(1)).chosen).toBe(past);
+  });
+
+  it('chooses the automatic trip for no id and for an id that is not listed', () => {
+    for (const tripId of [undefined, '', null, 7, {}, uuid(9), ` ${uuid(2)}`, `${uuid(2)}0`, 'x']) {
+      const choice = glassesChoice(all, now, tripId);
+      expect(choice.asked, String(tripId)).toBeUndefined();
+      expect(choice.chosen, String(tripId)).toBe(live);
+    }
+    expect(glassesChoice(all, now).chosen).toBe(live);
+  });
+
+  it('chooses nothing when no trip is going on or coming, and still lists the one just over', () => {
+    const choice = glassesChoice([past], now);
+    expect(choice).toMatchObject({ auto: null, chosen: null, asked: undefined });
+    expect(choice.listed).toEqual([past]);
+    expect(() => glassesChoice(all, undefined)).toThrow(TypeError);
+  });
+
+  it('is the choice version 2 answers with', () => {
+    const answer = JSON.parse(glassesAnswer2(all, { nowMs: now, tripId: uuid(3) }).body);
+    expect(answer).toMatchObject({ auto: uuid(2), pick: 'id' });
+    expect(answer.trip.id).toBe(uuid(3));
+    expect(ids(answer.trips)).toEqual(ids(glassesChoice(all, now).listed));
   });
 });

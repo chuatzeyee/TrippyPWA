@@ -7,11 +7,14 @@
 //   d  one trip starting in 31 days f  linked, no trip
 //   b  not linked                   c  the database is down (503)
 //   1  the function before its deploy: it ignores v=2 and answers version 1
+// The Dashboard card is served too, as the function serves it: /widget.json?t=<code>&trip=<id>&z=<zone>
+// (the same letters; a missing or malformed code gets the Not linked card).
 import { createServer } from 'node:http';
 import { sampleTrip, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
 import { winterTrip, TOKYO } from '../src/test-winter.js';
 import { glassesAnswer, glassesAnswer2, NOT_LINKED_BODY, NOT_LINKED_BODY_2 } from '../../supabase/functions/_shared/trip-glasses.mjs';
-import { feedRequest, glassesQuery, GLASSES_CORS, GLASSES_HEADERS } from '../../supabase/functions/trip-calendar/glasses.mjs';
+import { widgetAnswer, widgetNotLinked } from '../../supabase/functions/_shared/trip-widget.mjs';
+import { feedRequest, glassesQuery, widgetQuery, GLASSES_CORS, GLASSES_HEADERS, WIDGET_HEADERS } from '../../supabase/functions/trip-calendar/glasses.mjs';
 import { etagOf, etagMatches } from '../../supabase/functions/trip-calendar/feed.mjs';
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -47,9 +50,20 @@ function answerFor(token, url, nowMs) {
   return version === 2 ? glassesAnswer2(trips, { ...given, tripId: query.tripId }) : glassesAnswer(trips, given);
 }
 
+// The card, as index.ts answers it: GET and HEAD alone, 200 for any link, 503 when the database is down.
+function widgetReply(request, response, token, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD' }).end(); return; }
+  if (token[0] === 'c') { response.writeHead(503, { 'Retry-After': '600', 'Content-Type': 'text/plain' }).end('Unavailable'); return; }
+  const { tripId, zone } = widgetQuery(url);
+  const nowMs = Date.now();
+  const card = !token || token[0] === 'b' ? widgetNotLinked({ nowMs, zone }) : widgetAnswer(tripsFor(token[0], nowMs), { nowMs, tripId, zone });
+  response.writeHead(200, WIDGET_HEADERS).end(request.method === 'HEAD' ? undefined : JSON.stringify(card));
+}
+
 createServer(async (request, response) => {
   const url = `http://mock${request.url}`;
   const { kind, token } = feedRequest(url);
+  if (kind === 'widget') { widgetReply(request, response, token, url); return; }
   if (kind !== 'json') { response.writeHead(404).end(); return; }
   if (request.method === 'OPTIONS') { response.writeHead(204, GLASSES_CORS).end(); return; }
   if (token[0] === 'c') { response.writeHead(503, { ...GLASSES_CORS, 'Content-Type': 'text/plain' }).end('Unavailable'); return; }

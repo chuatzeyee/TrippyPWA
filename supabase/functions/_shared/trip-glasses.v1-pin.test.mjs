@@ -53,4 +53,12 @@ describe('version 1 of the glasses answer, byte for byte', () => {
       expect(feedRequest(url), url).toEqual({ kind: 'json', token });
     }
   });
+
+  it('is not the Dashboard card: only the path widget.json is, and a .json path never reads ?t=', () => {
+    const token = 'c'.repeat(64);
+    const base = 'https://project.supabase.co/functions/v1/trip-calendar';
+    expect(feedRequest(`${base}/${token}.json?t=${'d'.repeat(64)}&z=Asia/Tokyo`)).toEqual({ kind: 'json', token });
+    expect(feedRequest(`${base}/widgets.json?t=${token}`)).toEqual({ kind: 'json', token: '' });
+    expect(feedRequest(`${base}/widget.json?t=${token}`)).toEqual({ kind: 'widget', token });
+  });
 });

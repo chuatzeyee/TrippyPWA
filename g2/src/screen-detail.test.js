@@ -4,7 +4,7 @@ import { specProblems } from './spec-check.js';
 import { detailScreen, fixedScreen } from './views.js';
 import { buildHud } from '../../js/lib/hud-model.js';
 import { tokyo, TOKYO } from './test-winter.js';
-import { winterAt, midMorning, longDay, otherDay, factsOf, LOOKS, DRAWN, DOTS, VIEW, box, lines, picture } from './test-models.js';
+import { winterAt, midMorning, longDay, otherDay, factsOf, LOOKS, DRAWN, DOTS, VIEW, box, lines, picture, headParts } from './test-models.js';
 
 const detail = (model, key, look = DRAWN, page = 0) => detailScreen(model, { ...VIEW, facts: factsOf(model, key), page }, fakeMeasure, look);
 const at = { now: tokyo('2027-02-09', '10:05'), deviceZone: TOKYO };
@@ -45,9 +45,24 @@ describe('stop detail', () => {
   const model = midMorning();
   const spec = detail(model, 'train:b2');
 
-  it('heads the page with the day and the place of the stop among the rows ahead', () => {
-    expect(box(spec, 'head').content).toBe('Today   Tue 9 Feb   Ahead 2 of 6');
+  it('heads the page with the place of the stop in the order of the day, then the day', () => {
+    expect(headParts(spec)).toEqual(['Stop 4 of 8', 'Tue 9 Feb', 'Day 2 of 6']);
     expect(spec.name).toBe('detail');
+    expect(picture(spec, 'pips')).toMatchObject({ x: 382 });
+    expect(model.rows.map((row) => headParts(detail(model, row.key))[0])).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Stop ${n} of 8`));
+  });
+
+  it('uses one form of the place for every stop of a day: the short one when any long form would pass its column', () => {
+    const long = longDay();
+    const places = (measure) => long.rows.map((row) => headParts(detailScreen(long, { ...VIEW, facts: factsOf(long, row.key) }, measure, DRAWN))[0]);
+    // "Stop 10 of 13" is 112 px on the glasses and fits; in the fixed-width test font it is 117 and does not.
+    const real = { ...fakeMeasure, width: (words) => fakeMeasure.width(words) * (112 / 117) };
+    expect(places(real)).toEqual(long.rows.map((row, i) => `Stop ${i + 1} of 13`));
+    expect(places(fakeMeasure)).toEqual(long.rows.map((row, i) => `Stop ${i + 1}`));
+    expect(headParts(detail(long, long.rows[8].key))).toEqual(['Stop 9', 'Thu 11 Feb', 'Day 4 of 6']);
+    // A day of twenty rows is short throughout ("Stop 20 of 20" is 122 px on the glasses).
+    const twenty = (n) => headParts(detailScreen(model, { ...VIEW, facts: { ...factsOf(model, 'train:b2'), position: { n, of: 20 } } }, fakeMeasure, DRAWN))[0];
+    expect([1, 9, 20].map(twenty)).toEqual(['Stop 1', 'Stop 9', 'Stop 20']);
   });
 
   it('draws the time large, with the countdown in a pill of fixed width under it', () => {
@@ -73,7 +88,7 @@ describe('stop detail', () => {
     expect(spec.pages).toBe(1);
     expect(lines(spec, 'labels')).toEqual(['Seats']);
     expect(box(spec, 'values')).toMatchObject({ id: 7, x: 206, y: 146, w: 362, h: 108, capture: true });
-    expect(box(spec, 'foot').content).toBe('Tap Next stop      Double tap Back');
+    expect(box(spec, 'foot').content).toBe('Swipe Stops   Tap Next   Double tap Back');
     // A fact the body had no room for stays a pair.
     const narrow = { ...fakeMeasure, width: (words) => fakeMeasure.width(words) * 2.4 };
     const tight = detailScreen(model, { ...VIEW, facts: factsOf(model, 'train:b2') }, narrow, DRAWN);
@@ -84,10 +99,15 @@ describe('stop detail', () => {
     const facts = { ...factsOf(model, 'train:b2'), pairs: ['One', 'Two', 'Three', 'Four', 'Five'].map((label) => ({ label, value: `Value ${label}` })) };
     const paged = (page) => detailScreen(model, { ...VIEW, facts, page }, fakeMeasure, DRAWN);
     expect(paged(0).pages).toBe(2);
-    expect(box(paged(0), 'foot').content).toBe('Tap More      Double tap Back      Page 1 of 2');
+    expect(box(paged(0), 'foot').content).toBe('Swipe Stops   Tap Next   Double tap Back   Page 1 of 2');
     expect(paged(1).containers.find((entry) => entry.name === 'labels').content).toBe('Five');
-    expect(box(paged(1), 'foot').content).toBe('Tap Next stop      Double tap Back      Page 2 of 2');
+    expect(box(paged(1), 'foot').content).toBe('Swipe Stops   Tap Next   Double tap Back   Page 2 of 2');
     expect(paged(9).page).toBe(1);
+    // A page below zero is the last one: where a swipe up from the stop after it lands.
+    expect(paged(-1).page).toBe(1);
+    for (const page of [0, 1]) expect(specProblems(paged(page), fakeMeasure)).toEqual([]);
+    expect(box(paged(0), 'values')).toMatchObject({ h: 108, capture: true });
+    expect(lines(paged(0), 'values')).toHaveLength(4);
   });
 
   it('a value that wraps leaves blanks under its label', () => {
@@ -96,11 +116,39 @@ describe('stop detail', () => {
     expect(lines(notes, 'values')[1].startsWith('The steep stairs')).toBe(true);
   });
 
-  it('the last stop of the list goes back with a tap', () => {
-    const last = detail(model, 'stop:b1');
-    expect(box(last, 'head').content).toBe('Today   Tue 9 Feb   Earlier 2 of 2');
-    expect(box(last, 'foot').content).toBe('Tap Back      Double tap Back');
-    expect(box(last, 'pill').content).toBe('Earlier');
+  it('names the ends of the day: the first stop, and the last one, where a tap does nothing and has no hint', () => {
+    const first = detail(model, model.rows[0].key);
+    expect(box(first, 'foot').content).toBe('Swipe Stops   Tap Next   Double tap Back   First stop');
+    const last = detail(model, model.rows.at(-1).key);
+    expect(headParts(last)[0]).toBe('Stop 8 of 8');
+    expect(box(last, 'foot').content).toBe('Swipe Stops   Double tap Back   Last stop');
+    // A passed row keeps saying so in its pill; the header no longer counts among the earlier rows.
+    const passed = detail(model, 'stop:b1');
+    expect(headParts(passed)[0]).toBe('Stop 3 of 8');
+    expect(box(passed, 'pill').content).toBe('Earlier');
+    expect(box(passed, 'foot').content).toBe('Swipe Stops   Tap Next   Double tap Back');
+  });
+
+  it('an end is the page, not the stop: the mark stands on the last page of the last stop only', () => {
+    const pairs = ['One', 'Two', 'Three', 'Four', 'Five'].map((label) => ({ label, value: `Value ${label}` }));
+    const ends = (key, page) => box(detailScreen(model, { ...VIEW, facts: { ...factsOf(model, key), pairs }, page }, fakeMeasure, DRAWN), 'foot').content;
+    expect(ends(model.rows.at(-1).key, 0)).toBe('Swipe Stops   Tap Next   Double tap Back   Page 1 of 2');
+    expect(ends(model.rows.at(-1).key, 1)).toBe('Swipe Stops   Double tap Back   Last stop   Page 2 of 2');
+    // Beside the page the mark has no room (the header says "Stop 1 of 8"); the swipe word stays.
+    expect(ends(model.rows[0].key, 0)).toBe('Swipe Stops   Tap Next   Double tap Back   Page 1 of 2');
+    expect(ends(model.rows[0].key, 1)).toBe('Swipe Stops   Tap Next   Double tap Back   Page 2 of 2');
+  });
+
+  it('the only stop of a day says One stop, with the tap hint while a later page of it exists', () => {
+    const day5 = winterAt('2027-02-09', '10:05', { date: '2027-02-12' });
+    expect(day5.rows).toHaveLength(1);
+    const only = detail(day5, day5.rows[0].key);
+    expect(headParts(only)[0]).toBe('Stop 1 of 1');
+    expect(box(only, 'foot').content).toBe('One stop   Double tap Back');
+    const pairs = ['One', 'Two', 'Three', 'Four', 'Five'].map((label) => ({ label, value: `Value ${label}` }));
+    const paged = (page) => box(detailScreen(day5, { ...VIEW, facts: { ...factsOf(day5, day5.rows[0].key), pairs }, page }, fakeMeasure, DRAWN), 'foot').content;
+    expect(paged(0)).toBe('One stop   Tap Next   Double tap Back   Page 1 of 2');
+    expect(paged(1)).toBe('One stop   Double tap Back   Page 2 of 2');
   });
 
   it('a row without a time has no picture and its pill stands higher', () => {
@@ -116,7 +164,7 @@ describe('stop detail', () => {
 
   it('on another day the pill says how far off the day is', () => {
     expect(box(detail(otherDay(), 'stop:d3'), 'pill').content).toBe('In 2 days');
-    expect(box(detail(otherDay(), 'stop:d3'), 'head').content).toBe('In 2 days   Thu 11 Feb   Stop 4 of 13');
+    expect(headParts(detail(otherDay(), 'stop:d3'))).toEqual(['Stop 4', 'Thu 11 Feb', 'Day 4 of 6']);
   });
 
   it('in dots mode the time and the pill are two lines of plain text, with no image', () => {
@@ -135,12 +183,12 @@ describe('stop detail', () => {
     expect(later.images).toEqual(spec.images);
   });
 
-  it('a row with nothing more to say leaves the lower half empty, and a row the list dropped has no place', () => {
+  it('a row with nothing more to say leaves the lower half empty, and facts without a place still head the page', () => {
     const facts = { ...factsOf(model, 'stop:b5'), pairs: [], position: { n: 0, of: 20 } };
     const bare = detailScreen(model, { ...VIEW, facts }, fakeMeasure, DRAWN);
     expect([box(bare, 'labels').content, box(bare, 'values').content]).toEqual([' ', ' ']);
     expect(box(bare, 'values').capture).toBe(true);
-    expect(box(bare, 'head').content).toBe('Today   Tue 9 Feb');
+    expect(headParts(bare)).toEqual(['Stop', 'Tue 9 Feb', 'Day 2 of 6']);
   });
 });
 
@@ -149,13 +197,14 @@ describe('the fixed screens', () => {
 
   it('Not linked: the state large in the frame, the steps as pairs under it', () => {
     const spec = draw(FIXED.notLinked);
-    expect(box(spec, 'head').content).toBe('Trippy');
+    expect(box(spec, 'head').content).toBe('Home');
     expect(picture(spec, 'big')).toMatchObject({ id: 13, x: 14, y: 40, w: 280, h: 48, ops: [expect.objectContaining({ text: 'Not linked', size: 40 })] });
     expect(box(spec, 'under')).toMatchObject({ id: 4, x: 16, y: 96, color: 2, content: 'Glasses' });
     expect(lines(spec, 'labels')).toEqual(['Step 1', 'Step 2']);
     expect(lines(spec, 'values')).toEqual(['Trippy, Settings, Calendar, Copy link', 'Phone, this app, Paste link']);
     expect(box(spec, 'values').capture).toBe(true);
-    expect(box(spec, 'foot').content).toBe('Tap Retry      Double tap Exit');
+    // Not linked has nothing to read: no tap hint.
+    expect(box(spec, 'foot').content).toBe('Double tap Exit');
   });
 
   it('in dots mode reads the first row as one labelled line', () => {
@@ -167,13 +216,24 @@ describe('the fixed screens', () => {
   it('Sync failed, No trip and Not stored use the words of the model and nothing more', () => {
     expect(picture(draw(FIXED.syncFailed), 'big').ops[0].text).toBe('Failed 10:05');
     expect(box(draw(FIXED.syncFailed), 'under').content).toBe('Sync');
-    expect(box(draw(FIXED.syncFailed), 'foot').content).toBe('Tap Retry      Double tap Exit      Sync failed');
+    expect(box(draw(FIXED.syncFailed), 'foot').content).toBe('Tap Retry   Double tap Exit');
     expect(picture(draw(FIXED.noTrip), 'big').ops[0].text).toBe('None upcoming');
-    expect(box(draw(FIXED.noTrip), 'foot').content).toBe('Tap Retry      Double tap Exit      Synced 10:02');
+    expect(box(draw(FIXED.noTrip), 'foot').content).toBe('Tap Sync   Double tap Exit   Synced 10:02');
     expect(picture(draw(FIXED.notStored), 'big').ops[0].text).toBe('Not stored');
-    expect(box(draw(FIXED.notStored), 'foot').content).toBe('Tap Retry      Double tap Exit      Sync failed   Synced 10:02');
+    expect(box(draw(FIXED.notStored), 'foot').content).toBe('Tap Retry   Double tap Exit   Sync failed   Synced 10:02');
     expect(picture(draw(FIXED.syncing), 'big').ops[0].text).toBe('Syncing');
-    expect(box(draw(FIXED.syncing, DRAWN, { syncing: true }), 'foot').content).toBe('Tap Retry      Double tap Exit      Syncing');
+    expect(box(draw(FIXED.syncing, DRAWN, { syncing: true }), 'foot').content).toBe('Tap Sync   Double tap Exit   Syncing');
+    // While a retry runs after a failed read the footer says so in place of nothing.
+    expect(box(draw(FIXED.syncFailed, DRAWN, { syncing: true }), 'foot').content).toBe('Tap Retry   Double tap Exit   Syncing');
+  });
+
+  it('every fixed screen is headed Home, where a double tap exits', () => {
+    for (const fixed of Object.values(FIXED)) {
+      const spec = draw(fixed);
+      expect(box(spec, 'head').content).toBe('Home');
+      expect(box(spec, 'foot').content).toMatch(fixed.state === 'not-linked' ? /^Double tap Exit$/ : fixed.syncFailed ? /^Tap Retry {3}Double tap Exit/ : /^Tap Sync {3}Double tap Exit/);
+      expect(spec.images.map((image) => image.name)).not.toContain('pips');
+    }
   });
 
   it('a model with no fixed row still gives a sound page', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest';
-import { buildHud, countdownWords, stateWord, stopFacts } from './hud-model.js';
+import { buildHud, countdownWords, stateWord, stopFacts, menuFor } from './hud-model.js';
 import { sampleFeed, sampleTrip, tokyo, TOKYO, SINGAPORE } from './hud-test-kit.js';
 
 // The machine is in UTC for the whole file; the model never reads its zone.
@@ -47,14 +47,21 @@ describe('today', () => {
     expect(model.rows.map((row) => row.mark)).toEqual(['bookby', 'stay', 'luggage', 'place', 'ride', 'food', 'place', 'place', 'stay']);
   });
 
-  it('offers the next stop first, then tomorrow', () => {
-    expect(menuOf(model)).toEqual(['next:Next stop', 'nextDay:Tomorrow', 'stops:Stops', 'days:All days', 'trips:Trips']);
+  it('on Home offers the next stop first, then Stops, All days and Trips', () => {
+    expect(menuOf(model)).toEqual(['next:Next stop', 'stops:Stops', 'days:All days', 'trips:Trips']);
   });
 
-  it('leaves out what leads nowhere: no next stop in the evening, no tomorrow on the last day, no stops on an empty day', () => {
-    expect(menuOf(hud(tokyo('2027-03-11', '19:30')))).toEqual(['nextDay:Tomorrow', 'stops:Stops', 'days:All days', 'trips:Trips']);
+  it('leaves out what leads nowhere: no next stop in the evening, no stops on an empty day', () => {
+    expect(menuOf(hud(tokyo('2027-03-11', '19:30')))).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
     expect(menuOf(hud(tokyo('2027-03-14', '09:00')))).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
-    expect(menuOf(hud(tokyo('2027-03-13', '09:00')))).toEqual(['nextDay:Tomorrow', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(tokyo('2027-03-13', '09:00')))).toEqual(['days:All days', 'trips:Trips']);
+  });
+
+  it('on a page of today that is not Home offers Home first, as on any other day', () => {
+    const items = (home) => menuFor(model, home).map((item) => `${item.id}:${item.label}`);
+    expect(items(true)).toEqual(menuOf(model));
+    expect(items(false)).toEqual(['home:Home', 'stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuFor(hud(DAY2_NOON, {}, null), true)).toEqual([]);
   });
 
   it('sums the day up for the menu card', () => {
@@ -108,12 +115,14 @@ describe('a chosen day of a live trip', () => {
     expect(hud(tokyo('2027-03-14', '09:00'), { date: '2027-03-11' }).day.stateWord).toBe('3 days ago');
   });
 
-  it('opens its menu on the next day', () => {
-    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-12' }))).toEqual(['nextDay:Next day', 'stops:Stops', 'days:All days', 'trips:Trips']);
-    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-13' }))).toEqual(['nextDay:Next day', 'days:All days', 'trips:Trips']);
-    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-10' }))).toEqual(['nextDay:Today', 'stops:Stops', 'days:All days', 'trips:Trips']);
-    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-14' }))).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
-    expect(menuOf(hud(tokyo('2027-03-12', '09:00'), { date: '2027-03-10' }))).toEqual(['nextDay:Next day', 'stops:Stops', 'days:All days', 'trips:Trips']);
+  it('opens its menu on Home, the last day too, and never on Tomorrow or Next day', () => {
+    const other = ['home:Home', 'stops:Stops', 'days:All days', 'trips:Trips'];
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-12' }))).toEqual(other);
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-13' }))).toEqual(['home:Home', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-10' }))).toEqual(other);
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-14' }))).toEqual(other);
+    const every = ['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14'].flatMap((date) => menuOf(hud(DAY2_NOON, { date })));
+    expect(every.filter((item) => /Tomorrow|Next day|nextDay/.test(item))).toEqual([]);
   });
 
   it('back to today: the date of today is the same model as no date', () => {
@@ -135,7 +144,8 @@ describe('before the trip starts', () => {
       offset: 31, stateWord: 'In 31 days', isToday: false, isHome: true, homeDate: '2027-03-10', nextDate: '2027-03-11', prevDate: '',
     });
     expect(model).toMatchObject({ nextIndex: -1, countdown: '', nowMinutes: null, pips: { count: 5, shown: 0, today: -1 } });
-    expect(menuOf(model)).toEqual(['nextDay:Next day', 'stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(model)).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(atHome(now, { date: '2027-03-11' }))[0]).toBe('home:Home');
     expect(model.days.map((day) => day.lead)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5']);
     expect(model.days.map((day) => day.offset)).toEqual([31, 32, 33, 34, 35]);
   });
@@ -156,7 +166,7 @@ describe('before the trip starts', () => {
     const early = buildHud({ feed: sampleFeed(), now: tokyo('2027-03-09', '23:30'), deviceZone: 'Pacific/Kiritimati' });
     expect(early.trip).toMatchObject({ phase: 'upcoming', dayLine: 'Starts today' });
     expect(early.day).toMatchObject({ offset: 0, stateWord: 'Today', isToday: false });
-    expect(menuOf(early)[0]).toBe('nextDay:Tomorrow');
+    expect(menuOf(early)[0]).toBe('stops:Stops');
     expect(early.rows.some((row) => row.passed)).toBe(false);
   });
 });
@@ -194,25 +204,31 @@ describe('the pips and the list of days', () => {
     expect(hud(DAY2_NOON, {}, sampleFeed({}, { end_date: '2027-03-23' })).pips).toBe(null);
   });
 
-  it('lists today first, then the days after it, then the days before', () => {
+  it('lists the days in plain order from day 1, the row of today leading with Today', () => {
     const model = hud(tokyo('2027-03-12', '09:00'), { date: '2027-03-14' });
     expect(model.days).toEqual([
+      { date: '2027-03-10', dayNumber: 1, lead: 'Day 1', dateLine: 'Wed 10 Mar', title: 'Arrive in Fukuoka', isToday: false, isShown: false, offset: -2 },
+      { date: '2027-03-11', dayNumber: 2, lead: 'Day 2', dateLine: 'Thu 11 Mar', title: 'South to Kumamoto', isToday: false, isShown: false, offset: -1 },
       { date: '2027-03-12', dayNumber: 3, lead: 'Today', dateLine: 'Fri 12 Mar', title: 'Mount Aso', isToday: true, isShown: false, offset: 0 },
       { date: '2027-03-13', dayNumber: 4, lead: 'Day 4', dateLine: 'Sat 13 Mar', title: '', isToday: false, isShown: false, offset: 1 },
       { date: '2027-03-14', dayNumber: 5, lead: 'Day 5', dateLine: 'Sun 14 Mar', title: '', isToday: false, isShown: true, offset: 2 },
-      { date: '2027-03-11', dayNumber: 2, lead: 'Day 2', dateLine: 'Thu 11 Mar', title: 'South to Kumamoto', isToday: false, isShown: false, offset: -1 },
-      { date: '2027-03-10', dayNumber: 1, lead: 'Day 1', dateLine: 'Wed 10 Mar', title: 'Arrive in Fukuoka', isToday: false, isShown: false, offset: -2 },
     ]);
   });
 
-  it('keeps at most 20 days, the farthest dropped', () => {
+  it('keeps at most 20 days: the window that holds today', () => {
     const long = sampleFeed({}, { end_date: '2027-04-08' });
     const days = hud(tokyo('2027-03-21', '09:00'), {}, long).days;
-    expect(days).toHaveLength(20);
-    expect(days[0]).toMatchObject({ date: '2027-03-21', lead: 'Today', dayNumber: 12 });
-    expect(days[18]).toMatchObject({ date: '2027-04-08', dayNumber: 30 });
-    expect(days[19]).toMatchObject({ date: '2027-03-20', dayNumber: 11 });
+    expect(days.map((day) => day.dayNumber)).toEqual(Array.from({ length: 20 }, (unused, i) => i + 11));
+    expect(days[1]).toMatchObject({ date: '2027-03-21', lead: 'Today', dayNumber: 12 });
     expect(atHome(Date.parse('2027-02-07T04:00:00Z'), {}, long).days.map((day) => day.dayNumber)).toEqual(Array.from({ length: 20 }, (unused, i) => i + 1));
+    // A 25-day trip on day 22: the last 20 days, today among them.
+    const days25 = hud(tokyo('2027-03-31', '09:00'), {}, sampleFeed({}, { end_date: '2027-04-03' })).days;
+    expect(days25.map((day) => day.dayNumber)).toEqual(Array.from({ length: 20 }, (unused, i) => i + 6));
+    expect(days25.find((day) => day.isToday)).toMatchObject({ dayNumber: 22, lead: 'Today' });
+    // Day 3 of 30: the window starts at today.
+    expect(hud(tokyo('2027-03-12', '09:00'), {}, long).days[0]).toMatchObject({ dayNumber: 3, lead: 'Today' });
+    const past = hud(tokyo('2027-04-20', '09:00'), { showEnded: true }, long).days;
+    expect(past.map((day) => day.dayNumber)).toEqual(Array.from({ length: 20 }, (unused, i) => i + 1));
   });
 
   it('finds the row of a day by its date, else by its number when the row has no date', () => {
@@ -226,7 +242,7 @@ describe('the pips and the list of days', () => {
     // Day 3 by number is dated another day: the 12th has no row, the 14th has that one.
     expect(hud(DAY2_NOON, { date: '2027-03-12' }, undated)).toMatchObject({ rows: [], day: { title: '' } });
     expect(keys(hud(DAY2_NOON, { date: '2027-03-14' }, undated))).toEqual(['stop:u3']);
-    expect(hud(DAY2_NOON, {}, undated).days.map((day) => day.title)).toEqual(['Second', '', '', 'Dated the last day', 'First']);
+    expect(hud(DAY2_NOON, {}, undated).days.map((day) => day.title)).toEqual(['First', 'Second', '', '', 'Dated the last day']);
   });
 });
 
@@ -246,25 +262,28 @@ describe('countdownWords and stateWord', () => {
 describe('stopFacts', () => {
   const model = hud(DAY2_NOON);
 
-  it('the next stop: its time large, the countdown as the pill, its place in the list', () => {
+  it('the next stop: its time large, the countdown as the pill, its place in the day', () => {
     const facts = stopFacts(model, 'stop:b3');
     expect(facts).toEqual({
       key: 'stop:b3', rowIndex: 5, mark: 'food', big: '12:30', pill: 'In 30 min', title: 'Ramen lunch', facts: ['Booked 12:30 for 2'],
-      pairs: model.rows[5].detail, position: { n: 2, of: 9 }, nextKey: 'stop:b4',
+      pairs: model.rows[5].detail, position: { n: 6, of: 9 }, nextKey: 'stop:b4', prevKey: 'train:b2',
     });
     expect(facts.pairs[0]).toEqual({ label: 'Time', value: '12:30, About 1h 30m' });
   });
 
   it('a later timed stop counts down too, a passed one says Earlier, an untimed open one says nothing', () => {
-    expect(stopFacts(model, 'stop:b5')).toMatchObject({ big: '19:00', pill: 'In 7h', position: { n: 4, of: 9 } });
-    expect(stopFacts(model, 'stop:b1')).toMatchObject({ big: '09:00', pill: 'Earlier', position: { n: 8, of: 9 }, nextKey: 'train:b2' });
+    expect(stopFacts(model, 'stop:b5')).toMatchObject({ big: '19:00', pill: 'In 7h', position: { n: 8, of: 9 }, nextKey: 'checkin:1', prevKey: 'stop:b4' });
+    expect(stopFacts(model, 'stop:b1')).toMatchObject({ big: '09:00', pill: 'Earlier', position: { n: 4, of: 9 }, nextKey: 'train:b2', prevKey: 'send:0' });
     expect(stopFacts(model, 'checkout:0')).toMatchObject({ big: '', pill: 'Earlier', mark: 'stay' });
     expect(stopFacts(model, 'stop:b4')).toMatchObject({ big: '', pill: '' });
-    expect(stopFacts(model, 'train:b2')).toMatchObject({ mark: 'ride', position: { n: 9, of: 9 }, nextKey: '' });
+    expect(stopFacts(model, 'train:b2')).toMatchObject({ mark: 'ride', position: { n: 5, of: 9 }, nextKey: 'stop:b3', prevKey: 'stop:b1' });
+    // The ends of the day: nothing before the first row, nothing after the last.
+    expect(stopFacts(model, model.rows[0].key)).toMatchObject({ position: { n: 1, of: 9 }, prevKey: '', nextKey: model.rows[1].key });
+    expect(stopFacts(model, model.rows[8].key)).toMatchObject({ position: { n: 9, of: 9 }, prevKey: model.rows[7].key, nextKey: '' });
   });
 
   it('on another day the pill is the state word of the day', () => {
-    expect(stopFacts(hud(DAY2_NOON, { date: '2027-03-12' }), 'arrive:0')).toMatchObject({ big: '', pill: 'Tomorrow', mark: 'luggage', position: { n: 1, of: 1 }, nextKey: '' });
+    expect(stopFacts(hud(DAY2_NOON, { date: '2027-03-12' }), 'arrive:0')).toMatchObject({ big: '', pill: 'Tomorrow', mark: 'luggage', position: { n: 1, of: 1 }, nextKey: '', prevKey: '' });
     expect(stopFacts(hud(DAY2_NOON, { date: '2027-03-10' }), 'stop:a1')).toMatchObject({ big: '15:00', pill: 'Yesterday', nextKey: 'stop:a2' });
     expect(stopFacts(atHome(Date.parse('2027-02-07T04:00:00Z')), 'stop:a2')).toMatchObject({ big: '19:00', pill: 'In 31 days' });
   });
@@ -276,10 +295,10 @@ describe('stopFacts', () => {
     for (const none of [null, undefined, 'x', {}, { rows: 'x' }]) expect(stopFacts(none, 'stop:b3')).toBe(null);
   });
 
-  it('a row the list of 20 dropped has no place in it', () => {
+  it('a row the Stops list of 20 dropped still has its place in the day', () => {
     const activities = Array.from({ length: 26 }, (unused, i) => ({ id: `s${i}`, sort_order: i, start_time: `${String(i % 24).padStart(2, '0')}:${i >= 24 ? '30' : '00'}`, title: `Stop ${i}` }));
     const many = hud(DAY2_NOON, {}, sampleFeed({}, { extras: {}, itinerary_days: [{ day_number: 2, date: '2027-03-11', activities }] }));
-    expect(stopFacts(many, 'stop:s0')).toMatchObject({ pill: 'Earlier', position: { n: 0, of: 20 }, nextKey: '' });
+    expect(stopFacts(many, 'stop:s0')).toMatchObject({ pill: 'Earlier', position: { n: 1, of: 26 }, nextKey: many.rows[1].key, prevKey: '' });
     expect(many).toMatchObject({ ahead: 12, earlier: 14 });
   });
 });
@@ -292,7 +311,7 @@ describe('long names and names with macrons', () => {
   it('are kept whole in the model, for the screens to fit', () => {
     expect(model.trip.title).toBe(`${title} ${title}`);
     expect(model.day.title).toBe(title);
-    expect(model.days[0].title).toBe(title);
+    expect(model.days[1].title).toBe(title);
     expect(model.list[0].label).toBe(`13:00  ${title}`);
     expect(model.summary).toEqual([['Trip', `${title} ${title}`], ['Day', '2 of 5   Thu 11 Mar'], ['Next', '13:00   In 1h'], ['', title], ['Ahead', '1']]);
     expect(stopFacts(model, 'stop:m')).toMatchObject({ title, mark: 'food', big: '13:00', pill: 'In 1h' });

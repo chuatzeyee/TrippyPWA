@@ -13,6 +13,15 @@ export const fakeMeasure = Object.freeze({
 });
 
 /**
+ * A font in the shape of the real one, for the tests that are about pixels: a space is 5 px, a
+ * Latin glyph 10, anything outside Latin 20. "Day 13 of 13" is 105 px, as on the glasses.
+ */
+export const shapedMeasure = Object.freeze({
+  width: (text) => [...String(text)].reduce((sum, char) => sum + (char === ' ' ? 5 : char.codePointAt(0) > 0x24ff ? 20 : 10), 0),
+  hasGlyph: defaultHasGlyph,
+});
+
+/**
  * @param {{ stored?: Record<string, string>, maxBytes?: number, createResult?: number }} [given]
  *   maxBytes: values longer than this are refused, like a store with a size limit
  */

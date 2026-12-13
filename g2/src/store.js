@@ -1,7 +1,7 @@
 // What the plugin keeps on the phone, in the Even app's storage with a second copy in the WebView's
 // own: the link, the three settings, the chosen trip, the short list of trips and the last two
 // trips fetched (one key each, so one large trip cannot push the other out).
-//   trippy.g2.link      { v: 2, link, refused }       the only place the code of the link is kept
+//   trippy.g2.link      { v: 2, link, refused }       the code of the link (card.js keeps a bare copy for the Dashboard card)
 //   trippy.g2.settings  see settings.js
 //   trippy.g2.choice    { v: 1, tripId }              null is automatic
 //   trippy.g2.list      { v: 1, syncedAt, refs, auto, trips }

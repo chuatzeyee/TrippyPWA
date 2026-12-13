@@ -30,7 +30,8 @@ export const HUD_WORDS = Object.freeze({
   today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday', inWord: 'In', daysAgo: 'days ago', now: 'Now', earlier: 'Earlier',
   next: 'Next', ahead: 'Ahead', stop: 'Stop', of: 'of',
   // The menu and the lists.
-  nextStop: 'Next stop', stops: 'Stops', nextDay: 'Next day', allDays: 'All days', trips: 'Trips',
+  // Home is the opening page of the home day: a menu label and the page word of the header.
+  home: 'Home', nextStop: 'Next stop', stops: 'Stops', allDays: 'All days', trips: 'Trips',
   ended: 'Ended', notStored: 'Not stored', syncing: 'Syncing',
 });
 const W = HUD_WORDS;

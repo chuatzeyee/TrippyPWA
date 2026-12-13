@@ -6,6 +6,7 @@ import { fitter } from './text-fit.js';
 import { WORDS, PROBE_WORDS as P, MARKS } from './words.js';
 import { PROBE_PAGES, PROBE_LIST_ROWS, imageRows, eventRows } from './probe.js';
 import { GAP, LINE, COLOR, RANK, column, text, list, page, head, foot, listHeight } from './layout.js';
+// Every page is headed "Test n of 5" and its name, the page word first as on every screen.
 import { dayScreen } from './screen-day.js';
 
 const NAMES = Object.freeze({ brightness: P.brightness, glyphs: P.glyphs, rail: P.rail, list: P.list, taps: P.taps });
@@ -23,8 +24,8 @@ const GLYPHS = Object.freeze([
 const COLUMNS = Object.freeze({ labels: { x: 16, y: 34, w: 120 }, values: { x: 140, y: 34, w: 420 } });
 const QUIET = Object.freeze({ clock: '', synced: '', syncFailed: false });
 
-const title = (t, state, more = []) => head(t, [P.title, `${state.page + 1} ${WORDS.of} ${PROBE_PAGES.length}`, NAMES[PROBE_PAGES[state.page]], ...more]);
-const hint = (t, words) => foot(t, {}, QUIET, words.map((entry) => [entry, RANK.hint]), { sync: false });
+const title = (t, state, more = []) => head(t, [`${P.test} ${state.page + 1} ${WORDS.of} ${PROBE_PAGES.length}`, NAMES[PROBE_PAGES[state.page]], ...more]);
+const hint = (t, words) => foot(t, words.map((entry) => [entry, RANK.keep]));
 
 // Eight containers, so the hint stands in the header and the boxes carry their own label.
 function brightnessPage(t, state) {
@@ -49,7 +50,7 @@ function pairsPage(t, state, rows, hints) {
 const row = (key, time, rowTitle, facts, mark, passed = false) => ({ key, time, title: rowTitle, facts, mark, passed });
 const RAIL_MODEL = Object.freeze({
   ...QUIET, countdown: 'In 35 min', nextIndex: 2, pips: { count: 6, shown: 1, today: 1 },
-  day: { stateWord: 'Today', dateLine: 'Tue 9 Feb', dayOf: 'Day 2 of 6', isToday: true, isHome: true },
+  day: { stateWord: 'Today', dateLine: 'Tue 9 Feb', dayOf: 'Day 2 of 6', isToday: true, isHome: true, prevDate: '', nextDate: '' },
   trip: { title: '', phase: 'live' },
   rows: [
     row('p1', '08:30', 'Luggage', ['Send by 08:30'], 'luggage', true),
@@ -65,15 +66,17 @@ const RAIL_MODEL = Object.freeze({
 // Always drawn, whatever the rail setting: this page is how the pictures are judged.
 function railPage(t, state, measure, look) {
   const spec = dayScreen(RAIL_MODEL, {}, measure, { rail: 'drawn', dim: look?.dim !== false });
-  // The header is the day's own, so the footer says the page: the way on first, then what each send took.
+  // The rows and the rail of a day under the header of the test (so no pips). The footer: the way
+  // on first, then what each send took.
   const timings = imageRows(state).map((entry) => entry.value);
-  const words = [WORDS.tapNext, `${state.page + 1} ${WORDS.of} ${PROBE_PAGES.length}`, [P.images, ...(timings.length ? timings : [P.waiting])].join(GAP)];
-  return { ...spec, name: 'probe', containers: spec.containers.map((box) => (box.name === 'foot' ? hint(t, words) : box)) };
+  const words = [WORDS.tapNext, [P.images, ...(timings.length ? timings : [P.waiting])].join(GAP)];
+  const swap = { head: title(t, state), foot: hint(t, words) };
+  return { ...spec, name: 'probe', pages: 1, page: 0, containers: spec.containers.map((box) => swap[box.name] ?? box), images: spec.images.filter((entry) => entry.name !== 'pips') };
 }
 
 function listPage(t, state) {
   const rows = Array.from({ length: PROBE_LIST_ROWS }, (unused, i) => `${P.row} ${i + 1}`);
-  const items = [...rows, P.nextPage];
+  const items = [P.nextPage, ...rows];
   return page('probe', [
     title(t, state),
     list(3, 'list', { x: 0, y: 32, w: 576, h: listHeight(items.length) }, items, { itemWidth: 572 }),

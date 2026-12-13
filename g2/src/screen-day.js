@@ -1,14 +1,19 @@
-// The day view: the rail of one day. Now is the day view of today: rows that have passed stand
-// first and dim, the next stop is boxed with its countdown on a second line. Any other day is one
-// plain group with nothing passed and nothing boxed. Pure: model in, page spec out.
+// The day view: the rail of one page of one day. Home is the now window of today: rows that have
+// passed stand first and dim, the next stop is boxed with its countdown on a second line. Any other
+// day is one plain group with nothing passed and nothing boxed. A day longer than the screen is
+// cut into pages (day-pages.js), and a swipe turns them, then moves to the day beside it.
+// Pure: model in, page spec out.
 // The rail is a picture in drawn mode (three images with the pips) and a text mark at the start of
 // each line in dots mode, where the page has no image at all.
+// The names column takes the input. It is exactly as high as its lines and every line is fitted
+// by pixels, so the firmware never scrolls it and every swipe arrives.
+import { HUD_WORDS as H } from '../../js/lib/hud-rows.js';
 import { fitter } from './text-fit.js';
 import { WORDS, MARKS } from './words.js';
 import { RAIL, railOps, band } from './art.js';
-import { GAP, LINE, SLACK, COLOR, RANK, column, text, image, page, head, clock, foot, pips, isDrawn } from './layout.js';
+import { placeOf } from './day-pages.js';
+import { GAP, LINE, SLACK, COLOR, RANK, column, text, image, page, header, clock, foot, syncNews, pageWords, isDrawn } from './layout.js';
 
-const LINES = 8;
 const TOP = 30;
 const TIMES = Object.freeze({ x: 4, w: 56 });
 const NAMES = Object.freeze({ drawn: { x: 116, w: 456 }, dots: { x: 66, w: 506 } });
@@ -19,29 +24,12 @@ const BOX = Object.freeze({ x: 0, w: 576, bottom: 57, up: 4, tight: -2, border: 
 // The least room worth starting a fact in.
 const FACT_MIN = 48;
 
-// Today: the rows that have passed, then the open ones, each in the order of the day.
-function groups(model) {
-  const rows = model.rows.map((row, rowIndex) => ({ row, rowIndex }));
+// The rows of the page: on today the ones that have passed, then the open ones, each in the order
+// of the day; on any other day one open group.
+function groups(model, rowIndexes) {
+  const rows = rowIndexes.map((rowIndex) => ({ row: model.rows[rowIndex], rowIndex }));
   if (!model.day?.isToday) return { passed: [], open: rows };
   return { passed: rows.filter((entry) => entry.row.passed), open: rows.filter((entry) => !entry.row.passed) };
-}
-
-// Eight lines: the earliest passed rows give way first (one stays), then the last open rows, never
-// the next row. `more` says rows were left out at the end.
-function trimmed({ passed, open }, nextIndex) {
-  const cost = (entry) => (entry.rowIndex === nextIndex ? 2 : 1);
-  const used = (a, b) => [...a, ...b].reduce((sum, entry) => sum + cost(entry), 0);
-  let kept = passed;
-  while (used(kept, open) > LINES && kept.length > 1) kept = kept.slice(1);
-  let rest = open;
-  let more = false;
-  while (used(kept, rest) > LINES) {
-    const at = rest.findLastIndex((entry) => entry.rowIndex !== nextIndex);
-    if (at < 0) break;
-    rest = rest.filter((unused, i) => i !== at);
-    more = true;
-  }
-  return { passed: kept, open: rest, more, left: open.length - rest.length };
 }
 
 // The words of a row: the title and the facts that fit. The next row keeps the facts left over for
@@ -102,40 +90,61 @@ function nextBox(lineTop, tight) {
   return text(7, 'box', { x: BOX.x, y: lineTop - up, w: BOX.w, h: BOX.bottom + up }, ' ', { border: BOX.border, borderColor: BOX.borderColor, radius: BOX.radius });
 }
 
-function doubleTap(model) {
-  if (model.day.isHome) return WORDS.exit;
-  return model.trip.phase === 'live' ? WORDS.toToday : WORDS.back;
+// The swipe word stands first on every day page a swipe can move, the ends of the trip too (one
+// way still moves there); only a trip of one day and one page says "One day" in its place. An end
+// is named as a fact on the page that is one, whether or not anyone has swiped into it. The header
+// says it as well ("Day 1 of 5"), so the mark gives way before the trip name and the relative word.
+function footParts(model, view, place) {
+  const first = !model.day.prevDate && place.at === 0;
+  const last = !model.day.nextDate && place.at === place.count - 1;
+  const end = first ? WORDS.firstDay : last ? WORDS.lastDay : '';
+  return [
+    [first && last ? WORDS.oneDay : WORDS.swipeDays, RANK.keep],
+    [WORDS.tapMenu, RANK.keep],
+    [place.home ? WORDS.exit : WORDS.toHome, RANK.keep],
+    [first && last ? '' : end, RANK.end],
+    [pageWords(place.at, place.count), RANK.page],
+    // Home of a trip that is not under way: how far off its day is, which the header no longer says.
+    [place.home && model.trip.phase !== 'live' ? model.day.stateWord : '', RANK.relative],
+    // Sync is said only when it is news (when the trip was last read is on the menu card).
+    // Syncing may give way; Sync failed never does.
+    [syncNews(view, model), view.syncing ? RANK.syncing : RANK.keep],
+    [model.trip.title, RANK.trip, true],
+  ];
 }
 
 /**
  * @param {object} model  a HudModel in state 'ready'
- * @param {{ syncing?: boolean, synced?: string }} view
+ * @param {{ syncing?: boolean, page?: number|null }} view  page: which page of the day (see placeOf
+ *   in day-pages.js); none is the opening page
  * @param {object} measure
  * @param {{ rail: 'drawn'|'dots', dim: boolean }} look
+ * @returns {object} a page spec; `pages`, `page` and `home` say where the page stands in the day
+ *   and whether it is Home
  */
 export function dayScreen(model, view, measure, look) {
   const t = fitter(measure);
   const drawn = isDrawn(look);
   const names = drawn ? NAMES.drawn : NAMES.dots;
   const room = names.w - SLACK - (drawn ? 0 : Math.ceil(t.width(`${MARKS.later} `)));
-  const kept = trimmed(groups(model), model.nextIndex);
+  const place = placeOf(model, view.page);
+  const kept = groups(model, place.rows);
   const passed = linesOf(t, model, kept.passed, room, 'passed');
   const open = linesOf(t, model, kept.open, room, 'later');
-  const today = passed.length > 0 || model.nextIndex >= 0;
   const yOpen = TOP + passed.length * LINE + (passed.length && open.length ? RAIL.gap : 0);
   const nextAt = open.findIndex((line) => line.state === 'next');
-  const headBox = head(t, [model.day.stateWord, model.day.dateLine, model.day.dayOf]);
+  const top = header(t, model, look, [place.home ? H.home : model.day.stateWord, model.day.dateLine, model.day.dayOf]);
   const empty = passed.length + open.length === 0;
   const containers = [
-    headBox,
+    top.box,
     clock(t, model),
     ...groupBoxes(t, drawn, [3, 4], ['ptimes', 'pnames'], TOP, passed, look?.dim === false ? COLOR.bright : COLOR.dim, open.length === 0),
-    ...groupBoxes(t, drawn, [5, 6], ['atimes', 'anames'], yOpen, open, today ? COLOR.bright : COLOR.plain, true),
+    ...groupBoxes(t, drawn, [5, 6], ['atimes', 'anames'], yOpen, open, model.day.isToday ? COLOR.bright : COLOR.plain, true),
     ...(empty ? [text(6, 'anames', { x: TIMES.x, y: TOP, w: 568, h: LINE }, `${WORDS.stops}${GAP}${WORDS.none}`, { color: COLOR.plain, capture: true })] : []),
     ...(nextAt >= 0 ? [nextBox(yOpen + LINE * nextAt, nextAt > 0)] : []),
-    // Rows left out at the end are counted in the footer (the Stops list holds them all).
-    foot(t, view, model, [[WORDS.tapMenu, RANK.hint], [doubleTap(model), RANK.double], [kept.left ? `${WORDS.more} ${kept.left}` : '', RANK.extra], [model.trip.title, RANK.trip, true]]),
+    foot(t, footParts(model, view, place)),
   ];
-  const images = drawn ? [...pips(headBox, model, look), ...railImages(passed, open, kept.more)] : [];
-  return page('day', containers, images);
+  // The rail runs on in dots when the day goes on with another page.
+  const images = drawn ? [...top.images, ...railImages(passed, open, place.at < place.count - 1)] : [];
+  return page('day', containers, images, { pages: place.count, page: place.at, home: place.home });
 }

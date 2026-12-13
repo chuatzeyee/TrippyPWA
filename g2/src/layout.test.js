@@ -1,22 +1,56 @@
 import { describe, it, expect } from 'vitest';
 import { byteLength } from '../../js/lib/hud-text.js';
 import { fitter } from './text-fit.js';
-import { fakeMeasure } from './test-kit.js';
-import { GAP, RANK, head, clock, foot, pips, item, listHeight, spaced, text, column, pageWords } from './layout.js';
+import { fakeMeasure, shapedMeasure } from './test-kit.js';
+import { GAP, RANK, head, header, clock, foot, pips, syncNews, syncedWords, item, listHeight, spaced, text, column, pageWords } from './layout.js';
+
+const HEAD_X = 4;
 
 const t = fitter(fakeMeasure);
 const QUIET = { clock: '10:05', synced: '10:02', syncFailed: false };
 
 describe('the header and the clock', () => {
-  it('joins the parts by three spaces in a box just wide enough', () => {
-    const box = head(t, ['Today', 'Tue 9 Feb', '', 'Day 2 of 6']);
-    expect(box.content).toBe('Today   Tue 9 Feb   Day 2 of 6');
+  const startOf = (measure, line, part) => HEAD_X + measure.width(line.slice(0, line.indexOf(part)));
+
+  it('is one text with the page word first, the date at x 124 and the day number at x 244', () => {
+    const fit = fitter(shapedMeasure);
+    for (const word of ['Home', 'Menu', 'Tomorrow', 'Stops 8', '20 days ago', 'In 300 days']) {
+      const box = head(fit, [word, 'Tue 9 Feb', 'Day 2 of 6']);
+      expect(box.content.startsWith(`${word}  `)).toBe(true);
+      expect([word, Math.abs(startOf(shapedMeasure, box.content, 'Tue 9 Feb') - 124) <= 3]).toEqual([word, true]);
+      expect([word, Math.abs(startOf(shapedMeasure, box.content, 'Day 2 of 6') - 244) <= 3]).toEqual([word, true]);
+      expect(box.content).toMatch(/^\S.*\S {2,}Tue 9 Feb {2,}Day 2 of 6$/);
+    }
+  });
+
+  it('keeps at least two spaces before a column whose place is already taken', () => {
+    const box = head(t, ['A wide page word', 'Tue 9 Feb', 'Day 2 of 6']);
+    expect(box.content).toBe('A wide page word  Tue 9 Feb  Day 2 of 6');
+  });
+
+  it('a part that is missing leaves its column empty, and the columns after it stay put', () => {
+    const fit = fitter(shapedMeasure);
+    const box = head(fit, ['Test 1 of 5', '', 'Tap Next']);
+    expect(Math.abs(startOf(shapedMeasure, box.content, 'Tap Next') - 244)).toBeLessThanOrEqual(3);
+    expect(head(fit, ['Home']).content).toBe('Home');
+    expect(head(fit, ['Days 6', 'Shinano']).content).toMatch(/^Days 6 {2,}Shinano$/);
+    expect(head(fit, []).content).toBe(' ');
+  });
+
+  it('is a box just wide enough for its words', () => {
+    const box = head(t, ['Home', 'Tue 9 Feb', 'Day 2 of 6']);
     expect(box).toMatchObject({ id: 1, name: 'head', x: 4, y: 0, h: 27, color: 4, w: fakeMeasure.width(box.content) + 12 });
   });
 
-  it('cuts a header that would reach the clock', () => {
-    const box = head(t, ['Days', 'A very long trip name that goes on and on past the room the header has before the clock']);
+  it('cuts a title at a whole word before it reaches the clock, or the pips when the page has them', () => {
+    const long = 'A very long trip name that goes on and on past the room the header has before the clock';
+    const box = head(t, ['Days 6', long]);
     expect(box.x + box.w).toBeLessThanOrEqual(512);
+    expect(long.startsWith(box.content.replace(/^Days 6 +/, ''))).toBe(true);
+    expect(box.content.endsWith(' ')).toBe(false);
+    const beside = head(t, ['Days 6', long], 382);
+    expect(beside.x + beside.w).toBeLessThanOrEqual(382);
+    expect(beside.x + fakeMeasure.width(beside.content)).toBeLessThanOrEqual(382 - 8);
   });
 
   it('a missing clock is a blank, never an empty text', () => {
@@ -26,56 +60,111 @@ describe('the header and the clock', () => {
 });
 
 describe('the footer', () => {
-  const parts = [['Tap Menu', RANK.hint], ['Double tap Exit', RANK.double], ['Shinano', RANK.trip]];
+  const hints = [['Swipe Days', RANK.keep], ['Tap Menu', RANK.keep], ['Double tap Exit', RANK.keep]];
 
-  it('stands six spaces apart when that fits, three when not', () => {
-    expect(foot(t, {}, QUIET, [['Tap Menu', RANK.hint]]).content).toBe('Tap Menu      Synced 10:02');
-    const tight = foot(t, {}, QUIET, [...parts, ['More 2', RANK.extra]]).content;
-    expect(tight).toBe('Tap Menu   Double tap Exit   Shinano   More 2   Synced 10:02');
+  it('stands one gap of three spaces apart, always, so a hint keeps its place from screen to screen', () => {
+    expect(foot(t, [['Tap Menu', RANK.keep]]).content).toBe('Tap Menu');
+    expect(foot(t, hints).content).toBe('Swipe Days   Tap Menu   Double tap Exit');
+    expect(foot(t, [...hints, ['Page 2 of 3', RANK.page], ['Winter', RANK.trip, true]]).content).toBe('Swipe Days   Tap Menu   Double tap Exit   Page 2 of 3   Winter');
+    for (const parts of [hints, hints.slice(1), [...hints, ['Sync failed', RANK.keep]]]) expect(foot(t, parts).content).not.toMatch(/ {4}/);
   });
 
-  it('drops the trip name first, then the double tap hint, never the sync part', () => {
-    const long = [...parts.slice(0, 2), ['A trip name far too long for the footer line of the glasses', RANK.trip]];
-    expect(foot(t, {}, QUIET, long).content).toBe('Tap Menu      Double tap Exit      Synced 10:02');
-    expect(foot(t, {}, QUIET, [...parts.slice(0, 2), ['Winter', RANK.trip, true]]).content).toBe('Tap Menu      Double tap Exit      Winter      Synced 10:02');
-    const narrow = fitter({ ...fakeMeasure, width: (words) => fakeMeasure.width(words) * 2.2 });
-    expect(foot(narrow, {}, QUIET, parts).content).toBe('Tap Menu      Synced 10:02');
+  it('drops the part with the highest rank first, and never a part that must stay', () => {
+    const scaled = (scale) => fitter({ ...fakeMeasure, width: (words) => fakeMeasure.width(words) * scale });
+    const parts = [...hints, ['First day', RANK.end], ['Page 2 of 3', RANK.page], ['In 31 days', RANK.relative], ['Syncing', RANK.syncing], ['Shinano', RANK.trip]];
+    const drops = [];
+    // Up to the scale at which the three hints alone still fit.
+    for (let scale = 0.6; scale <= 1.55; scale += 0.01) {
+      const line = foot(scaled(scale), parts).content;
+      drops.push(...parts.map(([words]) => words).filter((words) => !line.includes(words) && !drops.includes(words)));
+    }
+    expect(drops.map((words) => words.split(' ')[0])).toEqual(['Shinano', 'Syncing', 'First', 'Page', 'In']);
+    // The swipe word of a day page never goes; on a list it is the first to go.
+    expect(foot(scaled(1.15), [...hints, ['Page 2 of 3', RANK.page], ['Sync failed', RANK.keep]]).content).toBe('Swipe Days   Tap Menu   Double tap Exit   Sync failed');
+    expect(foot(scaled(1.3), [['Swipe Move', RANK.swipe], ['Tap Open', RANK.keep], ['Double tap Back', RANK.keep], ['Sync failed', RANK.keep], ['Synced Tue 9 Feb 10:05', RANK.extra]]).content)
+      .toBe('Tap Open   Double tap Back   Sync failed');
   });
 
-  it('cuts a part that may be cut at a word before dropping it, and drops it when too little would stay', () => {
-    const title = ['Shinshu winter with Obachan and the Otsuka cousins', RANK.trip, true];
-    expect(foot(t, {}, QUIET, [...parts.slice(0, 2), title]).content).toBe('Tap Menu   Double tap Exit   Shinshu winter   Synced 10:02');
-    expect(foot(t, {}, { ...QUIET, syncFailed: true }, [...parts.slice(0, 2), title]).content).toBe('Tap Menu      Double tap Exit      Sync failed   Synced 10:02');
-    expect(foot(t, {}, QUIET, [...parts.slice(0, 2), ['More 2', RANK.extra], title]).content).toBe('Tap Menu   Double tap Exit   More 2   Shinshu   Synced 10:02');
+  it('cuts a part that may be cut at a whole word; its first word outlasts the end mark, not the page', () => {
+    const title = ['Shinshu winter with Obachan and the Otsuka cousins and their friends', RANK.trip, true];
+    expect(foot(t, [...hints, title]).content).toBe('Swipe Days   Tap Menu   Double tap Exit   Shinshu winter');
+    // Room for six glyphs after the page: the first word (seven) has none, and the page stays.
+    expect(foot(t, [...hints, ['Page 2 of 3', RANK.page], title]).content).toBe('Swipe Days   Tap Menu   Double tap Exit   Page 2 of 3');
+    // With the end mark and the relative word there is no room for a name; the mark gives way to its first word.
+    const before = [...hints, ['First day', RANK.end], ['In 31 days', RANK.relative]];
+    const small = fitter({ ...fakeMeasure, width: (words) => fakeMeasure.width(words) * 0.9 });
+    expect(foot(small, before).content).toBe('Swipe Days   Tap Menu   Double tap Exit   First day   In 31 days');
+    expect(foot(small, [...before, ['Kyushu in spring', RANK.trip, true]]).content).toBe('Swipe Days   Tap Menu   Double tap Exit   In 31 days   Kyushu');
+    // A first word of under four glyphs is not worth keeping, and a name is never cut inside a word.
+    expect(foot(small, [...before, ['Up north again', RANK.trip, true]]).content).toBe('Swipe Days   Tap Menu   Double tap Exit   First day   In 31 days');
+    expect(foot(t, [...hints, ['Page 2 of 3', RANK.page], ['Hokkaidowinter', RANK.trip, true]]).content).toBe('Swipe Days   Tap Menu   Double tap Exit   Page 2 of 3');
   });
 
-  it('says Syncing, or Sync failed before the time of the last read', () => {
-    expect(foot(t, { syncing: true }, QUIET, []).content).toBe('Syncing');
-    expect(foot(t, {}, { ...QUIET, syncFailed: true }, []).content).toBe('Sync failed   Synced 10:02');
-    expect(foot(t, { synced: 'Mon 8 Feb 22:10' }, QUIET, []).content).toBe('Synced Mon 8 Feb 22:10');
-    expect(foot(t, {}, QUIET, [['Tap Open', 1]], { sync: false }).content).toBe('Tap Open');
-    expect(foot(t, {}, { ...QUIET, synced: '' }, []).content).toBe(' ');
+  it('a line that still is too wide with only the parts that must stay is cut, never wrapped', () => {
+    const wide = fitter({ ...fakeMeasure, width: (words) => fakeMeasure.width(words) * 4 });
+    const box = foot(wide, hints);
+    expect(wide.width(box.content)).toBeLessThanOrEqual(560);
+    expect(box.content.startsWith('Swipe Days')).toBe(true);
   });
 
-  it('is one dim line at the bottom', () => {
-    expect(foot(t, {}, QUIET, parts)).toMatchObject({ id: 9, name: 'foot', x: 4, y: 259, w: 568, h: 27, color: 1, capture: false });
+  it('is one dim line at the bottom, and never an empty text', () => {
+    expect(foot(t, hints)).toMatchObject({ id: 9, name: 'foot', x: 4, y: 259, w: 568, h: 27, color: 1, capture: false });
+    expect(foot(t, [['', RANK.keep]]).content).toBe(' ');
+  });
+});
+
+describe('the sync words', () => {
+  it('the news alone for the day footer: Syncing, else Sync failed, else nothing', () => {
+    expect(syncNews({ syncing: true }, { ...QUIET, syncFailed: true })).toBe('Syncing');
+    expect(syncNews({}, { ...QUIET, syncFailed: true })).toBe('Sync failed');
+    expect(syncNews({}, QUIET)).toBe('');
+  });
+
+  it('when the trip was last read, for the Trips footer and the fixed screens: a part of its own, nothing while a read runs', () => {
+    expect(syncedWords({ syncing: true }, QUIET)).toBe('');
+    expect(syncedWords({}, { ...QUIET, syncFailed: true })).toBe('Synced 10:02');
+    expect(syncedWords({ synced: 'Mon 8 Feb 22:10' }, QUIET)).toBe('Synced Mon 8 Feb 22:10');
+    expect(syncedWords({}, { ...QUIET, synced: '' })).toBe('');
   });
 });
 
 describe('the pips', () => {
-  const headBox = head(t, ['Today']);
-  const model = { pips: { count: 6, shown: 1, today: 1 } };
+  const fit = fitter(shapedMeasure);
+  const modelOf = (count) => ({ pips: { count, shown: 1, today: 1 } });
 
-  it('stand 24 px right of the header words', () => {
-    const [image] = pips(headBox, model, { rail: 'drawn' });
-    expect(image).toMatchObject({ id: 10, name: 'pips', x: 4 + fakeMeasure.width('Today') + 24, y: 4, h: 20, w: 6 * 20 + 2 });
-    expect(image.ops).toHaveLength(6);
+  it('end at x 504 for every trip of 2 to 13 days, whatever the page', () => {
+    for (let count = 2; count <= 13; count += 1) {
+      const [image] = pips(fit, modelOf(count), { rail: 'drawn' });
+      expect([count, image.x + image.w]).toEqual([count, 504]);
+      expect(image).toMatchObject({ id: 10, name: 'pips', y: 4, h: 20 });
+      expect(image.ops).toHaveLength(count);
+    }
+    expect(pips(fit, modelOf(6), { rail: 'drawn' })[0]).toMatchObject({ x: 382, w: 122 });
+    expect(pips(fit, modelOf(7), { rail: 'drawn' })[0].w).toBe(142);
+    expect(pips(fit, modelOf(13), { rail: 'drawn' })[0]).toMatchObject({ x: 359, w: 145 });
   });
 
-  it('are left out in dots mode, without pips in the model, and when they would reach the clock', () => {
-    expect(pips(headBox, model, { rail: 'dots' })).toEqual([]);
-    expect(pips(headBox, { pips: null }, { rail: 'drawn' })).toEqual([]);
-    expect(pips(head(t, ['In 12 days', 'Wed 30 Dec', 'Day 10 of 12', 'Stops 12']), model, { rail: 'drawn' })).toEqual([]);
+  it('leave at least 8 px after the widest day number of the trip', () => {
+    for (let count = 2; count <= 13; count += 1) {
+      const [image] = pips(fit, modelOf(count), { rail: 'drawn' });
+      const widest = HEAD_X + 240 + shapedMeasure.width(`Day ${count} of ${count}`);
+      expect([count, image.x - widest >= 8]).toEqual([count, true]);
+    }
+  });
+
+  it('are left out in dots mode, without pips in the model, and for the whole trip when the day number would come too near', () => {
+    expect(pips(fit, modelOf(6), { rail: 'dots' })).toEqual([]);
+    expect(pips(fit, { pips: null }, { rail: 'drawn' })).toEqual([]);
+    const wide = fitter({ ...shapedMeasure, width: (words) => shapedMeasure.width(words) * 1.2 });
+    expect(pips(wide, modelOf(13), { rail: 'drawn' })).toEqual([]);
+    expect(pips(wide, modelOf(6), { rail: 'drawn' })).toHaveLength(1);
+  });
+
+  it('header gives the box and the pips of one page together, the words kept clear of the pips', () => {
+    const made = header(fit, modelOf(6), { rail: 'drawn' }, ['Days 6', 'A trip with a name much longer than the header has room for beside the pips']);
+    expect(made.images).toHaveLength(1);
+    expect(made.box.x + made.box.w).toBeLessThanOrEqual(made.images[0].x);
+    expect(header(fit, modelOf(6), { rail: 'drawn' }, ['Trips 4', 'Winter'], { withPips: false }).images).toEqual([]);
   });
 });
 

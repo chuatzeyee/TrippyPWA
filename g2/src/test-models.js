@@ -28,3 +28,7 @@ export const factsOf = (model, key) => stopFacts(model, key);
 export const box = (spec, name) => spec.containers.find((entry) => entry.name === name);
 export const lines = (spec, name) => box(spec, name)?.content.split('\n') ?? [];
 export const picture = (spec, name) => spec.images.find((entry) => entry.name === name);
+/** The parts of the header of a page, column by column. */
+export const headParts = (spec) => box(spec, 'head').content.split(/ {2,}/);
+/** The parts of the footer of a page. */
+export const footParts = (spec) => box(spec, 'foot').content.split('   ');

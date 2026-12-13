@@ -6,6 +6,8 @@ import { PROBE_WORDS as P } from './words.js';
 
 export const PROBE_PAGES = Object.freeze(['brightness', 'glyphs', 'rail', 'list', 'taps']);
 export const PROBE_LIST_ROWS = 6;
+// The first item of the list page moves on, so a tap with the focus where it starts is the way on.
+export const PROBE_NEXT_ITEM = 0;
 const RAIL_PAGE = 2;
 const LIST_PAGE = 3;
 const TAPS_PAGE = 4;
@@ -37,7 +39,7 @@ function gestureStep(state, input, nowMs) {
   if (state.page !== LIST_PAGE) return goTo(timed, state.page + 1);
   // On the list page only the list's own tap counts, as on every list of the plugin.
   if (input.source !== 'list') return timed;
-  return input.index >= PROBE_LIST_ROWS ? goTo(timed, TAPS_PAGE) : { ...timed, tapped: `${P.row} ${input.index + 1}` };
+  return input.index === PROBE_NEXT_ITEM ? goTo(timed, TAPS_PAGE) : { ...timed, tapped: `${P.row} ${input.index}` };
 }
 
 /**

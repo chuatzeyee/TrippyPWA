@@ -1,13 +1,13 @@
 {
   "name": "trippy-g2",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Trippy for Even Realities G2: a read-only day rail on the glasses",
   "type": "module",
   "engines": { "node": "^20.17.0 || ^22.13.0 || >=23.5.0" },
   "scripts": {
     "dev": "vite",
-    "dev:phone": "vite --host",
+    "dev:phone": "node scripts/manifest.mjs --preview && vite --host",
     "build": "vite build",
     "manifest": "node scripts/manifest.mjs",
     "mock": "node dev/mock-feed.mjs",

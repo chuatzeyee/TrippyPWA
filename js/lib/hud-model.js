@@ -9,9 +9,9 @@ import { isoToUtc } from './trip-extras.js';
 import { clock, HUD_LIMITS } from './hud-text.js';
 import { HUD_WORDS, clean, dateLine, dateOnly, dayRows, isObject, listOf } from './hud-rows.js';
 
-import { countdownWords, stateWord, stopFacts, dayFrame, dayInfo, pipsOf, daysList, menuOf, summaryOf, daysBetween } from './hud-days.js';
+import { countdownWords, stateWord, stopFacts, menuFor, dayFrame, dayInfo, pipsOf, daysList, menuOf, summaryOf, daysBetween } from './hud-days.js';
 
-export { HUD_WORDS, countdownWords, stateWord, stopFacts };
+export { HUD_WORDS, countdownWords, stateWord, stopFacts, menuFor };
 
 const W = HUD_WORDS;
 const DAY_MINUTES = 1440;
@@ -123,7 +123,7 @@ function readyParts(feed, now, deviceZone, wanted, showEnded) {
     rows, nextIndex, list: todayList(rows), day, nowMinutes, countdown, ahead, earlier,
     pips: pipsOf(frame),
     days: daysList(frame, (other, dayNumber) => clean(rowFor(other, dayNumber)?.title)),
-    menu: menuOf(frame, day, rows, nextIndex),
+    menu: menuOf(day, rows, nextIndex),
     summary: summaryOf({ title, day, next, countdown, ahead }),
   };
 }

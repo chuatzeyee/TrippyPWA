@@ -17,9 +17,10 @@ describe('the pips', () => {
     expect(pipsOps({ count: 3, shown: 2, today: -1 })[0]).toMatchObject({ outline: 150 });
   });
 
-  it('is 16 px a day up to eight days and 8 px above', () => {
-    expect([2, 8, 9, 13].map(pipsWidth)).toEqual([42, 162, 110, 158]);
-    expect(pipsOps({ count: 9, shown: 0, today: -1 })[1].w).toBe(8);
+  it('is 16 px a day up to seven days and 7 px above', () => {
+    expect([2, 7, 8, 13].map(pipsWidth)).toEqual([42, 142, 90, 145]);
+    expect(pipsOps({ count: 7, shown: 0, today: -1 })[1].w).toBe(16);
+    expect(pipsOps({ count: 8, shown: 0, today: -1 })[1].w).toBe(7);
   });
 });
 
@@ -44,11 +45,15 @@ describe('the rail', () => {
     expect(railOps([nodes[1]])).toEqual(expect.arrayContaining(iconOps('ride', 26, 36, 255)));
   });
 
-  it('dots the line on below the last node only when rows were left out', () => {
+  it('dots the line on below the last node only when the day goes on with another page', () => {
     const dots = (more) => railOps([{ y: 202, state: 'later', mark: 'place' }], { more }).filter((op) => op.op === 'rect' && op.w === 2 && op.h === 3);
     expect(dots(false)).toEqual([]);
     expect(dots(true).length).toBeGreaterThanOrEqual(2);
     expect(railOps([], { more: true })).toEqual([]);
+    // A page with one row gets a short tail of dots, not a dotted line to the bottom of the screen.
+    const short = railOps([{ y: 13, state: 'passed', mark: 'stay' }], { more: true }).filter((op) => op.op === 'rect' && op.w === 2 && op.h === 3);
+    expect(short).toHaveLength(4);
+    expect(Math.max(...short.map((op) => op.y + op.h))).toBeLessThanOrEqual(13 + 9 + 20);
   });
 
   it('an unknown mark is drawn as a place', () => {

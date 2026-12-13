@@ -88,21 +88,21 @@ export function pipsOf(frame) {
 }
 
 /**
- * The days of the trip for the All days list. A live trip starts with today, then the days after
- * it, then the days before it, nearest first; any other trip runs from day 1.
+ * The days of the trip for the All days list, in plain order from day 1; the row of today leads
+ * with "Today".
  * @param {object} frame  from dayFrame
  * @param {(date: string, dayNumber: number) => string} titleOf
  */
 export function daysList(frame, titleOf) {
   const { dayCount, start, today } = frame;
-  const numbers = Array.from({ length: dayCount }, (unused, i) => i + 1);
-  const todayNumber = today ? daysBetween(start, today) + 1 : 0;
-  const ordered = todayNumber
-    ? [...numbers.filter((n) => n >= todayNumber), ...numbers.filter((n) => n < todayNumber).reverse()]
-    : numbers;
-  // ponytail: a trip longer than 20 days (the list limit of the glasses) loses its farthest days
-  // here; page the list when such a trip turns up.
-  return ordered.slice(0, HUD_LIMITS.listItems).map((dayNumber) => {
+  const room = HUD_LIMITS.listItems;
+  const todayNumber = today ? daysBetween(start, today) + 1 : 1;
+  // ponytail: a trip over 20 days (the list limit of the glasses) shows the 20-day window that
+  // starts at today, or the last 20 days when today is nearer the end; page the list when such a
+  // trip turns up.
+  const first = Math.max(1, Math.min(todayNumber, dayCount - room + 1));
+  const numbers = Array.from({ length: Math.min(dayCount, room) }, (unused, i) => first + i);
+  return numbers.map((dayNumber) => {
     const date = addDays(start, dayNumber - 1);
     return {
       date, dayNumber, lead: date === today ? W.today : `${W.day} ${dayNumber}`, dateLine: dateLine(date), title: titleOf(date, dayNumber),
@@ -111,23 +111,21 @@ export function daysList(frame, titleOf) {
   });
 }
 
-function nextDayLabel(frame, day) {
-  if (day.isToday) return W.tomorrow;
-  const away = daysBetween(frame.refDate, day.nextDate);
-  if (away === 1) return W.tomorrow;
-  return away === 0 && frame.phase === 'live' ? W.today : W.nextDay;
-}
-
 /**
- * The menu of a day view, without the items that lead nowhere. On today the next stop is first, so
- * tap, tap reaches it; on any other day the next day is first, so tap, tap walks forward.
- * @returns {Array<{ id: 'next'|'nextDay'|'stops'|'days'|'trips', label: string }>}
+ * The menu of a day view, in one fixed shape. The first item is the one shortcut: the next stop on
+ * Home (so tap, tap reaches it), Home on every page that is not Home (so tap, tap goes home).
+ * Stops is left out on a day without rows. The days themselves are a swipe away, not a menu item.
+ * @param {object} day        from dayInfo
+ * @param {object[]} rows     the rows of the day
+ * @param {number} nextIndex  the index of the next row, -1 without one
+ * @param {boolean} [home]    whether the page on screen is Home; the plugin pages a day and says
+ *   so, else it is the home day itself
+ * @returns {Array<{ id: 'next'|'home'|'stops'|'days'|'trips', label: string }>}
  */
-export function menuOf(frame, day, rows, nextIndex) {
-  const nextDay = day.nextDate ? [{ id: 'nextDay', label: nextDayLabel(frame, day) }] : [];
+export function menuOf(day, rows, nextIndex, home = day.isHome) {
+  const first = home ? (nextIndex >= 0 ? [{ id: 'next', label: W.nextStop }] : []) : [{ id: 'home', label: W.home }];
   return [
-    ...(day.isToday && nextIndex >= 0 ? [{ id: 'next', label: W.nextStop }] : []),
-    ...nextDay,
+    ...first,
     ...(rows.length ? [{ id: 'stops', label: W.stops }] : []),
     { id: 'days', label: W.allDays },
     { id: 'trips', label: W.trips },
@@ -155,10 +153,10 @@ function pillOf(model, row) {
  * @param {object} model   from buildHud
  * @param {string} rowKey  the key of a row of the day on screen
  * @returns {{ key: string, rowIndex: number, mark: string, big: string, pill: string, title: string, facts: string[],
- *   pairs: Array<{ label: string, value: string }>, position: { n: number, of: number }, nextKey: string }|null}
- *   big is the time ('' when the row has none); position is the 1-based place in model.list (n is 0
- *   for a row the list dropped); nextKey is the key of the list entry after it, '' after the last.
- *   null when the key is not a row of the model. Never throws.
+ *   pairs: Array<{ label: string, value: string }>, position: { n: number, of: number }, nextKey: string, prevKey: string }|null}
+ *   big is the time ('' when the row has none); position is the 1-based place among the rows of the
+ *   day, in the order of the day; nextKey and prevKey are the rows after and before it in that
+ *   order, '' at the ends. null when the key is not a row of the model. Never throws.
  */
 export function stopFacts(model, rowKey) {
   if (!isObject(model) || typeof rowKey !== 'string') return null;
@@ -166,11 +164,16 @@ export function stopFacts(model, rowKey) {
   const rowIndex = rows.findIndex((row) => isObject(row) && row.key === rowKey);
   if (rowIndex < 0) return null;
   const row = rows[rowIndex];
-  const list = listOf(model.list);
-  const at = list.findIndex((entry) => entry?.rowIndex === rowIndex);
-  const after = at >= 0 ? rows[list[at + 1]?.rowIndex] : null;
+  const keyAt = (index) => (isObject(rows[index]) && typeof rows[index].key === 'string' ? rows[index].key : '');
   return {
     key: row.key, rowIndex, mark: row.mark, big: row.time || '', pill: pillOf(model, row), title: row.title, facts: listOf(row.facts),
-    pairs: listOf(row.detail), position: { n: at + 1, of: list.length }, nextKey: after?.key ?? '',
+    pairs: listOf(row.detail), position: { n: rowIndex + 1, of: rows.length }, nextKey: keyAt(rowIndex + 1), prevKey: keyAt(rowIndex - 1),
   };
 }
+
+/**
+ * The menu of a model for the page on screen (see menuOf).
+ * @param {object} model   from buildHud, in state 'ready'
+ * @param {boolean} home   whether the page on screen is Home
+ */
+export const menuFor = (model, home) => (isObject(model?.day) ? menuOf(model.day, listOf(model.rows), model.nextIndex, home === true) : []);

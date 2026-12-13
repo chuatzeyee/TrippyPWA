@@ -1,0 +1,127 @@
+{
+  "layout": "layout.json",
+  "config": {
+    "t": {
+      "type": "string",
+      "source": {
+        "localStorage": "trippy.widget.t"
+      },
+      "required": false
+    },
+    "trip": {
+      "type": "string",
+      "source": {
+        "localStorage": "trippy.widget.trip"
+      },
+      "required": false
+    },
+    "z": {
+      "type": "string",
+      "source": {
+        "localStorage": "trippy.widget.z"
+      },
+      "required": false
+    }
+  },
+  "interval": {
+    "seconds": 300
+  },
+  "data": {
+    "interval": 300,
+    "endpoint": "FEED_ORIGIN/functions/v1/trip-calendar/widget.json",
+    "request": {
+      "method": "GET",
+      "url": "FEED_ORIGIN/functions/v1/trip-calendar/widget.json",
+      "query": {
+        "t": {
+          "from": "config.t"
+        },
+        "trip": {
+          "from": "config.trip"
+        },
+        "z": {
+          "from": "config.z"
+        }
+      }
+    },
+    "responseMap": {
+      "title": "$.title",
+      "k1": "$.k1",
+      "v1": "$.v1",
+      "k2": "$.k2",
+      "v2": "$.v2",
+      "k3": "$.k3",
+      "v3": "$.v3",
+      "facts": "$.facts",
+      "r1": "$.r1",
+      "r2": "$.r2",
+      "r3": "$.r3",
+      "r4": "$.r4",
+      "r5": "$.r5",
+      "asof": "$.asof"
+    }
+  },
+  "defaultData": {
+    "config": {},
+    "response": {
+      "title": "Trippy",
+      "k1": "Trip",
+      "v1": "Syncing",
+      "k2": " ",
+      "v2": " ",
+      "k3": " ",
+      "v3": " ",
+      "facts": " ",
+      "r1": " ",
+      "r2": " ",
+      "r3": " ",
+      "r4": " ",
+      "r5": " ",
+      "asof": " "
+    }
+  },
+  "bindings": {
+    "title": {
+      "from": "data.title"
+    },
+    "k1": {
+      "from": "data.k1"
+    },
+    "v1": {
+      "from": "data.v1"
+    },
+    "k2": {
+      "from": "data.k2"
+    },
+    "v2": {
+      "from": "data.v2"
+    },
+    "k3": {
+      "from": "data.k3"
+    },
+    "v3": {
+      "from": "data.v3"
+    },
+    "facts": {
+      "from": "data.facts"
+    },
+    "r1": {
+      "from": "data.r1"
+    },
+    "r2": {
+      "from": "data.r2"
+    },
+    "r3": {
+      "from": "data.r3"
+    },
+    "r4": {
+      "from": "data.r4"
+    },
+    "r5": {
+      "from": "data.r5"
+    },
+    "asof": {
+      "from": "data.asof"
+    }
+  }
+}

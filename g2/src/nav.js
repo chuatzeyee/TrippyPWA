@@ -1,69 +1,97 @@
 // Where the plugin is on the glasses, as a stack of frames, and what an input does there. Pure.
-// The root is always the day view of the home date (today on a live trip): { view: 'day', date: null }.
-//   day      tap opens the menu. Double tap: on the root the system exit dialog, on another date
-//            back to the root. A swipe reads the feed again (so a swipe misread never moves anything).
-//   menu     a native list. The item tapped takes the menu's place, so one double tap always lands
-//            on a day view. Double tap closes it.
-//   stops    list tap opens that stop. days: list tap opens that day. trips: list tap shows that trip.
-//   detail   tap turns the page, then opens the next stop of the list, then goes back.
+// Four rules the wearer learns, the same on every screen they can apply to:
+//   1. Swipe moves through time. Day view: the rest of this day, then the next or previous day.
+//      Stop detail: the rest of this stop, then the next or previous stop of the day. Lists: the
+//      firmware moves the focus, and nothing here acts on a swipe there.
+//   2. Tap opens. Day view: the menu. List: the focused item, which takes the place of the list.
+//      Stop detail: forward, the same as swipe down (the way on for taps alone).
+//   3. Double tap always lands on a day page: from a menu, list or stop it closes to the day page
+//      under it; from any day page that is not Home it goes Home; on Home it asks to exit.
+//   4. Ends stop quietly: no wrap, no jump. No gesture writes anything.
+// The root is Home, the opening page of the home day (today on a live trip): a day frame with no
+// date and no page. Any other day page is { view: 'day', date, page }; a page of -1 asks for the
+// last page of that day, and settle writes the real index back. A frame on the home date at the
+// home page is the root itself, so Home is one place in the timeline.
+// The stack is never deeper than Home, one other day page and one overlay (menu, list or stop).
+// ponytail: a stop opened from Stops takes the place of the list. The firmware cannot put the
+// focus of a list back where it was, so the list is a way in only.
 // A fixed screen (not linked, no trip, sync failed, not stored) is not a frame: the plugin shows it
 // whenever there is no trip to draw, and says so through `ctx.fixed`.
-export const ROOT = Object.freeze({ view: 'day', date: null });
+export const ROOT = Object.freeze({ view: 'day', date: null, page: null });
 const LIST_VIEWS = new Set(['menu', 'stops', 'days', 'trips']);
 
 export const startStack = () => [ROOT];
 export const topOf = (stack) => stack.at(-1);
 /** Whether only the list's own tap counts on a view (the firmware moves the focus by itself). */
 export const isListView = (view) => LIST_VIEWS.has(view);
+const dayFrame = (stack) => stack.findLast((frame) => frame.view === 'day');
 /** The date of the day view under the top frame; null is the home date. */
-export const shownDate = (stack) => stack.findLast((frame) => frame.view === 'day')?.date ?? null;
+export const shownDate = (stack) => dayFrame(stack)?.date ?? null;
+/** The page of that day view; null is its opening page. */
+export const shownPage = (stack) => dayFrame(stack)?.page ?? null;
 
-const detail = (key) => ({ view: 'detail', key, page: 0 });
-const dayStack = (date, homeDate) => (!date || date === homeDate ? [ROOT] : [ROOT, { view: 'day', date }]);
+const detail = (key, page = 0) => ({ view: 'detail', key, page });
+const dayStack = (date, page) => [ROOT, { view: 'day', date, page }];
 const moved = (stack, effect = null) => ({ stack, effect });
 const pop = (stack) => (stack.length > 1 ? stack.slice(0, -1) : stack);
 const replaceTop = (stack, frame) => [...stack.slice(0, -1), frame];
 
 function menuPick(stack, id, ctx) {
+  if (id === 'home') return startStack();
   if (id === 'next') return ctx.nextKey ? replaceTop(stack, detail(ctx.nextKey)) : stack;
-  if (id === 'nextDay') return ctx.nextDate ? dayStack(ctx.nextDate, ctx.homeDate) : stack;
   return LIST_VIEWS.has(id) && id !== 'menu' ? replaceTop(stack, { view: id }) : stack;
+}
+
+// A swipe on a day page: the pages of this day first, then the day beside it. A move also asks
+// for a quiet read of the feed ('refresh'); an end returns the stack it was given.
+function turnDay(stack, by, ctx) {
+  const page = ctx.page + by;
+  if (page >= 0 && page < ctx.pages) return moved(dayStack(ctx.date, page), 'refresh');
+  if (by > 0) return ctx.nextDate ? moved(dayStack(ctx.nextDate, 0), 'refresh') : moved(stack);
+  return ctx.prevDate ? moved(dayStack(ctx.prevDate, -1), 'refresh') : moved(stack);
+}
+
+// A swipe on a stop: its pages first, then the stop beside it in the order of the day. Never
+// another day.
+function turnStop(stack, by, ctx) {
+  const top = topOf(stack);
+  const page = top.page + by;
+  if (page >= 0 && page < ctx.pages) return moved(replaceTop(stack, { ...top, page }));
+  if (by > 0) return moved(ctx.followKey ? replaceTop(stack, detail(ctx.followKey)) : stack);
+  return moved(ctx.prevKey ? replaceTop(stack, detail(ctx.prevKey, -1)) : stack);
+}
+
+function turn(stack, by, ctx) {
+  const { view } = topOf(stack);
+  if (view === 'day') return turnDay(stack, by, ctx);
+  return view === 'detail' ? turnStop(stack, by, ctx) : moved(stack);
 }
 
 function tap(stack, input, ctx) {
   const top = topOf(stack);
   const pick = ctx.picks?.[input.index];
   if (top.view === 'day') return moved([...stack, { view: 'menu' }]);
-  if (top.view === 'detail') {
-    if (top.page < ctx.pages - 1) return moved(replaceTop(stack, { ...top, page: top.page + 1 }));
-    return moved(ctx.followKey ? replaceTop(stack, detail(ctx.followKey)) : pop(stack));
-  }
+  if (top.view === 'detail') return turnStop(stack, 1, ctx);
   // On a list only the list's own event names the item; any other tap there is not one.
   if (input.source !== 'list' || pick === undefined) return moved(stack);
   if (top.view === 'menu') return moved(menuPick(stack, pick, ctx));
-  if (top.view === 'stops') return moved([...stack, detail(pick)]);
-  if (top.view === 'days') return moved(dayStack(pick, ctx.homeDate));
-  if (top.view === 'trips') return ctx.openable?.includes(pick) ? moved([ROOT], { trip: pick }) : moved(stack);
+  if (top.view === 'stops') return moved(replaceTop(stack, detail(pick)));
+  if (top.view === 'days') return moved(pick === ctx.homeDate ? startStack() : dayStack(pick, 0));
+  if (top.view === 'trips') return ctx.openable?.includes(pick) ? moved(startStack(), { trip: pick }) : moved(stack);
   return moved(stack);
-}
-
-function turn(stack, by, ctx) {
-  const top = topOf(stack);
-  if (top.view === 'day') return moved(stack, 'refresh');
-  if (top.view !== 'detail') return moved(stack);
-  const page = top.page + by;
-  return moved(page >= 0 && page < ctx.pages ? replaceTop(stack, { ...top, page }) : stack);
 }
 
 /**
  * @param {object[]} stack  frames, the root first
  * @param {{ type: 'tap'|'double'|'up'|'down', source: string, index: number }} input  as events.js reads it
  * @param {object} ctx  what is on screen:
- *   fixed (a fixed screen is up), picks (what each list item stands for), pages (of the detail),
- *   homeDate and nextDate (model.day), nextKey (the key of the next row), followKey (the stop after
- *   the one in detail), openable (the ids of the trips that can be shown)
+ *   fixed (a fixed screen is up), picks (what each list item stands for), pages and page (of the
+ *   day view or the detail on screen), date (of the day on screen), homeDate, nextDate and prevDate
+ *   (model.day), nextKey (the key of the next row), followKey and prevKey (the stops after and
+ *   before the one in detail), openable (the ids of the trips that can be shown)
  * @returns {{ stack: object[], effect: null|'exit'|'sync'|'refresh'|{ trip: string } }}
- *   'sync' reads the feed now, 'refresh' at most once a minute; the stack given is never changed
+ *   'sync' reads the feed now, 'refresh' at most once a minute and after the page is drawn; the
+ *   stack given is never changed, and an input that does nothing returns that same stack
  */
 export function navStep(stack, input, ctx) {
   if (ctx.fixed) return moved(stack, input.type === 'tap' ? 'sync' : input.type === 'double' ? 'exit' : null);
@@ -73,18 +101,33 @@ export function navStep(stack, input, ctx) {
   return moved(stack);
 }
 
+// The day frame with its real page: the last page for one below zero or past the end. A frame on
+// the home date at the home page is left out (the root under it is that page).
+function placed(stack, ctx) {
+  const at = stack.findLastIndex((frame) => frame.view === 'day');
+  const frame = stack[at];
+  if (frame === ROOT || at < 0) return stack;
+  const last = Math.max(1, ctx.pages ?? 1) - 1;
+  const page = Number.isInteger(frame.page) && frame.page >= 0 ? Math.min(frame.page, last) : frame.page === -1 ? last : 0;
+  if (frame.date === ctx.homeDate && page === ctx.homePage) return stack.filter((unused, i) => i !== at);
+  return page === frame.page ? stack : stack.map((entry, i) => (i === at ? { ...frame, page } : entry));
+}
+
 /**
  * The stack after the model changed: back to the root when there is no trip to draw, when the
- * trip is another one, or when the date of a day view is no other day of the trip any more (the
- * home date moves at midnight); a detail whose row is gone gives way to what is under it.
+ * trip is another one, or when the date of a day view is no day of the trip; the page of a day
+ * view is made real (see the top of this file); a detail whose row is gone gives way to what is
+ * under it. A stack with nothing to change is returned as it was given.
  * @param {object[]} stack
- * @param {{ ready: boolean, sameTrip: boolean, homeDate: string, start: string, end: string, rowKeys: string[] }} ctx
+ * @param {{ ready: boolean, sameTrip: boolean, homeDate: string, start: string, end: string, rowKeys: string[], pages: number, homePage: number }} ctx
+ *   pages: the pages of the day the stack shows; homePage: the index of Home among them, -1 when
+ *   that day is not the home day
  */
 export function settle(stack, ctx) {
   if (!ctx.ready || !ctx.sameTrip) return startStack();
   const date = shownDate(stack);
-  if (date !== null && (date === ctx.homeDate || date < ctx.start || date > ctx.end)) return startStack();
-  let kept = stack;
+  if (date !== null && (date < ctx.start || date > ctx.end)) return startStack();
+  let kept = placed(stack, ctx);
   while (topOf(kept).view === 'detail' && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
   return kept;
 }

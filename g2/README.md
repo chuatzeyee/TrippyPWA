@@ -1,17 +1,71 @@
 # Trippy for Even Realities G2
 
-A read-only plugin for the Even Hub. Now is the rail of today: the passed rows dim, the next stop
-boxed with its countdown. Tap opens a menu (Next stop, Tomorrow or Next day, Stops, All days,
-Trips); double tap goes back, on another day straight to today, and on today's Now it opens the
-system exit dialog. It draws from the stored trips when there is no network.
+A read-only plugin for the Even Hub. Home is the rail of today: the passed rows dim, the next stop
+boxed with its countdown. Swipe walks through the days, tap opens a menu, double tap goes home. It
+draws from the stored trips when there is no network.
 
-| From Now | Presses |
+## Gestures: four rules
+
+1. Swipe moves through time. On a day: the rest of this day when it is longer than the screen, then
+   the next day (down) or the previous day (up). On a stop: the rest of this stop, then the next or
+   previous stop of the day. On a list the glasses move the focus themselves.
+2. Tap opens. On a day: the menu (Next stop on Home, Home on any other page; then Stops, All days,
+   Trips). On a list: the focused item. On a stop: forward, the same as swipe down.
+3. Double tap always lands on a day page. From a menu, a list or a stop it closes to the day under
+   it (Back); from any day page that is not Home it goes Home; on Home it asks to exit.
+4. Ends stop quietly and say so: "First day", "Last day", "First stop", "Last stop" stand in the
+   footer as a fact, after the hints. The swipe word stays first at an end, because the other way
+   still moves. Nothing wraps and no gesture writes anything.
+
+| Screen | Tap | Double tap | Swipe down | Swipe up | At an end |
+|---|---|---|---|---|---|
+| Home | Menu | Exit dialog | next page of today, else tomorrow | earlier page of today, else the last page of yesterday | "First day" or "Last day" as a footer fact; "One day" in place of "Swipe Days" on a trip of one day and one page |
+| Any other day page | Menu | Home | next page, else the next day | earlier page, else the last page of the day before | the same |
+| Menu, Stops, All days, Trips | opens the focused item | back to the day page | moves the focus | moves the focus | none |
+| Stop | the same as swipe down | back to the day page | next page of the stop, else the next stop of the day | earlier page, else the last page of the stop before | "First stop" or "Last stop" as a footer fact, "One stop" in place of "Swipe Stops"; a tap on the last does nothing |
+| No trip, sync failed, not stored | reads the feed again ("Tap Sync", or "Tap Retry" after a read failed) | Exit dialog | nothing | nothing | none |
+| Not linked | nothing to read, no hint | Exit dialog | nothing | nothing | none |
+
+Home is at most two double taps away from anywhere, the exit dialog at most three. A swipe counts
+once in 300 ms and a tap within 400 ms of a swipe is dropped, so one gesture reported twice moves
+one page, and flicks made one after another all count. A swipe that moved the day reads the feed
+again once the page is drawn, at most once a minute.
+
+Today is cut into pages only when it must be. Home is the now window of eight lines; one or two
+passed rows with no room are not a page of their own (they stay in Stops and in the stops a swipe
+walks through), and the last passed row gives way when the rest of the day then fits whole. So on
+most days one swipe up from Home is yesterday and one swipe down is tomorrow.
+
+The Stops list starts with the next stop (the rows that have passed follow, marked "Earlier"); a
+stop page counts and swipes in the order of the day, as the rail of the day shows it.
+
+Every screen says where you are, first word of the header:
+
+| Screen | Header |
+|---|---|
+| Home | Home, the date, "Day 2 of 6" |
+| Another day, or another page of today | "Tomorrow", "In 2 days", "Yesterday", "Today", then the date and the day number |
+| Menu | Menu, then the day it acts on |
+| Stops | "Stops 8", then the day |
+| Stop | "Stop 4 of 8" in the order of the day, then the day; one form for every stop of a day ("Stop 4" on a day of 20 rows or more) |
+| All days, Trips | "Days 6" or "Trips 4", then the title of the trip |
+| Not linked, no trip, sync failed | Home |
+| Display test | "Test 3 of 5", then the name of the page |
+
+The date always starts at the same place, the day number too, and the day pips end at the same place
+beside the clock. The word Home stands exactly where a double tap exits. A footer reads swipe, tap,
+double tap, then facts; when the trip was last read is on the menu card and in the Trips footer.
+"Swipe Days", "Tap Menu", the double tap hint and "Sync failed" never give way. When a day footer
+is too wide these go, first to last: the trip name down to its first word, "Syncing", the end
+mark, that first word, the page, how far off the trip is. Home of a trip not yet started reads
+"Swipe Days   Tap Menu   Double tap Exit   In 20 days   Kyushu".
+
+| From Home | Presses |
 |---|---|
 | Next stop in full | tap, tap |
-| Tomorrow | tap, one focus move, tap |
-| The day after, from any other day | tap, tap |
+| Tomorrow | swipe down (once more for each later page of a long today) |
 | Any day | tap, All days, tap |
-| Back to today | double tap |
+| Back home | double tap, or tap, tap from another day |
 | Another trip | tap, Trips, tap |
 
 It reads the trip from the private calendar link of Trippy (Settings, Calendar). One link serves the
@@ -26,9 +80,9 @@ The first version drew plain text screens of one trip. This one is a redesign:
 
 | Part | Now |
 |---|---|
-| Now | header with state word, date, "Day N of M", day pips and clock; time column; drawn rail with a mark per row; passed rows dim; next stop boxed with its countdown; footer with hints, trip name and Synced |
-| Other days | any day of the trip as the same rail, nothing passed, nothing boxed |
-| Menu | tap on a day view: Next stop, Tomorrow or Next day, Stops, All days, Trips, beside a card of the day |
+| Home | header with the page word, date, "Day N of M", day pips and clock; time column; drawn rail with a mark per row; passed rows dim; next stop boxed with its countdown; footer with hints and trip name |
+| Other days | any day of the trip as the same rail, nothing passed, nothing boxed; a swipe away, in pages of eight lines |
+| Menu | tap on a day view: Next stop or Home, Stops, All days, Trips, beside a card of the day |
 | Stop detail | large time, countdown pill, title and facts, then only the pairs the frame does not already say |
 | Trips | a list on the glasses and a picker on the phone page; the choice lives on the phone |
 | Feed | version 2 of the calendar function: a short trip list and one whole trip (step 1 below) |
@@ -37,6 +91,7 @@ The first version drew plain text screens of one trip. This one is a redesign:
 | Fallbacks | three settings on the phone page (step 6), since nothing was checked on hardware |
 | Display test | five pages for the hardware checks, started from the phone page (step 6) |
 | Phone page | each answer stands beside what caused it; Unlink sits under the link and asks twice |
+| Dashboard card | version 0.2.0: a widget for the Dashboard of the glasses, drawn by the Even app from the same link (step 8) |
 
 ## Update the copy on the Mac and reload by QR
 
@@ -102,7 +157,7 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.1.0 --to beta
+    npx evenhub promote 0.2.0 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then
@@ -154,14 +209,14 @@ again at once; otherwise the next launch tries them again.
 
 "Display test" on the phone page puts five pages on the glasses; what it finds is listed under the
 button and stays there after the test. Tap moves on; a swipe down on the last page, or "End test",
-ends it.
+ends it. Each page is headed "Test n of 5" and its name.
 
 | Page | It answers | If the answer is no |
 |---|---|---|
 | 1 Brightness | Are "Level 0" to "Level 4" five different greys, and can level 1 be read outdoors (dim rows use 1, labels 2, another day 3, the rest 4)? Do the two boxes show two border greys? | Dim passed rows: Off |
 | 2 Glyphs | Do macron vowels, kana, kanji, the three rail marks and the digits all draw? | note which row is blank: names would lose those letters |
 | 3 Rail | Do the pictures arrive (the footer reads "Images" and three times, each well under 1000 ms, never "Failed"), do the rail marks sit on their rows, and does the box edge cross the rail cleanly? | Rail: Dots |
-| 4 List | Does the focus start on "Row 1", and does a tap on another row read "Tapped" with that row? "Next page" moves on. | note where it starts: "tap, tap reaches the next stop" depends on it |
+| 4 List | Does the focus start on "Next page", the first row (a tap there moves on)? After one focus move, does a tap read "Tapped" with "Row 1"? | note where it starts: "tap, tap reaches the next stop" depends on it |
 | 5 Taps | Press once, then double press. Is one press one "Tap" row? | two "Tap" rows a few hundred ms apart for one press: Tap gap 400 ms |
 
 Tap moves on from pages 1 to 3 (page 3 says "Tap Next" in its footer), double tap goes back a page
@@ -172,9 +227,13 @@ on pages 2 to 4, and a swipe down on page 5 ends the test.
 1. The iPhone runs iOS 16.4 or later (older versions cannot load the page at all).
 2. After the update the page reads Glasses Linked without pasting the link again.
 3. The Display test above, all five pages.
-4. Now at a one second glance while walking: the boxed stop and its countdown.
-5. Tap, tap reaches the next stop; tap, move, tap reaches tomorrow; double tap is back on today.
-6. Double tap on today's Now shows the system exit dialog, and the dialog works. After choosing to
+4. Home at a one second glance while walking: the boxed stop and its countdown.
+5. Tap, tap reaches the next stop; double tap is back on Home. Swipe down walks tomorrow and on
+   to "Last day" (a long today first shows its later page); swipe up walks back to Home; one
+   swipe moves one page, and four quick flicks move four (two pages for one swipe, a flick that
+   is lost, or a menu opening by itself after a swipe, means the gate of `src/gate.js` needs
+   other values: 300 ms between swipes, 400 ms before a tap).
+6. Double tap on Home shows the system exit dialog, and the dialog works. After choosing to
    stay, the rail pictures still arrive (if not, the rail turns to dots until the next launch).
 7. The minute changes in place: no flicker when only the clock and the countdown change.
 8. Trips: switch on the phone page, then on the glasses; then again in flight mode.
@@ -184,6 +243,108 @@ on pages 2 to 4, and a swipe down on page 5 ends the test.
 11. After the Even app is force quit and opened again, the page still reads Offline copy Saved
     (not "this page only") and the chosen trip is still chosen.
 12. Opening and closing the system menu over the plugin leaves the page whole.
+
+### 8. The Dashboard card
+
+A card for the Dashboard of the glasses (the screen with the clock): the trip, and what is left.
+The Even app draws it, not this plugin. Every 5 minutes the app asks
+`<project>/functions/v1/trip-calendar/widget.json` and adds three values the plugin keeps in the
+app's storage: the code of the link (`trippy.widget.t`), the pinned trip (`trippy.widget.trip`)
+and the zone of the phone (`trippy.widget.z`). It needs Even app 2.5.0 or later; `app.json` says so.
+
+| When | Card (352 by 288) | Expanded (576 by 288) |
+|---|---|---|
+| Before the trip | Starts, To book, then Book by (else Overdue, Stays or Flights) | the same facts on one line, then up to five rows still to book |
+| During the trip | Day, Next (or Tomorrow), Left (stops today, days after today) | the next stops by time, then Tonight or Check in |
+| Up to 14 days after | Ended, Days | the same |
+| No trip, or not linked | Trip None upcoming, or Glasses Not linked with the two steps | the same |
+
+Every card ends with "As of" and the time it was made. The Even app keeps the last card when it
+cannot fetch and marks nothing, so that line and the clock of the Dashboard beside it are the only
+way to see that a card is old. Times, titles and place names only: never a booking reference,
+even with "Show booking references" on, and never an address or a note.
+
+**Deploy first.** The card is one more path of the calendar function (step 1, the same command).
+A build installed before the deploy would bind nothing and show blanks. After the deploy:
+
+    curl -s "<project>/functions/v1/trip-calendar/widget.json?t=<64 times the digit 0>"
+    curl -s "<project>/functions/v1/trip-calendar/widget.json?t=<the code of your link>&z=Asia/Singapore"
+
+Expect `"state":"not-linked"` for the first and your trip for the second. The code is the 64
+characters before `.ics` in the calendar link. Keep it out of shell history.
+
+**Add it, as a Private build** (the way to keep it):
+
+1. `npm run pack`, then `npx evenhub upload trippy.ehpk -m "Dashboard card"` (or upload the file
+   under Builds at hub.evenrealities.com). It lands under Private builds.
+2. On the phone: Even app, Even Hub tab, Me, Apps, Private builds, Install. An installed Beta
+   build of the same app wins over a Private one: if 0.1.0 is installed as Beta, promote 0.2.0 to
+   Beta instead (`npx evenhub promote 0.2.0 --to beta`) and update.
+3. Open Trippy in the Even app once. The Status reads `Dashboard card   Ready`. If the phone was
+   not linked in this install mode, paste the calendar link first (step 4). Close the page: that
+   is when the Even app reads the three values.
+4. Even app home, Dashboard, turn Widgets on, tap the widgets card, Add widget, Trippy. The
+   Dashboard has five slots, shared with the built-in widgets.
+5. On the glasses, open the Dashboard and swipe to the Trippy card if another one is shown.
+
+**Or look at it first by QR** (Widget preview, nothing to upload):
+
+1. `npm run dev:phone` and `npm run qr -- http://<the address of this computer>:5174/`, as in 3a.
+   `dev:phone` writes `public/widget/manifest.json` first.
+2. Even app, Even Hub, profile, Developer hub, Widget preview, scan. It shows Card and Expanded,
+   the packed first paint ("Trip   Syncing") and then the live card. Reload fetches again; the
+   settings button opens the phone page; Add to Dashboard puts it on the glasses.
+3. A preview has its own storage, kept by the full address: open the phone page from the preview's
+   settings button and paste the link there. Keep the address, port and trailing slash the same.
+
+| | Widget preview by QR | Private build |
+|---|---|---|
+| Needs | the dev server running, phone on the same network | one upload |
+| Storage | its own, per address: paste the link again | the install's own: one paste, or carried over |
+| Good for | layout, wrapping, first paint, Reload after an edit | the 5 minute refresh, a locked phone, daily use |
+| Proves the package | no | yes: the docs say to test the packed widget without the dev server |
+
+Afterwards: a trip picked under "Trip on the glasses" moves the card to it (a trip that has ended
+is opened for the session only and does not). Unlink empties the code and the card reads Not
+linked at its next fetch; resetting or turning off the link in Trippy does the same with nothing
+to do on the phone. `Dashboard card   Not saved` means the Even app refused the values; `Not
+cleared`, after Unlink, means the code is still in the app's storage: press Link and Unlink again,
+or reset the link in Trippy.
+
+**Checks only the glasses and the phone can answer, in order.** Note the app, firmware and phone
+versions.
+
+1. Does Trippy appear under Add widget after a Private install? A bad declaration can leave it
+   absent with no error.
+2. Is the card visible with no touch, or does it need a swipe each time? Does the Dashboard
+   remember the last card shown?
+3. Does the system draw an app name or title on the card? If so the title line is doubled and the
+   boxes of `public/widget/layout.json` need to move down.
+4. Text fit: do "Tomorrow" in the label column and "In 31 days   Wed 13 Jan" in the value column
+   fit on one line? Does a long title lose its tail cleanly at the box edge?
+5. Do two-line values wrap inside their boxes, and does a third line stay hidden?
+6. Blanks: when a line drops on the next fetch, is the old text cleared (a single space is sent)?
+7. Japanese and accented names in titles: drawn, blank or a box?
+8. First paint: is "Trip   Syncing" shown, and for how long?
+9. Refresh: does "As of" advance every 5 minutes with the Even app open? After 60 minutes with
+   the phone locked? With the app in the background? After the glasses restart?
+10. With the phone in flight mode: does the last card stay, and is the old "As of" time enough to
+    notice?
+11. Not linked: after Unlink on the phone page, and after turning the link off in Trippy
+    Settings, does the card change to Not linked within one poll?
+12. Trip choice: after picking another trip on the phone page, does the card follow?
+13. Does the phone page still open and work with the widget on the Dashboard (two readers of the
+    same storage)?
+14. On a trip day: is the next stop right at the local time, including the day of departure?
+15. Which trip leads today: the automatic one is chosen by date alone. Pick the trip on the phone
+    page if the card shows the wrong one.
+
+Known limits. The code of the link travels in the query of each request (the calendar link
+carries it in its path already); a leak is undone only by resetting the link, which also resets
+the calendar. An install that is not linked still asks every 5 minutes; that request reads no
+database. During a trip the clock is read in the zone of the trip, so on the day of departure
+and on a trip across zones "Next" can be off by the difference. The card counts the checklist
+only: trains, luggage and entry requirements are not on it.
 
 ## Develop
 
@@ -197,12 +358,17 @@ With an invented trip and no project:
     npx evenhub-simulator "http://localhost:5174/?link=<64 times the letter a>"
 
 The mock serves three invented trips (one under way, one in 20 days, one ended) in feed version 2;
-64 times the digit 1 gives the function as it answers before its deploy. The page also takes
+64 times the digit 1 gives the function as it answers before its deploy. The mock also answers the
+Dashboard card: `curl "http://127.0.0.1:8787/functions/v1/trip-calendar/widget.json?t=<64 times the letter a>"`.
+The simulator cannot draw a widget. The page also takes
 `&rail=dots`, `&tapGap=400`, `&dim=false` and `&probe` (start the Display test), since the
 simulator cannot press the phone page. These work in the dev server only; a built plugin has no
 such door. The dev server may read this
 folder and `../js/lib`, nothing else of the checkout. `app.json` is written from `app.template.json`
-with the one allowed origin (from `../.env.local`) and is not committed.
+with the one allowed origin (from `../.env.local`) and is not committed. The same script
+(`scripts/manifest.mjs`) writes `public/widget/manifest.json` from `widget.manifest.template.json`
+with the card's endpoint on that origin; it is not committed either. `public/widget/layout.json`
+holds the boxes and is. Vite copies both to `dist/widget/`, and `npm run pack` packs them.
 
 ## Where things are
 
@@ -220,5 +386,9 @@ with the one allowed origin (from `../.env.local`) and is not committed.
 - Storage, in the Even app with a second copy in the page's own: `trippy.g2.link` (the only place
   the code of the link is kept), `trippy.g2.settings`, `trippy.g2.choice`, `trippy.g2.list`,
   `trippy.g2.trip.a` and `trippy.g2.trip.b`. Unlink clears all but the settings.
+- `src/card.js` keeps the three bare values the Dashboard card is asked with, in the Even app's
+  storage alone (`trippy.widget.t`, `.trip`, `.z`); `src/data.js` calls it after the load, a link,
+  an unlink and every change of the pin. `scripts/widget-manifest.test.mjs` holds the widget files
+  to the documented limits and to the answer of the function (`../supabase/functions/_shared/trip-widget.mjs`).
 - The day and the day number are read in the zone of the trip; the clock, and what has passed, on
   the phone's own time. Keep the phone on automatic time zone.

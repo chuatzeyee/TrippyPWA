@@ -37,14 +37,30 @@
 //     of another account, of no trip or of a trip outside the list gets the automatic answer. A
 //     link that is not there gets {"v":2,"linked":false}. Any request without v=2 is version 1
 //     and is answered exactly as before, for the plugins already installed.
+//
+// The same link also answers the Dashboard card of the glasses (the widget the Even app draws):
+//   GET /functions/v1/trip-calendar/widget.json?t=<token>&trip=<id>&z=<zone>     (HEAD too)
+// flat, display-ready strings for the card and its expanded view: the trip picked on the phone
+// (&trip=, matched in memory as in version 2) or the automatic one, read on the clock of the trip
+// and of the phone's zone (&z=). The Even app polls it every five minutes and can only add query
+// parameters to a fixed address, so here the token travels as ?t=.
+//   - Times, titles and place names only: never a booking reference (show_refs is not read for
+//     it), an address, a note or an id.
+//   - A missing, malformed, unknown, reset or turned off token gets 200 with the "Not linked"
+//     card, so the card replaces the trip it held. Without a well-formed token nothing is read.
+//   - Always 200 with Cache-Control: no-store, no ETag and never 304: the app wants a 2xx, and
+//     the body changes every minute. A database failure gets the same 503, so the app keeps the
+//     card it has.
+//   - Nothing is written but the same last_fetched_at stamp.
 // Pure parts: ./feed.mjs and ./glasses.mjs. Events and calendar text: ../_shared/trip-calendar.mjs.
-// The trimmed trip: ../_shared/trip-glasses.mjs.
+// The trimmed trip: ../_shared/trip-glasses.mjs. The card: ../_shared/trip-widget.mjs.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { calendarIcs } from "../_shared/trip-calendar.mjs";
 import { NOT_LINKED_BODY, NOT_LINKED_BODY_2, glassesAnswer, glassesAnswer2 } from "../_shared/trip-glasses.mjs";
+import { widgetAnswer, widgetNotLinked } from "../_shared/trip-widget.mjs";
 import { etagMatches, etagOf, feedEvents, stampDue, utcDate } from "./feed.mjs";
-import { GLASSES_CORS, GLASSES_HEADERS, GLASSES_TRIP_COLUMNS, feedRequest, glassesQuery } from "./glasses.mjs";
+import { GLASSES_CORS, GLASSES_HEADERS, GLASSES_TRIP_COLUMNS, WIDGET_HEADERS, feedRequest, glassesQuery, widgetQuery } from "./glasses.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -67,7 +83,7 @@ const TEXT_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
 };
 
-type Kind = "ics" | "json";
+type Kind = "ics" | "json" | "widget";
 
 interface FeedRow {
   user_id: string;
@@ -106,6 +122,11 @@ async function glassesReply(req: Request, body: string, tagged: string = body): 
   return new Response(body, { status: 200, headers });
 }
 
+// 200 with the Dashboard card, always whole: no tag, so never a 304 (see the header).
+function widgetReply(card: unknown): Response {
+  return new Response(JSON.stringify(card), { status: 200, headers: { ...WIDGET_HEADERS } });
+}
+
 // A failed stamp must not cost the reader their calendar: it is logged and the reply goes out.
 async function stampFetched(feed: FeedRow, nowMs: number): Promise<void> {
   if (!stampDue(feed.last_fetched_at, nowMs)) return;
@@ -114,14 +135,16 @@ async function stampFetched(feed: FeedRow, nowMs: number): Promise<void> {
   if (error) logProblem("stamp", error.code);
 }
 
-// What a link that is not there gets: an empty calendar, or "not linked" for the glasses (in the version asked).
-function noLinkReply(req: Request, kind: Kind): Promise<Response> {
+// What a link that is not there gets: an empty calendar, "not linked" for the glasses (in the
+// version asked), or the "Not linked" card.
+function noLinkReply(req: Request, kind: Kind, nowMs: number): Promise<Response> {
+  if (kind === "widget") return Promise.resolve(widgetReply(widgetNotLinked({ nowMs, zone: widgetQuery(req.url).zone })));
   if (kind === "json") return glassesReply(req, glassesQuery(req.url).version === 2 ? NOT_LINKED_BODY_2 : NOT_LINKED_BODY);
   return calendarReply(req, calendarIcs([], { name: CALENDAR_NAME }));
 }
 
 async function feedReply(req: Request, kind: Kind, token: string, nowMs: number): Promise<Response> {
-  if (!token) return noLinkReply(req, kind);
+  if (!token) return noLinkReply(req, kind, nowMs);
 
   const feed = await admin.from("calendar_feeds").select(FEED_COLUMNS).eq("token", token).maybeSingle();
   if (feed.error) {
@@ -129,13 +152,20 @@ async function feedReply(req: Request, kind: Kind, token: string, nowMs: number)
     return unavailable(kind);
   }
   const row = feed.data as FeedRow | null;
-  if (!row) return noLinkReply(req, kind);
+  if (!row) return noLinkReply(req, kind, nowMs);
 
   // The owner's own trips only: the id comes from the row the token found.
-  const trips = await admin.from("trips").select(kind === "json" ? GLASSES_TRIP_COLUMNS : TRIP_COLUMNS).eq("user_id", row.user_id);
+  const trips = await admin.from("trips").select(kind === "ics" ? TRIP_COLUMNS : GLASSES_TRIP_COLUMNS).eq("user_id", row.user_id);
   if (trips.error) {
     logProblem("trips read", trips.error.code);
     return unavailable(kind);
+  }
+  if (kind === "widget") {
+    // The card never reads show_refs; the trip id is matched inside widgetAnswer, never in a query.
+    const query = widgetQuery(req.url);
+    const card = widgetAnswer(trips.data ?? [], { nowMs, tripId: query.tripId, zone: query.zone });
+    await stampFetched(row, nowMs);
+    return widgetReply(card);
   }
   if (kind === "json") {
     // Version 2 only for v=2; the trip id it may carry is matched inside glassesAnswer2, never in a query.
