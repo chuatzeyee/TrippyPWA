@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { originOf, supabaseUrlIn, feedOrigin } from '../scripts/feed-origin.mjs';
-import { WORDS, PROBE_WORDS } from './words.js';
+import { WORDS, PROBE_WORDS, ICON, SEP } from './words.js';
 import { HUD_WORDS } from '../../js/lib/hud-rows.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -22,6 +22,11 @@ const SOURCES = FILES.filter((file) => file.path.startsWith('src/') && !file.pat
 
 const BANNED = [0x2014, 0x2013, 0x00b7, 0x2022, 0x2192, 0x2026, 0x2027, 0x2219, 0x25cf, 0x25e6, 0x2023, 0x2043];
 const hasBanned = (text) => [...text].some((char) => BANNED.includes(char.codePointAt(0)) || /\p{Extended_Pictographic}/u.test(char));
+// The icons of the footer, the focus and the sync mark (the owner's own idea for the dots): written
+// as escapes in words.js alone, and allowed in the words that file builds from them.
+const ICON_GLYPHS = Object.values(ICON).join('');
+const withoutIcons = (words) => [...words].filter((char) => !ICON_GLYPHS.includes(char)).join('');
+const ICON_ESCAPES = /\\u(25cf|25b2|25bc|2502|25b6|21d4|2573)/i;
 // Three dots in a row that are not the spread of JavaScript (which is followed by a name or a bracket).
 const ELLIPSIS = /\.\.\.(?![\w$[({])/;
 
@@ -36,6 +41,13 @@ describe('copy rules', () => {
     expect(FILES.filter((file) => ELLIPSIS.test(file.text)).map((file) => file.path)).toEqual([]);
   });
 
+  it('the icons of the chrome are written in words.js alone, as escapes, and nowhere else in the plugin', () => {
+    expect(SOURCES.filter((file) => ICON_ESCAPES.test(file.text)).map((file) => file.path)).toEqual(['src/words.js']);
+    expect(Object.values(ICON).map((glyph) => [...glyph].map((char) => char.codePointAt(0).toString(16)).join(' '))).toEqual(['25cf', '25cf 25cf', '25b2 25bc', '2502', '25b6', '21d4', '2573']);
+    // No sync word is left on the glasses but Syncing (a fixed screen, after a tap).
+    expect(Object.values(WORDS).filter((words) => /sync/i.test(words) && words !== WORDS.tapSync)).toEqual(['Syncing']);
+  });
+
   it('the rule can fail', () => {
     expect(hasBanned(`a ${String.fromCodePoint(0x2014)} b`)).toBe(true);
     expect(ELLIPSIS.test('Loading' + '.'.repeat(3))).toBe(true);
@@ -48,22 +60,28 @@ describe('the words on the glasses', () => {
   const MODEL = Object.entries(HUD_WORDS);
 
   it('are labelled facts and hints, never a sentence: a few words, no full stop, no question, no banned glyph', () => {
-    const bad = [...CHROME, ...MODEL].filter(([, words]) => typeof words !== 'string' || !words || hasBanned(words) || /[.!?;:]|\s{2,}|^\s|\s$/.test(words) || words.split(' ').length > 5);
+    const bad = [...CHROME, ...MODEL].filter(([, words]) => typeof words !== 'string' || !words || hasBanned(withoutIcons(words)) || /[.!?;:]|\s{2,}|^\s|\s$/.test(words) || words.split(' ').length > 5);
+    // A model word never holds an icon: only the hints of the chrome do.
+    expect(MODEL.filter(([, words]) => withoutIcons(words) !== words)).toEqual([]);
     expect(bad).toEqual([]);
     expect(CHROME.length).toBeGreaterThan(40);
   });
 
   it('the double tap has three words with one meaning each, and the old ones are gone', () => {
-    const double = CHROME.map(([, words]) => words).filter((words) => words.startsWith('Double tap ') && !/^Double tap$/.test(words));
-    expect(double.sort()).toEqual(['Double tap Back', 'Double tap Exit', 'Double tap Home']);
+    const double = CHROME.map(([, words]) => words).filter((words) => words.startsWith(`${ICON.double} `));
+    expect(double.sort()).toEqual([`${ICON.double} Back`, `${ICON.double} Exit`, `${ICON.double} Home`]);
     const all = [...CHROME, ...MODEL].map(([, words]) => words);
     for (const gone of ['Double tap Today', 'Tap Open day', 'Tap Show trip', 'Tap More', 'Tap Next stop', 'Tap Back', 'Next day']) expect(all).not.toContain(gone);
+    // The gestures are icons now: no hint spells Swipe, Tap or Double tap, and no word says Synced.
+    expect(Object.values(WORDS).filter((words) => /^(Swipe|Tap|Double tap) |Synced|Sync failed/.test(words))).toEqual([]);
   });
 
-  it('every footer hint starts with its gesture, and Home is written once, in the model', () => {
-    const hints = CHROME.filter(([key]) => /^(swipe|tap|back$|exit$|toHome$)/.test(key)).map(([, words]) => words);
+  it('every footer hint is its icon, one space and one word, and Home is written once, in the model', () => {
+    const hints = CHROME.filter(([key]) => /^(swipe|tap|back$|exit$|toHome$)/.test(key));
     expect(hints.length).toBeGreaterThanOrEqual(10);
-    expect(hints.filter((words) => !/^(Swipe|Tap|Double tap) [A-Z]/.test(words))).toEqual([]);
+    const icon = (key) => (key.startsWith('swipe') ? ICON.swipe : key.startsWith('tap') ? ICON.tap : ICON.double);
+    expect(hints.filter(([key, words]) => !new RegExp(`^${icon(key)} [A-Z][a-z]+$`).test(words))).toEqual([]);
+    expect(SEP).toBe(` ${ICON.bar} `);
     expect(HUD_WORDS.home).toBe('Home');
     const written = SOURCES.filter((file) => /['"`]Home['"`]/.test(file.text)).map((file) => file.path);
     expect(written).toEqual([]);

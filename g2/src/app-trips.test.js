@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { KEYS } from './store.js';
 import { tokyo, LIVE_ID, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
 import { TAP, DOUBLE_TAP, SWIPE_DOWN, listTap } from './test-kit.js';
-import { setupApp, screenOf, threeTrips, readyApp, linkedStore, chooseItem, readItem, callNames, headOf, MORNING } from './test-feed.js';
+import { setupApp, screenOf, threeTrips, readyApp, linkedStore, chooseItem, readItem, callNames, headOf, MORNING, rowTap, rowsOf, focusOf, syncMarkOf } from './test-feed.js';
 import { sampleTrip } from '../../js/lib/hud-test-kit.js';
 import { glassesAnswer2 } from '../../supabase/functions/_shared/trip-glasses.mjs';
 import { glassesQuery } from '../../supabase/functions/trip-calendar/glasses.mjs';
@@ -16,18 +16,25 @@ describe('trips', () => {
     const { bridge } = made;
     await chooseItem(made, 'Trips');
     expect(headOf(bridge)).toBe('Trips 3   Kyushu in spring');
-    expect(bridge.words().foot).toBe('Swipe Move   Tap Open   Double tap Back   Synced 10:00');
-    expect(bridge.words()).toMatchObject({ list: ['Kyushu in spring  10 Mar  Day 2 of 5', 'Seoul long weekend  20 Mar  In 9 days', 'Taipei food run  27 Feb  Ended 3 Mar'] });
+    // No word of when it was read: the sync mark beside the clock says the read worked.
+    expect(bridge.words().foot).toBe('\u25b2\u25bc Move \u2502 \u25cf Open \u2502 \u25cf\u25cf Back');
+    expect(syncMarkOf(made)).toBe('ok');
+    expect(rowsOf(bridge)).toEqual(['Kyushu in spring  10 Mar  Day 2 of 5', 'Seoul long weekend  20 Mar  In 9 days', 'Taipei food run  27 Feb  Ended 3 Mar']);
+    // Three true columns: the name, the first day and where the trip stands, each a text of its own.
+    expect(bridge.words().col1.split('\n').slice(0, 3)).toEqual(['10 Mar', '20 Mar', '27 Feb']);
+    expect(bridge.words().col2.split('\n').slice(0, 3)).toEqual(['Day 2 of 5', 'In 9 days', 'Ended 3 Mar']);
+    expect(bridge.page.listObject).toBeUndefined();
+    expect(focusOf(bridge)).toBe(0);
   });
 
   it('online: choosing another trip fetches it by id, shows its first day and pins it', async () => {
     const made = await readyApp();
     const { app, bridge, server, press } = made;
     await chooseItem(made, 'Trips');
-    await press(listTap(1));
+    await press(rowTap(1));
     expect(server.urls.at(-1).endsWith(`.json?v=2&trip=${SEOUL_ID}`)).toBe(true);
     expect(headOf(bridge)).toBe('Home   Sat 20 Mar   Day 1 of 5');
-    expect(bridge.words().foot).toContain('Double tap Exit');
+    expect(bridge.words().foot).toContain('\u25cf\u25cf Exit');
     expect(readItem(bridge, KEYS.choice)).toEqual({ v: 1, tripId: SEOUL_ID });
     expect(readItem(bridge, KEYS.b).id).toBe(SEOUL_ID);
     expect(app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin' });
@@ -42,8 +49,8 @@ describe('trips', () => {
     const { app, bridge, press } = made;
     expect(app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin' });
     await chooseItem(made, 'Trips');
-    expect(bridge.words().list[0]).toContain('Seoul long weekend');
-    await press(listTap(1));
+    expect(rowsOf(bridge)[0]).toContain('Seoul long weekend');
+    await press(rowTap(1));
     expect(app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto' });
     expect(readItem(bridge, KEYS.choice)).toEqual({ v: 1, tripId: null });
   });
@@ -52,7 +59,7 @@ describe('trips', () => {
     const made = await readyApp();
     const { app, bridge, press } = made;
     await chooseItem(made, 'Trips');
-    await press(listTap(2));
+    await press(rowTap(2));
     expect(headOf(bridge)).toBe('Home   Wed 3 Mar   Day 5 of 5');
     expect(app.status()).toMatchObject({ tripTitle: 'Taipei food run', choice: 'session' });
     expect(bridge.items.get(KEYS.choice) ?? '').not.toContain(TAIPEI_ID);
@@ -66,13 +73,15 @@ describe('trips', () => {
     const made = await readyApp({ stored, mode: 'offline' });
     const { app, bridge, press } = made;
     await chooseItem(made, 'Trips');
-    expect(bridge.words().list).toEqual(['Kyushu in spring  10 Mar  Day 2 of 5', 'Seoul long weekend  20 Mar  In 9 days', 'Taipei food run  27 Feb  Not stored']);
-    await press(listTap(2));
+    expect(rowsOf(bridge)).toEqual(['Kyushu in spring  10 Mar  Day 2 of 5', 'Seoul long weekend  20 Mar  In 9 days', 'Taipei food run  27 Feb  Not stored']);
+    await press(rowTap(2));
     expect(screenOf(bridge)).toBe('trips');
     expect(app.status().tripTitle).toBe('Kyushu in spring');
-    await press(listTap(1));
+    await press(rowTap(1));
     expect(headOf(bridge)).toBe('Home   Sat 20 Mar   Day 1 of 5');
-    expect(bridge.words().foot).toContain('Sync failed');
+    // A stored copy shown offline: the broken mark, and no word of it.
+    expect(bridge.words().foot).not.toMatch(/Sync/);
+    expect(syncMarkOf(made)).toBe('broken');
     expect(app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin' });
   });
 
@@ -81,9 +90,11 @@ describe('trips', () => {
     const { app, bridge, server, press } = made;
     await chooseItem(made, 'Trips');
     server.mode = 'offline';
-    await press(listTap(1));
+    await press(rowTap(1));
     expect(screenOf(bridge)).toBe('trips');
-    expect(bridge.words().list[1]).toBe('Seoul long weekend  20 Mar  Not stored');
+    expect(rowsOf(bridge)[1]).toBe('Seoul long weekend  20 Mar  Not stored');
+    // The focus stays on the trip that was asked for.
+    expect(focusOf(bridge)).toBe(1);
     expect(app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto', syncFailed: true });
     expect(bridge.items.get(KEYS.choice) ?? '').not.toContain(SEOUL_ID);
     await press(DOUBLE_TAP);
@@ -132,9 +143,9 @@ describe('the stored trips', () => {
   it('looking at two other trips does not push the live trip out of storage', async () => {
     const made = await readyApp();
     await chooseItem(made, 'Trips');
-    await made.press(listTap(1));
+    await made.press(rowTap(1));
     await chooseItem(made, 'Trips');
-    await made.press(listTap(made.bridge.words().list.findIndex((item) => item.startsWith('Taipei'))));
+    await made.press(rowTap(rowsOf(made.bridge).findIndex((item) => item.startsWith('Taipei'))));
     expect(made.app.status()).toMatchObject({ tripTitle: 'Taipei food run', choice: 'session' });
     const again = setupApp({ stored: Object.fromEntries(made.bridge.items), mode: 'offline' });
     await again.app.start();
@@ -195,7 +206,7 @@ describe('the three settings', () => {
     expect(callNames(bridge, before)).toEqual(['rebuild']);
     expect(bridge.words().pnames).toBe(PASSED_MARKED);
     expect(bridge.words().anames).toContain('◆ Ramen lunch');
-    for (const index of [0]) { await press(TAP); await press(listTap(index)); }
+    for (const index of [0]) { await press(TAP); await press(rowTap(index)); }
     expect(bridge.page.imageObject).toBeUndefined();
     expect(bridge.words().when).toBe('12:30\nIn 1h 30m');
     expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 250, dim: true });
@@ -232,14 +243,17 @@ describe('the three settings', () => {
     expect(made.bridge.words().pnames).toBe(PASSED_MARKED);
     // The launch draws twice (from storage, then with Syncing), so the first picture may be tried twice.
     expect(made.bridge.calls.filter(([name]) => name === 'image').length).toBeLessThanOrEqual(2);
-    expect(made.bridge.calls.filter(([name]) => name === 'image').every(([, picture]) => picture === 'pips')).toBe(true);
+    expect(made.bridge.calls.filter(([name]) => name === 'image').every(([, picture]) => picture === 'logo')).toBe(true);
+    // Text stands in for every picture: the word Trippy for the logo, a glyph for the sync mark.
+    expect(made.bridge.words().head.startsWith('Trippy  ')).toBe(true);
+    expect(made.bridge.words().clock).toBe('\u2573 11:00');
     expect(made.app.status()).toMatchObject({ trouble: 'failed', settings: { rail: 'drawn' } });
     expect(made.bridge.items.has(KEYS.settings)).toBe(false);
     made.bridge.imageResult = true;
     await made.app.setSetting('rail', 'drawn');
     await made.app.settled();
     expect(made.app.status().trouble).toBe('');
-    expect([...made.bridge.pictures.keys()]).toEqual(['pips', 'railA', 'railB']);
+    expect([...made.bridge.pictures.keys()]).toEqual(['logo', 'status', 'railA', 'railB']);
   });
 
   it('two pictures slower than a second turn the session to dots, and the text was up before either', async () => {
@@ -251,7 +265,7 @@ describe('the three settings', () => {
     expect(made.bridge.page.imageObject).toBeUndefined();
     const calls = made.bridge.calls.map(([name]) => name);
     expect(calls.indexOf('create')).toBeLessThan(calls.indexOf('image'));
-    expect(calls.filter((name) => name === 'image').length).toBeLessThanOrEqual(3);
+    expect(calls.filter((name) => name === 'image').length).toBeLessThanOrEqual(4);
   });
 });
 
@@ -260,15 +274,15 @@ describe('the Display test', () => {
     const { app, bridge, press } = await readyApp();
     await app.startProbe();
     await app.settled();
-    expect(headOf(bridge)).toBe('Test 1 of 5   Brightness   Tap Next');
+    expect(headOf(bridge)).toBe('Test 1 of 5   Brightness   \u25cf Next');
     expect(app.status().probe).toEqual({ running: true, rows: [{ label: 'Display test', value: '1 of 5' }] });
     await press(TAP);
     expect(headOf(bridge)).toBe('Test 2 of 5   Glyphs');
     await press(TAP);
     expect(headOf(bridge)).toBe('Test 3 of 5   Rail');
-    expect([...bridge.pictures.keys()]).toEqual(['railA', 'railB']);
-    expect(bridge.words().foot).toMatch(/^Tap Next {3}Images {3}\d+ ms {3}\d+ ms$/);
-    expect(app.status().probe.rows.map((row) => row.label)).toEqual(['Display test', 'Image 1', 'Image 2']);
+    expect([...bridge.pictures.keys()]).toEqual(['logo', 'railA', 'railB']);
+    expect(bridge.words().foot).toMatch(/^\u25cf Next \u2502 Images {3}\d+ ms {3}\d+ ms {3}\d+ ms$/);
+    expect(app.status().probe.rows.map((row) => row.label)).toEqual(['Display test', 'Image 1', 'Image 2', 'Image 3']);
     await press(TAP);
     expect(bridge.words().list).toEqual(['Next page', 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6']);
     await press(listTap(3));

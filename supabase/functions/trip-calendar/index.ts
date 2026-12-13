@@ -40,7 +40,8 @@
 //
 // The same link also answers the Dashboard card of the glasses (the widget the Even app draws):
 //   GET /functions/v1/trip-calendar/widget.json?t=<token>&trip=<id>&z=<zone>     (HEAD too)
-// flat, display-ready strings for the card and its expanded view: the trip picked on the phone
+// flat, display-ready strings for the card and its expanded view, with six small pictures (the
+// logo and the icons of the facts and rows, base64 PNG of fixed drawings): the trip picked on the phone
 // (&trip=, matched in memory as in version 2) or the automatic one, read on the clock of the trip
 // and of the phone's zone (&z=). The Even app polls it every five minutes and can only add query
 // parameters to a fixed address, so here the token travels as ?t=.
@@ -53,12 +54,14 @@
 //     card it has.
 //   - Nothing is written but the same last_fetched_at stamp.
 // Pure parts: ./feed.mjs and ./glasses.mjs. Events and calendar text: ../_shared/trip-calendar.mjs.
-// The trimmed trip: ../_shared/trip-glasses.mjs. The card: ../_shared/trip-widget.mjs.
+// The trimmed trip: ../_shared/trip-glasses.mjs. The card: ../_shared/trip-widget.mjs, its
+// pictures: ../_shared/trip-widget-art.mjs.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { calendarIcs } from "../_shared/trip-calendar.mjs";
 import { NOT_LINKED_BODY, NOT_LINKED_BODY_2, glassesAnswer, glassesAnswer2 } from "../_shared/trip-glasses.mjs";
 import { widgetAnswer, widgetNotLinked } from "../_shared/trip-widget.mjs";
+import { widgetPictures } from "../_shared/trip-widget-art.mjs";
 import { etagMatches, etagOf, feedEvents, stampDue, utcDate } from "./feed.mjs";
 import { GLASSES_CORS, GLASSES_HEADERS, GLASSES_TRIP_COLUMNS, WIDGET_HEADERS, feedRequest, glassesQuery, widgetQuery } from "./glasses.mjs";
 
@@ -71,6 +74,12 @@ const RETRY_AFTER_SECONDS = "600";
 // Every column calendarTrips and tripEvents read, with the days and their stops.
 const TRIP_COLUMNS = "id, user_id, title, status, start_date, end_date, timezone, wizard_state, extras, updated_at, itinerary_days(*, activities(*))";
 const FEED_COLUMNS = "user_id, show_refs, last_fetched_at";
+
+// The pictures of the card, made once when the function starts: about 1 KB for the six of an
+// answer with zlib, about 10 KB without. A runtime with no node:zlib must not cost anyone their
+// calendar, so its absence only leaves the pictures uncompressed.
+const zlib = await import("node:zlib").catch(() => null);
+const WIDGET_ART = widgetPictures({ deflate: zlib ? (raw: Uint8Array) => zlib.deflateSync(raw, { level: 9 }) : null });
 
 const CALENDAR_HEADERS: Record<string, string> = {
   "Content-Type": "text/calendar; charset=utf-8",
@@ -138,7 +147,7 @@ async function stampFetched(feed: FeedRow, nowMs: number): Promise<void> {
 // What a link that is not there gets: an empty calendar, "not linked" for the glasses (in the
 // version asked), or the "Not linked" card.
 function noLinkReply(req: Request, kind: Kind, nowMs: number): Promise<Response> {
-  if (kind === "widget") return Promise.resolve(widgetReply(widgetNotLinked({ nowMs, zone: widgetQuery(req.url).zone })));
+  if (kind === "widget") return Promise.resolve(widgetReply(widgetNotLinked({ nowMs, zone: widgetQuery(req.url).zone, art: WIDGET_ART })));
   if (kind === "json") return glassesReply(req, glassesQuery(req.url).version === 2 ? NOT_LINKED_BODY_2 : NOT_LINKED_BODY);
   return calendarReply(req, calendarIcs([], { name: CALENDAR_NAME }));
 }
@@ -163,7 +172,7 @@ async function feedReply(req: Request, kind: Kind, token: string, nowMs: number)
   if (kind === "widget") {
     // The card never reads show_refs; the trip id is matched inside widgetAnswer, never in a query.
     const query = widgetQuery(req.url);
-    const card = widgetAnswer(trips.data ?? [], { nowMs, tripId: query.tripId, zone: query.zone });
+    const card = widgetAnswer(trips.data ?? [], { nowMs, tripId: query.tripId, zone: query.zone, art: WIDGET_ART });
     await stampFetched(row, nowMs);
     return widgetReply(card);
   }

@@ -7,6 +7,12 @@
 //   d  one trip starting in 31 days f  linked, no trip
 //   b  not linked                   c  the database is down (503)
 //   1  the function before its deploy: it ignores v=2 and answers version 1
+//   4  the three trips, today the fourth day of the winter trip (its long day)
+//   7  seventeen trips, a long title and a Japanese one among them; the feed lists nine of them
+//      (one under way, five ahead, three ended), so the Trips list has a second page
+//   8  the same seventeen trips, today the fourth day of the winter trip (for the store screenshots)
+// A read that fails after a good one (the broken sync mark, a trip that is not stored): open
+// http://127.0.0.1:8787/mock/down and every answer is 503 until /mock/up.
 // The Dashboard card is served too, as the function serves it: /widget.json?t=<code>&trip=<id>&z=<zone>
 // (the same letters; a missing or malformed code gets the Not linked card).
 import { createServer } from 'node:http';
@@ -32,14 +38,28 @@ function placed(trip, date, offset, nowMs) {
   return moved(trip, Math.round((utc(today) - utc(date)) / DAY_MS) + offset);
 }
 
+// For the store screenshots: the evening stop of the long day with a place, a length and a tip, so
+// the Stop screen has its labelled rows filled. Invented, as the rest of the trip.
+const SHOT_STOP = { id: 'd10', venue_address: 'Shibu Onsen, Yamanouchi', duration_minutes: 45, tips: 'Wooden geta at the door of the ryokan', notes: 'Nine lanterns mark the nine baths' };
+function withFacts(trip) {
+  const filled = (stop) => (stop.id === SHOT_STOP.id ? { ...stop, ...SHOT_STOP } : stop);
+  return { ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map(filled) })) };
+}
+
 function tripsFor(letter, nowMs) {
   if (letter === 'f') return [];
   const spring = sampleTrip({ id: SEOUL_ID, title: 'Kyushu in spring' });
   if (letter === 'd') return [placed(spring, spring.start_date, 31, nowMs)];
-  const winter = winterTrip();
+  const winter = letter === '8' ? withFacts(winterTrip()) : winterTrip();
   const ended = sampleTrip({ id: TAIPEI_ID, title: 'Taipei food run', timezone: 'Asia/Taipei' });
-  return [placed(winter, winter.start_date, -1, nowMs), placed(spring, spring.start_date, 20, nowMs), placed(ended, ended.end_date, -3, nowMs)];
+  const three = [placed(winter, winter.start_date, letter === '4' || letter === '8' ? -3 : -1, nowMs), placed(spring, spring.start_date, 20, nowMs), placed(ended, ended.end_date, -3, nowMs)];
+  return letter === '7' || letter === '8' ? [...three, ...MORE.map((title, i) => (i < 11 ? placed(sampleTrip({ id: moreId(i), title }), spring.start_date, 40 + 23 * i, nowMs) : placed(sampleTrip({ id: moreId(i), title }), spring.end_date, 7 - i, nowMs)))] : three;
 }
+// ponytail: the fourteen further trips are one sample trip under other titles and dates.
+const MORE = ['Grand tour of the Seto Inland Sea islands by ferry and bicycle', '\u5317\u6d77\u9053 \u51ac\u306e\u65c5', 'Lisbon', 'Hanoi and Ha Long Bay',
+  'Perth', 'Jeju', 'Bangkok markets', 'Tasmania loop', 'Penang', 'Busan', 'Hong Kong', 'Osaka', 'Sapporo', 'Da Nang'];
+const moreId = (i) => `66666666-6666-4666-8666-${String(i).padStart(12, '0')}`;
+let down = false;
 
 function answerFor(token, url, nowMs) {
   const query = glassesQuery(url);
@@ -62,7 +82,9 @@ function widgetReply(request, response, token, url) {
 
 createServer(async (request, response) => {
   const url = `http://mock${request.url}`;
-  const { kind, token } = feedRequest(url);
+  if (request.url === '/mock/down' || request.url === '/mock/up') { down = request.url === '/mock/down'; response.writeHead(200).end(down ? 'down' : 'up'); return; }
+  const { kind, token: asked } = feedRequest(url);
+  const token = down && asked ? `c${asked}` : asked;
   if (kind === 'widget') { widgetReply(request, response, token, url); return; }
   if (kind !== 'json') { response.writeHead(404).end(); return; }
   if (request.method === 'OPTIONS') { response.writeHead(204, GLASSES_CORS).end(); return; }

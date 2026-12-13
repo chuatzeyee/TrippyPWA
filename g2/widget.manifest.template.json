@@ -1,5 +1,6 @@
 {
   "layout": "layout.json",
+  "icon": "icon.png",
   "config": {
     "t": {
       "type": "string",
@@ -58,26 +59,38 @@
       "r3": "$.r3",
       "r4": "$.r4",
       "r5": "$.r5",
-      "asof": "$.asof"
+      "asof": "$.asof",
+      "logo": "$.logo",
+      "i1": "$.i1",
+      "i2": "$.i2",
+      "i3": "$.i3",
+      "e1": "$.e1",
+      "e2": "$.e2"
     }
   },
   "defaultData": {
     "config": {},
     "response": {
-      "title": "Trippy",
-      "k1": "Trip",
-      "v1": "Syncing",
-      "k2": " ",
-      "v2": " ",
-      "k3": " ",
-      "v3": " ",
-      "facts": " ",
-      "r1": " ",
-      "r2": " ",
-      "r3": " ",
-      "r4": " ",
-      "r5": " ",
-      "asof": " "
+      "title": "Kyoto in spring",
+      "k1": "Starts",
+      "v1": "In 12 days   Sat 3 Apr",
+      "k2": "To book",
+      "v2": "3 of 8",
+      "k3": "Book by",
+      "v3": "20 Mar Tea ceremony",
+      "facts": "In 12 days   To book 3 of 8",
+      "r1": "Flights   1 of 2 to book",
+      "r2": "Stays   2 of 3 to book",
+      "r3": "20 Mar   Tea ceremony",
+      "r4": "25 Mar   Sushi counter",
+      "r5": "28 Mar   Rail pass",
+      "asof": "Sample card",
+      "logo": "iVBORw0KGgoAAAANSUhEUgAAAGQAAAAYCAAAAAApaQcyAAAAmUlEQVR42uWVSw7AIAhEuf+laWKrfAYS62dhy6KdTIiPKlSiLwZzYD0xqc2CnqHUjP4NpG4rN01KZ37V90EPQN7oTkixyVeW+7HeCClvNicbNPViCKvAeTRJmc+gdY5jGN9VLBr8oLskBxCmWr8tCURmQ2sNafD2lM+FxbDKbojtrh2QoRaGoTsAct5fOJv4lZDav5uv38PjAr+V3z2bowpqAAAAAElFTkSuQmCC",
+      "i1": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAAAAADFHGIkAAAALklEQVR42mNgIBf8/49K45f4jwEGhwR2p+OXQMeEJci3g3gJHEbh8DkDLnEqAQDzns0zVge3LgAAAABJRU5ErkJggg==",
+      "i2": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAAAAADFHGIkAAAAOklEQVR42mNgGKzgPwbAJQ6VgSlANgJDAsJGmAUxDyYEV4kkgWoEuiXYdKAYBeUgiRF2LvFeH7SxBwBxT4N9+j4miAAAAABJRU5ErkJggg==",
+      "i3": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAAAAADFHGIkAAAARUlEQVR42mNgoAH4DwY4hDGl4AJoMkhcFBkoB0b+R5LAQiGx0GliJCDmEy+BbiduCQZ03zLg8y3+IMEdiLiDHXdEUQEAAA77dYsI250lAAAAAElFTkSuQmCC",
+      "e1": "iVBORw0KGgoAAAANSUhEUgAAABgAAABQCAAAAAAmF+olAAAAiUlEQVR42u2U2wrAIAxD+/8/ncFAbGwiAx34YJ9cz9bLTBtxkgFwfuRze0QGjWD0dzL6Cem0sqL5B5W4HKlcGUS2ERW8HvMLJwD8RiflcE2qYC/QyjFqS4C1lUKx7MSkoE7HKjAtbwTX/t7B6mYX77ytLRZvl2sUwCHcVrOh8kRR8km531s/9vYe4i2Pf6Q285sAAAAASUVORK5CYII=",
+      "e2": "iVBORw0KGgoAAAANSUhEUgAAABgAAAA0CAAAAAC1cqdpAAAAQUlEQVR42mNgGKzgPwbAJQ6VgSlANgJDAsJGmAUxDyYEV4kkgWoEuiXYdKAYBeUgiRF2LvFeZxgFo2l3NO1SFwAAfyoHCM+5AXoAAAAASUVORK5CYII="
     }
   },
   "bindings": {
@@ -122,6 +135,24 @@
     },
     "asof": {
       "from": "data.asof"
+    },
+    "logo": {
+      "from": "data.logo"
+    },
+    "i1": {
+      "from": "data.i1"
+    },
+    "i2": {
+      "from": "data.i2"
+    },
+    "i3": {
+      "from": "data.i3"
+    },
+    "e1": {
+      "from": "data.e1"
+    },
+    "e2": {
+      "from": "data.e2"
     }
   }
 }

@@ -1,22 +1,29 @@
 // The Dashboard card of the glasses, phase by phase. Invented trips only.
 import { describe, it, expect } from 'vitest';
-import { WIDGET_KEYS, WIDGET_VERSION, widgetAnswer, widgetNotLinked } from './trip-widget.mjs';
-import { MUST, SINGAPORE, WIDGET_TRIP_ID, at, widgetTrip, withExtras } from './trip-widget.test-kit.mjs';
+import { deflateSync } from 'node:zlib';
+import { widgetPictures } from './trip-widget-art.mjs';
+import { WIDGET_ICONS, WIDGET_IMAGE_KEYS, WIDGET_KEYS, WIDGET_TEXT_KEYS, WIDGET_VERSION, widgetAnswer, widgetNotLinked } from './trip-widget.mjs';
+import { MUST, PICTURE_KEYS, SINGAPORE, WIDGET_TRIP_ID, at, bytes, sizeOf, widgetTrip, withExtras, wordsOf } from './trip-widget.test-kit.mjs';
 
 const HOME = at('2026-12-13', '14:05', SINGAPORE);
-const card = (trips, nowMs, more = {}) => widgetAnswer(trips, { nowMs, zone: SINGAPORE, ...more });
+// The whole answer, and its words alone: the phases below read the words, the last part the pictures.
+const whole = (trips, nowMs, more = {}) => widgetAnswer(trips, { nowMs, zone: SINGAPORE, ...more });
+const card = (trips, nowMs, more = {}) => wordsOf(whole(trips, nowMs, more));
+const notLinked = (more = {}) => wordsOf(widgetNotLinked({ nowMs: HOME, zone: SINGAPORE, ...more }));
 const pairs = (answer) => [[answer.k1, answer.v1], [answer.k2, answer.v2], [answer.k3, answer.v3]];
 const rowsOf = (answer) => [answer.r1, answer.r2, answer.r3, answer.r4, answer.r5];
 const BLANKS = { k1: ' ', v1: ' ', k2: ' ', v2: ' ', k3: ' ', v3: ' ', facts: ' ', r1: ' ', r2: ' ', r3: ' ', r4: ' ', r5: ' ' };
 
 describe('the shape of the answer', () => {
   it('always carries every key, in one order, each a string with something in it', () => {
-    expect(WIDGET_VERSION).toBe(1);
-    expect(WIDGET_KEYS).toEqual(['v', 'state', 'title', 'k1', 'v1', 'k2', 'v2', 'k3', 'v3', 'facts', 'r1', 'r2', 'r3', 'r4', 'r5', 'asof']);
-    const answers = [card([widgetTrip()], HOME), card([widgetTrip()], at('2027-01-20', '13:02')), card([widgetTrip()], at('2027-01-27', '09:10')), card([], HOME), widgetNotLinked({ nowMs: HOME, zone: SINGAPORE })];
+    expect(WIDGET_VERSION).toBe(2);
+    expect(WIDGET_TEXT_KEYS).toEqual(['title', 'k1', 'v1', 'k2', 'v2', 'k3', 'v3', 'facts', 'r1', 'r2', 'r3', 'r4', 'r5', 'asof']);
+    expect(WIDGET_IMAGE_KEYS).toEqual(PICTURE_KEYS);
+    expect(WIDGET_KEYS).toEqual(['v', 'state', ...WIDGET_TEXT_KEYS, ...WIDGET_IMAGE_KEYS]);
+    const answers = [whole([widgetTrip()], HOME), whole([widgetTrip()], at('2027-01-20', '13:02')), whole([widgetTrip()], at('2027-01-27', '09:10')), whole([], HOME), widgetNotLinked({ nowMs: HOME, zone: SINGAPORE })];
     for (const answer of answers) {
       expect(Object.keys(answer)).toEqual(WIDGET_KEYS);
-      expect(answer.v).toBe(1);
+      expect(answer.v).toBe(2);
       for (const key of WIDGET_KEYS.slice(1)) {
         expect(typeof answer[key], key).toBe('string');
         expect(answer[key].length, key).toBeGreaterThan(0);
@@ -38,7 +45,7 @@ describe('the shape of the answer', () => {
 describe('before the trip', () => {
   it('leads with the start, the count to book and the nearest date that has not passed', () => {
     expect(card([widgetTrip()], HOME)).toEqual({
-      v: 1, state: 'upcoming', title: 'Northern Lakes Winter',
+      v: 2, state: 'upcoming', title: 'Northern Lakes Winter',
       k1: 'Starts', v1: 'In 31 days   Wed 13 Jan',
       k2: 'To book', v2: '7 of 10',
       k3: 'Book by', v3: '15 Dec Harbour Glass Museum timed entry tickets',
@@ -75,7 +82,7 @@ describe('before the trip', () => {
     expect(none.facts).toBe('In 31 days   Wed 13 Jan');
     expect(rowsOf(none)).toEqual(['Flights   1 of 2 to book', 'Stays   5 of 6 to book', ' ', ' ', ' ']);
     const bare = card([widgetTrip({ extras: null, itinerary_days: null })], HOME);
-    expect(bare).toEqual({ v: 1, state: 'upcoming', title: 'Northern Lakes Winter', ...BLANKS, k1: 'Starts', v1: 'In 31 days   Wed 13 Jan', facts: 'In 31 days   Wed 13 Jan', asof: 'As of 14:05 Sun 13 Dec' });
+    expect(bare).toEqual({ v: 2, state: 'upcoming', title: 'Northern Lakes Winter', ...BLANKS, k1: 'Starts', v1: 'In 31 days   Wed 13 Jan', facts: 'In 31 days   Wed 13 Jan', asof: 'As of 14:05 Sun 13 Dec' });
   });
 
   it('shows nothing to book once the one quick tick is set', () => {
@@ -102,7 +109,7 @@ describe('before the trip', () => {
 describe('during the trip', () => {
   it('shows the day, the next stop by its clock time, and what is left', () => {
     expect(card([widgetTrip()], at('2027-01-20', '13:02'))).toEqual({
-      v: 1, state: 'live', title: 'Northern Lakes Winter',
+      v: 2, state: 'live', title: 'Northern Lakes Winter',
       k1: 'Day', v1: '8 of 14   Wed 20 Jan',
       k2: 'Next', v2: '14:30 Old Brewery Museum and beer garden',
       k3: 'Left', v3: '3 stops   6 days',
@@ -130,7 +137,7 @@ describe('during the trip', () => {
 
   it('shows the day alone on the last evening', () => {
     const last = card([widgetTrip()], at('2027-01-26', '22:00'));
-    expect(last).toEqual({ v: 1, state: 'live', title: 'Northern Lakes Winter', ...BLANKS, k1: 'Day', v1: '14 of 14   Tue 26 Jan', facts: 'Day 14 of 14   Tue 26 Jan', asof: 'As of 22:00 Tue 26 Jan' });
+    expect(last).toEqual({ v: 2, state: 'live', title: 'Northern Lakes Winter', ...BLANKS, k1: 'Day', v1: '14 of 14   Tue 26 Jan', facts: 'Day 14 of 14   Tue 26 Jan', asof: 'As of 22:00 Tue 26 Jan' });
   });
 
   it('counts one stop and one day without an s, and drops a part that is zero', () => {
@@ -160,7 +167,7 @@ describe('after the trip, and with no trip', () => {
 
   it('shows the trip that just ended, for 14 days', () => {
     expect(card([widgetTrip()], at('2027-01-27', '09:10', SINGAPORE))).toEqual({
-      v: 1, state: 'ended', title: 'Northern Lakes Winter', ...BLANKS,
+      v: 2, state: 'ended', title: 'Northern Lakes Winter', ...BLANKS,
       k1: 'Ended', v1: 'Tue 26 Jan', k2: 'Days', v2: '14', facts: 'Ended Tue 26 Jan   Days 14', asof: 'As of 09:10 Wed 27 Jan',
     });
     expect(card([widgetTrip()], at('2027-02-09', '23:00')).state).toBe('ended');
@@ -180,7 +187,7 @@ describe('after the trip, and with no trip', () => {
   });
 
   it('says so when there is no trip', () => {
-    const none = { v: 1, state: 'no-trip', title: 'Trippy', ...BLANKS, k1: 'Trip', v1: 'None upcoming', facts: 'Trip   None upcoming', asof: 'As of 14:05 Sun 13 Dec' };
+    const none = { v: 2, state: 'no-trip', title: ' ', ...BLANKS, k1: 'Trip', v1: 'None upcoming', facts: 'Trip   None upcoming', asof: 'As of 14:05 Sun 13 Dec' };
     expect(card([], HOME)).toEqual(none);
     for (const trips of [null, undefined, 'x', [null, 7], [widgetTrip({ status: 'generating' })], [widgetTrip({ start_date: null })], [widgetTrip({ wizard_state: { compareOf: 'x' } })]]) {
       expect(card(trips, HOME)).toEqual(none);
@@ -190,8 +197,8 @@ describe('after the trip, and with no trip', () => {
 
 describe('not linked', () => {
   it('shows the two steps, with no trip in it', () => {
-    expect(widgetNotLinked({ nowMs: HOME, zone: SINGAPORE })).toEqual({
-      v: 1, state: 'not-linked', title: 'Trippy',
+    expect(notLinked()).toEqual({
+      v: 2, state: 'not-linked', title: ' ',
       k1: 'Glasses', v1: 'Not linked',
       k2: 'Step 1', v2: 'Trippy, Settings, Calendar, Copy link',
       k3: 'Step 2', v3: 'Phone, this app, Paste link',
@@ -246,5 +253,89 @@ describe('the trip asked for', () => {
   it('never writes an id into the answer', () => {
     const text = JSON.stringify(card(both(), HOME, { tripId: SECOND }));
     for (const gone of [SECOND, WIDGET_TRIP_ID, 'aaaaaaaa', 'bbbbbbbb']) expect(text).not.toContain(gone);
+  });
+});
+
+describe('the pictures', () => {
+  const art = widgetPictures();
+  const BEFORE = () => whole([widgetTrip()], HOME);
+  const LIVE = () => whole([widgetTrip()], at('2027-01-20', '13:02'));
+  const ENDED = () => whole([widgetTrip()], at('2027-01-27', '09:10', SINGAPORE));
+  const NO_TRIP = () => whole([], HOME);
+  const NOT_LINKED = () => widgetNotLinked({ nowMs: HOME, zone: SINGAPORE });
+  const all = () => [BEFORE(), LIVE(), whole([widgetTrip()], at('2027-01-20', '21:30')), ENDED(), NO_TRIP(), NOT_LINKED()];
+  const icons = (answer) => [answer.i1, answer.i2, answer.i3];
+  const named = (...names) => names.map((name) => art.picture(name));
+  const strips = (answer) => [answer.e1, answer.e2];
+  const stripped = (names) => [art.strip(names.slice(0, 3)), art.strip(names.slice(3, 5))];
+
+  it('carries six pictures in every state, each a base64 PNG of the size of its box, with no prefix', () => {
+    for (const answer of all()) {
+      for (const key of PICTURE_KEYS) expect(answer[key], `${answer.state} ${key}`).toMatch(/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/);
+      expect(PICTURE_KEYS.map((key) => sizeOf(answer[key])), answer.state).toEqual([[100, 24], [24, 24], [24, 24], [24, 24], [24, 80], [24, 52]]);
+      expect(answer.logo).toBe(art.picture('lockup'));
+    }
+  });
+
+  it('names one icon for every label a fact can have', () => {
+    expect(WIDGET_ICONS).toEqual({
+      Starts: 'calendar', 'To book': 'ticket', 'Book by': 'clock', Overdue: 'warning', Stays: 'bed', Flights: 'flight', Day: 'sun', Next: 'pin', Tomorrow: 'sunrise',
+      Left: 'hourglass', Ended: 'flag', Days: 'calendar', Trip: 'suitcase', Glasses: 'glasses', 'Step 1': 'one', 'Step 2': 'two',
+    });
+    expect(Object.isFrozen(WIDGET_ICONS)).toBe(true);
+  });
+
+  it('puts beside each fact the icon of its label', () => {
+    expect(icons(BEFORE())).toEqual(named('calendar', 'ticket', 'clock'));
+    expect(icons(whole([widgetTrip()], at('2026-12-23', '09:00', SINGAPORE)))).toEqual(named('calendar', 'ticket', 'warning'));
+    expect(icons(whole([withExtras((extras) => ({ ...extras, bookingChecklist: [] }))], HOME))).toEqual(named('calendar', 'bed', 'flight'));
+    expect(icons(LIVE())).toEqual(named('sun', 'pin', 'hourglass'));
+    expect(icons(whole([widgetTrip()], at('2027-01-20', '21:30')))).toEqual(named('sun', 'sunrise', 'hourglass'));
+    expect(icons(NOT_LINKED())).toEqual(named('glasses', 'one', 'two'));
+  });
+
+  it('gives a slot with no fact the blank picture, never a missing key', () => {
+    expect(icons(ENDED())).toEqual(named('flag', 'calendar', 'blank'));
+    expect(icons(NO_TRIP())).toEqual(named('suitcase', 'blank', 'blank'));
+    expect(icons(whole([widgetTrip()], at('2027-01-26', '22:00')))).toEqual(named('sun', 'blank', 'blank'));
+    for (const answer of [ENDED(), NO_TRIP(), whole([widgetTrip()], at('2027-01-26', '22:00'))]) expect(strips(answer)).toEqual(stripped(['', '', '', '', '']));
+  });
+
+  it('draws beside each row of the expanded view the icon of its kind', () => {
+    expect(strips(BEFORE())).toEqual(stripped(['flight', 'bed', 'ticket', 'ticket', 'plus']));
+    expect(strips(LIVE())).toEqual(stripped(['pin', 'pin', 'pin', 'bed', 'blank']));
+    expect(strips(whole([widgetTrip()], at('2027-01-20', '21:30')))).toEqual(stripped(['sunrise', 'bed', 'blank', 'blank', 'blank']));
+    expect(strips(whole([widgetTrip()], at('2027-01-20', '08:00')))).toEqual(stripped(['pin', 'pin', 'pin', 'plus', 'bed']));
+    expect(strips(whole([widgetTrip()], at('2027-01-18', '12:00')))[0]).toBe(art.strip(['bed', 'blank', 'blank']));
+    expect(strips(NOT_LINKED())).toEqual(stripped(['one', 'two', 'blank', 'blank', 'blank']));
+    const undated = whole([withExtras((extras) => ({ ...extras, flights: {}, accommodation: [], bookingChecklist: [{ group: MUST, items: [{ label: 'Tower lift' }] }] }))], HOME);
+    expect(strips(undated)).toEqual(stripped(['ticket', 'blank', 'blank', 'blank', 'blank']));
+  });
+
+  it('says nothing of the trip in a picture: every one is a fixed picture or a strip of them', () => {
+    const fixed = new Set(Object.keys(WIDGET_ICONS).map((label) => art.picture(WIDGET_ICONS[label])).concat(art.picture('blank'), art.picture('lockup')));
+    const renamed = widgetTrip({ title: 'Another name entirely', extras: { ...widgetTrip().extras, accommodation: widgetTrip().extras.accommodation.map((stay) => ({ ...stay, name: 'Elsewhere', address: 'x' })) } });
+    for (const nowMs of [HOME, at('2027-01-20', '13:02'), at('2027-01-27', '09:10')]) {
+      const one = whole([widgetTrip()], nowMs);
+      const two = whole([renamed], nowMs);
+      for (const key of PICTURE_KEYS) expect(two[key], key).toBe(one[key]);
+      for (const key of ['logo', 'i1', 'i2', 'i3']) expect(fixed.has(one[key]), key).toBe(true);
+    }
+  });
+
+  it('has the same words whatever makes the pictures, and smaller pictures with a compressor', () => {
+    const packed = widgetPictures({ deflate: deflateSync });
+    for (const nowMs of [HOME, at('2027-01-20', '13:02'), at('2027-01-27', '09:10')]) {
+      const small = whole([widgetTrip()], nowMs, { art: packed });
+      expect(wordsOf(small)).toEqual(card([widgetTrip()], nowMs));
+      expect(PICTURE_KEYS.map((key) => sizeOf(small[key]))).toEqual(PICTURE_KEYS.map((key) => sizeOf(whole([widgetTrip()], nowMs)[key])));
+      expect(bytes(JSON.stringify(small))).toBeLessThan(2560);
+    }
+    expect(widgetNotLinked({ nowMs: HOME, zone: SINGAPORE, art: packed }).i1).toBe(packed.picture('glasses'));
+    for (const bad of [null, 7, 'x', {}, { picture: 'x', strip: 'y' }]) expect(whole([widgetTrip()], HOME, { art: bad })).toEqual(BEFORE());
+  });
+
+  it('stays under 12 KB whole with the rows stored as they are', () => {
+    for (const answer of all()) expect(bytes(JSON.stringify(answer)), answer.state).toBeLessThan(12288);
   });
 });

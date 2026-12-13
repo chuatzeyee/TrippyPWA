@@ -3,8 +3,9 @@
 import { fitter } from './text-fit.js';
 import { WORDS } from './words.js';
 import { bigOps } from './art.js';
+import { placeOf } from './day-pages.js';
 import { HUD_WORDS as H } from '../../js/lib/hud-rows.js';
-import { GAP, SLACK, COLOR, RANK, column, text, image, page, head, header, clock, foot, syncNews, syncedWords, pageWords, isDrawn } from './layout.js';
+import { GAP, SLACK, COLOR, RANK, column, text, image, page, header, foot, pageWords, isDrawn } from './layout.js';
 
 const FRAME = Object.freeze({ x: 2, y: 30, w: 572, h: 110 });
 const FRAME_LOOK = Object.freeze({ border: 2, borderColor: 15, radius: 10 });
@@ -22,8 +23,9 @@ const FIXED = Object.freeze({
 // after it lands), one past the end the last page too.
 const clampPage = (at, pages) => (Number.isInteger(at) && at < 0 ? pages - 1 : Math.min(Number.isInteger(at) ? at : 0, pages - 1));
 // The widest the page word of the header may be before its short form is used: two spaces after it
-// still reach the date column ("Stop 10 of 13" is 112 px in the firmware font).
-const PLACE_MAX = 112;
+// still reach the date column 112 px in ("Stop 8 of 8" is 100 px in the firmware font; a day of ten
+// stops or more reads "Stop 10").
+const PLACE_MAX = 100;
 
 // Labelled rows in two columns. A value that wraps leaves blank lines under its label.
 function pairLines(t, pairs, frames) {
@@ -82,17 +84,19 @@ function whenParts(t, facts, drawn) {
   };
 }
 
-// The footer: the swipe word (only the one stop of a day says "One stop" in its place), the tap
+// The footer: the swipe hint (only the one stop of a day says "One stop" in its place), the tap
 // hint while a tap still leads somewhere, the double tap hint, then the end of the day as a fact
 // on the page that is one, and the page. On a stop the end mark gives way before the page.
-function footParts(at, pages, facts) {
+// The double tap closes the stop to the day page under it, whichever list it was opened from, and
+// the hint says where that is: Home when that page is Home, Back on any other day page.
+function footParts(at, pages, facts, toHome) {
   const first = !facts.prevKey && at === 0;
   const last = !facts.nextKey && at === pages - 1;
   const only = !facts.prevKey && !facts.nextKey;
   return [
     [only ? WORDS.oneStop : WORDS.swipeStops, RANK.keep],
     [last ? '' : WORDS.tapNext, RANK.keep],
-    [WORDS.back, RANK.keep],
+    [toHome ? WORDS.toHome : WORDS.back, RANK.keep],
     [only ? '' : first ? WORDS.firstStop : last ? WORDS.lastStop : '', RANK.end],
     [pageWords(at, pages), RANK.page],
   ];
@@ -101,8 +105,9 @@ function footParts(at, pages, facts) {
 /**
  * One row of the day in full.
  * @param {object} model  a HudModel in state 'ready'
- * @param {{ facts: object, page?: number, syncing?: boolean, synced?: string }} view
- *   facts from stopFacts (js/lib/hud-days.js) for the row on screen; a page below zero is the last
+ * @param {{ facts: object, page?: number, under?: number|null }} view
+ *   facts from stopFacts (js/lib/hud-days.js) for the row on screen; a page below zero is the last;
+ *   under: the page of the day view under the stop (null is its opening page)
  * @returns {object} a page spec; `pages` and `page` say where the pairs stand. The values column
  *   takes the input: four fitted lines a page in a box of four lines, so it never scrolls itself
  */
@@ -119,13 +124,12 @@ export function detailScreen(model, view, measure, look) {
   const at = clampPage(view.page, pages);
   const top = header(t, model, look, [placeWords(t, facts), model.day.dateLine, model.day.dayOf]);
   const containers = [
-    top.box,
-    clock(t, model),
+    ...top.boxes,
     text(3, 'frame', FRAME, ' ', FRAME_LOOK),
     ...when.boxes,
     text(5, 'body', { x: body.x, y: body.y, w: body.w, h: body.h }, column(words.lines), { color: COLOR.bright }),
     ...pairBoxes(all.slice(at * PAIRS.lines, (at + 1) * PAIRS.lines), PAIRS),
-    foot(t, footParts(at, pages, facts)),
+    foot(t, footParts(at, pages, facts, placeOf(model, view.under).home)),
   ];
   return page('detail', containers, [...top.images, ...when.images], { pages, page: at });
 }
@@ -133,10 +137,13 @@ export function detailScreen(model, view, measure, look) {
 /**
  * Not linked, no trip, sync failed or not stored: the model's fixed rows. The first row stands
  * large in the frame, the others as pairs under it. Headed Home: it is the root, where a double
- * tap exits; the large words say the state. A tap reads the feed: "Tap Retry" after a read failed,
- * "Tap Sync" otherwise, and no tap hint on Not linked (there is nothing to read until the phone
- * links). "Sync failed" is left out of the footer when the large words say it.
- * @param {{ fixed: Array<{ label: string, value: string }>, clock: string, synced: string, syncFailed: boolean }} model
+ * tap exits; the large words say the state, and the mark beside the clock whether the last read
+ * worked (there is no mark without a link). A tap reads the feed: Retry after a read failed, Sync
+ * otherwise, and no tap hint on Not linked (there is nothing to read until the phone links).
+ * The one sync word of the glasses stands here: "Syncing" while a read runs, the visible answer
+ * to the tap that started it.
+ * @param {{ fixed: Array<{ label: string, value: string }>, clock: string, state: string, syncFailed: boolean }} model
+ * @param {{ syncing?: boolean }} view
  */
 export function fixedScreen(model, view, measure, look) {
   const t = fitter(measure);
@@ -144,19 +151,21 @@ export function fixedScreen(model, view, measure, look) {
   const [first = { label: WORDS.app, value: ' ' }, ...others] = model.fixed;
   const label = t.one(first.label);
   const value = t.one(first.value);
-  const top = drawn
+  const linked = model.state !== 'not-linked';
+  const top = header(t, model, look, [H.home], { withPips: false });
+  const under = drawn
     ? [text(4, 'under', FIXED.under, t.fit(label, FIXED.under.w - SLACK), { color: COLOR.label })]
     : [text(4, 'under', FIXED.line, t.fit([label, value].filter(Boolean).join(GAP), FIXED.line.w - SLACK), { color: COLOR.bright })];
   const containers = [
-    head(t, [H.home]),
-    clock(t, model),
+    ...top.boxes,
     text(3, 'frame', FRAME, ' ', FRAME_LOOK),
-    ...top,
+    ...under,
     ...pairBoxes(pairLines(t, others, FIXED).slice(0, FIXED.lines), FIXED),
     foot(t, [
-      [model.state === 'not-linked' ? '' : model.syncFailed ? WORDS.tapRetry : WORDS.tapSync, RANK.keep], [WORDS.exit, RANK.keep],
-      [model.state === 'sync-failed' && !view.syncing ? '' : syncNews(view, model), RANK.keep], [syncedWords(view, model), RANK.extra],
+      [linked ? (model.syncFailed ? WORDS.tapRetry : WORDS.tapSync) : '', RANK.keep], [WORDS.exit, RANK.keep],
+      [linked && view.syncing ? WORDS.syncing : '', RANK.keep],
     ]),
   ];
-  return page('fixed', containers, drawn && value ? [image(13, 'big', FIXED.big, bigOps(value, { ...FIXED.big, size: FIXED.size }))] : []);
+  const big = drawn && value ? [image(13, 'big', FIXED.big, bigOps(value, { ...FIXED.big, size: FIXED.size }))] : [];
+  return page('fixed', containers, [...top.images, ...big]);
 }

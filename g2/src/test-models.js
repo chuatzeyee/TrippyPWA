@@ -2,6 +2,7 @@
 // screen can be asked for. A test helper only.
 import { buildHud, stopFacts } from '../../js/lib/hud-model.js';
 import { winterFeed, tokyo, TOKYO } from './test-winter.js';
+import { ICON, SEP } from './words.js';
 
 export const LOOKS = Object.freeze([
   { rail: 'drawn', dim: true }, { rail: 'drawn', dim: false }, { rail: 'dots', dim: true }, { rail: 'dots', dim: false },
@@ -31,4 +32,9 @@ export const picture = (spec, name) => spec.images.find((entry) => entry.name ==
 /** The parts of the header of a page, column by column. */
 export const headParts = (spec) => box(spec, 'head').content.split(/ {2,}/);
 /** The parts of the footer of a page. */
-export const footParts = (spec) => box(spec, 'foot').content.split('   ');
+export const footParts = (spec) => box(spec, 'foot').content.split(SEP);
+/** The rows of a list page, the cells of a row two spaces apart, the focused one included. */
+export function rowsOf(spec) {
+  const first = lines(spec, 'focus').map((line, i) => (line.startsWith(ICON.focus) ? line.slice(ICON.focus.length + 1) : lines(spec, 'col0')[i]));
+  return first.map((cell, i) => [cell, lines(spec, 'col1')[i], lines(spec, 'col2')[i]].map((entry) => (entry ?? '').trim()).filter(Boolean).join('  ')).filter(Boolean);
+}

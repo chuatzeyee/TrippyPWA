@@ -1,9 +1,10 @@
 // Where the plugin is on the glasses, as a stack of frames, and what an input does there. Pure.
 // Four rules the wearer learns, the same on every screen they can apply to:
 //   1. Swipe moves through time. Day view: the rest of this day, then the next or previous day.
-//      Stop detail: the rest of this stop, then the next or previous stop of the day. Lists: the
-//      firmware moves the focus, and nothing here acts on a swipe there.
-//   2. Tap opens. Day view: the menu. List: the focused item, which takes the place of the list.
+//      Stop detail: the rest of this stop, then the next or previous stop of the day. Lists (the
+//      plugin draws them, see list-focus.js): the focus moves one row, and past the eighth row the
+//      next page of eight comes up.
+//   2. Tap opens. Day view: the menu. List: the row in focus, which takes the place of the list.
 //      Stop detail: forward, the same as swipe down (the way on for taps alone).
 //   3. Double tap always lands on a day page: from a menu, list or stop it closes to the day page
 //      under it; from any day page that is not Home it goes Home; on Home it asks to exit.
@@ -13,16 +14,23 @@
 // last page of that day, and settle writes the real index back. A frame on the home date at the
 // home page is the root itself, so Home is one place in the timeline.
 // The stack is never deeper than Home, one other day page and one overlay (menu, list or stop).
-// ponytail: a stop opened from Stops takes the place of the list. The firmware cannot put the
-// focus of a list back where it was, so the list is a way in only.
+// A list frame holds its focus and what that row stands for: { view: 'trips', focus: 3, key }. A
+// frame without them opens where the screen says (the top; Days on the day on screen), and the
+// plugin writes the real row back. When the rows reorder by themselves (a stop passes, a read
+// brings another order) the plugin keeps the focus on the same thing, by its key.
+// ponytail: a stop opened from Stops takes the place of the list, so a double tap still lands on
+// a day page (rule 3), and the footer of the stop names it: Home over Home, Back over another day.
+// Keep the list under the stop if the owner wants back to the same row.
 // A fixed screen (not linked, no trip, sync failed, not stored) is not a frame: the plugin shows it
 // whenever there is no trip to draw, and says so through `ctx.fixed`.
+import { moveFocus } from './list-focus.js';
+
 export const ROOT = Object.freeze({ view: 'day', date: null, page: null });
 const LIST_VIEWS = new Set(['menu', 'stops', 'days', 'trips']);
 
 export const startStack = () => [ROOT];
 export const topOf = (stack) => stack.at(-1);
-/** Whether only the list's own tap counts on a view (the firmware moves the focus by itself). */
+/** Whether a view is a list the plugin draws (menu, stops, days, trips). */
 export const isListView = (view) => LIST_VIEWS.has(view);
 const dayFrame = (stack) => stack.findLast((frame) => frame.view === 'day');
 /** The date of the day view under the top frame; null is the home date. */
@@ -61,19 +69,28 @@ function turnStop(stack, by, ctx) {
   return moved(ctx.prevKey ? replaceTop(stack, detail(ctx.prevKey, -1)) : stack);
 }
 
+// A swipe on a list: the focus one row on or back. An end returns the stack it was given.
+function turnList(stack, by, ctx) {
+  const top = topOf(stack);
+  const focus = moveFocus(ctx.focus, by, ctx.picks?.length ?? 0);
+  return moved(focus === top.focus ? stack : replaceTop(stack, { ...top, focus, key: ctx.picks?.[focus] }));
+}
+
 function turn(stack, by, ctx) {
   const { view } = topOf(stack);
   if (view === 'day') return turnDay(stack, by, ctx);
-  return view === 'detail' ? turnStop(stack, by, ctx) : moved(stack);
+  if (view === 'detail') return turnStop(stack, by, ctx);
+  return LIST_VIEWS.has(view) ? turnList(stack, by, ctx) : moved(stack);
 }
 
-function tap(stack, input, ctx) {
+function tap(stack, ctx) {
   const top = topOf(stack);
-  const pick = ctx.picks?.[input.index];
   if (top.view === 'day') return moved([...stack, { view: 'menu' }]);
   if (top.view === 'detail') return turnStop(stack, 1, ctx);
-  // On a list only the list's own event names the item; any other tap there is not one.
-  if (input.source !== 'list' || pick === undefined) return moved(stack);
+  // On a list the tap opens the row in focus, whatever container or system event reports it (the
+  // firmware has no list here, so the event names no item).
+  const pick = ctx.picks?.[ctx.focus ?? 0];
+  if (pick === undefined) return moved(stack);
   if (top.view === 'menu') return moved(menuPick(stack, pick, ctx));
   if (top.view === 'stops') return moved(replaceTop(stack, detail(pick)));
   if (top.view === 'days') return moved(pick === ctx.homeDate ? startStack() : dayStack(pick, 0));
@@ -85,7 +102,8 @@ function tap(stack, input, ctx) {
  * @param {object[]} stack  frames, the root first
  * @param {{ type: 'tap'|'double'|'up'|'down', source: string, index: number }} input  as events.js reads it
  * @param {object} ctx  what is on screen:
- *   fixed (a fixed screen is up), picks (what each list item stands for), pages and page (of the
+ *   fixed (a fixed screen is up), picks (what each row of a list stands for), focus (the row of
+ *   the list in focus), pages and page (of the
  *   day view or the detail on screen), date (of the day on screen), homeDate, nextDate and prevDate
  *   (model.day), nextKey (the key of the next row), followKey and prevKey (the stops after and
  *   before the one in detail), openable (the ids of the trips that can be shown)
@@ -95,7 +113,7 @@ function tap(stack, input, ctx) {
  */
 export function navStep(stack, input, ctx) {
   if (ctx.fixed) return moved(stack, input.type === 'tap' ? 'sync' : input.type === 'double' ? 'exit' : null);
-  if (input.type === 'tap') return tap(stack, input, ctx);
+  if (input.type === 'tap') return tap(stack, ctx);
   if (input.type === 'double') return stack.length > 1 ? moved(pop(stack)) : moved(stack, 'exit');
   if (input.type === 'up' || input.type === 'down') return turn(stack, input.type === 'down' ? 1 : -1, ctx);
   return moved(stack);

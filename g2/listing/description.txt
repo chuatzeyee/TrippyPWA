@@ -1,0 +1,27 @@
+Trippy puts the trip you planned in Trippy on your Even Realities G2 glasses. It is read only: nothing you do on the glasses changes a trip.
+
+ON THE GLASSES
+Home: today as a timeline, with the next stop boxed and its countdown
+Days: swipe to tomorrow or back to yesterday, or pick a day from the list
+Stops: the stops of the day in columns, with the time and what is next
+Stop: one stop in large type, with its time and countdown
+Trips: your trips in three columns: name, start date, days to go
+Offline: the trips last read stay stored on the phone and open without a network
+
+ON THE DASHBOARD
+Before the trip: when it starts, how much is still to book, the next date to book by
+During the trip: the day, the next stop, what is left
+Refresh: every 5 minutes
+
+GESTURES
+Swipe: move through days, stops or a list
+Tap: open
+Double tap: back, or Home
+
+SET UP
+1. In Trippy (https://chuatzeyee.github.io/TrippyPWA/): Settings, Calendar, turn the link on, Copy link
+2. In the Even app: open Trippy, paste the link, press Link glasses
+
+PRIVACY
+Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone, and nothing else. Booking references show only when you turn them on for the link.
+Privacy policy: https://chuatzeyee.github.io/TrippyPWA/#/privacy

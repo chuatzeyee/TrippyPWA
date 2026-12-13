@@ -8,22 +8,24 @@ draws from the stored trips when there is no network.
 
 1. Swipe moves through time. On a day: the rest of this day when it is longer than the screen, then
    the next day (down) or the previous day (up). On a stop: the rest of this stop, then the next or
-   previous stop of the day. On a list the glasses move the focus themselves.
+   previous stop of the day. On a list: the focus mark, one row a swipe (the plugin draws the lists
+   and the mark itself; a list longer than eight rows turns its page when the mark passes the end).
 2. Tap opens. On a day: the menu (Next stop on Home, Home on any other page; then Stops, All days,
    Trips). On a list: the focused item. On a stop: forward, the same as swipe down.
 3. Double tap always lands on a day page. From a menu, a list or a stop it closes to the day under
-   it (Back); from any day page that is not Home it goes Home; on Home it asks to exit.
+   it (Back; a stop over Home says Home, since that is where it lands, whichever list it was
+   opened from); from any day page that is not Home it goes Home; on Home it asks to exit.
 4. Ends stop quietly and say so: "First day", "Last day", "First stop", "Last stop" stand in the
    footer as a fact, after the hints. The swipe word stays first at an end, because the other way
    still moves. Nothing wraps and no gesture writes anything.
 
 | Screen | Tap | Double tap | Swipe down | Swipe up | At an end |
 |---|---|---|---|---|---|
-| Home | Menu | Exit dialog | next page of today, else tomorrow | earlier page of today, else the last page of yesterday | "First day" or "Last day" as a footer fact; "One day" in place of "Swipe Days" on a trip of one day and one page |
+| Home | Menu | Exit dialog | next page of today, else tomorrow | earlier page of today, else the last page of yesterday | "First day" or "Last day" as a footer fact; "One day" in place of the swipe hint on a trip of one day and one page |
 | Any other day page | Menu | Home | next page, else the next day | earlier page, else the last page of the day before | the same |
 | Menu, Stops, All days, Trips | opens the focused item | back to the day page | moves the focus | moves the focus | none |
-| Stop | the same as swipe down | back to the day page | next page of the stop, else the next stop of the day | earlier page, else the last page of the stop before | "First stop" or "Last stop" as a footer fact, "One stop" in place of "Swipe Stops"; a tap on the last does nothing |
-| No trip, sync failed, not stored | reads the feed again ("Tap Sync", or "Tap Retry" after a read failed) | Exit dialog | nothing | nothing | none |
+| Stop | the same as swipe down | back to the day page | next page of the stop, else the next stop of the day | earlier page, else the last page of the stop before | "First stop" or "Last stop" as a footer fact, "One stop" in place of the swipe hint; a tap on the last does nothing |
+| No trip, sync failed, not stored | reads the feed again (the hint reads Sync, or Retry after a read failed) | Exit dialog | nothing | nothing | none |
 | Not linked | nothing to read, no hint | Exit dialog | nothing | nothing | none |
 
 Home is at most two double taps away from anywhere, the exit dialog at most three. A swipe counts
@@ -52,13 +54,31 @@ Every screen says where you are, first word of the header:
 | Not linked, no trip, sync failed | Home |
 | Display test | "Test 3 of 5", then the name of the page |
 
-The date always starts at the same place, the day number too, and the day pips end at the same place
-beside the clock. The word Home stands exactly where a double tap exits. A footer reads swipe, tap,
-double tap, then facts; when the trip was last read is on the menu card and in the Trips footer.
-"Swipe Days", "Tap Menu", the double tap hint and "Sync failed" never give way. When a day footer
-is too wide these go, first to last: the trip name down to its first word, "Syncing", the end
-mark, that first word, the page, how far off the trip is. Home of a trip not yet started reads
-"Swipe Days   Tap Menu   Double tap Exit   In 20 days   Kyushu".
+Every header starts with the Trippy plane (a 24 px picture), then the page word. The date always
+starts at the same place, the day number too. At the right stand the day pips, the sync mark and
+the clock: two arrows in a ring after a good read, one arrow over a cross after a read that
+failed (also while a stored copy is shown offline), and no mark without a link. All days and Trips
+have no pips. There is no "Synced" word on the glasses; the phone page still says when.
+
+A footer reads swipe, tap, double tap, then facts, with a bar between each. Each hint is an icon and
+one word: a triangle up beside a triangle down is a swipe, one dot one tap, two dots a double tap,
+so Home reads (triangles) Days, (dot) Menu, (two dots) Exit, then the trip name. The three hints
+never give way, on a list either. When a day footer is too wide these go, first to last: the trip
+name down to its first word, the end mark, that first word, the page, how far off the trip is. On
+a list the counts go first, then the page. The tap hint is left out only where a tap does nothing:
+the last stop, and a trip that is not stored while offline.
+
+The lists are columns that line up from row to row:
+
+| List | Columns |
+|---|---|
+| Trips | the title (cut at a whole word; the column is as wide as the widest title needs), the first day, where it stands: "Day 2 of 6", "In 20 days", "Ended 10 Dec" or "Not stored" |
+| All days | "Day 3" or "Today", the date, the title of the day; it opens on the day on screen |
+| Stops | the time, the title with its first fact, and on today "Next" or "Earlier"; the focus stays on the same stop when a stop passes and the rows reorder |
+| Menu | the items, beside the card of the day |
+
+With Rail set to Dots, or after a picture failed, no page has a picture: the header starts with the
+word Trippy, and a glyph before the time stands for the sync mark (a double arrow, or a cross).
 
 | From Home | Presses |
 |---|---|
@@ -69,45 +89,25 @@ mark, that first word, the page, how far off the trip is. Home of a trip not yet
 | Another trip | tap, Trips, tap |
 
 It reads the trip from the private calendar link of Trippy (Settings, Calendar). One link serves the
-calendar and the glasses: resetting it or turning it off in Settings unlinks both.
-
-It is its own small site. It is not part of the PWA build, the service worker or the Pages deploy.
-Its tests run with the root suite (`npm test` in the folder above).
+calendar and the glasses: resetting it or turning it off in Settings unlinks both. The plugin is
+its own small site, not part of the PWA build, the service worker or the Pages deploy; its tests
+run with the root suite (`npm test` in the folder above).
 
 ## What changed since the first version
 
-The first version drew plain text screens of one trip. This one is a redesign:
-
-| Part | Now |
-|---|---|
-| Home | header with the page word, date, "Day N of M", day pips and clock; time column; drawn rail with a mark per row; passed rows dim; next stop boxed with its countdown; footer with hints and trip name |
-| Other days | any day of the trip as the same rail, nothing passed, nothing boxed; a swipe away, in pages of eight lines |
-| Menu | tap on a day view: Next stop or Home, Stops, All days, Trips, beside a card of the day |
-| Stop detail | large time, countdown pill, title and facts, then only the pairs the frame does not already say |
-| Trips | a list on the glasses and a picker on the phone page; the choice lives on the phone |
-| Feed | version 2 of the calendar function: a short trip list and one whole trip (step 1 below) |
-| Storage | new keys; the link and trip of the first version carry over by themselves |
-| Pictures | the rail, the pips and the large time are small pictures made in the page; text always goes first |
-| Fallbacks | three settings on the phone page (step 6), since nothing was checked on hardware |
-| Display test | five pages for the hardware checks, started from the phone page (step 6) |
-| Phone page | each answer stands beside what caused it; Unlink sits under the link and asks twice |
-| Dashboard card | version 0.2.0: a widget for the Dashboard of the glasses, drawn by the Even app from the same link (step 8) |
+The first version drew plain text screens of one trip. The second was a redesign: the rail of the
+day, other days a swipe away, the menu, stop detail, the Trips list, feed version 2, pictures and
+the Display test. 0.2.0 added the Dashboard card (step 8). 0.3.0 is the branding: the Trippy plane
+in every header and the logo on the card, icon hints in the footer, lists in columns, and a sync
+mark in place of the word.
 
 ## Update the copy on the Mac and reload by QR
 
 The plugin runs from the copy of this folder on the Mac. That copy is a clone of the repository, so
-it gets this version only after the work here is committed and pushed. Then, on the Mac:
-
-    cd <your clone>              the folder that holds g2
-    git pull
-    cd g2
-    npm install                  the pins did not change; this only makes sure
-    npm run dev:phone            the page on port 5174, open to the network
-    npm run qr -- http://<the address of the Mac on that network>:5174/
-
-Scan the code in the Even Hub tab, as before. Keep the address the same as last time: storage
-belongs to the address, and the same address is what lets the link carry over without pasting.
-The function (step 1) can be deployed before or after; deploy it first to get the Trips list.
+it gets this version only after the work here is committed and pushed. Then, on the Mac, in the
+clone: `git pull`, `cd g2`, `npm install` (the pins did not change), and run it as in step 3a.
+Keep the address the same as last time: storage belongs to the address, and the same address is
+what lets the link carry over without pasting. Deploy the function (step 1) in the same sitting.
 
 ## First run, in order
 
@@ -157,14 +157,16 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.2.0 --to beta
+    npx evenhub promote 0.3.0 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then
 `npx evenhub upload trippy.ehpk -m "<what changed>"` and promote that version.
 
-A link made with the first version carries over: on its first launch the new build moves the stored
-link and trip to its new keys, so nothing has to be pasted again (same address or same install).
+### 3c. The listing page
+
+Developer name (Ty Chua), category (Travel), the plugin screenshots and the widget picture:
+`listing/README.md` has every field, the files and the steps in order.
 
 ### 4. Link it
 
@@ -208,19 +210,16 @@ its name (the Status says the same); the stored setting is still Drawn. Press Dr
 again at once; otherwise the next launch tries them again.
 
 "Display test" on the phone page puts five pages on the glasses; what it finds is listed under the
-button and stays there after the test. Tap moves on; a swipe down on the last page, or "End test",
-ends it. Each page is headed "Test n of 5" and its name.
+button and stays there after the test. Tap moves on (pages 1 to 3), double tap goes back a page
+(pages 2 to 4); a swipe down on the last page, or "End test", ends it.
 
 | Page | It answers | If the answer is no |
 |---|---|---|
 | 1 Brightness | Are "Level 0" to "Level 4" five different greys, and can level 1 be read outdoors (dim rows use 1, labels 2, another day 3, the rest 4)? Do the two boxes show two border greys? | Dim passed rows: Off |
-| 2 Glyphs | Do macron vowels, kana, kanji, the three rail marks and the digits all draw? | note which row is blank: names would lose those letters |
+| 2 Glyphs | Do macron vowels, kana, kanji, the three rail marks and the digits all draw? Does the Icons row show seven marks: a dot, two dots, a pair of triangles (up and down), a bar, a triangle, a double arrow and a cross? | note which row or mark is blank: names would lose those letters, and a footer or list its icon |
 | 3 Rail | Do the pictures arrive (the footer reads "Images" and three times, each well under 1000 ms, never "Failed"), do the rail marks sit on their rows, and does the box edge cross the rail cleanly? | Rail: Dots |
-| 4 List | Does the focus start on "Next page", the first row (a tap there moves on)? After one focus move, does a tap read "Tapped" with "Row 1"? | note where it starts: "tap, tap reaches the next stop" depends on it |
+| 4 List | A list of the firmware (the plugin no longer uses one). Does the focus start on "Next page", the first row (a tap there moves on)? After one focus move, does a tap read "Tapped" with "Row 1"? | note it only |
 | 5 Taps | Press once, then double press. Is one press one "Tap" row? | two "Tap" rows a few hundred ms apart for one press: Tap gap 400 ms |
-
-Tap moves on from pages 1 to 3 (page 3 says "Tap Next" in its footer), double tap goes back a page
-on pages 2 to 4, and a swipe down on page 5 ends the test.
 
 ### 7. Checks only the glasses and the phone can answer, most important first
 
@@ -237,7 +236,9 @@ on pages 2 to 4, and a swipe down on page 5 ends the test.
    stay, the rail pictures still arrive (if not, the rail turns to dots until the next launch).
 7. The minute changes in place: no flicker when only the clock and the countdown change.
 8. Trips: switch on the phone page, then on the glasses; then again in flight mode.
-9. With the phone in flight mode, opening the plugin shows the trip, marked Sync failed.
+9. With the phone in flight mode, opening the plugin shows the trip under the broken sync mark (an arrow over a cross).
+   Are the plane, the pips and the two sync marks sharp at their size, and do they arrive without
+   a visible delay after the text? Does the focus mark of a list follow each swipe at once?
 10. Beta build: lock the phone for 30 minutes, then tap. The screens still answer, and the clock
     in the header is right or catches up.
 11. After the Even app is force quit and opened again, the page still reads Offline copy Saved
@@ -264,8 +265,10 @@ cannot fetch and marks nothing, so that line and the clock of the Dashboard besi
 way to see that a card is old. Times, titles and place names only: never a booking reference,
 even with "Show booking references" on, and never an address or a note.
 
-**Deploy first.** The card is one more path of the calendar function (step 1, the same command).
-A build installed before the deploy would bind nothing and show blanks. After the deploy:
+**Deploy first, and upload 0.3.0 in the same sitting.** The card is one more path of the calendar
+function (step 1, the same command), and from 0.3.0 its logo and icons come from it. A 0.2.0 card
+keeps its words after the deploy but has no logo box, so its title is blank on the Not linked and
+no trip cards until 0.3.0 is installed. After the deploy:
 
     curl -s "<project>/functions/v1/trip-calendar/widget.json?t=<64 times the digit 0>"
     curl -s "<project>/functions/v1/trip-calendar/widget.json?t=<the code of your link>&z=Asia/Singapore"
@@ -278,8 +281,8 @@ characters before `.ics` in the calendar link. Keep it out of shell history.
 1. `npm run pack`, then `npx evenhub upload trippy.ehpk -m "Dashboard card"` (or upload the file
    under Builds at hub.evenrealities.com). It lands under Private builds.
 2. On the phone: Even app, Even Hub tab, Me, Apps, Private builds, Install. An installed Beta
-   build of the same app wins over a Private one: if 0.1.0 is installed as Beta, promote 0.2.0 to
-   Beta instead (`npx evenhub promote 0.2.0 --to beta`) and update.
+   build of the same app wins over a Private one: if 0.2.0 is installed as Beta, promote 0.3.0 to
+   Beta instead (`npx evenhub promote 0.3.0 --to beta`) and update.
 3. Open Trippy in the Even app once. The Status reads `Dashboard card   Ready`. If the phone was
    not linked in this install mode, paste the calendar link first (step 4). Close the page: that
    is when the Even app reads the three values.
@@ -292,17 +295,13 @@ characters before `.ics` in the calendar link. Keep it out of shell history.
 1. `npm run dev:phone` and `npm run qr -- http://<the address of this computer>:5174/`, as in 3a.
    `dev:phone` writes `public/widget/manifest.json` first.
 2. Even app, Even Hub, profile, Developer hub, Widget preview, scan. It shows Card and Expanded,
-   the packed first paint ("Trip   Syncing") and then the live card. Reload fetches again; the
+   the packed first paint (an invented trip, marked "Sample card") and then the live card. Reload fetches again; the
    settings button opens the phone page; Add to Dashboard puts it on the glasses.
 3. A preview has its own storage, kept by the full address: open the phone page from the preview's
    settings button and paste the link there. Keep the address, port and trailing slash the same.
 
-| | Widget preview by QR | Private build |
-|---|---|---|
-| Needs | the dev server running, phone on the same network | one upload |
-| Storage | its own, per address: paste the link again | the install's own: one paste, or carried over |
-| Good for | layout, wrapping, first paint, Reload after an edit | the 5 minute refresh, a locked phone, daily use |
-| Proves the package | no | yes: the docs say to test the packed widget without the dev server |
+The preview by QR is for layout, wrapping, first paint and Reload after an edit; only the Private
+build proves the package, the 5 minute refresh and a locked phone.
 
 Afterwards: a trip picked under "Trip on the glasses" moves the card to it (a trip that has ended
 is opened for the session only and does not). Unlink empties the code and the card reads Not
@@ -311,8 +310,7 @@ to do on the phone. `Dashboard card   Not saved` means the Even app refused the 
 cleared`, after Unlink, means the code is still in the app's storage: press Link and Unlink again,
 or reset the link in Trippy.
 
-**Checks only the glasses and the phone can answer, in order.** Note the app, firmware and phone
-versions.
+**Checks only the glasses and the phone can answer, in order** (note the app and firmware versions).
 
 1. Does Trippy appear under Add widget after a Private install? A bad declaration can leave it
    absent with no error.
@@ -325,7 +323,8 @@ versions.
 5. Do two-line values wrap inside their boxes, and does a third line stay hidden?
 6. Blanks: when a line drops on the next fetch, is the old text cleared (a single space is sent)?
 7. Japanese and accented names in titles: drawn, blank or a box?
-8. First paint: is "Trip   Syncing" shown, and for how long?
+8. First paint: is the sample ("Sample card") shown, and for how long? Do the logo and the icons
+   draw on both views, and do the two icon strips of the expanded view sit on their rows?
 9. Refresh: does "As of" advance every 5 minutes with the Even app open? After 60 minutes with
    the phone locked? With the app in the background? After the glasses restart?
 10. With the phone in flight mode: does the last card stay, and is the old "As of" time enough to
@@ -368,7 +367,8 @@ folder and `../js/lib`, nothing else of the checkout. `app.json` is written from
 with the one allowed origin (from `../.env.local`) and is not committed. The same script
 (`scripts/manifest.mjs`) writes `public/widget/manifest.json` from `widget.manifest.template.json`
 with the card's endpoint on that origin; it is not committed either. `public/widget/layout.json`
-holds the boxes and is. Vite copies both to `dist/widget/`, and `npm run pack` packs them.
+holds the boxes and is; `node scripts/widget-samples.mjs` rewrites the sample card (`defaultData`
+and `public/widget/fixture.json`) after a grid of `src/art-brand-grids.js` or a sample changes. Vite copies both to `dist/widget/`, and `npm run pack` packs them.
 
 ## Where things are
 
@@ -382,6 +382,10 @@ holds the boxes and is. Vite copies both to `dist/widget/`, and `npm run pack` p
 - `src/views.js` names the screens (`screen-*.js`), laid out from the model in
   `../js/lib/hud-model.js`; `src/render.js` draws them, text first, then the pictures
   (`src/images.js`). `src/probe.js` and `src/screen-probe.js` are the Display test.
+- `src/layout.js` is the header and the footer every screen shares; `src/words.js` holds the words
+  and the icon glyphs of the hints; `src/list-focus.js` the columns and the focus mark of a list;
+  `src/art-brand-grids.js` the pixel grids of the plane, the sync marks and the card's icons (the
+  function draws the card's pictures from its own copy, held equal by `../js/lib/trip-widget-parity.test.js`).
 - `src/phone.js` and `src/phone-view.js` are the phone page.
 - Storage, in the Even app with a second copy in the page's own: `trippy.g2.link` (the only place
   the code of the link is kept), `trippy.g2.settings`, `trippy.g2.choice`, `trippy.g2.list`,

@@ -24,6 +24,8 @@ export function probeStart() {
 const goTo = (state, at) => ({ ...state, page: at, images: at === RAIL_PAGE ? [] : state.images, lastAt: at === TAPS_PAGE ? null : state.lastAt });
 
 function imageStep(state, report) {
+  // The logo of the other pages is no rail picture: only the rail page times its sends.
+  if (state.page !== RAIL_PAGE) return state;
   const entry = { id: report.id, ok: report.ok === true, ms: Math.max(0, Math.round(Number(report.ms) || 0)) };
   return { ...state, images: [...state.images.filter((other) => other.id !== entry.id), entry].sort((a, b) => a.id - b.id) };
 }

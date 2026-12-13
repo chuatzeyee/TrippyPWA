@@ -1,28 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { RAIL, pipsOps, pipsWidth, railOps, band, bigOps } from './art.js';
+import { RAIL, railOps, band, bigOps } from './art.js';
 import { iconOps } from './art-icons.js';
-
-describe('the pips', () => {
-  it('marks the day on screen, today, the days before today and the others', () => {
-    const ops = pipsOps({ count: 6, shown: 3, today: 1 });
-    expect(ops).toHaveLength(6);
-    expect(ops[3]).toMatchObject({ h: 16, fill: 255 });
-    expect(ops[1]).toMatchObject({ h: 16, outline: 255 });
-    expect(ops[0]).toMatchObject({ h: 8, fill: 90 });
-    expect(ops[5]).toMatchObject({ h: 8, outline: 150 });
-  });
-
-  it('the day on screen wins when it is today, and no day is before today without one', () => {
-    expect(pipsOps({ count: 3, shown: 1, today: 1 })[1].fill).toBe(255);
-    expect(pipsOps({ count: 3, shown: 2, today: -1 })[0]).toMatchObject({ outline: 150 });
-  });
-
-  it('is 16 px a day up to seven days and 7 px above', () => {
-    expect([2, 7, 8, 13].map(pipsWidth)).toEqual([42, 142, 90, 145]);
-    expect(pipsOps({ count: 7, shown: 0, today: -1 })[1].w).toBe(16);
-    expect(pipsOps({ count: 8, shown: 0, today: -1 })[1].w).toBe(7);
-  });
-});
 
 describe('the rail', () => {
   const nodes = [{ y: 13, state: 'passed', mark: 'luggage' }, { y: 46, state: 'next', mark: 'ride' }, { y: 100, state: 'later', mark: 'food' }];

@@ -1,12 +1,13 @@
-// What the plugin draws as pictures: the day pips of the header, the rail of the day, and the large
-// time or words of the detail and fixed screens. Pure: each function returns plain drawing ops,
-// and canvas.js paints them at run time. The ops are data so an unchanged picture has the same
+// What the plugin draws as pictures: the rail of the day and the large time or words of the detail
+// and fixed screens (the logo and the status picture of the header are in art-brand.js). Pure: each
+// function returns plain drawing ops, and canvas.js paints them at run time. The ops are data so an unchanged picture has the same
 // text and is never sent twice (images.js).
 //   { op: 'rect', x, y, w, h, fill?, outline?, width?, radius? }   the box covers x to x + w - 1
 //   { op: 'ellipse', x, y, w, h, fill?, outline?, width? }
 //   { op: 'line', xy: [x0, y0, x1, y1], fill, width }
 //   { op: 'poly', xy: [x0, y0, x1, y1, x2, y2], fill }
 //   { op: 'text', x, y, text, size, bold, font: 'narrow', fill, anchor: 'lm', fit? }
+//   { op: 'bits', x, y, rows, fill }   a pixel grid, one pixel for every '#'
 // Greys are 0 to 255; `fit` is the widest a text may be drawn (the painter lowers the size).
 import { iconOps } from './art-icons.js';
 
@@ -15,32 +16,7 @@ const MID = 150;
 const LOW = 90;
 
 export const RAIL = Object.freeze({ x: 62, y: 30, w: 48, h: 222, half: 111, centre: 12, iconX: 26, pitch: 27, middle: 13, gap: 6 });
-// Wide pips up to a week, narrow above: 13 days are then 145 px, clear of the day number beside them.
-export const PIPS = Object.freeze({ y: 4, h: 20, gap: 4, wide: 16, narrow: 7, wideUpTo: 7 });
-
 const MORE_TAIL = 20;
-
-const pipWidth = (count) => (count <= PIPS.wideUpTo ? PIPS.wide : PIPS.narrow);
-
-/** Pixels the pips of a trip take. */
-export const pipsWidth = (count) => count * (pipWidth(count) + PIPS.gap) + 2;
-
-/**
- * The day pips: one mark a day. The day on screen is a filled block, today an outlined one, days
- * before today a low filled bar, the others an outlined bar.
- * @param {{ count: number, shown: number, today: number }} pips  as the model gives them
- */
-export function pipsOps({ count, shown, today }) {
-  const w = pipWidth(count);
-  return Array.from({ length: count }, (unused, i) => {
-    const x = 1 + i * (w + PIPS.gap);
-    if (i === shown) return { op: 'rect', x, y: 2, w, h: 16, radius: 3, fill: BRIGHT };
-    if (i === today) return { op: 'rect', x, y: 2, w, h: 16, radius: 3, outline: BRIGHT, width: 2 };
-    return today >= 0 && i < today
-      ? { op: 'rect', x, y: 6, w, h: 8, radius: 2, fill: LOW }
-      : { op: 'rect', x, y: 6, w, h: 8, radius: 2, outline: MID, width: 1 };
-  });
-}
 
 function nodeOps(y, state) {
   const x = RAIL.centre;

@@ -2,6 +2,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { tokenFromUrl } from './feed.mjs';
+import { deflateSync } from 'node:zlib';
+import { widgetPictures } from '../_shared/trip-widget-art.mjs';
+import { WIDGET_IMAGE_KEYS, WIDGET_KEYS, widgetAnswer, widgetNotLinked } from '../_shared/trip-widget.mjs';
 import { GLASSES_CORS, WIDGET_HEADERS, feedRequest, glassesQuery, widgetQuery } from './glasses.mjs';
 
 const TOKEN = 'a'.repeat(31) + '0123456789abcdef' + 'f'.repeat(17);
@@ -112,7 +115,7 @@ describe('the card in index.ts, read as text', () => {
   const part = (name) => source.slice(source.indexOf(`function ${name}(`), source.indexOf('\n}\n', source.indexOf(`function ${name}(`)));
 
   it('answers the card from the rows read for the owner of the link, with the trip and zone of the query', () => {
-    expect(source).toContain('widgetAnswer(trips.data ?? [], { nowMs, tripId: query.tripId, zone: query.zone })');
+    expect(source).toContain('widgetAnswer(trips.data ?? [], { nowMs, tripId: query.tripId, zone: query.zone, art: WIDGET_ART })');
     expect(source).toContain('widgetQuery(req.url)');
     expect(source).toContain('kind === "ics" ? TRIP_COLUMNS : GLASSES_TRIP_COLUMNS');
   });
@@ -123,7 +126,7 @@ describe('the card in index.ts, read as text', () => {
   });
 
   it('answers a link that is not there with the not linked card, before any read when there is no token', () => {
-    expect(part('noLinkReply')).toContain('widgetNotLinked({ nowMs, zone: widgetQuery(req.url).zone })');
+    expect(part('noLinkReply')).toContain('widgetNotLinked({ nowMs, zone: widgetQuery(req.url).zone, art: WIDGET_ART })');
     const feedReply = part('feedReply');
     expect(feedReply.indexOf('if (!token) return noLinkReply(')).toBeGreaterThan(-1);
     expect(feedReply.indexOf('if (!token) return noLinkReply(')).toBeLessThan(feedReply.indexOf('admin.from('));
@@ -141,8 +144,42 @@ describe('the card in index.ts, read as text', () => {
     expect(source.match(/\.(insert|upsert|update|delete|rpc)\(/g)).toEqual(['.update(']);
   });
 
+  it('makes the pictures once, when the function starts, and never on a request', () => {
+    expect(source.match(/widgetPictures\(/g)).toHaveLength(1);
+    expect(source.indexOf('const WIDGET_ART = widgetPictures(')).toBeLessThan(source.indexOf('function widgetReply('));
+    for (const name of ['widgetReply', 'noLinkReply', 'feedReply']) expect(part(name), name).not.toContain('widgetPictures(');
+  });
+
+  it('keeps answering when the runtime has no zlib: the pictures are stored as they are', () => {
+    expect(source).toContain('await import("node:zlib").catch(() => null)');
+    expect(source).not.toMatch(/^import [^;]*node:zlib/m);
+  });
+
   it('answers OPTIONS on the card like any other method it does not serve', () => {
     expect(source).toContain('if (kind === "json" && req.method === "OPTIONS")');
     expect(source).toContain('type Kind = "ics" | "json" | "widget";');
+  });
+});
+
+// What index.ts sends is JSON.stringify of the card made with the pictures of the function.
+describe('the reply of the card, as it is sent', () => {
+  const art = widgetPictures({ deflate: (raw) => deflateSync(raw, { level: 9 }) });
+  const nowMs = Date.parse('2026-12-13T06:05:00Z');
+  const sizeOf = (picture) => { const png = Buffer.from(picture, 'base64'); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
+  const trip = { id: ID, title: 'Lakes in winter', status: 'generated', start_date: '2027-01-13', end_date: '2027-01-15', timezone: 'Asia/Tokyo' };
+
+  it('carries the six pictures beside the words, for a trip and for a link that is not there', () => {
+    const replies = [widgetAnswer([trip], { nowMs, tripId: '', zone: 'Asia/Singapore', art }), widgetNotLinked({ nowMs, zone: widgetQuery(`${CARD}?t=${OTHER}&z=Asia/Singapore`).zone, art })];
+    for (const reply of replies) {
+      const sent = JSON.parse(JSON.stringify(reply));
+      expect(Object.keys(sent)).toEqual(WIDGET_KEYS);
+      expect(sent.v).toBe(2);
+      expect(WIDGET_IMAGE_KEYS.map((key) => sizeOf(sent[key])), sent.state).toEqual([[100, 24], [24, 24], [24, 24], [24, 24], [24, 80], [24, 52]]);
+      for (const key of WIDGET_IMAGE_KEYS) expect(sent[key], key).not.toMatch(/^data:/);
+      expect(Buffer.byteLength(JSON.stringify(reply))).toBeLessThan(2560);
+    }
+    expect(replies.map((reply) => reply.state)).toEqual(['upcoming', 'not-linked']);
+    expect(replies[1].title).toBe(' ');
+    expect(replies[1].i1).toBe(art.picture('glasses'));
   });
 });

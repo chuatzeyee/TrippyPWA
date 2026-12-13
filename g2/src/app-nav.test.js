@@ -4,32 +4,35 @@
 import { describe, it, expect } from 'vitest';
 import { KEYS } from './store.js';
 import { tokyo, LIVE_ID } from '../../js/lib/hud-test-kit.js';
-import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP, listTap } from './test-kit.js';
-import { setupApp, screenOf, threeTrips, readyApp, linkedStore, callNames, headOf, footOf } from './test-feed.js';
+import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP } from './test-kit.js';
+import { setupApp, screenOf, threeTrips, readyApp, linkedStore, callNames, headOf, footOf, rowTap, rowsOf, focusOf, syncMarkOf } from './test-feed.js';
 
 const FOREGROUND = { sysEvent: { eventType: 4 } };
 const HOME = 'Home   Thu 11 Mar   Day 2 of 5';
 const exits = (bridge) => bridge.calls.filter(([name]) => name === 'exit');
 
 describe('Home and the menu', () => {
-  it('Home: the header says so, the next stop is boxed with its countdown, three pictures', async () => {
-    const { bridge } = await readyApp();
+  it('Home: the header says so, the next stop is boxed with its countdown, four pictures', async () => {
+    const made = await readyApp();
+    const { bridge } = made;
     expect(headOf(bridge)).toBe(HOME);
     expect(bridge.words()).toMatchObject({ clock: '10:00', box: ' ' });
     // The rest of the day just fits: no passed row stands above it, and the day is one page.
     expect(bridge.words().pnames).toBeUndefined();
     expect(bridge.words().anames).toContain('Hakata to Kumamoto   JR Kyushu   About 1h 35m\nIn 30 min');
-    expect(footOf(bridge)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Exit', 'Kyushu in spring']);
-    expect([...bridge.pictures.keys()]).toEqual(['pips', 'railA', 'railB']);
+    expect(footOf(bridge)).toEqual(['\u25b2\u25bc Days', '\u25cf Menu', '\u25cf\u25cf Exit', 'Kyushu in spring']);
+    expect([...bridge.pictures.keys()]).toEqual(['logo', 'status', 'railA', 'railB']);
+    expect(syncMarkOf(made)).toBe('ok');
   });
 
   it('next stop: tap, tap; double tap is back on Home', async () => {
     const { bridge, press } = await readyApp();
     await press(TAP);
     expect(headOf(bridge)).toBe('Menu   Thu 11 Mar   Day 2 of 5');
-    expect(bridge.words().list).toEqual(['Next stop', 'Stops', 'All days', 'Trips']);
-    expect(bridge.words().foot).toBe('Swipe Move   Tap Open   Double tap Back');
-    await press(listTap(0));
+    expect(rowsOf(bridge)).toEqual(['Next stop', 'Stops', 'All days', 'Trips']);
+    expect(focusOf(bridge)).toBe(0);
+    expect(bridge.words().foot).toBe('\u25b2\u25bc Move \u2502 \u25cf Open \u2502 \u25cf\u25cf Back');
+    await press(rowTap(0));
     expect(screenOf(bridge)).toBe('detail');
     expect(headOf(bridge)).toBe('Stop 5 of 9   Thu 11 Mar   Day 2 of 5');
     expect(bridge.words()).toMatchObject({ pill: 'In 30 min', body: expect.stringContaining('Hakata to Kumamoto') });
@@ -41,13 +44,13 @@ describe('Home and the menu', () => {
     const { bridge, press } = await readyApp();
     await press(SWIPE_DOWN);
     expect(headOf(bridge)).toBe('Tomorrow   Fri 12 Mar   Day 3 of 5');
-    expect(footOf(bridge).slice(0, 3)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home']);
+    expect(footOf(bridge).slice(0, 3)).toEqual(['\u25b2\u25bc Days', '\u25cf Menu', '\u25cf\u25cf Home']);
     expect(bridge.words().box).toBeUndefined();
     expect(bridge.words().pnames).toBeUndefined();
     await press(TAP);
     expect(headOf(bridge)).toBe('Menu   Fri 12 Mar   Day 3 of 5');
-    expect(bridge.words().list).toEqual(['Home', 'Stops', 'All days', 'Trips']);
-    await press(listTap(0));
+    expect(rowsOf(bridge)).toEqual(['Home', 'Stops', 'All days', 'Trips']);
+    await press(rowTap(0));
     expect(headOf(bridge)).toBe(HOME);
     await press(SWIPE_DOWN);
     await press(SWIPE_DOWN);
@@ -59,19 +62,21 @@ describe('Home and the menu', () => {
   it('any day: Menu, All days, tap; the days stand in plain order and the home day opens on Home', async () => {
     const { bridge, press } = await readyApp();
     await press(TAP);
-    await press(listTap(2));
+    await press(rowTap(2));
     expect(headOf(bridge)).toBe('Days 5   Kyushu in spring');
-    expect(bridge.words().list.slice(0, 2)).toEqual(['Day 1  Wed 10 Mar  Arrive in Fukuoka', 'Today  Thu 11 Mar  South to Kumamoto']);
-    await press(listTap(0));
+    expect(rowsOf(bridge).slice(0, 2)).toEqual(['Day 1  Wed 10 Mar  Arrive in Fukuoka', 'Today  Thu 11 Mar  South to Kumamoto']);
+    // The list opens on the day on screen.
+    expect(focusOf(bridge)).toBe(1);
+    await press(rowTap(0));
     expect(headOf(bridge)).toBe('Yesterday   Wed 10 Mar   Day 1 of 5');
-    expect(footOf(bridge)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'First day', 'Kyushu']);
+    expect(footOf(bridge)).toEqual(['\u25b2\u25bc Days', '\u25cf Menu', '\u25cf\u25cf Home', 'First day', 'Kyushu in spring']);
     await press(TAP);
-    expect(bridge.words().list[0]).toBe('Home');
-    await press(listTap(2));
+    expect(rowsOf(bridge)[0]).toBe('Home');
+    await press(rowTap(2));
     expect(screenOf(bridge)).toBe('days');
-    await press(listTap(1));
+    await press(rowTap(1));
     expect(headOf(bridge)).toBe(HOME);
-    expect(footOf(bridge)).toContain('Double tap Exit');
+    expect(footOf(bridge)).toContain('\u25cf\u25cf Exit');
   });
 
   it('exit: double tap on Home opens the system exit dialog at once, and on a fixed screen too', async () => {
@@ -82,13 +87,13 @@ describe('Home and the menu', () => {
     await bare.app.start();
     expect(bare.bridge.words().head).toBe('Home');
     await bare.press(DOUBLE_TAP);
-    expect(bare.bridge.calls.at(-1)).toEqual(['exit', 1]);
+    expect(exits(bare.bridge)).toEqual([['exit', 1]]);
   });
 
   it('the exit hint stands exactly where the header says Home', async () => {
     const { bridge, press } = await readyApp();
     const seen = [];
-    const note = () => seen.push([headOf(bridge).startsWith('Home'), footOf(bridge).includes('Double tap Exit')]);
+    const note = () => seen.push([headOf(bridge).startsWith('Home'), footOf(bridge).includes('\u25cf\u25cf Exit')]);
     for (let i = 0; i < 6; i += 1) { await press(SWIPE_UP); note(); }
     for (let i = 0; i < 12; i += 1) { await press(SWIPE_DOWN); note(); }
     expect(seen.every(([home, exit]) => home === exit)).toBe(true);
@@ -100,11 +105,11 @@ describe('stops and stop detail', () => {
   it('a stop opened from Stops takes the place of the list: swipe steps through the day, double tap lands on the day page', async () => {
     const { bridge, press } = await readyApp();
     await press(TAP);
-    await press(listTap(1));
+    await press(rowTap(1));
     expect(headOf(bridge)).toBe('Stops 9   Thu 11 Mar   Day 2 of 5');
-    expect(bridge.words().foot).toBe('Swipe Move   Tap Open   Double tap Back   Ahead 7   Earlier 2');
-    const at = bridge.words().list.findIndex((item) => item.includes('Ramen lunch'));
-    await press(listTap(at));
+    expect(bridge.words().foot).toBe('\u25b2\u25bc Move \u2502 \u25cf Open \u2502 \u25cf\u25cf Back \u2502 Page 1 of 2 \u2502 Ahead 7 \u2502 Earlier 2');
+    const at = rowsOf(bridge).findIndex((item) => item.includes('Ramen lunch'));
+    await press(rowTap(at));
     expect(bridge.words().body).toContain('Ramen lunch');
     expect(headOf(bridge)).toBe('Stop 6 of 9   Thu 11 Mar   Day 2 of 5');
     let taps = 0;
@@ -117,12 +122,32 @@ describe('stops and stop detail', () => {
     expect(headOf(bridge)).toBe(HOME);
   });
 
+  it('the focus stays on the same stop when the rows reorder under it on the minute tick, and a tap opens that stop', async () => {
+    const { app, bridge, clock, press } = await readyApp();
+    await press(TAP);
+    await press(rowTap(1));
+    await press(SWIPE_DOWN);
+    await press(SWIPE_DOWN);
+    const focused = () => rowsOf(bridge)[focusOf(bridge)];
+    const before = focused();
+    const order = rowsOf(bridge);
+    // Hours on, stops have passed and moved to the end of the list: the rows are in another order.
+    clock.ms = tokyo('2027-03-11', '15:01');
+    await app.tick();
+    await app.settled();
+    expect(rowsOf(bridge).map((row) => row.split('  ')[0])).not.toEqual(order.map((row) => row.split('  ')[0]));
+    expect(focused().split('  ').slice(0, 2)).toEqual(before.split('  ').slice(0, 2));
+    await press(TAP);
+    expect(screenOf(bridge)).toBe('detail');
+    expect(bridge.words().body.split('\n')[0]).toBe(before.split('  ')[1].split(',')[0]);
+  });
+
   it('the ends of the day stop quietly: the last stop says so, and a tap or a swipe there draws nothing', async () => {
     const { bridge, press } = await readyApp();
     await press(TAP);
-    await press(listTap(0));
+    await press(rowTap(0));
     for (let i = 0; i < 20 && !bridge.words().foot.includes('Last stop'); i += 1) await press(SWIPE_DOWN);
-    expect(bridge.words().foot).toMatch(/^Swipe Stops {3}Double tap Back {3}Last stop/);
+    expect(footOf(bridge).slice(0, 3)).toEqual(['\u25b2\u25bc Stops', '\u25cf\u25cf Home', 'Last stop']);
     expect(headOf(bridge)).toBe('Stop 9 of 9   Thu 11 Mar   Day 2 of 5');
     const drawn = bridge.calls.length;
     await press(SWIPE_DOWN);
@@ -140,8 +165,8 @@ describe('stops and stop detail', () => {
     const { bridge, press } = await readyApp();
     await press(SWIPE_DOWN);
     await press(TAP);
-    await press(listTap(1));
-    await press(listTap(0));
+    await press(rowTap(1));
+    await press(rowTap(0));
     expect(screenOf(bridge)).toBe('detail');
     await press(DOUBLE_TAP);
     expect(headOf(bridge)).toBe('Tomorrow   Fri 12 Mar   Day 3 of 5');
@@ -162,10 +187,13 @@ describe('stored data', () => {
     const made = setupApp({ stored, mode: 'offline' });
     await made.app.start();
     await made.app.settled();
-    expect(headOf(made.bridge)).toBe(HOME);
+    expect(headOf(made.bridge)).toBe(`Trippy   ${HOME}`);
     expect(made.app.status()).toMatchObject({ linked: true, state: 'ready', settings: { rail: 'dots', tapGap: 400, dim: false } });
     expect(made.bridge.page.imageObject ?? []).toEqual([]);
-    expect(footOf(made.bridge)).toContain('Sync failed');
+    // Offline: no word of it in the footer, the broken mark before the time.
+    expect(made.bridge.words().foot).not.toMatch(/Sync/);
+    expect(syncMarkOf(made)).toBe('broken');
+    expect(made.bridge.words().clock).toBe('\u2573 10:00');
   });
 });
 
@@ -191,7 +219,7 @@ describe('the minute tick and the foreground', () => {
     clock.ms = tokyo('2027-03-11', '12:31');
     await app.tick();
     await app.settled();
-    expect(callNames(bridge, before)).toEqual(['rebuild', 'image:pips', 'image:railA', 'image:railB']);
+    expect(callNames(bridge, before)).toEqual(['rebuild', 'image:logo', 'image:status', 'image:railA', 'image:railB']);
     expect(bridge.words().pnames).toContain('Ramen lunch');
     expect(bridge.words().anames).toContain('Dinner at the hotel\nIn 6h 29m');
     expect(headOf(bridge)).toBe(HOME);
@@ -208,18 +236,20 @@ describe('the minute tick and the foreground', () => {
     clock.ms = tokyo('2027-03-11', '10:16');
     await bridge.emit(FOREGROUND);
     expect(server.urls).toHaveLength(2);
-    // When it was read stands on the menu card, not in the footer of the day.
-    expect(bridge.words().foot).not.toContain('Synced');
+    // When it was read is said nowhere on the glasses (the phone page keeps it): not in the footer
+    // of the day, and not on the menu card.
+    expect(bridge.words().foot).not.toContain('Sync');
     await press(TAP);
-    expect(bridge.words().cardLabels.split('\n')).toContain('Synced');
-    expect(bridge.words().cardValues.split('\n')).toContain('10:16');
+    expect(bridge.words().cardLabels.split('\n')).not.toContain('Synced');
+    expect(bridge.words().cardValues.split('\n')).not.toContain('10:16');
+    expect(app.status().synced).toBe('10:16');
   });
 
   it('a stop that leaves the plan while it is open gives way to the day page under it', async () => {
     const { app, bridge, server, press } = await readyApp();
     await press(TAP);
-    await press(listTap(1));
-    await press(listTap(bridge.words().list.findIndex((item) => item.includes('Ramen lunch'))));
+    await press(rowTap(1));
+    await press(rowTap(rowsOf(bridge).findIndex((item) => item.includes('Ramen lunch'))));
     expect(bridge.words().body).toContain('Ramen lunch');
     server.trips = threeTrips().map((trip) => (trip.id !== LIVE_ID ? trip
       : { ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.filter((stop) => stop.id !== 'b3') })) }));
@@ -231,10 +261,10 @@ describe('the minute tick and the foreground', () => {
   it('at midnight a day swiped to as tomorrow is today: Home, with the exit hint', async () => {
     const { app, bridge, press, clock } = await readyApp();
     await press(SWIPE_DOWN);
-    expect(footOf(bridge)).toContain('Double tap Home');
+    expect(footOf(bridge)).toContain('\u25cf\u25cf Home');
     clock.ms = tokyo('2027-03-12', '00:01');
     await app.tick();
     expect(headOf(bridge)).toBe('Home   Fri 12 Mar   Day 3 of 5');
-    expect(footOf(bridge)).toContain('Double tap Exit');
+    expect(footOf(bridge)).toContain('\u25cf\u25cf Exit');
   });
 });

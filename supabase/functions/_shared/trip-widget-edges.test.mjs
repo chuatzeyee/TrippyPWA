@@ -1,8 +1,8 @@
 // The Dashboard card at its edges: the zone on a server that runs in UTC, the privacy tier, and
 // the byte limits of a widget box with long and Japanese text. Invented trips only.
 import { describe, it, expect } from 'vitest';
-import { WIDGET_KEYS, widgetAnswer, widgetNotLinked } from './trip-widget.mjs';
-import { BANNED, MUST, PRIVATE, SINGAPORE, TOKYO, WIDGET_TRIP_ID, at, bytes, widgetTrip, withExtras } from './trip-widget.test-kit.mjs';
+import { WIDGET_TEXT_KEYS, widgetAnswer, widgetNotLinked } from './trip-widget.mjs';
+import { BANNED, MUST, PICTURE_KEYS, PRIVATE, SINGAPORE, TOKYO, WIDGET_TRIP_ID, at, bytes, widgetTrip, withExtras, wordsOf } from './trip-widget.test-kit.mjs';
 
 const utc = (iso) => Date.parse(`${iso}:00Z`);
 const pairs = (answer) => [[answer.k1, answer.v1], [answer.k2, answer.v2], [answer.k3, answer.v3]];
@@ -144,8 +144,18 @@ describe('the privacy tier', () => {
 
   it('never shows a reference, an address, a note, a venue, a cost or a coordinate', () => {
     for (const nowMs of moments) {
-      const text = JSON.stringify(widgetAnswer([widgetTrip()], { nowMs, zone: SINGAPORE }));
+      // The words are searched; a picture is base64 of a fixed drawing, proven next.
+      const text = JSON.stringify(wordsOf(widgetAnswer([widgetTrip()], { nowMs, zone: SINGAPORE })));
       for (const secret of PRIVATE) expect(text, `${secret} at ${new Date(nowMs).toISOString()}`).not.toContain(secret);
+    }
+  });
+
+  it('draws the same pictures for a trip with none of the private text in it', () => {
+    const bare = (trip) => JSON.parse(JSON.stringify(trip, (key, value) => (['bookingRef', 'ref', 'address', 'note', 'notes', 'tips', 'venue_name', 'venue_address', 'getting_there', 'cost_amount', 'cost_currency', 'latitude', 'longitude', 'booking', 'flightNumber', 'route'].includes(key) ? undefined : value)));
+    for (const nowMs of moments) {
+      const full = widgetAnswer([widgetTrip()], { nowMs, zone: SINGAPORE });
+      const plain = widgetAnswer([bare(widgetTrip())], { nowMs, zone: SINGAPORE });
+      for (const key of PICTURE_KEYS) expect(full[key], `${key} at ${new Date(nowMs).toISOString()}`).toBe(plain[key]);
     }
   });
 
@@ -158,11 +168,11 @@ describe('the privacy tier', () => {
 
   it('shows of another trip of the account nothing at all', () => {
     const other = widgetTrip({ id: 'bbbbbbbb-2222-4333-8444-555555555555', title: 'Spring in Riverton', start_date: '2027-03-01', end_date: '2027-03-04' });
-    expect(JSON.stringify(widgetAnswer([other, widgetTrip()], { nowMs: moments[0], zone: SINGAPORE }))).not.toContain('Riverton');
+    expect(JSON.stringify(wordsOf(widgetAnswer([other, widgetTrip()], { nowMs: moments[0], zone: SINGAPORE })))).not.toContain('Riverton');
   });
 
   it('holds no trip and no id when the link is not there', () => {
-    const text = JSON.stringify(widgetNotLinked({ nowMs: moments[0], zone: SINGAPORE }));
+    const text = JSON.stringify(wordsOf(widgetNotLinked({ nowMs: moments[0], zone: SINGAPORE })));
     for (const gone of ['Northern', 'aaaaaaaa', 'Tokyo', 'Singapore']) expect(text).not.toContain(gone);
   });
 });
@@ -195,12 +205,13 @@ describe('the byte limits of a widget box', () => {
 
   it('holds every field to 120 bytes, far inside the 512 a box takes', () => {
     for (const answer of answers()) {
-      for (const key of WIDGET_KEYS.slice(1)) {
+      for (const key of WIDGET_TEXT_KEYS) {
         expect(bytes(answer[key]), `${answer.state} ${key}`).toBeLessThanOrEqual(120);
         expect(answer[key], key).not.toMatch(/\ufffd/);
         expect(answer[key].isWellFormed(), key).toBe(true);
       }
-      expect(bytes(JSON.stringify(answer))).toBeLessThan(4096);
+      expect(bytes(JSON.stringify(wordsOf(answer)))).toBeLessThan(4096);
+      expect(bytes(JSON.stringify(answer))).toBeLessThan(12288);
     }
   });
 
@@ -223,15 +234,15 @@ describe('the byte limits of a widget box', () => {
 
   it('leaves no banned glyph, and writes ? for what the font cannot draw', () => {
     const [before, live] = answers();
-    for (const answer of answers()) for (const key of WIDGET_KEYS.slice(1)) expect(answer[key], key).not.toMatch(BANNED);
+    for (const answer of answers()) for (const key of WIDGET_TEXT_KEYS) expect(answer[key], key).not.toMatch(BANNED);
     expect(before.r4).toBe('22 Dec   Caf\u00e9 \u00c5lesund ? dinner, window table');
     expect(live.r3).toBe('19:00   ?? ? sushi to bar');
   });
 
-  it('cleans the title of the trip as any other stored text', () => {
+  it('cleans the title of the trip as any other stored text, and leaves it blank for a trip with none (the logo says Trippy)', () => {
     const answer = widgetAnswer([widgetTrip({ title: '  Lakes \u2013 winter\n2027 \u2022 ' })], { nowMs: at('2026-12-13', '14:05'), zone: SINGAPORE });
     expect(answer.title).toBe('Lakes, winter 2027');
-    expect(widgetAnswer([widgetTrip({ title: '   ' })], { nowMs: at('2026-12-13', '14:05'), zone: SINGAPORE }).title).toBe('Trippy');
-    expect(widgetAnswer([widgetTrip({ title: null })], { nowMs: at('2026-12-13', '14:05'), zone: SINGAPORE }).title).toBe('Trippy');
+    expect(widgetAnswer([widgetTrip({ title: '   ' })], { nowMs: at('2026-12-13', '14:05'), zone: SINGAPORE }).title).toBe(' ');
+    expect(widgetAnswer([widgetTrip({ title: null })], { nowMs: at('2026-12-13', '14:05'), zone: SINGAPORE }).title).toBe(' ');
   });
 });

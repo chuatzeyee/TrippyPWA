@@ -5,7 +5,8 @@ const TAP = { type: 'tap', source: 'sys', index: 0 };
 const DOUBLE = { type: 'double', source: 'sys', index: 0 };
 const DOWN = { type: 'down', source: 'text', index: 0 };
 const UP = { type: 'up', source: 'text', index: 0 };
-const listTap = (index) => ({ type: 'tap', source: 'list', index });
+// A tap with the focus of the list on a row: the row is what the plugin says is in focus (ctx.focus).
+const rowTap = (index) => ({ ...TAP, row: index });
 const HOME_MENU = ['next', 'stops', 'days', 'trips'];
 const OTHER_MENU = ['home', 'stops', 'days', 'trips'];
 const HOME = '2027-03-11';
@@ -13,7 +14,7 @@ const CTX = Object.freeze({
   fixed: false, picks: [], pages: 1, page: 0, date: HOME, homeDate: HOME, nextDate: '2027-03-12', prevDate: '2027-03-10',
   nextKey: 'stop:b3', followKey: '', prevKey: '', openable: [],
 });
-const step = (stack, input, over = {}) => navStep(stack, input, { ...CTX, ...over });
+const step = (stack, input, over = {}) => navStep(stack, input, { ...CTX, ...over, ...(input.row === undefined ? {} : { focus: input.row }) });
 const day = (date, page = 0) => ({ view: 'day', date, page });
 const stop = (key, page = 0) => ({ view: 'detail', key, page });
 
@@ -115,11 +116,34 @@ describe('swipes on the day view', () => {
     expect(stack).toEqual(TIMELINE[0]);
   });
 
-  it('on a list a swipe leaves the stack as it is (the firmware moves the focus)', () => {
+  it('on a list a swipe moves the focus one row and stops quietly at both ends', () => {
     for (const view of ['menu', 'stops', 'days', 'trips']) {
-      const stack = [ROOT, day('2027-03-12'), { view }];
-      for (const input of [UP, DOWN]) expect(step(stack, { ...input, source: 'list' }, { picks: HOME_MENU })).toEqual({ stack, effect: null });
+      const under = [ROOT, day('2027-03-12')];
+      const stack = [...under, { view, focus: 1 }];
+      expect(step(stack, DOWN, { picks: HOME_MENU, focus: 1 })).toEqual({ stack: [...under, { view, focus: 2, key: HOME_MENU[2] }], effect: null });
+      expect(step(stack, UP, { picks: HOME_MENU, focus: 1 })).toEqual({ stack: [...under, { view, focus: 0, key: HOME_MENU[0] }], effect: null });
+      const top = [...under, { view, focus: 0 }];
+      expect(step(top, UP, { picks: HOME_MENU, focus: 0 }).stack).toBe(top);
+      const end = [...under, { view, focus: 3 }];
+      expect(step(end, DOWN, { picks: HOME_MENU, focus: 3 }).stack).toBe(end);
     }
+  });
+
+  it('walks a list of seventeen rows down and back, a row a swipe, with no wrap', () => {
+    const picks = Array.from({ length: 17 }, (unused, i) => `trip-${i}`);
+    let stack = [ROOT, { view: 'trips' }];
+    const seen = [];
+    for (let i = 0; i < 19; i += 1) { stack = step(stack, DOWN, { picks, focus: topOf(stack).focus ?? 0 }).stack; seen.push(topOf(stack).focus); }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16, 16, 16]);
+    for (let i = 0; i < 20; i += 1) stack = step(stack, UP, { picks, focus: topOf(stack).focus }).stack;
+    expect(topOf(stack).focus).toBe(0);
+    expect(step(stack, { ...TAP }, { picks, focus: 0, openable: picks })).toEqual({ stack: [ROOT], effect: { trip: 'trip-0' } });
+  });
+
+  it('a list with no row has nothing to move to and nothing to open', () => {
+    const stack = [ROOT, { view: 'stops', focus: 0 }];
+    expect(step(stack, DOWN, { picks: [], focus: 0 }).stack).toBe(stack);
+    expect(step(stack, TAP, { picks: [], focus: 0 }).stack).toBe(stack);
   });
 });
 
@@ -127,21 +151,21 @@ describe('the menu', () => {
   const menu = [ROOT, { view: 'menu' }];
 
   it('tap, tap reaches the next stop: the first item takes the place of the menu', () => {
-    const stack = step(step([ROOT], TAP).stack, listTap(0), { picks: HOME_MENU }).stack;
+    const stack = step(step([ROOT], TAP).stack, rowTap(0), { picks: HOME_MENU }).stack;
     expect(stack).toEqual([ROOT, stop('stop:b3')]);
     expect(step(stack, DOUBLE).stack).toEqual([ROOT]);
   });
 
   it('on any page that is not Home, tap, tap goes Home', () => {
-    expect(step([ROOT, day('2027-03-13'), { view: 'menu' }], listTap(0), { picks: OTHER_MENU })).toEqual({ stack: [ROOT], effect: null });
-    expect(step([ROOT, day(HOME, 0), { view: 'menu' }], listTap(0), { picks: OTHER_MENU }).stack).toEqual([ROOT]);
+    expect(step([ROOT, day('2027-03-13'), { view: 'menu' }], rowTap(0), { picks: OTHER_MENU })).toEqual({ stack: [ROOT], effect: null });
+    expect(step([ROOT, day(HOME, 0), { view: 'menu' }], rowTap(0), { picks: OTHER_MENU }).stack).toEqual([ROOT]);
   });
 
   it('Stops, All days and Trips take the place of the menu', () => {
     for (const [index, view] of [[1, 'stops'], [2, 'days'], [3, 'trips']]) {
-      expect(step(menu, listTap(index), { picks: HOME_MENU }).stack).toEqual([ROOT, { view }]);
+      expect(step(menu, rowTap(index), { picks: HOME_MENU }).stack).toEqual([ROOT, { view }]);
     }
-    expect(step([ROOT, day('2027-03-13'), { view: 'menu' }], listTap(1), { picks: OTHER_MENU }).stack).toEqual([ROOT, day('2027-03-13'), { view: 'stops' }]);
+    expect(step([ROOT, day('2027-03-13'), { view: 'menu' }], rowTap(1), { picks: OTHER_MENU }).stack).toEqual([ROOT, day('2027-03-13'), { view: 'stops' }]);
   });
 
   it('double tap closes the menu to the day page under it', () => {
@@ -149,13 +173,20 @@ describe('the menu', () => {
     expect(step([ROOT, day('2027-03-13', 1), { view: 'menu' }], DOUBLE).stack).toEqual([ROOT, day('2027-03-13', 1)]);
   });
 
-  it('a tap that is not the list event, an item that is not there and an item that leads nowhere do nothing', () => {
-    expect(step(menu, TAP, { picks: HOME_MENU }).stack).toBe(menu);
-    expect(step(menu, listTap(9), { picks: HOME_MENU }).stack).toBe(menu);
-    expect(step(menu, listTap(0), { picks: HOME_MENU, nextKey: '' }).stack).toBe(menu);
-    expect(step(menu, listTap(0), { picks: ['menu'] }).stack).toBe(menu);
+  it('a tap opens the row in focus whatever reports it: a system event, a text event, never an index of its own', () => {
+    for (const source of ['sys', 'text', 'list']) {
+      expect(step(menu, { type: 'tap', source, index: 3 }, { picks: HOME_MENU, focus: 1 }).stack).toEqual([ROOT, { view: 'stops' }]);
+    }
+    // Without a focus named, the first row.
+    expect(step(menu, TAP, { picks: HOME_MENU }).stack).toEqual([ROOT, stop('stop:b3')]);
+  });
+
+  it('a row that is not there and an item that leads nowhere do nothing', () => {
+    expect(step(menu, rowTap(9), { picks: HOME_MENU }).stack).toBe(menu);
+    expect(step(menu, rowTap(0), { picks: HOME_MENU, nextKey: '' }).stack).toBe(menu);
+    expect(step(menu, rowTap(0), { picks: ['menu'] }).stack).toBe(menu);
     // The item of the build before this one is gone.
-    expect(step(menu, listTap(0), { picks: ['nextDay'] }).stack).toBe(menu);
+    expect(step(menu, rowTap(0), { picks: ['nextDay'] }).stack).toBe(menu);
   });
 });
 
@@ -164,13 +195,13 @@ describe('stops and stop detail', () => {
   const KEYS = ['stop:b3', 'stop:b4', 'stop:b5'];
 
   it('a list tap opens that stop in place of the list, so double tap lands on the day page', () => {
-    const open = step(stops, listTap(1), { picks: KEYS }).stack;
+    const open = step(stops, rowTap(1), { picks: KEYS }).stack;
     expect(open).toEqual([ROOT, stop('stop:b4')]);
     expect(step(open, DOUBLE)).toEqual({ stack: [ROOT], effect: null });
   });
 
   it('from a stop opened through Stops on another day: that day, then Home, then the exit dialog', () => {
-    const open = step([ROOT, day('2027-03-13', 1), { view: 'stops' }], listTap(0), { picks: KEYS }).stack;
+    const open = step([ROOT, day('2027-03-13', 1), { view: 'stops' }], rowTap(0), { picks: KEYS }).stack;
     expect(open).toEqual([ROOT, day('2027-03-13', 1), stop('stop:b3')]);
     const first = step(open, DOUBLE);
     expect(first).toEqual({ stack: [ROOT, day('2027-03-13', 1)], effect: null });
@@ -226,26 +257,26 @@ describe('all days and trips', () => {
 
   it('a day opens at its first page, and the home day at Home', () => {
     const days = [ROOT, { view: 'days' }];
-    expect(step(days, listTap(2), { picks: DATES }).stack).toEqual([ROOT, day('2027-03-12', 0)]);
-    expect(step(days, listTap(1), { picks: DATES }).stack).toEqual([ROOT]);
-    expect(step([ROOT, day('2027-03-13', 1), { view: 'days' }], listTap(0), { picks: DATES }).stack).toEqual([ROOT, day('2027-03-10', 0)]);
+    expect(step(days, rowTap(2), { picks: DATES }).stack).toEqual([ROOT, day('2027-03-12', 0)]);
+    expect(step(days, rowTap(1), { picks: DATES }).stack).toEqual([ROOT]);
+    expect(step([ROOT, day('2027-03-13', 1), { view: 'days' }], rowTap(0), { picks: DATES }).stack).toEqual([ROOT, day('2027-03-10', 0)]);
     expect(step(days, DOUBLE).stack).toEqual([ROOT]);
   });
 
   it('a trip that can be opened is chosen and its Home shown; one that cannot stays on the list', () => {
     const trips = [ROOT, day('2027-03-13'), { view: 'trips' }];
-    expect(step(trips, listTap(1), { picks: ['one', 'two'], openable: ['one', 'two'] })).toEqual({ stack: [ROOT], effect: { trip: 'two' } });
-    expect(step(trips, listTap(1), { picks: ['one', 'two'], openable: ['one'] })).toEqual({ stack: trips, effect: null });
+    expect(step(trips, rowTap(1), { picks: ['one', 'two'], openable: ['one', 'two'] })).toEqual({ stack: [ROOT], effect: { trip: 'two' } });
+    expect(step(trips, rowTap(1), { picks: ['one', 'two'], openable: ['one'] })).toEqual({ stack: trips, effect: null });
     expect(step(trips, DOUBLE).stack).toEqual([ROOT, day('2027-03-13')]);
   });
 
-  it('knows the views that are a native list', () => {
+  it('knows the views that are a list', () => {
     expect(['menu', 'stops', 'days', 'trips', 'day', 'detail'].map(isListView)).toEqual([true, true, true, true, false, false]);
   });
 
   it('the stack is never deeper than Home, one other day page and one overlay', () => {
     let stack = [ROOT, day('2027-03-13', 1)];
-    const presses = [[TAP], [listTap(1), { picks: OTHER_MENU }], [listTap(0), { picks: ['stop:b3'] }], [DOWN, { followKey: 'stop:b4' }], [TAP], [UP, { prevKey: 'stop:b3' }]];
+    const presses = [[TAP], [rowTap(1), { picks: OTHER_MENU }], [rowTap(0), { picks: ['stop:b3'] }], [DOWN, { followKey: 'stop:b4' }], [TAP], [UP, { prevKey: 'stop:b3' }]];
     for (const [input, over] of presses) {
       stack = step(stack, input, over).stack;
       expect(stack.length).toBeLessThanOrEqual(3);

@@ -4,8 +4,8 @@
 //
 // The glasses: a day view in pages (Home is the opening page of the home day), its menu, the
 // stops, a stop in detail, the days and the trips (nav.js says what each gesture does on each, and
-// gate.js which gestures count). A launch draws from storage before any read of the feed. Once the system has closed the page nothing is drawn until someone opens
-// the plugin again. The Display test (probe.js) is entered and left from the phone page.
+// gate.js which gestures count). A launch draws from storage before any read of the feed. Once the
+// system has closed the page nothing is drawn until someone opens the plugin again. The Display test (probe.js) is entered and left from the phone page.
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { dateLine } from '../../js/lib/hud-rows.js';
 import { tripRows } from '../../js/lib/hud-trips.js';
@@ -103,7 +103,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     return { model: buildHud({ ...base, feed, syncedAt, date: shownDate(stack), showEnded: want.source !== 'auto' }), syncedAt };
   }
 
-  // "09:38" on the day of the read, "Sun 17 Jan 22:10" on any later day.
+  // For the phone page: "09:38" on the day of the read, "Sun 17 Jan 22:10" on any later day.
   function syncedWords(model, syncedAt) {
     if (!model.synced || syncedAt === null) return model.synced;
     const day = zonedToday(syncedAt, model.zone, deviceZone);
@@ -148,16 +148,28 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       stack = settledOn(model);
     }
     if (ready) lastTripId = model.trip.id;
-    const view = { syncing, synced: syncedWords(model, syncedAt), page: shownPage(stack) };
+    const synced = syncedWords(model, syncedAt);
     const top = topOf(stack);
+    const view = { syncing, page: shownPage(stack), focus: top.focus };
     const trips = tripsNow(want);
-    if (!ready) return { model, trips, synced: view.synced, spec: fixedScreen(model, view, measure, look()) };
-    if (top.view === 'trips') return { model, trips, synced: view.synced, spec: tripsScreen(model, { ...view, trips }, measure, look()) };
-    if (top.view !== 'detail') return { model, trips, synced: view.synced, spec: SCREENS[top.view](model, view, measure, look()) };
-    const facts = stopFacts(model, top.key);
-    const spec = detailScreen(model, { ...view, facts, page: top.page }, measure, look());
-    stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
-    return { model, trips, facts, synced: view.synced, spec };
+    if (!ready) return { model, trips, synced, spec: fixedScreen(model, view, measure, look()) };
+    if (top.view === 'detail') {
+      const facts = stopFacts(model, top.key);
+      const spec = detailScreen(model, { ...view, facts, page: top.page, under: view.page }, measure, look());
+      stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
+      return { model, trips, facts, synced, spec };
+    }
+    const screenAt = (focus) => (top.view === 'trips' ? tripsScreen(model, { ...view, trips, focus }, measure, look()) : SCREENS[top.view](model, { ...view, focus }, measure, look()));
+    let spec = screenAt(top.focus);
+    if (!isListView(top.view)) return { model, trips, synced, spec };
+    // The rows of a list may have moved under the focus (a stop passed, a read brought another
+    // order): the focus stays on what it stood for, while that is still a row.
+    const kept = top.key === undefined || spec.picks[spec.focus] === top.key ? -1 : spec.picks.indexOf(top.key);
+    if (kept >= 0) spec = screenAt(kept);
+    // A list says which row is in focus (where it opens, or the last row of a list that shrank).
+    const key = spec.picks[spec.focus];
+    if (spec.focus !== top.focus || key !== top.key) stack = [...stack.slice(0, -1), { ...top, focus: spec.focus, key }];
+    return { model, trips, synced, spec };
   }
 
   function status() {
@@ -211,7 +223,9 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const want = data.resolved();
     if (!data.state.syncFailed || want.slot || !want.id) return { ok: true };
     await data.restore(before);
-    stack = fromList ? [...startStack(), { view: 'trips' }] : startStack();
+    // Back on the list, the focus on the trip that was asked for.
+    const focus = Math.max(0, tripsNow(data.resolved()).findIndex((trip) => trip.id === id));
+    stack = fromList ? [...startStack(), { view: 'trips', focus }] : startStack();
     await render();
     return { ok: false, reason: 'offline' };
   }
@@ -219,7 +233,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   function navContext() {
     const { model, spec, facts, trips } = shown;
     return {
-      fixed: model.state !== 'ready', picks: spec.picks ?? [], pages: spec.pages ?? 1, page: spec.page ?? 0,
+      fixed: model.state !== 'ready', picks: spec.picks ?? [], focus: spec.focus ?? 0, pages: spec.pages ?? 1, page: spec.page ?? 0,
       date: model.day?.date ?? '', homeDate: model.day?.homeDate ?? '', nextDate: model.day?.nextDate ?? '', prevDate: model.day?.prevDate ?? '',
       nextKey: model.rows[model.nextIndex]?.key ?? '', followKey: facts?.nextKey ?? '', prevKey: facts?.prevKey ?? '',
       openable: trips.filter((row) => row.openable).map((row) => row.id),
@@ -245,13 +259,9 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       return render();
     }
     const context = navContext();
-    const onList = !context.fixed && isListView(topOf(stack).view);
-    const swipe = input.type === 'up' || input.type === 'down';
-    // On a list only the list's own event names the item; any other tap there is ignored.
-    if (input.type === 'tap' && onList && input.source !== 'list') return null;
-    // A swipe is an action on a day page and on a stop only: the firmware keeps it on a list, and
-    // a fixed screen has nowhere to go. Anywhere else it is no input at all.
-    if (swipe && (onList || context.fixed)) return null;
+    // A swipe moves a day page, a stop or the focus of a list; a fixed screen has nowhere to go,
+    // so there it is no input at all.
+    if ((input.type === 'up' || input.type === 'down') && context.fixed) return null;
     // Hardware may report one gesture twice, or a tap behind a swipe: gate.js folds them.
     const gated = gate(gates, input, now(), data.state.settings.tapGap);
     gates = gated.state;

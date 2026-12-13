@@ -41,10 +41,11 @@ describe('toPage', () => {
 
   it('carries borders, the item width and the image containers, and never a layer order', () => {
     const page = toPage(day('10:05'));
-    expect(page.containerTotalNum).toBe(11);
+    expect(page.containerTotalNum).toBe(12);
     expect(page.textObject.find((box) => box.containerName === 'box')).toMatchObject({ borderWidth: 2, borderColor: 12, borderRadius: 8, content: ' ' });
     expect(page.imageObject).toEqual([
-      expect.objectContaining({ containerID: 10, containerName: 'pips', height: 20 }),
+      { containerID: 14, containerName: 'logo', xPosition: 2, yPosition: 2, width: 24, height: 24 },
+      { containerID: 10, containerName: 'status', xPosition: 382, yPosition: 4, width: 124, height: 20 },
       { containerID: 11, containerName: 'railA', xPosition: 62, yPosition: 30, width: 48, height: 111 },
       { containerID: 12, containerName: 'railB', xPosition: 62, yPosition: 141, width: 48, height: 111 },
     ]);
@@ -75,8 +76,8 @@ describe('the renderer', () => {
     expect(bridge.words().anames).toContain('Nagano to Matsumoto');
     open();
     await renderer.settled();
-    expect(since(0)).toEqual(['create', 'image:pips', 'image:railA', 'image:railB']);
-    expect(reports.map((report) => report.ok)).toEqual([true, true, true]);
+    expect(since(0)).toEqual(['create', 'image:logo', 'image:status', 'image:railA', 'image:railB']);
+    expect(reports.map((report) => report.ok)).toEqual([true, true, true, true]);
   });
 
   it('a minute tick with the same layout only upgrades text and sends no picture', async () => {
@@ -97,7 +98,7 @@ describe('the renderer', () => {
     const from = bridge.calls.length;
     await renderer.draw(day('10:41'));
     await renderer.settled();
-    expect(since(from)).toEqual(['rebuild', 'image:pips', 'image:railA', 'image:railB']);
+    expect(since(from)).toEqual(['rebuild', 'image:logo', 'image:status', 'image:railA', 'image:railB']);
   });
 
   it('after an upgrade in place only a picture whose content changed is sent', async () => {
@@ -124,8 +125,8 @@ describe('the renderer', () => {
     await renderer.draw(day('10:05'));
     open();
     await renderer.settled();
-    expect(since(0).filter((call) => call.startsWith('image'))).toEqual(['image:pips', 'image:railA', 'image:railB']);
-    expect(reports.map((report) => report.name)).toEqual(['pips', 'railA', 'railB']);
+    expect(since(0).filter((call) => call.startsWith('image'))).toEqual(['image:logo', 'image:status', 'image:railA', 'image:railB']);
+    expect(reports.map((report) => report.name)).toEqual(['logo', 'status', 'railA', 'railB']);
   });
 
   it('forget makes the next draw a rebuild with its pictures, close a create', async () => {
@@ -136,7 +137,7 @@ describe('the renderer', () => {
     let from = bridge.calls.length;
     await renderer.draw(day('10:05'));
     await renderer.settled();
-    expect(since(from)).toEqual(['rebuild', 'image:pips', 'image:railA', 'image:railB']);
+    expect(since(from)).toEqual(['rebuild', 'image:logo', 'image:status', 'image:railA', 'image:railB']);
     renderer.close();
     from = bridge.calls.length;
     await renderer.draw(day('10:05', DOTS));
@@ -182,6 +183,6 @@ describe('the renderer', () => {
     refuse = false;
     expect(await renderer.draw(day('10:41'))).toBe(true);
     await renderer.settled();
-    expect(bridge.pictures.size).toBe(3);
+    expect(bridge.pictures.size).toBe(4);
   });
 });

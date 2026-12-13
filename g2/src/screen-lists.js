@@ -1,106 +1,135 @@
-// The screens that are a native list: the menu of a day view (with a card of the day beside it),
-// the stops of the day, the days of the trip and the trips. The firmware draws the list, moves the
-// focus and reports a tap with the index of the item; `picks[i]` is what item i stands for.
-// Every item is fitted here to the pixels and bytes the firmware shows whole. Pure.
-// A list uses no swipe of its own: the firmware takes it to move the focus. Each header starts
-// with the name of the page, and each footer reads Swipe Move, Tap Open, Double tap Back.
+// The screens that are a list: the menu of a day view (with a card of the day beside it), the stops
+// of the day, the days of the trip and the trips. All four are drawn by the plugin in one layout
+// (list-focus.js): columns of eight lines, each column a text of its own so the cells line up, and
+// a focus mark the plugin moves on a swipe. `picks[i]` is what row i stands for, and `focus` the
+// row a tap opens. Pure.
+// Each header starts with the name of the page, and each footer has the same three hints: swipe
+// Move, tap Open, double tap Back; a list longer than eight rows says its page after them. The
+// tap hint is left out only while the row in focus cannot be opened (a trip not stored, offline).
 import { menuFor } from '../../js/lib/hud-model.js';
+import { HUD_WORDS as H } from '../../js/lib/hud-rows.js';
 import { fitter } from './text-fit.js';
 import { WORDS } from './words.js';
 import { placeOf } from './day-pages.js';
-import { GAP, COLOR, RANK, ITEM, column, spaced, text, list, page, header, clock, foot, syncNews, syncedWords, item, listHeight } from './layout.js';
+import { LIST, listLines, startFocus } from './list-focus.js';
+import { COLOR, RANK, SLACK, column, spaced, text, page, header, foot, pageWords } from './layout.js';
 
-const LIST_Y = 32;
-// The model parts a row's time from its title by two spaces, as the items of every list here.
-const ITEM_GAP = '  ';
-const FULL = Object.freeze({ x: 0, w: 576, itemWidth: 572 });
-const MENU = Object.freeze({ x: 0, w: 236, itemWidth: 232, px: 200 });
+// The columns of each list, as x and width. The first starts 25 px after the focus mark at x 4.
+const COLUMNS = Object.freeze({
+  trips: [{ x: LIST.first, w: 301 }, { x: 336, w: 84 }, { x: 424, w: 148 }],   // the widest the name column gets
+  days: [{ x: LIST.first, w: 75 }, { x: 110, w: 124 }, { x: 240, w: 332 }],
+  stops: [{ x: LIST.first, w: 75 }, { x: 110, w: 380 }, { x: 496, w: 76 }],
+  menu: [{ x: LIST.first, w: 205 }],
+});
 const CARD = Object.freeze({
   frame: { x: 244, y: 34, w: 330, h: 200 }, labels: { x: 258, y: 46, w: 84, h: 162 }, values: { x: 346, y: 46, w: 220, h: 162 }, lines: 6,
 });
-const NONE = Object.freeze({ x: 4, y: LIST_Y, w: 568, h: 27 });
+
+// The columns of Trips: the name column narrowed to the widest name (in steps, so a small change of
+// a name does not move the columns), the date and the state following it at their own widths.
+const NAME = Object.freeze({ min: 141, step: 20, gap: 6 });
+function tripColumns(t, rows) {
+  const [name, date, state] = COLUMNS.trips;
+  const need = Math.max(0, ...rows.map((row) => t.width(row[0]))) + SLACK + NAME.gap;
+  const w = Math.min(name.w, Math.max(NAME.min, NAME.min + Math.ceil((need - NAME.min) / NAME.step) * NAME.step));
+  const shift = name.w - w;
+  return [{ ...name, w }, { ...date, x: date.x - shift }, { ...state, x: state.x - shift, w: state.w + shift }];
+}
 
 // The page word of a list, then the day the list belongs to.
 const dayHead = (model, word) => [word, model.day.dateLine, model.day.dayOf];
 
-// A list page: the header, the clock, the list and the footer. A list with no item is not sent
-// (the firmware has nothing to focus): one labelled line stands in its place and takes the input.
-function listPage(t, name, model, look, { title, items, picks, facts = [], none, withPips = true, frame = FULL, extra = [] }) {
+// A list page: the header, the focus line, the columns and the footer. A list with no row reads
+// None in its first line (the header says which list; the first column still takes the input).
+function listPage(t, name, model, look, { title, columns, rows, picks, focus, facts = [], withPips = true, extra = [], span = 1, closed = [] }) {
   const top = header(t, model, look, title, { withPips });
-  const body = items.length
-    ? list(3, 'list', { x: frame.x, y: LIST_Y, w: frame.w, h: listHeight(items.length) }, items, { itemWidth: frame.itemWidth })
-    : text(3, 'list', NONE, `${t.one(none)}${GAP}${WORDS.none}`, { color: COLOR.plain, capture: true });
-  // The same three hints on every list; the swipe word gives way first, then the facts (a fact
-  // given as [words, rank] has its own rank).
-  const hints = [[WORDS.swipeMove, RANK.swipe], [WORDS.tapOpen, RANK.keep], [WORDS.back, RANK.keep], ...facts.map((fact) => (Array.isArray(fact) ? fact : [fact, RANK.extra]))];
-  return page(name, [top.box, clock(t, model), body, ...extra, foot(t, hints)], top.images, { picks });
+  const made = listLines(t, { columns, rows, focus, none: WORDS.none, span });
+  const frame = (col) => ({ x: col.x, y: LIST.y, w: col.w, h: LIST.h });
+  // The same three hints on every list, and they stay: the facts give way, the counts first.
+  const hints = [
+    [WORDS.swipeMove, RANK.keep], [closed.includes(picks[made.focus]) ? '' : WORDS.tapOpen, RANK.keep], [WORDS.back, RANK.keep],
+    [pageWords(made.page, made.pages), RANK.page], ...facts.map((fact) => [fact, RANK.extra]),
+  ];
+  const containers = [
+    ...top.boxes,
+    text(3, 'focus', { x: LIST.markX, y: LIST.y, w: made.focusWidth, h: LIST.h }, made.focusLines, { color: COLOR.bright }),
+    ...columns.map((col, c) => text(4 + c, `col${c}`, frame(col), made.columns[c], { color: COLOR.label, capture: c === 0 })),
+    ...extra,
+    foot(t, hints),
+  ];
+  return page(name, containers, top.images, { picks, focus: made.focus });
 }
 
 /**
- * The menu of a day page beside a card of the day (the model's summary and when it was synced).
+ * The menu of a day page beside a card of the day (the model's summary).
  * Its first item is the one shortcut: the next stop on Home, Home on any other page.
- * @param {{ page?: number|null, synced?: string }} view  page: the page of the day under the menu
+ * @param {{ page?: number|null, focus?: number }} view  page: the page of the day under the menu
  * picks: the ids of the menu items.
  */
 export function menuScreen(model, view, measure, look) {
   const t = fitter(measure);
   const menu = menuFor(model, placeOf(model, view.page).home);
-  const synced = view.synced ?? model.synced;
-  const pairs = [...model.summary, ...(synced ? [[WORDS.synced, synced]] : [])].slice(0, CARD.lines);
+  const pairs = model.summary.slice(0, CARD.lines);
   const card = [
-    text(4, 'card', CARD.frame, ' ', { border: 1, borderColor: 8, radius: 10 }),
-    text(5, 'cardLabels', CARD.labels, column(pairs.map(([label]) => t.fit(t.one(label), CARD.labels.w - 4))), { color: COLOR.label }),
-    text(6, 'cardValues', CARD.values, column(pairs.map(([, value]) => t.fit(spaced(t, value), CARD.values.w - 8))), { color: COLOR.bright }),
+    text(6, 'card', CARD.frame, ' ', { border: 1, borderColor: 8, radius: 10 }),
+    text(7, 'cardLabels', CARD.labels, column(pairs.map(([label]) => t.fit(t.one(label), CARD.labels.w - 4))), { color: COLOR.label }),
+    text(8, 'cardValues', CARD.values, column(pairs.map(([, value]) => t.fit(spaced(t, value), CARD.values.w - 8))), { color: COLOR.bright }),
   ];
   return listPage(t, 'menu', model, look, {
-    title: dayHead(model, WORDS.menu), frame: MENU, extra: card, none: WORDS.menu,
-    items: menu.map((entry) => t.item({ cut: t.one(entry.label), px: MENU.px, bytes: ITEM.bytes })),
-    picks: menu.map((entry) => entry.id),
+    title: dayHead(model, WORDS.menu), columns: COLUMNS.menu, extra: card,
+    rows: menu.map((entry) => [t.one(entry.label)]), picks: menu.map((entry) => entry.id), focus: startFocus(view.focus),
   });
 }
 
 /**
- * The rows of the day on screen, the open ones first; a row that has passed starts with "Earlier"
- * (the firmware dims every item alike, so nothing else tells it from a row ahead). picks: the row keys.
+ * The rows of the day on screen, the open ones first, in three columns: the time, the title with
+ * its first fact, and on today where the row stands (Next for the next one, Earlier for a row that
+ * has passed). picks: the row keys.
  */
 export function stopsScreen(model, view, measure, look) {
   const t = fitter(measure);
-  const entries = model.list.filter((entry) => model.rows[entry.rowIndex]);
+  const entries = model.list.map((entry) => ({ row: model.rows[entry.rowIndex], rowIndex: entry.rowIndex })).filter((entry) => entry.row);
   const today = model.day.isToday;
+  const state = ({ row, rowIndex }) => (!today ? '' : rowIndex === model.nextIndex ? H.next : row.passed ? WORDS.earlier : '');
   return listPage(t, 'stops', model, look, {
-    title: dayHead(model, `${WORDS.stops} ${entries.length}`), none: WORDS.stops,
-    items: entries.map((entry) => item(t, { before: today && model.rows[entry.rowIndex].passed ? [WORDS.earlier] : [], cut: spaced(t, entry.label, ITEM_GAP) })),
-    picks: entries.map((entry) => model.rows[entry.rowIndex].key),
+    title: dayHead(model, `${WORDS.stops} ${entries.length}`), columns: COLUMNS.stops,
+    rows: entries.map((entry) => [t.one(entry.row.time), [t.one(entry.row.title) || WORDS.stop, t.one(entry.row.facts[0])].filter(Boolean).join(', '), state(entry)]),
+    picks: entries.map((entry) => entry.row.key), focus: startFocus(view.focus), span: 2,
     facts: [today ? `${WORDS.ahead} ${model.ahead}` : '', today && model.earlier ? `${WORDS.earlier} ${model.earlier}` : ''],
   });
 }
 
-/** The days of the trip in plain order: "Day 3" (or "Today"), the date and the title of the day. picks: the dates. */
+/**
+ * The days of the trip in plain order, in three columns: "Day 3" (or "Today"), the date and the
+ * title of the day. It opens on the day on screen. picks: the dates.
+ */
 export function daysScreen(model, view, measure, look) {
   const t = fitter(measure);
   return listPage(t, 'days', model, look, {
-    title: [`${WORDS.days} ${model.day.dayCount}`, model.trip.title], none: WORDS.days,
-    items: model.days.map((day) => item(t, { before: [t.one(day.lead), t.one(day.dateLine)], cut: t.one(day.title) })),
-    picks: model.days.map((day) => day.date),
+    title: [`${WORDS.days} ${model.day.dayCount}`, model.trip.title], columns: COLUMNS.days, withPips: false,
+    rows: model.days.map((day) => [t.one(day.lead), t.one(day.dateLine), t.one(day.title)]),
+    picks: model.days.map((day) => day.date), focus: startFocus(view.focus, model.days.findIndex((day) => day.date === model.day.date)),
   });
 }
 
 /**
- * The trips of the account: the title, the first day and where the trip stands.
+ * The trips of the account in three columns: the title, the first day and where the trip stands
+ * (its day, how far off it is, when it ended, or Not stored). The trip on screen is the first row.
+ * The name column is as wide as the widest name of the list needs (301 px at most), so short names
+ * do not stand far from their dates; it is one width for every page of the list.
  * @param {object} model  any HudModel (the trips do not come from it; a fixed state works too)
- * @param {{ trips: Array<{ id: string, title: string, start: string, state: string }> }} view
+ * @param {{ trips: Array<{ id: string, title: string, start: string, state: string, openable?: boolean }>, focus?: number }} view
  *   trips from tripRows (js/lib/hud-trips.js). picks: the trip ids.
  */
 export function tripsScreen(model, view, measure, look) {
   const t = fitter(measure);
   const trips = Array.isArray(view.trips) ? view.trips : [];
-  // The header names the trip on screen; the footer says when the list was read. Sync failed
-  // never gives way (a row may read "Not stored" because of it); when it was read does.
+  // The header names the trip on screen.
   const shown = trips.find((trip) => trip.shown)?.title ?? model.trip?.title ?? '';
+  const rows = trips.map((trip) => [t.one(trip.title), t.one(trip.start), t.one(trip.state)]);
   return listPage(t, 'trips', model, look, {
-    title: [`${WORDS.trips} ${trips.length}`, shown], none: WORDS.trips, withPips: false,
-    facts: [[syncNews(view, model), view.syncing ? RANK.extra : RANK.keep], syncedWords(view, model)],
-    items: trips.map((trip) => item(t, { cut: t.one(trip.title), after: [t.one(trip.start), t.one(trip.state)] })),
-    picks: trips.map((trip) => trip.id),
+    title: [`${WORDS.trips} ${trips.length}`, shown], columns: tripColumns(t, rows), withPips: false, rows,
+    picks: trips.map((trip) => trip.id), focus: startFocus(view.focus),
+    closed: trips.filter((trip) => trip.openable === false).map((trip) => trip.id),
   });
 }

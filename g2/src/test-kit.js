@@ -84,10 +84,23 @@ export function fakeTime(start = 0) {
   return { waits, clock: () => at, advance: (ms) => { at += ms; }, wait: async (ms) => { waits.push(ms); at += ms; } };
 }
 
-/** A painter that draws nothing: the bytes are the size of the picture and of its ops. */
+/**
+ * A painter that draws nothing: the bytes are the size of the picture and of its ops. `opsOf`
+ * gives the ops a picture was made of, for the bytes the bridge was sent.
+ */
 export function fakePainter() {
   const painted = [];
-  return { painted, async paint({ w, h, ops }) { painted.push({ w, h, ops }); return [w, h, JSON.stringify(ops).length % 256]; } };
+  const made = new Map();
+  return {
+    painted,
+    opsOf: (bytes) => made.get(bytes) ?? null,
+    async paint({ w, h, ops }) {
+      painted.push({ w, h, ops });
+      const bytes = [w, h, JSON.stringify(ops).length % 256];
+      made.set(bytes, ops);
+      return bytes;
+    },
+  };
 }
 
 const jsonResponse = (body) => ({ status: 200, headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }), json: async () => structuredClone(body) });

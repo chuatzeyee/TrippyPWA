@@ -3,8 +3,10 @@
 // and proves they agree, on the invented trip of the hud test kit.
 import { describe, it, expect } from 'vitest';
 import { countedItems, dayFacts, prepFacts } from '../../supabase/functions/_shared/trip-widget-facts.mjs';
+import { WIDGET_GRIDS } from '../../supabase/functions/_shared/trip-widget-art.mjs';
 import { WIDGET_WORDS, dateLine, hasGlyph, shortDate, startWords, wallIn, widgetText } from '../../supabase/functions/_shared/trip-widget-text.mjs';
 import { widgetAnswer, widgetNotLinked } from '../../supabase/functions/_shared/trip-widget.mjs';
+import { BRAND_GRIDS } from '../../g2/src/art-brand.js';
 import { buildHud } from './hud-model.js';
 import { HUD_WORDS, clean, dateLine as hudDateLine, shortDate as hudShortDate } from './hud-rows.js';
 import { defaultHasGlyph, hudSafe } from './hud-text.js';
@@ -119,5 +121,11 @@ describe('trip-widget parity with the app', () => {
       expect(card.title).toBe(hud.trip.title);
       expect(`Day ${card.v1}`, `${date} ${time}`).toBe(`${hud.trip.dayLine}   ${hud.trip.dateLine}`);
     }
+  });
+
+  it('draws the same pictures as the plugin, name by name', () => {
+    const shared = Object.keys(WIDGET_GRIDS).filter((name) => Object.hasOwn(BRAND_GRIDS, name));
+    expect(shared).toEqual(Object.keys(WIDGET_GRIDS));
+    for (const name of shared) expect([...WIDGET_GRIDS[name]], name).toEqual([...BRAND_GRIDS[name]]);
   });
 });

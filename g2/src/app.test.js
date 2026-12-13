@@ -4,8 +4,8 @@ import { describe, it, expect } from 'vitest';
 import { KEYS, OLD_KEY } from './store.js';
 import { CARD_KEYS } from './card.js';
 import { sampleFeed, sampleTrip, sampleTripList, tokyo, LIVE_ID, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
-import { ORIGIN, TOKEN, OTHER_TOKEN, TAP, DOUBLE_TAP, listTap } from './test-kit.js';
-import { setupApp, screenOf, threeTrips, headOf, footOf, MORNING } from './test-feed.js';
+import { ORIGIN, TOKEN, OTHER_TOKEN, TAP, DOUBLE_TAP } from './test-kit.js';
+import { setupApp, screenOf, threeTrips, headOf, footOf, MORNING, rowTap, rowsOf, syncMarkOf } from './test-feed.js';
 
 const HOUR_AGO = MORNING - 3600000;
 const texts = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
@@ -34,40 +34,40 @@ describe('launch', () => {
     expect(made.server.urls).toEqual([FEED]);
   });
 
-  it('offline: every screen opens from storage, marked Sync failed with the old Synced time', async () => {
-    const { bridge, press, app } = await started({ stored: linked(), mode: 'offline' });
+  it('offline: every screen opens from storage under the broken sync mark, with no sync word anywhere', async () => {
+    const made = await started({ stored: linked(), mode: 'offline' });
+    const { bridge, press, app } = made;
     expect(headOf(bridge)).toBe('Home   Thu 11 Mar   Day 2 of 5');
-    // The day footer says the news alone; when the trip was read is on the menu card and on Trips.
-    expect(footOf(bridge)).toContain('Sync failed');
-    expect(bridge.words().foot).not.toContain('Synced');
-    const open = async (item) => { await press(TAP); expect(screenOf(bridge)).toBe('menu'); await press(listTap(item)); };
-    await press(TAP);
-    expect(bridge.words().cardValues.split('\n')).toContain('09:00');
-    await press(DOUBLE_TAP);
+    // The mark beside the clock says the last read failed; when the trip was read is on the phone page.
+    const marked = () => { expect(syncMarkOf(made)).toBe('broken'); expect(JSON.stringify(bridge.words())).not.toMatch(/Sync|09:00/); };
+    marked();
+    expect(app.status().synced).toBe('09:00');
+    const open = async (item) => { await press(TAP); expect(screenOf(bridge)).toBe('menu'); marked(); await press(rowTap(item)); marked(); };
     await open(0);
     expect(screenOf(bridge)).toBe('detail');
     await press(DOUBLE_TAP);
     await open(1);
     expect(screenOf(bridge)).toBe('stops');
-    await press(listTap(0));
+    await press(rowTap(0));
     expect(screenOf(bridge)).toBe('detail');
     await press(DOUBLE_TAP);
     expect(screenOf(bridge)).toBe('day');
     await open(2);
     expect(screenOf(bridge)).toBe('days');
-    await press(listTap(2));
+    await press(rowTap(2));
     expect(headOf(bridge)).toBe('Tomorrow   Fri 12 Mar   Day 3 of 5');
     await open(3);
     expect(screenOf(bridge)).toBe('trips');
-    expect(bridge.words().foot).toContain('Sync failed   Synced 09:00');
+    expect(bridge.words().foot).toBe('\u25b2\u25bc Move \u2502 \u25cf Open \u2502 \u25cf\u25cf Back');
     expect(app.status()).toMatchObject({ linked: true, state: 'ready', syncFailed: true });
   });
 
-  it('a trip read on an earlier day says which day it was synced', async () => {
+  it('a trip read on an earlier day says which day it was synced, on the phone page alone', async () => {
     const stored = linked({ [KEYS.a]: { v: 1, id: LIVE_ID, syncedAt: tokyo('2027-03-10', '22:10'), refs: false, trip: sampleTrip({ id: LIVE_ID }) } });
-    const { bridge, press } = await started({ stored, mode: 'offline' });
+    const { app, bridge, press } = await started({ stored, mode: 'offline' });
     await press(TAP);
-    expect(bridge.words().cardValues.split('\n')).toContain('Wed 10 Mar 22:10');
+    expect(app.status().synced).toBe('Wed 10 Mar 22:10');
+    expect(bridge.words().cardValues).not.toContain('22:10');
   });
 
   it('online: the fresh trip and list replace the stored ones and Synced is the time of this read', async () => {
@@ -83,17 +83,20 @@ describe('launch', () => {
 
   it('not linked: the fixed screen, and no request is made', async () => {
     const { app, bridge, server, press } = await started();
-    expect(bridge.words()).toMatchObject({ head: 'Home', under: 'Glasses', labels: 'Step 1\nStep 2', foot: 'Double tap Exit' });
+    expect(bridge.words()).toMatchObject({ head: 'Home', under: 'Glasses', labels: 'Step 1\nStep 2', foot: '\u25cf\u25cf Exit' });
+    // Not linked: the logo and the large words, and no sync mark at all.
+    expect([...bridge.pictures.keys()]).toEqual(['logo', 'big']);
     await press(TAP);
     expect(server.urls).toEqual([]);
     expect(app.status()).toMatchObject({ linked: false, state: 'not-linked', trips: [] });
   });
 
-  it('no trip: the fixed screen with Synced', async () => {
+  it('no trip: the fixed screen with the sync mark, and no word of when it was read', async () => {
     const { bridge, app } = await started({ stored: linked(), trips: [] });
     expect(bridge.words()).toMatchObject({ under: 'Trip' });
     expect(bridge.pictures.has('big')).toBe(true);
-    expect(bridge.words().foot).toBe('Tap Sync   Double tap Exit   Synced 10:00');
+    expect(bridge.words().foot).toBe('\u25cf Sync \u2502 \u25cf\u25cf Exit');
+    expect([...bridge.pictures.keys()]).toEqual(['logo', 'status', 'big']);
     expect(app.status().state).toBe('no-trip');
   });
 
@@ -104,7 +107,7 @@ describe('launch', () => {
 
   it('sync failed with nothing stored: the fixed screen, and a tap tries again', async () => {
     const { app, bridge, server, press } = await started({ stored: linked({ [KEYS.list]: null, [KEYS.a]: null }), mode: 'down' });
-    expect(bridge.words()).toMatchObject({ under: 'Sync', foot: 'Tap Retry   Double tap Exit' });
+    expect(bridge.words()).toMatchObject({ under: 'Sync', foot: '\u25cf Retry \u2502 \u25cf\u25cf Exit' });
     expect(app.status().state).toBe('sync-failed');
     server.mode = 'ok';
     await press(TAP);
@@ -141,6 +144,8 @@ describe('launch', () => {
     let refused = 0;
     made.bridge.rebuild = async (page) => (page.textObject[0].containerName === 'failed' ? rebuild(page) : (refused += 1, false));
     await made.app.start();
+    // The launch drew the stored trip, and the failed read changed no word of it; the menu is a new page.
+    await made.press(TAP);
     expect(refused).toBeGreaterThan(0);
     expect(made.bridge.words()).toEqual({ failed: 'Display   Failed' });
   });
@@ -152,7 +157,9 @@ describe('a link made with the first version', () => {
     await made.app.start();
     expect(screenOf(made.bridge)).toBe('day');
     expect(headOf(made.bridge)).toBe('Home   Thu 11 Mar   Day 2 of 5');
-    expect(footOf(made.bridge)).toContain('Sync failed');
+    await made.app.settled();
+    expect(syncMarkOf(made)).toBe('broken');
+    expect(made.bridge.words().foot).not.toMatch(/Sync/);
     expect(made.server.urls).toEqual([FEED]);
     expect(made.bridge.items.get(OLD_KEY)).toBe('');
     expect(read(made.bridge, KEYS.link)).toEqual({ v: 2, link: TOKEN, refused: false });
@@ -175,9 +182,9 @@ describe('the function before its deploy (it ignores the version asked and answe
     expect(screenOf(bridge)).toBe('day');
     expect(read(bridge, KEYS.list)).toMatchObject({ auto: LIVE_ID, trips: [] });
     await press(TAP);
-    await press(listTap(3));
+    await press(rowTap(3));
     expect(headOf(bridge)).toBe('Trips 1   Kyushu in spring');
-    expect(bridge.words().list).toEqual(['Kyushu in spring  10 Mar  Day 2 of 5']);
+    expect(rowsOf(bridge)).toEqual(['Kyushu in spring  10 Mar  Day 2 of 5']);
     expect(app.status()).toMatchObject({ state: 'ready', syncFailed: false });
   });
 
@@ -186,7 +193,9 @@ describe('the function before its deploy (it ignores the version asked and answe
     again.server.fetch = async () => ({ status: 200, headers: new Headers({ 'content-type': 'text/calendar; charset=utf-8' }), json: async () => { throw new SyntaxError('not json'); } });
     await again.app.start();
     expect(screenOf(again.bridge)).toBe('day');
-    expect(again.bridge.words().foot).toContain('Sync failed');
+    await again.app.settled();
+    expect(syncMarkOf(again)).toBe('broken');
+    expect(again.app.status().syncFailed).toBe(true);
     expect(read(again.bridge, KEYS.a).trip.title).toBe('Kyushu in spring');
   });
 });
@@ -281,7 +290,7 @@ describe('the phone page actions', () => {
     let during = null;
     made.server.fetch = async (url) => { during = { words: made.bridge.words(), status: made.app.status() }; return fetch(url); };
     await made.app.link(TOKEN);
-    expect(during.words).toMatchObject({ under: 'Sync', foot: 'Tap Sync   Double tap Exit   Syncing' });
+    expect(during.words).toMatchObject({ under: 'Sync', foot: '\u25cf Sync \u2502 \u25cf\u25cf Exit \u2502 Syncing' });
     expect(during.status).toMatchObject({ linked: true, syncing: true, state: 'waiting' });
   });
 
@@ -291,7 +300,7 @@ describe('the phone page actions', () => {
     expect(app.status().choice).toBe('pin');
     await app.unlink();
     expect(app.status()).toMatchObject({ linked: false, state: 'not-linked', trips: [], settings: { rail: 'dots', tapGap: 400, dim: false } });
-    expect(bridge.words().foot).toBe('Double tap Exit');
+    expect(bridge.words().foot).toBe('\u25cf\u25cf Exit');
     for (const key of [KEYS.link, KEYS.list, KEYS.a, KEYS.b, KEYS.choice]) expect(bridge.items.get(key) ?? '').toBe('');
     expect(read(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false });
     expect(JSON.stringify([...bridge.items.values()])).not.toMatch(/Kyushu|Seoul/);
@@ -325,8 +334,8 @@ describe('the phone page actions', () => {
     const backup = { items: new Map(), getItem(key) { return this.items.get(key) ?? null; }, setItem(key, value) { this.items.set(key, value); }, removeItem(key) { this.items.delete(key); } };
     const { app, bridge, press, seen } = await started({ stored: linked(), backup });
     await press(TAP);
-    await press(listTap(3));
-    await press(listTap(1));
+    await press(rowTap(3));
+    await press(rowTap(1));
     const others = (items, kept = [KEYS.link]) => [...items].filter(([key]) => !kept.includes(key)).map(([, value]) => value).join('');
     expect(others(bridge.items, [KEYS.link, CARD_KEYS.code])).not.toContain(TOKEN);
     expect(bridge.items.get(CARD_KEYS.code)).toBe(TOKEN);

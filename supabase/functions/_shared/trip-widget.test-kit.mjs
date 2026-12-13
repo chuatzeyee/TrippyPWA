@@ -97,3 +97,12 @@ export const PRIVATE = ['FLYREF77', 'STAYREF42', 'BAGREF99', 'TABLEREF11', 'ADDR
 
 /** The glyphs no output may hold (the list of trip-calendar.test-kit.mjs), and a literal three dots. */
 export const BANNED = /[\u2012-\u2015\u00b7\u2022\u2023\u2026\u2027\u2043\u2190-\u21ff\u2219\u25cf\u25e6\u2794]|\.\.\./;
+
+/** The six pictures of an answer, in the order they are written. */
+export const PICTURE_KEYS = ['logo', 'i1', 'i2', 'i3', 'e1', 'e2'];
+
+/** An answer without its pictures: the words alone, for the tests that read them. */
+export const wordsOf = ({ logo, i1, i2, i3, e1, e2, ...words }) => words;
+
+/** The width and the height a base64 PNG says it has. */
+export const sizeOf = (picture) => { const png = Buffer.from(picture, 'base64'); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };

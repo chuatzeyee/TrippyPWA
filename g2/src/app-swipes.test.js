@@ -2,8 +2,8 @@
 // twice, and the taps. The ways through the screens are in app-nav.test.js.
 import { describe, it, expect } from 'vitest';
 import { KEYS } from './store.js';
-import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP, listTap } from './test-kit.js';
-import { setupApp, screenOf, readyApp, linkedStore, longToday, readItem, headOf, footOf } from './test-feed.js';
+import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP } from './test-kit.js';
+import { setupApp, screenOf, readyApp, linkedStore, longToday, readItem, headOf, footOf, rowTap, focusOf, callNames } from './test-feed.js';
 
 const HOME = 'Home   Thu 11 Mar   Day 2 of 5';
 const exits = (bridge) => bridge.calls.filter(([name]) => name === 'exit');
@@ -18,14 +18,14 @@ describe('swipes on the day view', () => {
       'In 3 days   Sun 14 Mar   Day 5 of 5', 'In 3 days   Sun 14 Mar   Day 5 of 5', 'In 3 days   Sun 14 Mar   Day 5 of 5',
     ]);
     // The swipe word stays at an end (the other way still moves); the end is a fact beside it.
-    expect(footOf(bridge).slice(0, 4)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'Last day']);
+    expect(footOf(bridge).slice(0, 4)).toEqual(['\u25b2\u25bc Days', '\u25cf Menu', '\u25cf\u25cf Home', 'Last day']);
     const up = [];
     for (let i = 0; i < 6; i += 1) { await press(SWIPE_UP); up.push(headOf(bridge)); }
     expect(up).toEqual([
       'In 2 days   Sat 13 Mar   Day 4 of 5', 'Tomorrow   Fri 12 Mar   Day 3 of 5', HOME,
       'Yesterday   Wed 10 Mar   Day 1 of 5', 'Yesterday   Wed 10 Mar   Day 1 of 5', 'Yesterday   Wed 10 Mar   Day 1 of 5',
     ]);
-    expect(footOf(bridge).slice(0, 4)).toEqual(['Swipe Days', 'Tap Menu', 'Double tap Home', 'First day']);
+    expect(footOf(bridge).slice(0, 4)).toEqual(['\u25b2\u25bc Days', '\u25cf Menu', '\u25cf\u25cf Home', 'First day']);
     expect(exits(bridge)).toEqual([]);
   });
 
@@ -72,7 +72,7 @@ describe('swipes on the day view', () => {
     for (let i = 0; i < 6; i += 1) await press(SWIPE_DOWN);
     for (let i = 0; i < 9; i += 1) await press(SWIPE_UP);
     await press(DOUBLE_TAP);
-    expect(headOf(bridge)).toBe(HOME);
+    expect(headOf(bridge)).toBe(`Trippy   ${HOME}`);
     expect(writes).toEqual([]);
     expect(JSON.stringify([...bridge.items.entries()].sort())).toBe(before);
     expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false });
@@ -141,18 +141,80 @@ describe('swipes on the day view', () => {
     expect(server.urls).toHaveLength(2);
   });
 
-  it('on a list and on a fixed screen a swipe is no input: nothing moves, nothing is read, and a tap right after it counts', async () => {
-    const { bridge, server, clock, press } = await readyApp();
+  it('on a list a swipe moves the focus through the gate: words change in place, nothing is rebuilt, nothing is read', async () => {
+    const { app, bridge, server, clock, press } = await readyApp();
     await press(TAP);
+    expect(focusOf(bridge)).toBe(0);
     clock.ms += 61000;
+    const before = bridge.calls.length;
     await bridge.emit(SWIPE_DOWN);
+    await app.settled();
     expect(screenOf(bridge)).toBe('menu');
+    expect(focusOf(bridge)).toBe(1);
+    // Words in place, the focus text before the first column; no rebuild and no picture, so the
+    // logo and the status picture stay up (the minute that passed moved the clock and the card too).
+    expect(callNames(bridge, before)).toEqual(['upgrade:clock', 'upgrade:focus', 'upgrade:col0', 'upgrade:cardValues']);
+    clock.ms += 1000;
+    const again = bridge.calls.length;
+    await bridge.emit(SWIPE_DOWN);
+    await app.settled();
+    expect(callNames(bridge, again)).toEqual(['upgrade:focus', 'upgrade:col0']);
+    await press(SWIPE_UP);
     expect(server.urls).toHaveLength(1);
+    // The same swipe reported again 100 ms later is folded, and a tap 100 ms after that is its tail.
     clock.ms += 100;
-    await bridge.emit(listTap(1));
+    await bridge.emit(SWIPE_DOWN);
+    expect(focusOf(bridge)).toBe(1);
+    clock.ms += 100;
+    await bridge.emit(TAP);
+    expect(screenOf(bridge)).toBe('menu');
+    // A tap after the tail window opens the row in focus, whether a text or a system event reports it.
+    clock.ms += 400;
+    await bridge.emit({ textEvent: { containerID: 4, containerName: 'col0' } });
+    await app.settled();
     expect(screenOf(bridge)).toBe('stops');
+  });
+
+  it('on a list the ends stop quietly, and a swipe up walks back: no wrap, no call at an end', async () => {
+    const { bridge, press } = await readyApp();
+    await press(TAP);
+    const seen = [];
+    for (let i = 0; i < 5; i += 1) { await press(SWIPE_DOWN); seen.push(focusOf(bridge)); }
+    expect(seen).toEqual([1, 2, 3, 3, 3]);
+    const atEnd = bridge.calls.length;
+    await press(SWIPE_DOWN);
+    expect(bridge.calls).toHaveLength(atEnd);
+    for (let i = 0; i < 5; i += 1) await press(SWIPE_UP);
+    expect(focusOf(bridge)).toBe(0);
+    expect(bridge.calls.filter(([name]) => name === 'rebuild')).toHaveLength(1);
+  });
+
+  it('a long list turns its page past the eighth row: five upgrades at most, and back on the last row of the page before', async () => {
+    const { bridge, press } = await readyApp(longToday());
+    await press(TAP);
+    await press(rowTap(1));
+    expect(headOf(bridge)).toBe('Stops 16   Thu 11 Mar   Day 2 of 5');
+    expect(footOf(bridge)).toContain('Page 1 of 2');
+    for (let i = 0; i < 7; i += 1) await press(SWIPE_DOWN);
+    expect(focusOf(bridge)).toBe(7);
+    const before = bridge.calls.length;
+    await press(SWIPE_DOWN);
+    expect(focusOf(bridge)).toBe(0);
+    expect(footOf(bridge)).toContain('Page 2 of 2');
+    const turn = callNames(bridge, before);
+    expect(turn.every((call) => call.startsWith('upgrade:'))).toBe(true);
+    expect(turn.slice(0, 2)).toEqual(['upgrade:focus', 'upgrade:col0']);
+    expect(turn.at(-1)).toBe('upgrade:foot');
+    expect(turn.length).toBeLessThanOrEqual(5);
+    await press(SWIPE_UP);
+    expect(focusOf(bridge)).toBe(7);
+    expect(footOf(bridge)).toContain('Page 1 of 2');
+  });
+
+  it('on a fixed screen a swipe is no input: nothing is drawn', async () => {
     const bare = setupApp();
     await bare.app.start();
+    await bare.app.settled();
     const calls = bare.bridge.calls.length;
     await bare.press(SWIPE_DOWN);
     expect(bare.bridge.calls).toHaveLength(calls);
@@ -166,11 +228,11 @@ describe('taps', () => {
     await bridge.emit(TAP);
     expect(screenOf(bridge)).toBe('menu');
     clock.ms += 200;
-    await bridge.emit(listTap(1));
+    await bridge.emit(TAP);
     expect(screenOf(bridge)).toBe('menu');
     clock.ms += 100;
-    await bridge.emit(listTap(1));
-    expect(screenOf(bridge)).toBe('stops');
+    await bridge.emit(TAP);
+    expect(screenOf(bridge)).toBe('detail');
   });
 
   it('with the tap gap set to 400 ms a tap reported twice 350 ms apart moves one step', async () => {
@@ -180,21 +242,22 @@ describe('taps', () => {
     clock.ms += 1000;
     await bridge.emit(TAP);
     clock.ms += 350;
-    await bridge.emit(listTap(0));
+    await bridge.emit(TAP);
     expect(screenOf(bridge)).toBe('menu');
     clock.ms += 400;
-    await bridge.emit(listTap(0));
+    await bridge.emit(TAP);
     expect(screenOf(bridge)).toBe('detail');
   });
 
-  it('on a list a tap that is not the list\'s own is ignored and does not use up the gap', async () => {
-    const { bridge, clock, press } = await readyApp();
+  it('on a list a tap opens the row in focus once: the same tap reported by a text and a system event is one tap', async () => {
+    const { app, bridge, clock, press } = await readyApp();
     await press(TAP);
+    await press(SWIPE_DOWN);
     clock.ms += 1000;
-    await bridge.emit({ textEvent: { containerID: 9, containerName: 'foot' } });
+    await bridge.emit({ textEvent: { containerID: 4, containerName: 'col0' } });
     await bridge.emit(TAP);
-    expect(screenOf(bridge)).toBe('menu');
-    await bridge.emit(listTap(1));
+    await app.settled();
+    // Stops, not the first stop of that list: the second report fell inside the tap gap.
     expect(screenOf(bridge)).toBe('stops');
   });
 

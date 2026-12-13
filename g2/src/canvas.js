@@ -66,6 +66,11 @@ const DRAW = Object.freeze({
   line: (ctx, op) => { path(ctx, op.xy); ctx.strokeStyle = grey(op.fill ?? 255); ctx.lineWidth = op.width ?? 1; ctx.stroke(); },
   poly: (ctx, op) => { path(ctx, op.xy); ctx.closePath(); ctx.fillStyle = grey(op.fill ?? 255); ctx.fill(); },
   text: words,
+  // A pixel grid (art-brand.js): one pixel for every lit cell, so the mark is never smoothed.
+  bits: (ctx, op) => {
+    ctx.fillStyle = grey(op.fill ?? 255);
+    op.rows.forEach((row, dy) => { for (let dx = 0; dx < row.length; dx += 1) if (row[dx] === '#') ctx.fillRect(op.x + dx, op.y + dy, 1, 1); });
+  },
 });
 
 async function deflate(raw) {

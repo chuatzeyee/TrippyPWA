@@ -5,7 +5,9 @@ import { sampleTrip, tokyo, TOKYO, LIVE_ID, SEOUL_ID, TAIPEI_ID } from '../../js
 import { autoTripId } from '../../js/lib/hud-trips.js';
 import { tripZone } from '../../js/lib/trip-status.js';
 import { createApp } from './app.js';
-import { fakeBridge, fakeMeasure, fakePainter, fakeTime, ORIGIN, TOKEN, TAP, listTap } from './test-kit.js';
+import { fakeBridge, fakeMeasure, fakePainter, fakeTime, ORIGIN, TOKEN, TAP, SWIPE_DOWN, SWIPE_UP } from './test-kit.js';
+import { ICON, SEP } from './words.js';
+import { BRAND_GRIDS } from './art-brand.js';
 import { KEYS } from './store.js';
 
 const DAY_MS = 86400000;
@@ -63,7 +65,7 @@ export function fakeFeed2({ trips = threeTrips(), now, version = 2 } = {}) {
 /**
  * The plugin on a fake bridge, a fake feed and a clock that moves only when told.
  * `press` sends one glasses event a second after the one before (a real second tap comes later
- * than the gap that folds two reports of one tap together).
+ * than the gap that folds two reports of one tap together); for a rowTap it swipes to the row first.
  */
 export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {} } = {}) {
   const clock = { ms: at };
@@ -77,7 +79,13 @@ export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok
     bridge, measure: fakeMeasure, painter, fetchImpl: (...args) => server.fetch.call(server, ...args), origin: ORIGIN, now: () => clock.ms, deviceZone, backup,
     pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status),
   });
-  const press = async (event) => { clock.ms += 1000; await bridge.emit(event); await app.settled(); };
+  const send = async (event) => { clock.ms += 1000; await bridge.emit(event); await app.settled(); };
+  // A rowTap walks the focus to its row with swipes, as a wearer does, then taps.
+  const press = async (event) => {
+    if (event?.row === undefined) return send(event);
+    for (let from = focusOf(bridge); from !== event.row; from += Math.sign(event.row - from)) await send(event.row > from ? SWIPE_DOWN : SWIPE_UP);
+    return send(TAP);
+  };
   return { app, bridge, server, clock, time, painter, seen, press };
 }
 
@@ -85,8 +93,8 @@ export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok
 export function screenOf(bridge) {
   const words = bridge.words();
   if (words.card !== undefined) return 'menu';
-  if (bridge.page?.listObject) return { Stops: 'stops', Days: 'days', Trips: 'trips' }[['Stops', 'Days', 'Trips'].find((name) => words.head.startsWith(`${name} `))] ?? 'probe';
-  if (words.head?.startsWith('Test ')) return 'probe';
+  if (words.col0 !== undefined) return { Stops: 'stops', Days: 'days', Trips: 'trips' }[['Stops', 'Days', 'Trips'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
+  if (bridge.page?.listObject || words.head?.startsWith('Test ')) return 'probe';
   if (words.under !== undefined) return 'fixed';
   if (words.body !== undefined) return 'detail';
   return words.anames !== undefined ? 'day' : 'other';
@@ -95,7 +103,30 @@ export function screenOf(bridge) {
 /** The header now on the glasses with its columns three spaces apart: "Home   Thu 11 Mar   Day 2 of 5". */
 export const headOf = (bridge) => (bridge.words().head ?? '').split(/ {2,}/).join('   ');
 /** The parts of the footer now on the glasses. */
-export const footOf = (bridge) => (bridge.words().foot ?? '').split('   ');
+export const footOf = (bridge) => (bridge.words().foot ?? '').split(SEP);
+
+const linesOf = (bridge, name) => (bridge.words()[name] ?? '').split('\n');
+/** The row of the list in focus on the page now up (the line with the focus mark). */
+export const focusOf = (bridge) => Math.max(0, linesOf(bridge, 'focus').findIndex((line) => line.startsWith(ICON.focus)));
+/** The rows of the list page now up, the cells of a row two spaces apart: "Seoul long weekend  20 Mar  In 9 days". */
+export function rowsOf(bridge) {
+  const first = linesOf(bridge, 'focus').map((line, i) => (line.startsWith(ICON.focus) ? line.slice(ICON.focus.length + 1) : linesOf(bridge, 'col0')[i] ?? ''));
+  return first.map((cell, i) => [cell, linesOf(bridge, 'col1')[i], linesOf(bridge, 'col2')[i]].map((entry) => (entry ?? '').trim()).filter(Boolean).join('  ')).filter(Boolean);
+}
+/**
+ * The sync mark now beside the clock: 'ok', 'broken' or 'none'. In text mode it is the glyph before
+ * the time; in drawn mode the last grid of the status picture the fake painter made.
+ */
+export function syncMarkOf({ bridge, painter }) {
+  const time = bridge.words().clock ?? '';
+  if (time.startsWith(ICON.syncBroken)) return 'broken';
+  if (time.startsWith(ICON.sync)) return 'ok';
+  const ops = painter.opsOf(bridge.pictures.get('status'));
+  if (!ops) return 'none';
+  return ops.at(-1).rows === BRAND_GRIDS.syncBroken ? 'broken' : 'ok';
+}
+/** A tap on a row of a list the plugin draws: for `press`, which swipes the focus there first. */
+export const rowTap = (index) => ({ row: index });
 
 const texts = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
 const LIST = threeTrips().map(entryOf);
@@ -127,10 +158,10 @@ export async function readyApp(given = {}) {
   return made;
 }
 
-/** Tap for the menu, then tap the item with this label (the focus moves are the firmware's own). */
+/** Tap for the menu, then move the focus to the item with this label and tap it. */
 export async function chooseItem({ bridge, press }, label) {
   await press(TAP);
-  await press(listTap(bridge.words().list.indexOf(label)));
+  await press(rowTap(rowsOf(bridge).indexOf(label)));
 }
 
 export const readItem = (bridge, key) => JSON.parse(bridge.items.get(key));
