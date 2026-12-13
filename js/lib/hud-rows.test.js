@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dayRows, dateLine, rideWords, trainStateWords, clean, HUD_WORDS } from './hud-rows.js';
+import { dayRows, dateLine, shortDate, rideWords, trainStateWords, clean, HUD_WORDS } from './hud-rows.js';
 import { trainLegs } from './trains.js';
 import { BANNED_GLYPH } from './plain-text.js';
 import { sampleTrip } from './hud-test-kit.js';
@@ -216,6 +216,42 @@ describe('dateLine and clean', () => {
     expect(clean(['a', '', null, 'b'])).toBe('a, b');
     expect(clean(12)).toBe('12');
     for (const none of [null, undefined, {}, true]) expect(clean(none)).toBe('');
+  });
+});
+
+describe('the mark of a row', () => {
+  const marked = (more) => find(rowsOf({ extras: {}, itinerary_days: [{ date: DAY, day_number: 2, activities: [{ id: 'z', title: 'Somewhere', ...more }] }] }), 'stop:z').mark;
+
+  it('follows the kind of the row', () => {
+    const marks = Object.fromEntries(rowsOf().map((row) => [row.key.split(':')[0], row.mark]));
+    expect(marks).toEqual({ bookby: 'bookby', checkout: 'stay', send: 'luggage', stop: 'place', train: 'ride', checkin: 'stay' });
+    expect(rowsOf({}, { date: '2027-03-12', day: null }).find((row) => row.key === 'arrive:0').mark).toBe('luggage');
+  });
+
+  it('follows the category of a stop, and is a place for any other', () => {
+    expect(find(rowsOf(), 'stop:b3').mark).toBe('food');
+    expect(['food', 'restaurant', 'cafe', ' Cafe ', 'FOOD'].map((category) => marked({ category }))).toEqual(['food', 'food', 'food', 'food', 'food']);
+    expect(marked({ category: 'hotel' })).toBe('stay');
+    // A ride that is no train (the title names none) is still a ride.
+    expect(find(rowsOf({ extras: {}, itinerary_days: [{ date: DAY, day_number: 2, activities: [{ id: 'z', title: 'Taxi to the airport', category: 'transport' }] }] }), 'stop:z')).toMatchObject({ kind: 'stop', mark: 'ride' });
+    expect([{}, { category: 'culture' }, { category: 7 }, { category: null }].map(marked)).toEqual(['place', 'place', 'place', 'place']);
+  });
+});
+
+describe('the book-by rows can be left out', () => {
+  it('for a day that is not the home day', () => {
+    expect(rowsOf().filter((row) => row.kind === 'bookby')).toHaveLength(1);
+    expect(rowsOf({}, { bookBy: true }).filter((row) => row.kind === 'bookby')).toHaveLength(1);
+    expect(rowsOf({}, { bookBy: false }).filter((row) => row.kind === 'bookby')).toEqual([]);
+    expect(rowsOf({}, { bookBy: false })).toHaveLength(rowsOf().length - 1);
+  });
+});
+
+describe('shortDate', () => {
+  it('is the day and the month, with no weekday', () => {
+    expect(shortDate('2027-02-08')).toBe('8 Feb');
+    expect(shortDate('2027-12-31T10:00:00Z')).toBe('31 Dec');
+    for (const none of ['2027-02-30', 'soon', '', null, 5]) expect(shortDate(none)).toBe('');
   });
 });
 

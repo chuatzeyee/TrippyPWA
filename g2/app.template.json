@@ -9,7 +9,7 @@
   "permissions": [
     {
       "name": "network",
-      "desc": "Reads your own trip from your private Trippy calendar link. Nothing is sent but that link.",
+      "desc": "Reads your own trips from your private Trippy calendar link. Nothing is sent but that link and the trip chosen.",
       "whitelist": ["FEED_ORIGIN"]
     }
   ],

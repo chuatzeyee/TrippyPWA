@@ -16,15 +16,29 @@ export const fakeMeasure = Object.freeze({
  * @param {{ stored?: Record<string, string>, maxBytes?: number, createResult?: number }} [given]
  *   maxBytes: values longer than this are refused, like a store with a size limit
  */
-export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0 } = {}) {
+export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0, time = null } = {}) {
   const items = new Map(Object.entries(stored));
   const listeners = [];
   const calls = [];
+  const pictures = new Map();
   let page = null;
-  const put = (next) => { page = structuredClone(next); return true; };
+  const put = (next) => { page = structuredClone(next); pictures.clear(); return true; };
   return {
     calls,
     items,
+    /** What a picture send answers, and how long it takes on the fake time (see fakeTime). */
+    imageResult: true,
+    imageDelayMs: 0,
+    /** The bytes last sent to each image container of the page now up, by container name. */
+    pictures,
+    async image(data) {
+      calls.push(['image', data.containerName]);
+      if (this.imageDelayMs && time) time.advance(this.imageDelayMs);
+      const box = page?.imageObject?.find((entry) => entry.containerID === data.containerID && entry.containerName === data.containerName);
+      if (!box || this.imageResult !== true) return false;
+      pictures.set(data.containerName, data.imageData);
+      return true;
+    },
     /** The page now on the glasses, as the SDK was given it. */
     get page() { return page; },
     /** The words now on the glasses, container by container. */
@@ -52,6 +66,19 @@ export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0 
     },
     onEvent(listener) { listeners.push(listener); return () => {}; },
   };
+}
+
+/** A clock that moves only when told: `wait` passes the time it is asked to wait at once. */
+export function fakeTime(start = 0) {
+  let at = start;
+  const waits = [];
+  return { waits, clock: () => at, advance: (ms) => { at += ms; }, wait: async (ms) => { waits.push(ms); at += ms; } };
+}
+
+/** A painter that draws nothing: the bytes are the size of the picture and of its ops. */
+export function fakePainter() {
+  const painted = [];
+  return { painted, async paint({ w, h, ops }) { painted.push({ w, h, ops }); return [w, h, JSON.stringify(ops).length % 256]; } };
 }
 
 const jsonResponse = (body) => ({ status: 200, headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }), json: async () => structuredClone(body) });

@@ -12,7 +12,7 @@
     "manifest": "node scripts/manifest.mjs",
     "mock": "node dev/mock-feed.mjs",
     "sim": "evenhub-simulator http://localhost:5174",
-    "qr": "evenhub qr --port 5174",
+    "qr": "evenhub qr --url",
     "pack": "npm run manifest && vite build && evenhub pack app.json dist -o trippy.ehpk --sdk-ver 0.0.16"
   },
   "dependencies": {

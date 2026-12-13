@@ -54,6 +54,35 @@ describe('boundaries', () => {
     expect(users).toEqual(['src/main.js']);
   });
 
+  it('only canvas.js touches a canvas, and only main.js imports it', () => {
+    const users = FILES.filter((file) => importsOf(file.text).some((spec) => /\/canvas\.js$/.test(spec))).map((file) => file.path);
+    expect(users).toEqual(['src/main.js']);
+    const painters = SOURCES.filter((file) => /OffscreenCanvas|createElement\(\s*['"]canvas|getContext\(/.test(file.text)).map((file) => file.path);
+    expect(painters).toEqual(['src/canvas.js']);
+  });
+
+  it('only the phone page and the start-up touch the page, and only main.js the WebView storage', () => {
+    const calls = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
+    expect(calls(/\bdocument\./)).toEqual(['src/canvas.js', 'src/main.js', 'src/phone.js']);
+    expect(calls(/localStorage|sessionStorage|indexedDB/)).toEqual(['src/main.js']);
+  });
+
+  it('the code of the link is stored under one key, written in store.js and data.js alone', () => {
+    const writers = SOURCES.filter((file) => !file.path.startsWith('src/test-') && /KEYS\.link\b/.test(file.text)).map((file) => file.path).sort();
+    expect(writers).toEqual(['src/data.js', 'src/store.js']);
+  });
+
+  it('the screens of the first version are gone, and every screen is drawn through views.js', () => {
+    expect(FILES.map((file) => file.path)).not.toContain('src/screens.js');
+    const app = FILES.find((file) => file.path === 'src/app.js').text;
+    expect(importsOf(app)).toContain('./views.js');
+    expect(importsOf(app).filter((spec) => /screen/.test(spec))).toEqual([]);
+  });
+
+  it('no source file is longer than 400 lines', () => {
+    expect(FILES.filter((file) => /^src\/.*\.js$/.test(file.path) && file.text.split('\n').length > 400).map((file) => file.path)).toEqual([]);
+  });
+
   it('nothing but sync.js reaches the network, and nothing logs', () => {
     const calls = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
     expect(calls(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/)).toEqual(['src/main.js']);

@@ -1,9 +1,10 @@
 import { describe, it, expect, afterAll } from 'vitest';
+import { createHash } from 'node:crypto';
 import { buildHud, nextRowIndex, HUD_WORDS } from './hud-model.js';
 import { byteLength } from './hud-text.js';
 import { zonedMinutes, rowOfToday, todayStops } from './trip-overview-model.js';
 import { tripStatus } from './trip-status.js';
-import { sampleFeed, sampleTrip, tokyo, TOKYO, SINGAPORE } from './hud-test-kit.js';
+import { sampleFeed, sampleFeed2, sampleTrip, tokyo, TOKYO, SINGAPORE } from './hud-test-kit.js';
 
 // The model takes the zone as an argument. The suite runs with the machine in UTC, and one test
 // below moves the machine to prove the answer does not follow it.
@@ -23,7 +24,7 @@ const rowOf = (model, key) => model.rows.find((row) => row.key === key);
 describe('the fixed screens', () => {
   it('nothing cached and no failure: not linked, with the two steps', () => {
     const model = atHome(DAY2_NOON, {}, null);
-    expect(model).toMatchObject({ v: 1, state: 'not-linked', zone: SINGAPORE, clock: '11:00', synced: '', syncFailed: false, refs: false, trip: null, rows: [], nextIndex: -1, list: [] });
+    expect(model).toMatchObject({ v: 2, state: 'not-linked', zone: SINGAPORE, clock: '11:00', synced: '', syncFailed: false, refs: false, trip: null, rows: [], nextIndex: -1, list: [] });
     expect(model.fixed).toEqual([
       { label: 'Glasses', value: 'Not linked' },
       { label: 'Step 1', value: 'Trippy, Settings, Calendar, Copy link' },
@@ -273,5 +274,62 @@ describe('HUD_WORDS', () => {
   it('is one frozen object of plain strings, shared with the row builders', () => {
     expect(Object.isFrozen(HUD_WORDS)).toBe(true);
     expect(Object.values(HUD_WORDS).every((word) => typeof word === 'string' && word)).toBe(true);
+  });
+});
+
+// The fields the first plugin build reads, hashed from the model as it was before a day could be
+// chosen (recorded from the untouched code). With the new arguments left out they must not move:
+// only `v` changed, and each row gained `mark` and `next`.
+describe('the backward rule', () => {
+  const OLD = ['state', 'zone', 'clock', 'synced', 'syncFailed', 'refs', 'fixed', 'trip', 'rows', 'nextIndex', 'list'];
+  const TRIP = ['id', 'title', 'phase', 'dayLine', 'date', 'dateLine', 'dayTitle'];
+  const ROW = ['key', 'kind', 'time', 'minutes', 'title', 'facts', 'passed', 'detail'];
+  const pick = (from, names) => (from ? Object.fromEntries(names.map((name) => [name, from[name]])) : from);
+  const oldText = (model) => JSON.stringify({ ...pick(model, OLD), trip: pick(model.trip, TRIP), rows: model.rows.map((row) => pick(row, ROW)) });
+  const cases = {
+    'day 1 23:59 at home': { feed: sampleFeed(), now: tokyo('2027-03-10', '23:59'), deviceZone: SINGAPORE },
+    'day 2 00:30 at home': { feed: sampleFeed(), now: tokyo('2027-03-11', '00:30'), deviceZone: SINGAPORE },
+    'day 2 08:30': { feed: sampleFeed(), now: tokyo('2027-03-11', '08:30'), deviceZone: TOKYO },
+    'day 2 noon with refs': { feed: sampleFeed({ refs: true }), now: tokyo('2027-03-11', '12:00'), deviceZone: TOKYO, syncedAt: tokyo('2027-03-11', '08:05') },
+    'day 4 no row': { feed: sampleFeed(), now: tokyo('2027-03-13', '10:00'), deviceZone: TOKYO },
+    'day 5 late, fetch failed': { feed: sampleFeed(), now: tokyo('2027-03-14', '23:10'), deviceZone: TOKYO, syncFailed: true },
+    upcoming: { feed: sampleFeed(), now: Date.parse('2027-02-07T04:00:00Z'), deviceZone: SINGAPORE },
+    'upcoming, starts today': { feed: sampleFeed(), now: tokyo('2027-03-09', '23:30'), deviceZone: 'Pacific/Kiritimati' },
+    ended: { feed: sampleFeed(), now: tokyo('2027-03-15', '00:01'), deviceZone: TOKYO },
+    'nothing cached': { feed: null, now: tokyo('2027-03-11', '12:00'), deviceZone: SINGAPORE },
+    'nothing cached, failed': { feed: null, now: tokyo('2027-03-11', '12:00'), deviceZone: SINGAPORE, syncFailed: true },
+    'not linked': { feed: { v: 1, linked: false }, now: tokyo('2027-03-11', '12:00'), deviceZone: TOKYO },
+    'no trip': { feed: sampleFeed({ trip: null }), now: tokyo('2027-03-11', '12:00'), deviceZone: TOKYO },
+    unreadable: { feed: '<html>', now: tokyo('2027-03-11', '12:00'), deviceZone: TOKYO },
+  };
+
+  it.each([
+    ['day 1 23:59 at home', '4bc56a49a3ba5c6a'],
+    ['day 2 00:30 at home', '3d4149804fd1f42b'],
+    ['day 2 08:30', 'e5e04c240b516206'],
+    ['day 2 noon with refs', '493024d3a78bc9be'],
+    ['day 4 no row', '5ce81b88cf0b71c3'],
+    ['day 5 late, fetch failed', '1e741ffb056b1e06'],
+    ['upcoming', 'a537cf0a012477ac'],
+    ['upcoming, starts today', '52c238ef9d165392'],
+    ['ended', 'a4da7c2bc9c834c6'],
+    ['nothing cached', 'cb951071e33cffbb'],
+    ['nothing cached, failed', '30613c4551ed8586'],
+    ['not linked', '8e5a387ece554329'],
+    ['no trip', 'dc3aa7a95a500d54'],
+    ['unreadable', 'de3c627807297ddf'],
+  ])('%s: every field of version 1 has the value it had', (name, hash) => {
+    const model = buildHud(cases[name]);
+    expect(createHash('sha256').update(oldText(model)).digest('hex').slice(0, 16)).toBe(hash);
+    expect(model.v).toBe(2);
+    expect(model.rows.every((row) => typeof row.mark === 'string' && typeof row.next === 'boolean')).toBe(true);
+  });
+
+  it('a version 2 body gives the same model as its trip in a version 1 body', () => {
+    const now = tokyo('2027-03-11', '12:00');
+    const two = sampleFeed2();
+    expect(buildHud({ feed: two, now, deviceZone: TOKYO })).toEqual(buildHud({ feed: { linked: true, refs: false, trip: two.trip }, now, deviceZone: TOKYO }));
+    expect(buildHud({ feed: { v: 2, linked: false }, now, deviceZone: TOKYO }).state).toBe('not-linked');
+    expect(buildHud({ feed: sampleFeed2({ trip: null }), now, deviceZone: TOKYO }).state).toBe('no-trip');
   });
 });

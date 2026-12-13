@@ -37,13 +37,36 @@ input {
   font: inherit; color: var(--ink); background: var(--page);
   border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 48px; width: 100%;
 }
-input[aria-invalid='true'] { border-color: var(--accent); }
+input[aria-invalid='true'] { border-color: var(--accent); border-width: 2px; }
 button {
   font: inherit; font-weight: 600; min-height: 48px; padding: 0 16px; border-radius: 10px;
   border: 1px solid var(--line); background: transparent; color: var(--ink);
 }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-button.quiet { color: var(--muted); }
+button[data-armed='true'] { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: 0.45; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-#message { margin: 10px 0 0; min-height: 1.4em; }
+/* An answer of the page, beside what caused it. */
+.message { margin: 10px 0 0; font-weight: 600; }
+.message:empty { display: none; }
+form .message { margin: 0; }
+section[hidden] { display: none; }
+fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+legend small { margin-left: 12px; font-weight: 400; font-size: 0.9rem; color: var(--muted); }
+.choices { display: grid; gap: 8px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choice {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 10px; font-weight: 400;
+}
+.choice input { width: 22px; min-height: 22px; height: 22px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
+.choice span { display: grid; overflow-wrap: anywhere; }
+.pair .choice { gap: 8px; padding: 6px 8px; }
+.pair .choice span { white-space: nowrap; overflow-wrap: normal; }
+.choice small { color: var(--muted); font-size: 0.9rem; white-space: pre-wrap; }
+.choice:has(input:checked) { border-color: var(--accent); }
+.choice:has(input:disabled) { opacity: 0.45; }
+.choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+#probe-results:empty { display: none; }
+#probe-results { margin-top: 14px; }

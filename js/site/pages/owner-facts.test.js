@@ -191,8 +191,8 @@ describe('the calendar link and the iCloud Calendar connection, in the three lan
 });
 
 describe('the dates and the glyphs', () => {
-  it('each legal text carries the date it last changed: both that of the day the calendar link and the iCloud Calendar connection were added', () => {
-    expect(updatedOn('privacy')).toBe('2026-12-12');
+  it('each legal text carries the date it last changed: the terms that of the Calendar section, the privacy policy that of the glasses plugin reading the calendar link', () => {
+    expect(updatedOn('privacy')).toBe('2026-12-13');
     expect(updatedOn('terms')).toBe('2026-12-12');
     expect(SITE_INFO.operatorName).toBe('Chua Tze Yee');
   });

@@ -1,6 +1,6 @@
 // The glasses side of the calendar link, the parts that need no network: which of the two answers
 // a request asks for (the calendar as <token>.ics, or the trip for the glasses as <token>.json),
-// and the headers of the .json answer.
+// which version of the .json answer and which trip (?v=2&trip=<id>), and the headers of that answer.
 // Pure (Deno and Node, tested in glasses.test.mjs). The body comes from ../_shared/trip-glasses.mjs.
 //
 // ponytail: one link for calendar and glasses. Resetting or turning off the link in Settings
@@ -25,6 +25,28 @@ export function feedRequest(url) {
   if (!last.endsWith(JSON_END)) return { kind: 'ics', token: tokenFromUrl(url) };
   const token = last.slice(0, -JSON_END.length);
   return { kind: 'json', token: TOKEN_PATTERN.test(token) ? token : '' };
+}
+
+/** A trip id as Postgres prints a uuid: lower case only, so one trip has one spelling and one cached answer. */
+export const TRIP_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * Which version of the .json answer a request asks for, and the trip it names.
+ * Version 2 is asked with `v=2` and nothing else; every other request is version 1, the answer the
+ * plugins already installed read. Only the first value of each parameter counts.
+ * @param {string | URL} url  the full request URL
+ * @returns {{ version: 1 | 2, tripId: string }} tripId is '' unless version is 2 and `trip` is a well-formed id
+ */
+export function glassesQuery(url) {
+  let params;
+  try {
+    params = new URL(typeof url === 'string' ? url : String(url?.href ?? '')).searchParams;
+  } catch {
+    return { version: 1, tripId: '' };
+  }
+  if (params.get('v') !== '2') return { version: 1, tripId: '' };
+  const tripId = params.get('trip') ?? '';
+  return { version: 2, tripId: TRIP_ID_PATTERN.test(tripId) ? tripId : '' };
 }
 
 /**

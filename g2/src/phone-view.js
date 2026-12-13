@@ -1,39 +1,88 @@
-// What the phone page says about the plugin. Pure: the labelled rows, the buttons that make
-// sense, and the words for a link that was not taken.
+// What the phone page says about the plugin. Pure: the labelled rows, the trip picker, the three
+// settings, the Display test and the buttons that make sense, and the words for a link or a trip
+// that was not taken. Labelled facts only.
 
 export const PHONE_WORDS = Object.freeze({
   glasses: 'Glasses', linked: 'Linked', notLinked: 'Not linked', refused: 'Link turned off or reset',
   trip: 'Trip', noTrip: 'None upcoming', day: 'Day', sync: 'Sync', syncing: 'Syncing', failed: 'Failed', synced: 'Synced',
-  copy: 'Offline copy', starting: 'Starting',
+  copy: 'Offline copy', starting: 'Starting', notStored: 'Not stored',
+  shown: 'Shown', automatic: 'Automatic', chosen: 'Chosen', session: 'Chosen, until closed', byDate: 'By date',
+  rail: 'Rail', drawn: 'Drawn', dots: 'Dots', tapGap: 'Tap gap', ms: 'ms', dim: 'Dim passed rows', on: 'On', off: 'Off',
+  railFailed: 'Dots, images failed', railSlow: 'Dots, images slow',
+  linkSaved: 'Link saved', unlink: 'Unlink', confirmUnlink: 'Confirm unlink', unlinked: 'Unlinked', tripShown: 'Trip shown', testStarted: 'Display test on the glasses', testEnded: 'Display test ended', test: 'Display test', endTest: 'End test',
 });
 const P = PHONE_WORDS;
 
 const STORED = { full: 'Saved', trimmed: 'Saved, from today on', backup: 'Saved, this page only', none: 'Not saved' };
 const REASONS = { empty: 'Paste the link first', host: 'Not a Trippy calendar link', unknown: 'Not a Trippy calendar link' };
+const CHOICE = { auto: P.automatic, pin: P.chosen, session: P.session };
+const TROUBLE = { failed: P.railFailed, slow: P.railSlow };
 
 /** The words for a link the page could not take. */
 export const linkProblem = (reason) => REASONS[reason] ?? REASONS.unknown;
+/** The words for a trip that could not be shown. */
+export const tripProblem = (reason) => (reason === 'offline' ? P.notStored : P.notLinked);
+
+/** The words of the Unlink button: it acts on the second press only. */
+export const unlinkWords = (armed) => (armed ? P.confirmUnlink : P.unlink);
+
+const option = (value, label, current) => ({ value: String(value), label, checked: value === current });
+
+// The three settings, each a pair of choices. A rail that fell back to dots this session shows
+// Dots as the choice in force and says why beside its name; a press on Drawn tries pictures again.
+function settingsOf(settings, trouble) {
+  if (!settings) return [];
+  const note = TROUBLE[trouble] ?? '';
+  const rail = note ? 'dots' : settings.rail;
+  return [
+    { name: 'rail', label: P.rail, note, options: [option('drawn', P.drawn, rail), option('dots', P.dots, rail)] },
+    { name: 'tapGap', label: P.tapGap, note: '', options: [option(250, `250 ${P.ms}`, settings.tapGap), option(400, `400 ${P.ms}`, settings.tapGap)] },
+    { name: 'dim', label: P.dim, note: '', options: [option(true, P.on, settings.dim), option(false, P.off, settings.dim)] },
+  ];
+}
+
+// Automatic first, then every trip in the order given (by date: under way, coming, ended): its
+// title, its first day and where it stands. The chosen one is marked, never moved.
+function pickerOf(status, accepted) {
+  const trips = accepted ? status.trips ?? [] : [];
+  if (!trips.length) return [];
+  const chosen = status.choice !== 'auto';
+  return [
+    { value: '', label: P.automatic, detail: P.byDate, checked: !chosen, disabled: false },
+    ...trips.map((trip) => ({ value: trip.id, label: trip.title, detail: `${trip.start}   ${trip.state}`, checked: chosen && trip.shown, disabled: !trip.openable })),
+  ];
+}
 
 /**
- * @param {{ linked: boolean, state: string, syncing: boolean, syncFailed: boolean, tripTitle: string,
- *   dayLine: string, synced: string, stored: string }|null} status  null before the plugin has started
- * @returns {{ rows: Array<{ label: string, value: string }>, canRefresh: boolean, canUnlink: boolean }}
+ * @param {object|null} status  what createApp reports (app.js); null before the plugin has started
+ * @returns {{ rows: Array<{ label: string, value: string }>, canRefresh: boolean, canUnlink: boolean,
+ *   trips: Array<{ value: string, label: string, detail: string, checked: boolean, disabled: boolean }>,
+ *   settings: Array<{ name: string, label: string, note: string, options: Array<{ value: string, label: string, checked: boolean }> }>,
+ *   probe: { running: boolean, rows: Array<{ label: string, value: string }> } }}
+ *   the rows of the Display test stay after it ended, until the next one starts
  */
 export function phoneView(status) {
-  if (!status) return { rows: [{ label: P.glasses, value: P.starting }], canRefresh: false, canUnlink: false };
-  const accepted = status.linked && status.state !== 'not-linked';
-  const link = !status.linked ? P.notLinked : accepted || status.syncing ? P.linked : P.refused;
+  if (!status) {
+    return { rows: [{ label: P.glasses, value: P.starting }], canRefresh: false, canUnlink: false, trips: [], settings: [], probe: { running: false, rows: [] } };
+  }
+  const accepted = status.linked && !status.refused;
+  const ready = status.state === 'ready';
   const rows = [
-    [P.glasses, link],
-    [P.trip, status.state === 'ready' ? status.tripTitle : status.state === 'no-trip' ? P.noTrip : ''],
-    [P.day, status.state === 'ready' ? status.dayLine : ''],
+    [P.glasses, !status.linked ? P.notLinked : accepted ? P.linked : P.refused],
+    [P.trip, ready ? status.tripTitle : status.state === 'no-trip' ? P.noTrip : status.state === 'not-stored' && !status.syncing ? P.notStored : ''],
+    [P.day, ready ? status.dayLine : ''],
+    [P.shown, ready ? CHOICE[status.choice] ?? '' : ''],
     [P.sync, status.syncing ? P.syncing : status.syncFailed ? P.failed : ''],
-    [P.synced, status.linked ? status.synced : ''],
-    [P.copy, accepted && status.synced ? STORED[status.stored] ?? '' : ''],
+    [P.synced, accepted ? status.synced : ''],
+    [P.copy, ready && status.synced ? STORED[status.stored] ?? '' : ''],
+    [P.rail, TROUBLE[status.trouble] ?? ''],
   ];
   return {
     rows: rows.filter(([, value]) => value).map(([label, value]) => ({ label, value })),
     canRefresh: status.linked && !status.syncing,
     canUnlink: status.linked,
+    trips: pickerOf(status, accepted),
+    settings: settingsOf(status.settings, status.trouble),
+    probe: { running: status.probe?.running === true, rows: status.probe?.rows ?? [] },
   };
 }

@@ -1,148 +1,214 @@
-// The plugin itself: what is linked, what is cached, which screen is up and what an input does.
-// Everything it touches comes in (bridge, measure, fetch, clock, zone), so it runs under a fake
-// bridge in tests. Read only: nothing here writes trip data anywhere but its own cache.
+// The plugin itself: which screen is up and what an input does. Everything it touches comes in
+// (bridge, measure, painter, fetch, clock, zone), so it runs under a fake bridge in tests.
+// Read only: nothing here writes trip data anywhere but the plugin's own storage (data.js).
 //
-// Now --tap--> Today --tap--> Stop detail; double tap goes back one level; double tap on Now or a
-// fixed screen opens the system exit dialog. A launch draws from the cache before any fetch.
-// Once the system has closed the page nothing is drawn until someone opens the plugin again.
-import { buildHud } from '../../js/lib/hud-model.js';
+// The glasses: a day view (Now is the day view of today), its menu, the stops, a stop in detail,
+// the days and the trips (nav.js says what a tap does on each). A launch draws from storage before
+// any read of the feed. Once the system has closed the page nothing is drawn until someone opens
+// the plugin again. The Display test (probe.js) is entered and left from the phone page.
+import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { dateLine } from '../../js/lib/hud-rows.js';
+import { tripRows } from '../../js/lib/hud-trips.js';
 import { zonedToday } from '../../js/lib/trip-status.js';
 import { readEvent } from './events.js';
-import { parseLink, feedUrl } from './link.js';
-import { fetchFeed } from './sync.js';
-import { loadEnvelope, saveEnvelope, clearEnvelope } from './store.js';
-import { nowScreen, listScreen, detailScreen, fixedScreen } from './screens.js';
+import { parseLink } from './link.js';
+import { createData } from './data.js';
+import { knownTrips, storedIds } from './choice.js';
+import { lookOf } from './settings.js';
+import { startStack, topOf, shownDate, isListView, navStep, settle } from './nav.js';
+import { dayScreen, menuScreen, stopsScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen } from './views.js';
+import { probeStart, probeStep, probeResults } from './probe.js';
+import { imageTrouble } from './images.js';
 import { createRenderer } from './render.js';
 
 const EXIT_WITH_DIALOG = 1;   // the system asks before closing; never 0 (close at once)
-// Hardware may report one tap through two envelopes; a second tap this soon is the same tap.
-const TAP_GAP_MS = 250;
-const ROOT = Object.freeze({ screen: 'now', page: 0 });
 // Coming back to the front reads the feed again when the last read is older than this.
 const STALE_MS = 15 * 60000;
-const SYNCING_ROWS = Object.freeze([{ label: 'Sync', value: 'Syncing' }]);
+// A swipe on a day view reads the feed again, at most this often.
+const REFRESH_MS = 60000;
+const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
+const SCREENS = Object.freeze({ day: dayScreen, menu: menuScreen, stops: stopsScreen, days: daysScreen });
+const fixedRows = (label, value) => [{ label, value }];
 
 /**
  * @param {object} given
- * @param {object} given.bridge        create, rebuild, upgrade, exit, getItem, setItem, onEvent
+ * @param {object} given.bridge        create, rebuild, upgrade, image, exit, getItem, setItem, onEvent
  * @param {object} given.measure       { width(text), hasGlyph(codePoint) }
+ * @param {object|null} [given.painter]  canvas.js; without one no picture is sent
  * @param {Function} given.fetchImpl   fetch
  * @param {string} given.origin        the one origin the feed is read from
  * @param {() => number} given.now     epoch ms
  * @param {string} given.deviceZone    the IANA zone of the phone
- * @param {object|null} [given.backup] the WebView's own storage, a second copy of the cache
+ * @param {object|null} [given.backup] the WebView's own storage, a second copy of what is stored
+ * @param {{ wait: Function, clock: Function }} [given.pace]  the timer that paces and times the pictures (tests)
  * @param {(status: object) => void} [given.onChange] called after every draw, for the phone page
  */
-export function createApp({ bridge, measure, fetchImpl, origin, now, deviceZone, backup = null, onChange = () => {} }) {
-  const renderer = createRenderer(bridge);
-  let data = { link: '', feed: null, syncedAt: null, syncFailed: false, stored: 'none' };
-  let nav = ROOT;
+export function createApp({ bridge, measure, painter = null, fetchImpl, origin, now, deviceZone, backup = null, pace = null, onChange = () => {} }) {
+  const data = createData({ bridge, backup, fetchImpl, origin, now, deviceZone });
+  let stack = startStack();
   let syncing = false;
+  let running = null;          // the read of the feed under way
   let lastTapAt = -Infinity;
-  let shown = null;    // { model, spec } of the last draw
-  let closed = false;  // the system took the page away (an exit); only an explicit opening draws again
-  let lastSyncAt = -Infinity;
+  let lastTripId = null;       // the trip of the last draw: another one starts at the root
+  let shown = null;            // { model, spec, facts, trips } of the last draw
+  let closed = false;          // the system took the page away (an exit); only an explicit opening draws again
+  let trouble = NO_TROUBLE;    // this session's picture sends (imageTrouble)
+  let probe = null;            // the state of the Display test while it runs
+  let found = [];              // what the last Display test found, kept for the phone page after it ends
 
-  const today = () => zonedToday(now(), deviceZone, deviceZone);
+  const look = () => lookOf(data.state.settings, trouble.verdict);
+  function endProbe() {
+    if (probe) found = probeResults(probe);
+    probe = null;
+    stack = startStack();
+  }
 
-  // "09:38" on the day of the sync, "Sun 17 Jan 22:10" on any later day.
-  function syncedWords(model) {
-    if (!model.synced || data.syncedAt === null) return model.synced;
-    const day = zonedToday(data.syncedAt, model.zone, deviceZone);
+  // A picture landed or failed. In the Display test it is a result to show; elsewhere one failure
+  // or two slow sends turn the rail to dots for the session.
+  function onImage(report) {
+    if (probe) {
+      // Drawn again only when the result is news: a picture that keeps failing is sent again by
+      // every draw, and must not ask for one each time.
+      const before = JSON.stringify(probeResults(probe));
+      probe = probeStep(probe, { image: report }, now());
+      if (JSON.stringify(probeResults(probe)) !== before) render().catch(() => null);
+      return;
+    }
+    const before = trouble.verdict;
+    trouble = imageTrouble(trouble, report);
+    if (trouble.verdict && !before) render().catch(() => null);
+  }
+  const renderer = createRenderer(bridge, { painter, onImage, ...(pace ?? {}) });
+
+  // The model of the trip wanted, and when what it shows was read.
+  function modelOf(want) {
+    const st = data.state;
+    const base = { now: now(), deviceZone, syncFailed: st.syncFailed };
+    if (!st.link) return { model: buildHud({ ...base, feed: null, syncFailed: false }), syncedAt: null };
+    if (st.refused) return { model: buildHud({ ...base, feed: { linked: false } }), syncedAt: null };
+    if (!st.list) {
+      // Linked and never read: "Syncing" until the first answer, not "Not linked".
+      const model = buildHud({ ...base, feed: null });
+      return { model: st.syncFailed ? model : { ...model, state: 'waiting', fixed: fixedRows(W.sync, W.syncing) }, syncedAt: null };
+    }
+    const syncedAt = want.slot?.syncedAt ?? st.list.syncedAt;
+    if (!want.id || !want.slot) {
+      const model = buildHud({ ...base, feed: { linked: true, trip: null }, syncedAt });
+      return { model: want.id ? { ...model, state: 'not-stored', fixed: fixedRows(W.trip, syncing ? W.syncing : W.notStored) } : model, syncedAt };
+    }
+    const feed = { linked: true, refs: want.slot.refs, trip: want.slot.trip };
+    return { model: buildHud({ ...base, feed, syncedAt, date: shownDate(stack), showEnded: want.source !== 'auto' }), syncedAt };
+  }
+
+  // "09:38" on the day of the read, "Sun 17 Jan 22:10" on any later day.
+  function syncedWords(model, syncedAt) {
+    if (!model.synced || syncedAt === null) return model.synced;
+    const day = zonedToday(syncedAt, model.zone, deviceZone);
     return day === zonedToday(now(), model.zone, deviceZone) ? model.synced : `${dateLine(day)} ${model.synced}`;
   }
 
-  function modelNow() {
-    const model = buildHud({ feed: data.feed, now: now(), deviceZone, syncedAt: data.syncedAt, syncFailed: data.syncFailed });
-    // Linked a moment ago and still reading: not "Not linked".
-    return data.link && !data.feed && !data.syncFailed ? { ...model, fixed: SYNCING_ROWS } : model;
+  // The rows of the Trips list and of the picker on the phone page. Offline (the last read
+  // failed) a trip that is not stored cannot be opened.
+  function tripsNow(want) {
+    const st = data.state;
+    if (!st.link || st.refused) return [];
+    return tripRows({ trips: knownTrips(st.list, st.slots), now: now(), deviceZone, shownId: want.id, storedIds: storedIds(st.slots), offline: st.syncFailed });
+  }
+  // The same rows for the picker of the phone page, where a row must not move under the finger:
+  // always by date, the shown one marked.
+  function pickerRows(rows) {
+    const st = data.state;
+    const order = tripRows({ trips: knownTrips(st.list, st.slots), now: now(), deviceZone }).map((row) => row.id);
+    return [...rows].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   }
 
-  // Where the plugin can be, given what there is to show.
-  function settle(model) {
-    if (model.state !== 'ready') return { screen: 'fixed', page: 0 };
-    if (nav.screen === 'fixed') return ROOT;
-    if (nav.screen === 'detail') {
-      const rowIndex = model.rows.findIndex((row) => row.key === nav.rowKey);
-      const at = model.list.findIndex((entry) => entry.rowIndex === rowIndex);
-      return at < 0 ? (model.list.length ? { screen: 'list', page: 0 } : ROOT) : { ...nav, rowIndex, hasNext: at < model.list.length - 1 };
-    }
-    return nav.screen === 'list' && !model.list.length ? ROOT : nav;
+  // What is to be drawn now: the model, the screen of the top frame, and what the next input needs.
+  function compose() {
+    const want = data.resolved();
+    let { model, syncedAt } = modelOf(want);
+    const ready = model.state === 'ready';
+    const settled = settle(stack, {
+      ready, sameTrip: !ready || lastTripId === null || model.trip.id === lastTripId,
+      homeDate: model.day?.homeDate, start: model.trip?.start, end: model.trip?.end, rowKeys: model.rows.map((row) => row.key),
+    });
+    const moved = shownDate(settled) !== shownDate(stack);
+    stack = settled;
+    if (moved) ({ model, syncedAt } = modelOf(want));
+    if (ready) lastTripId = model.trip.id;
+    const view = { syncing, synced: syncedWords(model, syncedAt) };
+    const top = topOf(stack);
+    const trips = tripsNow(want);
+    if (!ready) return { model, trips, synced: view.synced, spec: fixedScreen(model, view, measure, look()) };
+    if (top.view === 'trips') return { model, trips, synced: view.synced, spec: tripsScreen(model, { ...view, trips }, measure, look()) };
+    if (top.view !== 'detail') return { model, trips, synced: view.synced, spec: SCREENS[top.view](model, view, measure, look()) };
+    const facts = stopFacts(model, top.key);
+    const spec = detailScreen(model, { ...view, facts, page: top.page }, measure, look());
+    stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
+    return { model, trips, facts, synced: view.synced, spec };
   }
 
-  function status(model = shown?.model ?? modelNow()) {
+  function status() {
+    const st = data.state;
+    const at = shown ?? compose();
     return {
-      linked: Boolean(data.link), state: model.state, syncing, syncFailed: data.syncFailed,
-      tripTitle: model.trip?.title ?? '', dayLine: model.trip?.dayLine ?? '', synced: syncedWords(model), stored: data.stored,
+      linked: Boolean(st.link), refused: st.refused, state: at.model.state, syncing, syncFailed: st.syncFailed,
+      tripTitle: at.model.trip?.title ?? '', dayLine: at.model.trip?.dayLine ?? '', synced: at.synced, stored: st.stored,
+      trips: pickerRows(at.trips), choice: data.resolved().source, settings: st.settings, trouble: trouble.verdict,
+      probe: { running: Boolean(probe), rows: probe ? probeResults(probe) : found },
     };
   }
 
   async function render() {
-    const model = modelNow();
-    nav = settle(model);
-    const view = { ...nav, syncing, synced: syncedWords(model) };
-    const screen = { fixed: fixedScreen, now: nowScreen, list: listScreen, detail: detailScreen }[nav.screen];
-    const spec = screen(model, view, measure);
-    nav = { ...nav, page: spec.page };
-    shown = { model, spec };
-    onChange(status(model));
+    shown = compose();
+    const spec = probe ? probeScreen(probe, measure, look()) : shown.spec;
+    onChange(status());
     return closed ? false : renderer.draw(spec);
   }
 
-  async function sync() {
-    if (syncing || !data.link) return render();
-    const link = data.link;
-    lastSyncAt = now();
+  async function syncAll() {
     syncing = true;
     await render();
-    const result = await fetchFeed(feedUrl(link, origin), fetchImpl);
+    let result = { stale: true };
+    let extra = 1;
+    // An answer for a link or a trip no longer wanted is dropped, and the feed read again. One
+    // more read when the answer showed that the trip wanted is another one (see askedId in data.js).
+    while ((result.stale || (result.again && extra-- > 0)) && data.state.link) result = await data.read();
     syncing = false;
-    if (data.link !== link) return sync();   // unlinked or linked again while reading: that answer is dropped
-    if (result.ok) {
-      data = { ...data, feed: result.feed, syncedAt: now(), syncFailed: false };
-      const stored = await saveEnvelope(bridge, backup, { v: 1, link, syncedAt: data.syncedAt, feed: data.feed }, today());
-      if (data.link === link) data = { ...data, stored };
-    } else {
-      data = { ...data, syncFailed: true };
-    }
     return render();
   }
-
-  function forward(index) {
-    const { model, spec } = shown;
-    if (nav.screen === 'now') {
-      if (!model.list.length) return sync();
-      nav = { screen: 'list', page: 0 };
-    } else if (nav.screen === 'fixed') {
-      return sync();
-    } else if (nav.screen === 'list') {
-      const row = model.rows[spec.rowIndexes[index]];
-      if (!row) return null;
-      nav = { screen: 'detail', page: 0, rowKey: row.key };
-    } else if (nav.page < spec.pages - 1) {
-      nav = { ...nav, page: nav.page + 1 };
-    } else {
-      // Past the last page of a stop: the next stop of the list, then the list again.
-      const at = model.list.findIndex((entry) => entry.rowIndex === nav.rowIndex);
-      const next = model.rows[model.list[at + 1]?.rowIndex];
-      nav = next ? { screen: 'detail', page: 0, rowKey: next.key } : { screen: 'list', page: 0 };
-    }
-    return render();
+  function sync() {
+    if (!data.state.link) return render();
+    running ??= syncAll().finally(() => { running = null; });
+    return running;
   }
 
-  function back() {
-    if (nav.screen === 'now' || nav.screen === 'fixed') return bridge.exit(EXIT_WITH_DIALOG);
-    nav = nav.screen === 'detail' ? { screen: 'list', page: 0 } : ROOT;
-    return render();
+  /**
+   * Show a trip (null is automatic): from its stored copy at once, then read. When it is not
+   * stored and the read fails, the choice is put back.
+   * @param {{ fromList?: boolean }} [given]  fromList: chosen on the glasses, so a failure shows the Trips list again
+   */
+  async function chooseTrip(id, { fromList = false } = {}) {
+    if (!data.state.link || data.state.refused) return { ok: false, reason: 'unlinked' };
+    const before = await data.choose(id);
+    stack = startStack();
+    if (data.resolved().slot) await render();
+    if (running) await running.catch(() => null);   // a read for the trip chosen before
+    await sync();
+    const want = data.resolved();
+    if (!data.state.syncFailed || want.slot || !want.id) return { ok: true };
+    await data.restore(before);
+    stack = fromList ? [...startStack(), { view: 'trips' }] : startStack();
+    await render();
+    return { ok: false, reason: 'offline' };
   }
 
-  // Swipes only turn pages or refresh: nothing is reachable by swipe alone.
-  function swipe(down) {
-    if (nav.screen !== 'now' && nav.screen !== 'detail') return null;
-    const page = nav.page + (down ? 1 : -1);
-    if (page >= 0 && page < shown.spec.pages) { nav = { ...nav, page }; return render(); }
-    return !down && nav.screen === 'now' ? sync() : null;
+  function navContext() {
+    const { model, spec, facts, trips } = shown;
+    return {
+      fixed: model.state !== 'ready', picks: spec.picks ?? [], pages: spec.pages ?? 1,
+      homeDate: model.day?.homeDate ?? '', nextDate: model.day?.nextDate ?? '', nextKey: model.rows[model.nextIndex]?.key ?? '',
+      followKey: facts?.nextKey ?? '', openable: trips.filter((row) => row.openable).map((row) => row.id),
+    };
   }
 
   async function handle(event) {
@@ -154,58 +220,91 @@ export function createApp({ bridge, measure, fetchImpl, origin, now, deviceZone,
       // The page may have been replaced while this one slept: draw it whole, not as a difference.
       // This also fires when the system menu opens, so the feed is read only when it has grown old.
       renderer.forget();
-      return now() - lastSyncAt > STALE_MS ? sync() : render();
+      await data.checkPin();
+      return !probe && now() - data.state.lastReadAt > STALE_MS ? sync() : render();
     }
-    if (input.type === 'double') return back();
-    if (input.type === 'up' || input.type === 'down') return swipe(input.type === 'down');
-    // On the list only the list's own event names the item; any other tap there is ignored.
-    if (nav.screen === 'list' && input.source !== 'list') return null;
-    if (now() - lastTapAt < TAP_GAP_MS) return null;
-    lastTapAt = now();
-    return forward(input.index);
+    if (probe) {
+      // The Display test sees every input as it arrives, with no tap gap.
+      probe = probeStep(probe, input, now());
+      if (probe.done) endProbe();
+      return render();
+    }
+    const context = navContext();
+    if (input.type === 'tap') {
+      // On a list only the list's own event names the item; any other tap there is ignored.
+      if (!context.fixed && isListView(topOf(stack).view) && input.source !== 'list') return null;
+      // Hardware may report one tap twice; a second tap this soon is the same tap.
+      if (now() - lastTapAt < data.state.settings.tapGap) return null;
+      lastTapAt = now();
+    }
+    const step = navStep(stack, input, context);
+    stack = step.stack;
+    if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
+    if (step.effect === 'sync') return sync();
+    if (step.effect === 'refresh') return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();
+    if (step.effect?.trip) return chooseTrip(step.effect.trip, { fromList: true });
+    return render();
   }
 
+  // An action of the phone page is an opening too: the page is drawn again if it had been closed.
+  const opened = (work) => (...args) => { closed = false; return work(...args); };
+
   return {
-    /** Draw from the cache, then read the feed once. */
+    /** Draw from storage, then read the feed once. */
     async start() {
       bridge.onEvent((event) => handle(event).catch(() => null));
-      const kept = await loadEnvelope(bridge, backup);
-      if (kept) data = { ...data, link: kept.link, feed: kept.feed, syncedAt: kept.syncedAt, stored: 'full' };
+      await data.load();
+      await data.checkPin();
       await render();
       return sync();
     },
     event: handle,
-    /** The minute tick: the clock and what is next, from the cache alone. */
-    tick: () => (shown && !closed ? render() : null),
-    /** Opened again (the launch signal of the Even app): draw, if the page had been closed. */
+    /** The minute tick: the clock, the countdown and what is next, from storage alone. */
+    async tick() {
+      if (!shown || closed) return null;
+      await data.checkPin();
+      return render();
+    },
+    /** Opened again (the launch signal of the Even app): draw the root, if the page had been closed. */
     reopen() {
       if (!closed || !shown) return null;
       closed = false;
+      stack = startStack();
       return render();
     },
-    /** The Refresh button of the phone page: an opening too. */
-    refresh() { closed = false; return sync(); },
+    refresh: opened(() => sync()),
     /** Link with what the user pasted. @returns {Promise<{ ok: boolean, reason?: string }>} */
-    async link(input) {
+    link: async (input) => {
       const parsed = parseLink(input, origin);
       if (!parsed.ok) return parsed;
       closed = false;
-      // The link already held: keep its cached trip and read again.
-      if (parsed.token === data.link) { await sync(); return { ok: true }; }
-      await clearEnvelope(bridge, backup);
-      data = { link: parsed.token, feed: null, syncedAt: null, syncFailed: false, stored: 'none' };
-      nav = ROOT;
-      const stored = await saveEnvelope(bridge, backup, { v: 1, link: parsed.token, syncedAt: null, feed: null }, today());
-      data = { ...data, stored };
+      // The link already held keeps its stored trips and is read again.
+      if (parsed.token !== data.state.link) {
+        await data.link(parsed.token);
+        stack = startStack();
+        lastTripId = null;
+      }
       await sync();
       return { ok: true };
     },
-    async unlink() {
-      data = { link: '', feed: null, syncedAt: null, syncFailed: false, stored: 'none' };
-      nav = ROOT;
-      await clearEnvelope(bridge, backup);
+    unlink: async () => {
+      await data.unlink();
+      stack = startStack();
+      lastTripId = null;
       return render();
     },
+    /** The trip picker of the phone page; null is automatic. */
+    chooseTrip: opened((id) => chooseTrip(id)),
+    /** One of the three settings; choosing the drawn rail again forgets this session's picture trouble. */
+    setSetting: async (name, value) => {
+      await data.setSetting(name, value);
+      if (name === 'rail' && data.state.settings.rail === 'drawn') trouble = NO_TROUBLE;
+      return render();
+    },
+    startProbe: opened(() => { probe = probeStart(); return render(); }),
+    endProbe() { endProbe(); return render(); },
     status,
+    /** Resolves when no draw and no picture is on its way (for tests). */
+    settled: () => renderer.settled(),
   };
 }

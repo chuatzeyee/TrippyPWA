@@ -47,7 +47,7 @@ export function sampleTrip(over = {}) {
         stop('b1', 0, '09:00', 'morning', 'Kushida Shrine', { venue_name: 'Kushida shrine' }),
         stop('b2', 1, '10:30', 'morning', 'JR Limited Express Hakata to Kumamoto', { category: 'transport', duration_minutes: 95, cost_amount: 4200, cost_currency: 'JPY', cost_note: 'Reserved seat' }),
         stop('b3', 2, '12:30', 'afternoon', 'Ramen lunch', {
-          venue_name: 'Menya Kokoro', venue_address: '4-5 Shimotori, Kumamoto', duration_minutes: 90, getting_there: 'Tram to Torichosuji',
+          category: 'food', venue_name: 'Menya Kokoro', venue_address: '4-5 Shimotori, Kumamoto', duration_minutes: 90, getting_there: 'Tram to Torichosuji',
           tips: 'Cash only', notes: 'Ask for the counter', booking: { booked: true, time: '12:30', party: 2, ref: 'RM-77' },
         }),
         stop('b4', 3, '', 'afternoon', 'Suizenji Garden'),
@@ -61,4 +61,28 @@ export function sampleTrip(over = {}) {
 
 export function sampleFeed(over = {}, tripOver = {}) {
   return { v: 1, linked: true, generatedAt: '2027-03-01T00:00:00.000Z', refs: false, trip: sampleTrip(tripOver), ...over };
+}
+
+// Four invented list entries of feed version 2, as the clock of the sample trip's second day sees
+// them: one live, two upcoming, one ended. The live one is the sample trip under a uuid.
+export const LIVE_ID = '11111111-1111-4111-8111-111111111111';
+export const SEOUL_ID = '22222222-2222-4222-8222-222222222222';
+export const LISBON_ID = '33333333-3333-4333-8333-333333333333';
+export const TAIPEI_ID = '44444444-4444-4444-8444-444444444444';
+
+export function sampleTripList() {
+  return [
+    { id: LIVE_ID, title: 'Kyushu in spring', start_date: '2027-03-10', end_date: '2027-03-14', timezone: TOKYO },
+    { id: SEOUL_ID, title: 'Seoul long weekend', start_date: '2027-03-20', end_date: '2027-03-23', timezone: 'Asia/Seoul' },
+    { id: LISBON_ID, title: 'Lisbon in May', start_date: '2027-05-03', end_date: '2027-05-09', timezone: 'Europe/Lisbon' },
+    { id: TAIPEI_ID, title: 'Taipei food run', start_date: '2027-02-27', end_date: '2027-03-03', timezone: 'Asia/Taipei' },
+  ];
+}
+
+/** A version 2 body: the list, the automatic id, and the sample trip as the one full trip. */
+export function sampleFeed2(over = {}, tripOver = {}) {
+  return {
+    v: 2, linked: true, generatedAt: '2027-03-01T00:00:00.000Z', refs: false, auto: LIVE_ID, pick: 'auto',
+    trips: sampleTripList(), trip: sampleTrip({ id: LIVE_ID, ...tripOver }), ...over,
+  };
 }

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { tokenFromUrl, etagOf } from './feed.mjs';
-import { GLASSES_CORS, GLASSES_HEADERS, GLASSES_TRIP_COLUMNS, feedRequest } from './glasses.mjs';
-import { NOT_LINKED_BODY } from '../_shared/trip-glasses.mjs';
+import { GLASSES_CORS, GLASSES_HEADERS, GLASSES_TRIP_COLUMNS, TRIP_ID_PATTERN, feedRequest, glassesQuery } from './glasses.mjs';
+import { NOT_LINKED_BODY, NOT_LINKED_BODY_2 } from '../_shared/trip-glasses.mjs';
 
 const TOKEN = 'a'.repeat(31) + '0123456789abcdef' + 'f'.repeat(17);
 const BASE = 'https://project.supabase.co/functions/v1/trip-calendar';
@@ -90,5 +90,75 @@ describe('index.ts, read as text', () => {
     const writes = source.match(/\.(insert|upsert|update|delete|rpc)\(/g) ?? [];
     expect(writes).toEqual(['.update(']);
     expect(source).toContain('.update({ last_fetched_at:');
+  });
+});
+
+describe('glassesQuery', () => {
+  const URL_1 = `${BASE}/${TOKEN}.json`;
+  const ID = 'a1b2c3d4-2222-4333-8444-5555555555ef';
+  const V1 = { version: 1, tripId: '' };
+
+  it('reads a request as version 1 unless v is exactly 2', () => {
+    const urls = [URL_1, `${URL_1}?`, `${URL_1}?x=1`, `${URL_1}?v=1`, `${URL_1}?v=3`, `${URL_1}?v=`, `${URL_1}?v`, `${URL_1}?v=02`, `${URL_1}?v=2.0`, `${URL_1}?v=%202`, `${URL_1}?v=2+`,
+      `${URL_1}?v=two`, `${URL_1}?V=2`, `${URL_1}?v=22`, `${URL_1}#v=2`, `${URL_1}?version=2`, `${BASE}/${TOKEN}.ics?v=1`];
+    for (const url of urls) expect(glassesQuery(url), url).toEqual(V1);
+  });
+
+  it('never reads a trip id on a version 1 request', () => {
+    for (const url of [`${URL_1}?trip=${ID}`, `${URL_1}?v=1&trip=${ID}`, `${URL_1}?v=3&trip=${ID}`, `${URL_1}?v=1&v=2&trip=${ID}`]) expect(glassesQuery(url), url).toEqual(V1);
+  });
+
+  it('reads version 2, with the trip id only when it is a lower-case uuid', () => {
+    expect(glassesQuery(`${URL_1}?v=2`)).toEqual({ version: 2, tripId: '' });
+    expect(glassesQuery(`${URL_1}?v=2&trip=${ID}`)).toEqual({ version: 2, tripId: ID });
+    expect(glassesQuery(`${URL_1}?trip=${ID}&v=2&x=1#top`)).toEqual({ version: 2, tripId: ID });
+    expect(glassesQuery(new URL(`http://localhost:9000/trip-calendar/${TOKEN}.json?v=2&trip=${ID}`))).toEqual({ version: 2, tripId: ID });
+    const bad = ['', ID.toUpperCase(), `${ID}0`, ID.slice(1), `${ID}%20`, `%20${ID}`, ID.replace(/-/g, ''), `{${ID}}`, `${ID},${ID}`, 'auto', '1', `${ID}%0a`, `${ID.slice(0, 8)}_${ID.slice(9)}`,
+      "' or 1=1", `${ID}.json`, 'g'.repeat(8) + ID.slice(8)];
+    for (const value of bad) expect(glassesQuery(`${URL_1}?v=2&trip=${value}`), value).toEqual({ version: 2, tripId: '' });
+  });
+
+  it('reads only the first value of a repeated parameter', () => {
+    const other = '99999999-2222-4333-8444-555555555555';
+    expect(glassesQuery(`${URL_1}?v=2&v=1`)).toEqual({ version: 2, tripId: '' });
+    expect(glassesQuery(`${URL_1}?v=2&trip=${ID}&trip=${other}`)).toEqual({ version: 2, tripId: ID });
+    expect(glassesQuery(`${URL_1}?v=2&trip=bad&trip=${ID}`)).toEqual({ version: 2, tripId: '' });
+  });
+
+  it('never throws on something that is not a URL', () => {
+    for (const value of ['', 'not a url', null, undefined, 42, {}, `/${TOKEN}.json?v=2`]) expect(glassesQuery(value)).toEqual(V1);
+  });
+
+  it('holds a trip id to the shape Postgres prints, whole', () => {
+    expect(TRIP_ID_PATTERN.test(ID)).toBe(true);
+    expect(TRIP_ID_PATTERN.source).toBe('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    expect(TRIP_ID_PATTERN.flags).toBe('');
+    expect(TRIP_ID_PATTERN.test(`${ID}\n`)).toBe(false);
+  });
+
+  it('leaves feedRequest as it was: a query changes neither the kind nor the token', () => {
+    for (const query of ['?v=2', `?v=2&trip=${ID}`, '?v=1']) expect(feedRequest(`${URL_1}${query}`)).toEqual({ kind: 'json', token: TOKEN });
+  });
+});
+
+describe('version 2 in index.ts, read as text', () => {
+  const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+
+  it('gives the missing link of version 2 its own fixed body and tag', async () => {
+    expect(NOT_LINKED_BODY_2).toBe('{"v":2,"linked":false}');
+    expect(await etagOf(NOT_LINKED_BODY_2)).not.toBe(await etagOf(NOT_LINKED_BODY));
+    expect(source).toContain('NOT_LINKED_BODY_2');
+  });
+
+  it('answers version 1 with the same call as before', () => {
+    expect(source).toContain('glassesAnswer(trips.data ?? [], { nowMs, refs: row.show_refs === true })');
+    expect(source).toContain('glassesAnswer2(trips.data ?? [], { nowMs, refs: row.show_refs === true, tripId: query.tripId })');
+    expect(source).toContain('glassesQuery(req.url)');
+  });
+
+  it('reads the trips of the link owner alone: the id asked for never enters a database filter', () => {
+    const filters = source.match(/\.(eq|in|or|match|filter|neq|contains)\([^)]*\)/g) ?? [];
+    expect(filters).toEqual(['.eq("user_id", feed.user_id)', '.eq("token", token)', '.eq("user_id", row.user_id)']);
+    expect(source.match(/\.from\("trips"\)/g)).toHaveLength(1);
   });
 });

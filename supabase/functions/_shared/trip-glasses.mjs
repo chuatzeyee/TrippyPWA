@@ -12,11 +12,14 @@
 //
 // ponytail: one trip per answer. Trips back to back need one refresh with a connection after the
 // first ends; send two when someone travels offline across the boundary between trips.
-// ponytail: the trip is chosen by date alone (the live plan, else the next to start), among every
-// dated plan of the account, so an idea plan dated before a real trip is shown first; add a chosen
-// trip setting when someone keeps such plans.
+// ponytail: the automatic trip is chosen by date alone (the live plan, else the next to start),
+// among every dated plan of the account, so an idea plan dated before a real trip is shown first.
+// Version 2 (the last part of this file) adds a short list of trips, so another can be asked for.
+//
+// Two versions are answered. Version 1 (glassesAnswer) is read by plugins already installed and
+// must not change by one byte: trip-glasses.v1-pin.test.mjs holds its hashes.
 import { calendarTrips, zonedInstant } from './trip-calendar.mjs';
-import { addDays, dateOnly, isObject, rows, tripZoneOf } from './trip-calendar-text.mjs';
+import { DAY_MS, addDays, dateOnly, isObject, rows, tripZoneOf } from './trip-calendar-text.mjs';
 
 /** The version of the answer's shape. */
 export const GLASSES_VERSION = 1;
@@ -172,5 +175,90 @@ export function glassesAnswer(trips, options) {
   return {
     body: JSON.stringify({ v: GLASSES_VERSION, linked: true, generatedAt: new Date(nowMs).toISOString(), refs: shown, trip }),
     tagged: JSON.stringify({ v: GLASSES_VERSION, linked: true, refs: shown, trip }),
+  };
+}
+
+// ----- Version 2: a short list of trips, and one whole trip -----
+// The list lets the glasses offer another trip than the automatic one. An entry holds the title,
+// the dates and the zone of a trip and nothing else, so the link now shows those of the listed
+// trips (the owner agreed). Booking references stay in the one whole trip, under the same switch.
+
+/** The version of the answer with a list of trips. */
+export const GLASSES_VERSION_2 = 2;
+
+/** The version 2 body for a link that is unknown, malformed, reset or turned off. It never changes. */
+export const NOT_LINKED_BODY_2 = JSON.stringify({ v: GLASSES_VERSION_2, linked: false });
+
+/** How long a trip stays listed after its last midnight in its own zone. */
+const ENDED_DAYS = 14;
+// Nine going on: plans that overlap (variants of one trip) are all on offer, and the list still
+// stays under the 20 items a list of the glasses holds.
+const LIST_CAPS = Object.freeze({ live: 9, upcoming: 5, ended: 3 });
+const TITLE_MAX = 80;
+
+/** A title as text, trimmed and cut to 80 code points (never through a character). */
+const listTitle = (value) => (typeof value === 'string' ? Array.from(value.trim()).slice(0, TITLE_MAX).join('').trim() : '');
+
+/** One entry of the list: five keys in this order, the zone left out when the trip names none. */
+function listEntry(trip) {
+  const zone = tripZoneOf(trip);
+  return { id: String(trip.id), title: listTitle(trip.title), start_date: dateOnly(trip.start_date), end_date: dateOnly(trip.end_date), ...(zone ? { timezone: zone } : {}) };
+}
+
+/**
+ * The rows behind the list, in its order: up to three going on (start order), up to five to come
+ * (start order), up to three that ended less than 14 days ago (latest end first).
+ * The calendar's own rule decides which plans count (calendarTrips); its day window is read in
+ * UTC, so it is opened one day wider than 14 and each trip is then placed by its exact instants.
+ */
+function listedTrips(trips, nowMs) {
+  if (typeof nowMs !== 'number' || !Number.isFinite(nowMs)) throw new TypeError('trip-glasses: the list needs an instant in epoch ms');
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const spans = calendarTrips(trips, { today: addDays(today, -ENDED_DAYS) })
+    .map((trip) => ({ trip, ...span(trip) }))
+    .filter(({ start, end }) => start !== null && end !== null);
+  const live = spans.filter(({ start, end }) => start <= nowMs && nowMs < end);
+  const upcoming = spans.filter(({ start }) => start > nowMs);
+  const ended = spans.filter(({ end }) => end <= nowMs && nowMs - end < ENDED_DAYS * DAY_MS)
+    .map((entry, position) => ({ ...entry, position }))
+    .sort((a, b) => b.end - a.end || a.position - b.position);
+  return [...live.slice(0, LIST_CAPS.live), ...upcoming.slice(0, LIST_CAPS.upcoming), ...ended.slice(0, LIST_CAPS.ended)].map(({ trip }) => trip);
+}
+
+/**
+ * The list of trips the glasses can choose from at an instant, at most seventeen entries.
+ * @param {object[]} trips  full trips rows
+ * @param {number} nowMs  the instant, epoch ms; required, the clock is never read
+ * @returns {Array<{ id: string, title: string, start_date: string, end_date: string, timezone?: string }>}
+ */
+export function glassesList(trips, nowMs) {
+  return listedTrips(trips, nowMs).map(listEntry);
+}
+
+/**
+ * The version 2 answer for a link that was found: the list, and one whole trip.
+ * The whole trip is the listed one whose id is `tripId`; in every other case (no id, an id of
+ * another account, of no trip, of a trip outside the list) it is the automatic trip. The id is
+ * matched here, against rows already read for the owner of the link, and is never written back:
+ * an id that is not listed gets the very answer a request without an id gets.
+ * @param {object[]} trips  the full trips rows of the link's owner
+ * @param {{ nowMs: number, refs?: boolean, tripId?: string }} options  refs: calendar_feeds.show_refs
+ * @returns {{ body: string, tagged: string }} body: the JSON to send; tagged: the same without generatedAt
+ */
+export function glassesAnswer2(trips, options) {
+  const { nowMs, refs = false, tripId = '' } = options ?? {};
+  const auto = glassesTrip(trips, nowMs);
+  const listed = listedTrips(trips, nowMs);
+  const asked = typeof tripId === 'string' && tripId !== '' ? listed.find((trip) => String(trip.id) === tripId) : undefined;
+  const chosen = asked ?? auto;
+  const shown = refs === true;
+  const head = { v: GLASSES_VERSION_2, linked: true };
+  const rest = {
+    refs: shown, auto: auto ? String(auto.id) : null, pick: asked ? 'id' : 'auto',
+    trips: listed.map(listEntry), trip: chosen ? trimTrip(chosen, { refs: shown }) : null,
+  };
+  return {
+    body: JSON.stringify({ ...head, generatedAt: new Date(nowMs).toISOString(), ...rest }),
+    tagged: JSON.stringify({ ...head, ...rest }),
   };
 }

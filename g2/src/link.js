@@ -27,7 +27,17 @@ export function parseLink(input, origin) {
   return found && !url.search && !url.hash ? { ok: true, token: found[1] } : { ok: false, reason: 'unknown' };
 }
 
-/** The address of the glasses feed for a code; '' when either part is missing or malformed. */
-export function feedUrl(token, origin) {
-  return origin && TOKEN_PATTERN.test(String(token)) ? `${origin}/functions/v1/trip-calendar/${token}.json` : '';
+/** The id of a trip as the feed lists it: a lower-case uuid (TRIP_ID_PATTERN of the feed function). */
+export const TRIP_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The address of the glasses feed (version 2) for a code; '' when the code or the origin is missing
+ * or malformed. With the id of a listed trip the answer holds that trip, else the automatic one;
+ * an id that is no lower-case uuid is left out. Each trip has its own address, so the WebView
+ * keeps one cached answer (and one ETag) per trip.
+ */
+export function feedUrl(token, origin, tripId = '') {
+  if (!origin || !TOKEN_PATTERN.test(String(token))) return '';
+  const base = `${origin}/functions/v1/trip-calendar/${token}.json?v=2`;
+  return typeof tripId === 'string' && TRIP_ID_PATTERN.test(tripId) ? `${base}&trip=${tripId}` : base;
 }

@@ -1,37 +1,61 @@
 // A local stand-in for the glasses feed, for the simulator: `npm run mock`, then start the dev
-// server with G2_FEED_ORIGIN=http://127.0.0.1:8787. It serves an invented trip (the one the tests
-// use) moved so that today is its second day, through the same trimming code as the real function.
+// server with G2_FEED_ORIGIN=http://127.0.0.1:8787. It serves three invented trips through the same
+// code as the real function (version 2, or version 1 when asked without v=2): a winter trip moved
+// so that today is its second day, a spring trip starting in 20 days and one that ended 3 days ago.
 // The first character of the code picks the answer:
-//   a  a trip under way            e  the same with booking references
-//   d  a trip starting in 31 days  f  linked, no trip
-//   b  not linked                  c  the database is down (503)
+//   a  the three trips              e  the same with booking references
+//   d  one trip starting in 31 days f  linked, no trip
+//   b  not linked                   c  the database is down (503)
+//   1  the function before its deploy: it ignores v=2 and answers version 1
 import { createServer } from 'node:http';
-import { sampleTrip, TOKYO } from '../../js/lib/hud-test-kit.js';
-import { glassesAnswer, NOT_LINKED_BODY } from '../../supabase/functions/_shared/trip-glasses.mjs';
-import { feedRequest, GLASSES_CORS, GLASSES_HEADERS } from '../../supabase/functions/trip-calendar/glasses.mjs';
+import { sampleTrip, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
+import { winterTrip, TOKYO } from '../src/test-winter.js';
+import { glassesAnswer, glassesAnswer2, NOT_LINKED_BODY, NOT_LINKED_BODY_2 } from '../../supabase/functions/_shared/trip-glasses.mjs';
+import { feedRequest, glassesQuery, GLASSES_CORS, GLASSES_HEADERS } from '../../supabase/functions/trip-calendar/glasses.mjs';
+import { etagOf, etagMatches } from '../../supabase/functions/trip-calendar/feed.mjs';
 
 const PORT = Number(process.env.PORT) || 8787;
 const DAY_MS = 86400000;
-const SECOND_DAY = Date.UTC(2027, 2, 11);
+const utc = (iso) => Date.parse(`${iso}T00:00:00Z`);
 
-// Every date of the sample trip moved by whole days.
-function movedTrip(days) {
-  const move = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-  return JSON.parse(JSON.stringify(sampleTrip()).replace(/2027-03-\d\d/g, move));
+// Every date of a trip moved by whole days.
+function moved(trip, days) {
+  const move = (iso) => new Date(utc(iso) + days * DAY_MS).toISOString().slice(0, 10);
+  return JSON.parse(JSON.stringify(trip).replace(/\b\d{4}-\d{2}-\d{2}\b/g, move));
+}
+// A trip moved so that `date` falls `offset` days after today in Tokyo.
+function placed(trip, date, offset, nowMs) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TOKYO }).format(new Date(nowMs));
+  return moved(trip, Math.round((utc(today) - utc(date)) / DAY_MS) + offset);
 }
 
-function answerFor(token, nowMs) {
-  if (!token || token[0] === 'b') return NOT_LINKED_BODY;
-  const todayThere = new Intl.DateTimeFormat('en-CA', { timeZone: TOKYO }).format(new Date(nowMs));
-  const toToday = Math.round((Date.parse(`${todayThere}T00:00:00Z`) - SECOND_DAY) / DAY_MS);
-  const trips = token[0] === 'f' ? [] : [movedTrip(token[0] === 'd' ? toToday + 32 : toToday)];
-  return glassesAnswer(trips, { nowMs, refs: token[0] === 'e' }).body;
+function tripsFor(letter, nowMs) {
+  if (letter === 'f') return [];
+  const spring = sampleTrip({ id: SEOUL_ID, title: 'Kyushu in spring' });
+  if (letter === 'd') return [placed(spring, spring.start_date, 31, nowMs)];
+  const winter = winterTrip();
+  const ended = sampleTrip({ id: TAIPEI_ID, title: 'Taipei food run', timezone: 'Asia/Taipei' });
+  return [placed(winter, winter.start_date, -1, nowMs), placed(spring, spring.start_date, 20, nowMs), placed(ended, ended.end_date, -3, nowMs)];
 }
 
-createServer((request, response) => {
-  const { kind, token } = feedRequest(`http://mock${request.url}`);
+function answerFor(token, url, nowMs) {
+  const query = glassesQuery(url);
+  const version = token[0] === '1' ? 1 : query.version;
+  if (!token || token[0] === 'b') { const body = version === 2 ? NOT_LINKED_BODY_2 : NOT_LINKED_BODY; return { body, tagged: body }; }
+  const given = { nowMs, refs: token[0] === 'e' };
+  const trips = tripsFor(token[0], nowMs);
+  return version === 2 ? glassesAnswer2(trips, { ...given, tripId: query.tripId }) : glassesAnswer(trips, given);
+}
+
+createServer(async (request, response) => {
+  const url = `http://mock${request.url}`;
+  const { kind, token } = feedRequest(url);
   if (kind !== 'json') { response.writeHead(404).end(); return; }
   if (request.method === 'OPTIONS') { response.writeHead(204, GLASSES_CORS).end(); return; }
   if (token[0] === 'c') { response.writeHead(503, { ...GLASSES_CORS, 'Content-Type': 'text/plain' }).end('Unavailable'); return; }
-  response.writeHead(200, GLASSES_HEADERS).end(answerFor(token, Date.now()));
+  const answer = answerFor(token, url, Date.now());
+  const etag = await etagOf(answer.tagged);
+  const headers = { ...GLASSES_HEADERS, ETag: etag };
+  if (etagMatches(request.headers['if-none-match'] ?? null, etag)) { response.writeHead(304, headers).end(); return; }
+  response.writeHead(200, headers).end(answer.body);
 }).listen(PORT, '127.0.0.1', () => { console.log(`Mock glasses feed on http://127.0.0.1:${PORT}`); });

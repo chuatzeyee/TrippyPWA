@@ -1,94 +1,154 @@
 import { describe, it, expect } from 'vitest';
-import { STORE_KEY, parseEnvelope, trimFeed, loadEnvelope, saveEnvelope, clearEnvelope } from './store.js';
-import { fetchFeed, isFeed } from './sync.js';
-import { sampleFeed } from '../../js/lib/hud-test-kit.js';
-import { fakeBridge, fakeFeed, TOKEN, ORIGIN } from './test-kit.js';
+import { KEYS, OLD_KEY, parseEnvelope, parseLinkRecord, parseChoice, parseList, parseTripRecord, trimTrip, loadState, saveItem, saveTrip, clearState, clearTrips } from './store.js';
+import { DEFAULT_SETTINGS } from './settings.js';
+import { sampleFeed, sampleTrip, sampleTripList, LIVE_ID, SEOUL_ID } from '../../js/lib/hud-test-kit.js';
+import { fakeBridge, TOKEN, OTHER_TOKEN } from './test-kit.js';
 
-const envelope = (over = {}) => ({ v: 1, link: TOKEN, syncedAt: 1000, feed: sampleFeed(), ...over });
-const memory = () => {
-  const items = new Map();
+const TODAY = '2027-03-11';
+const record = (id = LIVE_ID, syncedAt = 1000, over = {}) => ({ v: 1, id, syncedAt, refs: false, trip: sampleTrip({ id, ...over }) });
+const linkRecord = (over = {}) => ({ v: 2, link: TOKEN, refused: false, ...over });
+const listRecord = (over = {}) => ({ v: 1, syncedAt: 1000, refs: false, auto: LIVE_ID, trips: sampleTripList(), ...over });
+const memory = (stored = {}) => {
+  const items = new Map(Object.entries(stored));
   return { items, getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value); }, removeItem: (key) => { items.delete(key); } };
 };
+const texts = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
+const oldEnvelope = (over = {}) => ({ [OLD_KEY]: JSON.stringify({ v: 1, link: TOKEN, syncedAt: 1000, feed: sampleFeed(), ...over }) });
 
-describe('the cache envelope', () => {
-  it('round trips through the Even app storage and reads back whole', async () => {
-    const bridge = fakeBridge();
-    expect(await saveEnvelope(bridge, null, envelope(), '2027-03-11')).toBe('full');
-    expect(await loadEnvelope(bridge, null)).toEqual(envelope());
+describe('the stored state', () => {
+  it('nothing stored: not linked, automatic, the default settings', async () => {
+    expect(await loadState(fakeBridge(), null, TODAY)).toEqual({
+      link: '', refused: false, settings: DEFAULT_SETTINGS, choice: { v: 1, tripId: null }, list: null, slots: { a: null, b: null }, migrated: false,
+    });
   });
 
-  it('treats a missing key, broken text, another version and a malformed link as nothing', () => {
-    for (const text of ['', '{', 'null', '[]', JSON.stringify({ v: 2, link: TOKEN }), JSON.stringify({ v: 1, link: 'short' }), 42]) {
-      expect(parseEnvelope(text)).toBe(null);
-    }
+  it('round trips every key through the Even app storage', async () => {
+    const bridge = fakeBridge();
+    expect(await saveItem(bridge, null, KEYS.link, linkRecord())).toBe('full');
+    await saveItem(bridge, null, KEYS.settings, { v: 1, rail: 'dots', tapGap: 400, dim: false });
+    await saveItem(bridge, null, KEYS.choice, { v: 1, tripId: SEOUL_ID });
+    await saveItem(bridge, null, KEYS.list, listRecord());
+    expect(await saveTrip(bridge, null, 'a', record(), TODAY)).toBe('full');
+    expect(await saveTrip(bridge, null, 'b', record(SEOUL_ID, 2000), TODAY)).toBe('full');
+    expect(await loadState(bridge, null, TODAY)).toEqual({
+      link: TOKEN, refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: false }, choice: { v: 1, tripId: SEOUL_ID },
+      list: listRecord(), slots: { a: record(), b: record(SEOUL_ID, 2000) }, migrated: false,
+    });
+  });
+
+  it('reads a missing key, broken text, another version and a malformed link as nothing', () => {
+    for (const text of ['', '{', 'null', '[]', 42, JSON.stringify({ v: 1, link: TOKEN }), JSON.stringify({ v: 2, link: 'short' })]) expect(parseLinkRecord(text)).toBe(null);
+    for (const text of ['', '{', JSON.stringify({ v: 1, tripId: 7 }), JSON.stringify({ v: 2, tripId: SEOUL_ID })]) expect(parseChoice(text)).toEqual({ v: 1, tripId: null });
+    expect(parseList(JSON.stringify({ v: 1, trips: 'x' }))).toBe(null);
+    expect(parseList(JSON.stringify({ v: 1, syncedAt: 'x', auto: 7, trips: [{ id: LIVE_ID }, { title: 'no id' }, null] }))).toEqual({ v: 1, syncedAt: null, refs: false, auto: null, trips: [{ id: LIVE_ID }] });
+    for (const text of ['', JSON.stringify({ v: 1, id: LIVE_ID, trip: [] }), JSON.stringify({ v: 1, id: '', trip: {} })]) expect(parseTripRecord(text)).toBe(null);
     expect(parseEnvelope(JSON.stringify({ v: 1, link: TOKEN, syncedAt: 'x', feed: 'text' }))).toEqual({ v: 1, link: TOKEN, syncedAt: null, feed: null });
   });
 
   it('keeps only the days from today on when the store refuses the whole trip', async () => {
-    const whole = JSON.stringify(envelope());
-    const bridge = fakeBridge({ maxBytes: whole.length - 200 });
-    expect(await saveEnvelope(bridge, null, envelope(), '2027-03-12')).toBe('trimmed');
-    const kept = await loadEnvelope(bridge, null);
-    expect(kept.feed.trip.itinerary_days.map((day) => day.date)).toEqual(['2027-03-12']);
-    expect(kept.feed.trip.extras).toEqual(envelope().feed.trip.extras);
+    const whole = JSON.stringify(record());
+    const bridge = fakeBridge({ stored: texts({ [KEYS.link]: linkRecord() }), maxBytes: whole.length - 200 });
+    expect(await saveTrip(bridge, null, 'a', record(), '2027-03-12')).toBe('trimmed');
+    const kept = (await loadState(bridge, null, TODAY)).slots.a;
+    expect(kept.trip.itinerary_days.map((day) => day.date)).toEqual(['2027-03-12']);
+    expect(kept.trip.extras).toEqual(sampleTrip().extras);
+    expect(trimTrip(null, TODAY)).toBe(null);
+    expect(trimTrip({ id: 'x' }, TODAY)).toEqual({ id: 'x' });
   });
 
   it('falls back to the second copy when the Even app storage takes nothing', async () => {
     const bridge = fakeBridge({ maxBytes: 10 });
     const backup = memory();
-    expect(await saveEnvelope(bridge, backup, envelope(), '2027-03-11')).toBe('backup');
-    expect(await loadEnvelope(bridge, backup)).toEqual(envelope());
-    expect(await saveEnvelope(bridge, null, envelope(), '2027-03-11')).toBe('none');
+    expect(await saveItem(bridge, backup, KEYS.link, linkRecord())).toBe('backup');
+    expect(await saveTrip(bridge, backup, 'a', record(), TODAY)).toBe('backup');
+    expect(await loadState(bridge, backup, TODAY)).toMatchObject({ link: TOKEN, slots: { a: record(), b: null } });
+    expect(await saveTrip(bridge, null, 'a', record(), TODAY)).toBe('none');
   });
 
-  it('prefers the later sync of the same link, and survives a store that throws', async () => {
-    const bridge = fakeBridge({ stored: { [STORE_KEY]: JSON.stringify(envelope({ syncedAt: 1000 })) } });
-    const backup = memory();
-    backup.setItem(STORE_KEY, JSON.stringify(envelope({ syncedAt: 2000 })));
-    expect((await loadEnvelope(bridge, backup)).syncedAt).toBe(2000);
+  it('prefers the later read of a trip, the whole copy over the smaller one, and never two slots with one trip', async () => {
+    const bridge = fakeBridge({ stored: texts({ [KEYS.link]: linkRecord(), [KEYS.a]: record(LIVE_ID, 1000), [KEYS.b]: record(SEOUL_ID, 500) }) });
+    const backup = memory(texts({ [KEYS.link]: linkRecord(), [KEYS.a]: record(LIVE_ID, 2000, { title: 'Later' }), [KEYS.b]: record(LIVE_ID, 3000, { title: 'Latest' }) }));
+    const state = await loadState(bridge, backup, TODAY);
+    expect(state.slots).toEqual({ a: record(LIVE_ID, 3000, { title: 'Latest' }), b: null });
+  });
+
+  it('ignores a second copy made for another link, and survives a store that throws', async () => {
+    const bridge = fakeBridge({ stored: texts({ [KEYS.link]: linkRecord() }) });
+    const backup = memory(texts({ [KEYS.link]: linkRecord({ link: OTHER_TOKEN }), [KEYS.a]: record(), [KEYS.list]: listRecord(), [KEYS.choice]: { v: 1, tripId: SEOUL_ID } }));
+    expect(await loadState(bridge, backup, TODAY)).toMatchObject({ link: TOKEN, list: null, slots: { a: null, b: null }, choice: { tripId: null } });
     const broken = { getItem: async () => { throw new Error('no store'); }, setItem: async () => { throw new Error('no store'); } };
-    expect(await loadEnvelope(broken, null)).toBe(null);
-    expect(await saveEnvelope(broken, null, envelope(), '2027-03-11')).toBe('none');
+    expect(await loadState(broken, null, TODAY)).toMatchObject({ link: '', list: null });
+    expect(await saveItem(broken, null, KEYS.link, linkRecord())).toBe('none');
   });
 
-  it('forgets both copies', async () => {
-    const bridge = fakeBridge();
-    const backup = memory();
-    await saveEnvelope(bridge, backup, envelope(), '2027-03-11');
-    await clearEnvelope(bridge, backup);
-    expect(await loadEnvelope(bridge, backup)).toBe(null);
+  it('unlink forgets everything but the settings, in both copies', async () => {
+    const stored = texts({ [KEYS.link]: linkRecord(), [KEYS.settings]: { v: 1, rail: 'dots', tapGap: 400, dim: true }, [KEYS.choice]: { v: 1, tripId: SEOUL_ID }, [KEYS.list]: listRecord(), [KEYS.a]: record(), [KEYS.b]: record(SEOUL_ID) });
+    const bridge = fakeBridge({ stored });
+    const backup = memory(stored);
+    await clearState(bridge, backup);
+    expect(await loadState(bridge, backup, TODAY)).toEqual({
+      link: '', refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: true }, choice: { v: 1, tripId: null }, list: null, slots: { a: null, b: null }, migrated: false,
+    });
+    expect([...bridge.items.values()].join('') + [...backup.items.values()].join('')).not.toContain(TOKEN);
   });
 
-  it('trimFeed leaves a feed without days alone', () => {
-    expect(trimFeed({ v: 1, linked: false }, '2027-03-11')).toEqual({ v: 1, linked: false });
-    expect(trimFeed(null, '2027-03-11')).toBe(null);
+  it('a refused link keeps the link and the settings and forgets the trips', async () => {
+    const stored = texts({ [KEYS.link]: linkRecord({ refused: true }), [KEYS.choice]: { v: 1, tripId: SEOUL_ID }, [KEYS.list]: listRecord(), [KEYS.a]: record() });
+    const bridge = fakeBridge({ stored });
+    await clearTrips(bridge, null);
+    expect(await loadState(bridge, null, TODAY)).toMatchObject({ link: TOKEN, refused: true, choice: { tripId: null }, list: null, slots: { a: null, b: null } });
   });
 });
 
-describe('fetchFeed', () => {
-  const url = `${ORIGIN}/functions/v1/trip-calendar/${TOKEN}.json`;
-
-  it('reads a feed with a plain request that needs no preflight', async () => {
-    const seen = [];
-    const server = fakeFeed(sampleFeed());
-    const result = await fetchFeed(url, (address, init) => { seen.push(init); return server.fetch(address); });
-    expect(result).toEqual({ ok: true, feed: sampleFeed() });
-    expect(seen[0]).toMatchObject({ method: 'GET', cache: 'no-cache', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' });
-    expect(seen[0].headers).toBeUndefined();
+describe('carrying over the envelope of the first version', () => {
+  it('a linked trip: the link, the trip in slot a, a list naming it, and the old key emptied', async () => {
+    const bridge = fakeBridge({ stored: oldEnvelope() });
+    const state = await loadState(bridge, null, TODAY);
+    expect(state).toMatchObject({
+      link: TOKEN, refused: false, migrated: true, choice: { tripId: null },
+      list: { v: 1, syncedAt: 1000, refs: false, auto: 'trip-1', trips: [] },
+      slots: { a: { v: 1, id: 'trip-1', syncedAt: 1000, refs: false, trip: sampleTrip() }, b: null },
+    });
+    expect(bridge.items.get(OLD_KEY)).toBe('');
+    expect(JSON.parse(bridge.items.get(KEYS.link))).toEqual(linkRecord());
+    // The next launch reads the new keys and finds the same state.
+    expect(await loadState(bridge, null, TODAY)).toEqual({ ...state, migrated: false });
   });
 
-  it('reads the not linked answer as an answer', async () => {
-    expect(await fetchFeed(url, fakeFeed({ v: 1, linked: false }).fetch)).toEqual({ ok: true, feed: { v: 1, linked: false } });
+  it('keeps the booking reference switch of the old feed', async () => {
+    const state = await loadState(fakeBridge({ stored: oldEnvelope({ feed: sampleFeed({ refs: true }) }) }), null, TODAY);
+    expect(state.list.refs).toBe(true);
+    expect(state.slots.a.refs).toBe(true);
   });
 
-  it('calls everything else a failure, never an answer', async () => {
-    expect(await fetchFeed(url, fakeFeed('offline').fetch)).toEqual({ ok: false, reason: 'network' });
-    expect(await fetchFeed(url, fakeFeed('down').fetch)).toEqual({ ok: false, reason: 'status' });
-    expect(await fetchFeed(url, fakeFeed('calendar').fetch)).toEqual({ ok: false, reason: 'type' });
-    for (const body of [null, [], 'text', {}, { v: 2, linked: true, trip: null }, { v: 1, linked: 'yes' }, { v: 1, linked: true }, { v: 1, linked: true, trip: [] }]) {
-      expect(await fetchFeed(url, fakeFeed(body).fetch)).toEqual({ ok: false, reason: 'body' });
-      expect(isFeed(body)).toBe(false);
-    }
-    expect(await fetchFeed('', fakeFeed(sampleFeed()).fetch)).toEqual({ ok: false, reason: 'address' });
+  it('a link the server had refused stays refused; a link never read has no list; no trip has no slot', async () => {
+    expect(await loadState(fakeBridge({ stored: oldEnvelope({ feed: { v: 1, linked: false } }) }), null, TODAY)).toMatchObject({ link: TOKEN, refused: true, list: null, slots: { a: null, b: null } });
+    expect(await loadState(fakeBridge({ stored: oldEnvelope({ feed: null, syncedAt: null }) }), null, TODAY)).toMatchObject({ link: TOKEN, refused: false, list: null });
+    expect(await loadState(fakeBridge({ stored: oldEnvelope({ feed: sampleFeed({ trip: null }) }) }), null, TODAY)).toMatchObject({ link: TOKEN, list: { auto: null, trips: [] }, slots: { a: null, b: null } });
+  });
+
+  it('reads the old envelope from the second copy too, the later of the two', async () => {
+    const backup = memory(oldEnvelope({ syncedAt: 2000 }));
+    const state = await loadState(fakeBridge({ stored: oldEnvelope() }), backup, TODAY);
+    expect(state.slots.a.syncedAt).toBe(2000);
+    expect(backup.items.has(OLD_KEY)).toBe(false);
+  });
+
+  it('keeps the old key while the new keys do not read back from the Even app storage', async () => {
+    const stored = oldEnvelope();
+    const bridge = fakeBridge({ stored });
+    const setItem = bridge.setItem.bind(bridge);
+    bridge.setItem = async (key, value) => (key === KEYS.a ? false : setItem(key, value));
+    const backup = memory();
+    const state = await loadState(bridge, backup, TODAY);
+    expect(state).toMatchObject({ link: TOKEN, migrated: true, slots: { a: { id: 'trip-1' } } });
+    expect(bridge.items.get(OLD_KEY)).toBe(stored[OLD_KEY]);
+    // The trip is still found on the next launch, from the second copy.
+    expect((await loadState(bridge, backup, TODAY)).slots.a.id).toBe('trip-1');
+  });
+
+  it('is not done when a new link is already stored', async () => {
+    const bridge = fakeBridge({ stored: { ...oldEnvelope({ link: OTHER_TOKEN }), ...texts({ [KEYS.link]: linkRecord() }) } });
+    expect(await loadState(bridge, null, TODAY)).toMatchObject({ link: TOKEN, migrated: false, slots: { a: null, b: null } });
   });
 });

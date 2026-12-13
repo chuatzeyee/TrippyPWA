@@ -1,0 +1,306 @@
+// The plugin on the glasses: the trips, the three settings with the fallback to dots, and the
+// Display test. The ways through the screens are in app-nav.test.js.
+import { describe, it, expect } from 'vitest';
+import { KEYS } from './store.js';
+import { tokyo, LIVE_ID, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
+import { TAP, DOUBLE_TAP, SWIPE_DOWN, listTap } from './test-kit.js';
+import { setupApp, screenOf, threeTrips, readyApp, linkedStore, chooseItem, readItem, callNames, MORNING } from './test-feed.js';
+import { sampleTrip } from '../../js/lib/hud-test-kit.js';
+import { glassesAnswer2 } from '../../supabase/functions/_shared/trip-glasses.mjs';
+import { glassesQuery } from '../../supabase/functions/trip-calendar/glasses.mjs';
+
+describe('trips', () => {
+
+  it('the list: the shown trip first, then live, upcoming and ended', async () => {
+    const made = await readyApp();
+    const { bridge } = made;
+    await chooseItem(made, 'Trips');
+    expect(bridge.words()).toMatchObject({ head: 'Trips   3', list: ['Kyushu in spring  10 Mar  Day 2 of 5', 'Seoul long weekend  20 Mar  In 9 days', 'Taipei food run  27 Feb  Ended 3 Mar'] });
+  });
+
+  it('online: choosing another trip fetches it by id, shows its first day and pins it', async () => {
+    const made = await readyApp();
+    const { app, bridge, server, press } = made;
+    await chooseItem(made, 'Trips');
+    await press(listTap(1));
+    expect(server.urls.at(-1).endsWith(`.json?v=2&trip=${SEOUL_ID}`)).toBe(true);
+    expect(bridge.words().head).toBe('In 9 days   Sat 20 Mar   Day 1 of 5');
+    expect(bridge.words().foot).toContain('Double tap Exit');
+    expect(readItem(bridge, KEYS.choice)).toEqual({ v: 1, tripId: SEOUL_ID });
+    expect(readItem(bridge, KEYS.b).id).toBe(SEOUL_ID);
+    expect(app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin' });
+    // The pin holds over a relaunch, and both trips are stored.
+    const again = setupApp({ stored: Object.fromEntries(bridge.items), mode: 'offline' });
+    await again.app.start();
+    expect(again.app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin', syncFailed: true });
+  });
+
+  it('choosing the trip automatic would show clears the pin', async () => {
+    const made = await readyApp({ stored: linkedStore({ [KEYS.choice]: { v: 1, tripId: SEOUL_ID } }) });
+    const { app, bridge, press } = made;
+    expect(app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin' });
+    await chooseItem(made, 'Trips');
+    expect(bridge.words().list[0]).toContain('Seoul long weekend');
+    await press(listTap(1));
+    expect(app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto' });
+    expect(readItem(bridge, KEYS.choice)).toEqual({ v: 1, tripId: null });
+  });
+
+  it('an ended trip opens on its last day for this session only, and is never pinned', async () => {
+    const made = await readyApp();
+    const { app, bridge, press } = made;
+    await chooseItem(made, 'Trips');
+    await press(listTap(2));
+    expect(bridge.words().head).toBe('8 days ago   Wed 3 Mar   Day 5 of 5');
+    expect(app.status()).toMatchObject({ tripTitle: 'Taipei food run', choice: 'session' });
+    expect(bridge.items.get(KEYS.choice) ?? '').not.toContain(TAIPEI_ID);
+    const again = setupApp({ stored: Object.fromEntries(bridge.items) });
+    await again.app.start();
+    expect(again.app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto' });
+  });
+
+  it('offline: a stored trip opens, one that is not stored reads Not stored and cannot be opened', async () => {
+    const stored = linkedStore({ [KEYS.b]: { v: 1, id: SEOUL_ID, syncedAt: MORNING - 60000, refs: false, trip: threeTrips()[1] } });
+    const made = await readyApp({ stored, mode: 'offline' });
+    const { app, bridge, press } = made;
+    await chooseItem(made, 'Trips');
+    expect(bridge.words().list).toEqual(['Kyushu in spring  10 Mar  Day 2 of 5', 'Seoul long weekend  20 Mar  In 9 days', 'Taipei food run  27 Feb  Not stored']);
+    await press(listTap(2));
+    expect(screenOf(bridge)).toBe('trips');
+    expect(app.status().tripTitle).toBe('Kyushu in spring');
+    await press(listTap(1));
+    expect(bridge.words().head).toBe('In 9 days   Sat 20 Mar   Day 1 of 5');
+    expect(bridge.words().foot).toContain('Sync failed');
+    expect(app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin' });
+  });
+
+  it('the network goes while a trip that is not stored is fetched: the choice is put back and the list says Not stored', async () => {
+    const made = await readyApp();
+    const { app, bridge, server, press } = made;
+    await chooseItem(made, 'Trips');
+    server.mode = 'offline';
+    await press(listTap(1));
+    expect(screenOf(bridge)).toBe('trips');
+    expect(bridge.words().list[1]).toBe('Seoul long weekend  20 Mar  Not stored');
+    expect(app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto', syncFailed: true });
+    expect(bridge.items.get(KEYS.choice) ?? '').not.toContain(SEOUL_ID);
+    await press(DOUBLE_TAP);
+    expect(bridge.words().head).toBe('Today   Thu 11 Mar   Day 2 of 5');
+  });
+
+  it('a pin ends with its trip: at midnight in the trip\'s zone the glasses are back on automatic', async () => {
+    // Seoul is pinned and under way on its last day, the 24th.
+    const made = await readyApp({ stored: linkedStore({ [KEYS.choice]: { v: 1, tripId: SEOUL_ID } }), at: tokyo('2027-03-24', '23:58'), mode: 'offline' });
+    made.server.mode = 'ok';
+    await made.app.refresh();
+    expect(made.app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin', dayLine: 'Day 5 of 5' });
+    made.server.mode = 'offline';
+    made.clock.ms = tokyo('2027-03-25', '00:00');
+    await made.app.tick();
+    expect(made.app.status()).toMatchObject({ choice: 'auto', state: 'no-trip' });
+    expect(readItem(made.bridge, KEYS.choice)).toEqual({ v: 1, tripId: null });
+  });
+
+  it('a pinned trip the server no longer offers gives way to the automatic one', async () => {
+    const { app, bridge, server } = await readyApp({ stored: linkedStore({ [KEYS.choice]: { v: 1, tripId: SEOUL_ID } }), trips: [threeTrips()[0]] });
+    expect(server.urls[0].endsWith(`&trip=${SEOUL_ID}`)).toBe(true);
+    expect(app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto' });
+    expect(readItem(bridge, KEYS.choice)).toEqual({ v: 1, tripId: null });
+  });
+
+  it('the phone picker: a trip, then Automatic; offline a trip that is not stored is refused and nothing changes', async () => {
+    const { app, bridge, server } = await readyApp();
+    expect(await app.chooseTrip(SEOUL_ID)).toEqual({ ok: true });
+    expect(bridge.words().head).toBe('In 9 days   Sat 20 Mar   Day 1 of 5');
+    // The picker keeps its order by date; the chosen trip is marked, not moved to the top.
+    expect(app.status().trips.map((row) => [row.title, row.shown])).toEqual([['Kyushu in spring', false], ['Seoul long weekend', true], ['Taipei food run', false]]);
+    expect(await app.chooseTrip(null)).toEqual({ ok: true });
+    expect(app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto' });
+    server.mode = 'offline';
+    expect(await app.chooseTrip(TAIPEI_ID)).toEqual({ ok: false, reason: 'offline' });
+    expect(app.status()).toMatchObject({ tripTitle: 'Kyushu in spring', choice: 'auto' });
+    expect(screenOf(bridge)).toBe('day');
+    const bare = setupApp();
+    await bare.app.start();
+    expect(await bare.app.chooseTrip(SEOUL_ID)).toEqual({ ok: false, reason: 'unlinked' });
+  });
+});
+
+describe('the stored trips', () => {
+  it('looking at two other trips does not push the live trip out of storage', async () => {
+    const made = await readyApp();
+    await chooseItem(made, 'Trips');
+    await made.press(listTap(1));
+    await chooseItem(made, 'Trips');
+    await made.press(listTap(made.bridge.words().list.findIndex((item) => item.startsWith('Taipei'))));
+    expect(made.app.status()).toMatchObject({ tripTitle: 'Taipei food run', choice: 'session' });
+    const again = setupApp({ stored: Object.fromEntries(made.bridge.items), mode: 'offline' });
+    await again.app.start();
+    // The ended trip was a choice for that session: a relaunch is back on automatic, and it is stored.
+    expect(again.app.status()).toMatchObject({ state: 'ready', tripTitle: 'Kyushu in spring', choice: 'auto' });
+  });
+
+  it('booking references switched off: a stored trip still holding them is forgotten until read again', async () => {
+    const stored = linkedStore({
+      [KEYS.list]: { v: 1, syncedAt: MORNING, refs: true, auto: LIVE_ID, trips: threeTrips().map(({ id, title, start_date, end_date, timezone }) => ({ id, title, start_date, end_date, timezone })) },
+      [KEYS.a]: { v: 1, id: LIVE_ID, syncedAt: MORNING, refs: true, trip: threeTrips()[0] },
+      [KEYS.b]: { v: 1, id: SEOUL_ID, syncedAt: MORNING - 60000, refs: true, trip: threeTrips()[1] },
+    });
+    const { bridge } = await readyApp({ stored });
+    expect(readItem(bridge, KEYS.a)).toMatchObject({ id: LIVE_ID, refs: false });
+    expect(bridge.items.get(KEYS.b) ?? '').toBe('');
+  });
+});
+
+describe('the automatic trip, against the real feed', () => {
+  // The function itself answers here. A trip that names no zone is placed by UTC on the server and
+  // by the phone's date in the plugin, so between the two midnights they name different trips.
+  const realServer = (made, rows) => {
+    made.server.fetch = async (url) => {
+      made.server.urls.push(url);
+      const { body } = glassesAnswer2(rows, { nowMs: made.clock.ms, refs: false, tripId: glassesQuery(url).tripId });
+      return { status: 200, headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }), json: async () => JSON.parse(body) };
+    };
+  };
+
+  it('the plugin asks for its own automatic trip when the server names another', async () => {
+    const rows = [sampleTrip({ id: LIVE_ID, timezone: undefined, wizard_state: {} }), threeTrips()[1]];
+    // 00:30 on the 15th in Tokyo: the first trip ended yesterday there, and is live until 09:00 by UTC.
+    const made = setupApp({ at: tokyo('2027-03-15', '00:30'), stored: { [KEYS.link]: JSON.stringify({ v: 2, link: 'ab'.repeat(32), refused: false }) } });
+    realServer(made, rows);
+    await made.app.start();
+    await made.app.settled();
+    expect(made.app.status()).toMatchObject({ state: 'ready', tripTitle: 'Seoul long weekend', choice: 'auto' });
+    expect(made.server.urls.map((url) => url.split('.json')[1])).toEqual(['?v=2', `?v=2&trip=${SEOUL_ID}`]);
+    // The next reads ask for it straight away, and nothing is pinned.
+    await made.app.refresh();
+    expect(made.server.urls.at(-1).endsWith(`&trip=${SEOUL_ID}`)).toBe(true);
+    expect(made.bridge.items.get(KEYS.choice) ?? '').not.toContain(SEOUL_ID);
+  });
+});
+
+describe('the three settings', () => {
+  it('Rail dots: no picture on any screen, a mark at the start of each row, kept over a relaunch', async () => {
+    const { app, bridge, press } = await readyApp();
+    const before = bridge.calls.length;
+    await app.setSetting('rail', 'dots');
+    await app.settled();
+    expect(bridge.page.imageObject).toBeUndefined();
+    expect(callNames(bridge, before)).toEqual(['rebuild']);
+    expect(bridge.words().pnames).toBe('■ Kushida Shrine');
+    expect(bridge.words().anames).toContain('◆ Hakata to Kumamoto');
+    for (const index of [0]) { await press(TAP); await press(listTap(index)); }
+    expect(bridge.page.imageObject).toBeUndefined();
+    expect(bridge.words().when).toBe('10:30\nIn 30 min');
+    expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 250, dim: true });
+    const again = setupApp({ stored: Object.fromEntries(bridge.items), mode: 'offline' });
+    await again.app.start();
+    await again.app.settled();
+    expect(again.bridge.page.imageObject).toBeUndefined();
+    expect(again.bridge.calls.some(([name]) => name === 'image')).toBe(false);
+  });
+
+  it('Dim passed rows off: the passed rows are as bright as the others', async () => {
+    const { app, bridge } = await readyApp();
+    const colour = () => bridge.page.textObject.find((box) => box.containerName === 'pnames').textColor;
+    expect(colour()).toBe(1);
+    await app.setSetting('dim', 'false');
+    expect(colour()).toBe(4);
+    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: false });
+  });
+
+  it('an unknown setting or value changes nothing', async () => {
+    const { app, bridge } = await readyApp();
+    await app.setSetting('rail', 'neon');
+    await app.setSetting('colour', 'red');
+    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true });
+    expect(bridge.items.has(KEYS.settings)).toBe(false);
+  });
+
+  it('one failed picture turns the session to dots; the stored setting stays, and choosing Drawn again tries pictures again', async () => {
+    const made = setupApp({ stored: linkedStore(), mode: 'offline' });
+    made.bridge.imageResult = false;
+    await made.app.start();
+    await made.app.settled();
+    expect(made.bridge.page.imageObject).toBeUndefined();
+    expect(made.bridge.words().pnames).toBe('■ Kushida Shrine');
+    // The launch draws twice (from storage, then with Syncing), so the first picture may be tried twice.
+    expect(made.bridge.calls.filter(([name]) => name === 'image').length).toBeLessThanOrEqual(2);
+    expect(made.bridge.calls.filter(([name]) => name === 'image').every(([, picture]) => picture === 'pips')).toBe(true);
+    expect(made.app.status()).toMatchObject({ trouble: 'failed', settings: { rail: 'drawn' } });
+    expect(made.bridge.items.has(KEYS.settings)).toBe(false);
+    made.bridge.imageResult = true;
+    await made.app.setSetting('rail', 'drawn');
+    await made.app.settled();
+    expect(made.app.status().trouble).toBe('');
+    expect([...made.bridge.pictures.keys()]).toEqual(['pips', 'railA', 'railB']);
+  });
+
+  it('two pictures slower than a second turn the session to dots, and the text was up before either', async () => {
+    const made = setupApp({ stored: linkedStore(), mode: 'offline' });
+    made.bridge.imageDelayMs = 1200;
+    await made.app.start();
+    await made.app.settled();
+    expect(made.app.status().trouble).toBe('slow');
+    expect(made.bridge.page.imageObject).toBeUndefined();
+    const calls = made.bridge.calls.map(([name]) => name);
+    expect(calls.indexOf('create')).toBeLessThan(calls.indexOf('image'));
+    expect(calls.filter((name) => name === 'image').length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('the Display test', () => {
+  it('is entered from the phone page, walks its five pages on the glasses and ends on a swipe down', async () => {
+    const { app, bridge, press } = await readyApp();
+    await app.startProbe();
+    await app.settled();
+    expect(bridge.words().head).toContain('Display test   1 of 5   Brightness');
+    expect(app.status().probe).toEqual({ running: true, rows: [{ label: 'Display test', value: '1 of 5' }] });
+    await press(TAP);
+    expect(bridge.words().head).toContain('2 of 5   Glyphs');
+    await press(TAP);
+    expect(bridge.words().foot).toContain('3 of 5');
+    expect([...bridge.pictures.keys()]).toEqual(['pips', 'railA', 'railB']);
+    expect(bridge.words().foot).toMatch(/^Tap Next +3 of 5 +Images {3}\d+ ms {3}\d+ ms {3}\d+ ms$/);
+    expect(app.status().probe.rows.map((row) => row.label)).toEqual(['Display test', 'Image 1', 'Image 2', 'Image 3']);
+    await press(TAP);
+    expect(bridge.words().list).toEqual(['Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6', 'Next page']);
+    await press(listTap(2));
+    expect(bridge.words().foot).toContain('Tapped   Row 3');
+    await press(listTap(6));
+    expect(bridge.words().head).toContain('5 of 5   Taps');
+    await press(TAP);
+    await press(DOUBLE_TAP);
+    expect(bridge.words().values).toBe('First\n1000 ms');
+    expect(bridge.calls.some(([name]) => name === 'exit')).toBe(false);
+    await press(SWIPE_DOWN);
+    // What it found stays on the phone page after it ended.
+    expect(app.status().probe.running).toBe(false);
+    expect(app.status().probe.rows.map((row) => `${row.label} ${row.value}`)).toEqual(expect.arrayContaining(['List Row 3', 'Tap First', 'Double tap 1000 ms', 'Swipe down 1000 ms']));
+    expect(bridge.words().head).toBe('Today   Thu 11 Mar   Day 2 of 5');
+  });
+
+  it('sees every tap with no gap applied, runs without a link, and End test on the phone page leaves it', async () => {
+    const { app, bridge, clock } = setupApp();
+    await app.start();
+    await app.startProbe();
+    clock.ms += 1000;
+    await bridge.emit(TAP);
+    clock.ms += 100;
+    await bridge.emit(TAP);
+    expect(bridge.words().foot).toContain('3 of 5');
+    await app.endProbe();
+    expect(screenOf(bridge)).toBe('fixed');
+    expect(app.status().probe.running).toBe(false);
+  });
+
+  it('a failed picture in the test is a result to read, not a reason to fall back', async () => {
+    const { app, bridge, press } = await readyApp();
+    await app.startProbe();
+    await press(TAP);
+    bridge.imageResult = false;
+    await press(TAP);
+    expect(app.status().probe.rows.find((row) => row.label === 'Image 1').value).toBe('Failed');
+    expect(app.status().trouble).toBe('');
+  });
+});

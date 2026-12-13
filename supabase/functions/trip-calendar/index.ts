@@ -30,14 +30,21 @@
 //   - The ETag is taken from the body without its generatedAt, so an unchanged trip answers 304.
 //   - The trips are read with named columns, and only listed keys are sent. Nothing is written
 //     but the same last_fetched_at stamp.
+//   - <token>.json?v=2 answers version 2: a short list of the owner's trips (id, title, dates and
+//     zone of those going on, the next five and those that ended in the last 14 days) and one
+//     whole trip, the automatic one or with &trip=<id> a listed one. The id is matched in memory
+//     against the rows read for the owner of the link and never enters a database filter: an id
+//     of another account, of no trip or of a trip outside the list gets the automatic answer. A
+//     link that is not there gets {"v":2,"linked":false}. Any request without v=2 is version 1
+//     and is answered exactly as before, for the plugins already installed.
 // Pure parts: ./feed.mjs and ./glasses.mjs. Events and calendar text: ../_shared/trip-calendar.mjs.
 // The trimmed trip: ../_shared/trip-glasses.mjs.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { calendarIcs } from "../_shared/trip-calendar.mjs";
-import { NOT_LINKED_BODY, glassesAnswer } from "../_shared/trip-glasses.mjs";
+import { NOT_LINKED_BODY, NOT_LINKED_BODY_2, glassesAnswer, glassesAnswer2 } from "../_shared/trip-glasses.mjs";
 import { etagMatches, etagOf, feedEvents, stampDue, utcDate } from "./feed.mjs";
-import { GLASSES_CORS, GLASSES_HEADERS, GLASSES_TRIP_COLUMNS, feedRequest } from "./glasses.mjs";
+import { GLASSES_CORS, GLASSES_HEADERS, GLASSES_TRIP_COLUMNS, feedRequest, glassesQuery } from "./glasses.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -107,9 +114,10 @@ async function stampFetched(feed: FeedRow, nowMs: number): Promise<void> {
   if (error) logProblem("stamp", error.code);
 }
 
-// What a link that is not there gets: an empty calendar, or "not linked" for the glasses.
+// What a link that is not there gets: an empty calendar, or "not linked" for the glasses (in the version asked).
 function noLinkReply(req: Request, kind: Kind): Promise<Response> {
-  return kind === "json" ? glassesReply(req, NOT_LINKED_BODY) : calendarReply(req, calendarIcs([], { name: CALENDAR_NAME }));
+  if (kind === "json") return glassesReply(req, glassesQuery(req.url).version === 2 ? NOT_LINKED_BODY_2 : NOT_LINKED_BODY);
+  return calendarReply(req, calendarIcs([], { name: CALENDAR_NAME }));
 }
 
 async function feedReply(req: Request, kind: Kind, token: string, nowMs: number): Promise<Response> {
@@ -130,7 +138,11 @@ async function feedReply(req: Request, kind: Kind, token: string, nowMs: number)
     return unavailable(kind);
   }
   if (kind === "json") {
-    const answer = glassesAnswer(trips.data ?? [], { nowMs, refs: row.show_refs === true });
+    // Version 2 only for v=2; the trip id it may carry is matched inside glassesAnswer2, never in a query.
+    const query = glassesQuery(req.url);
+    const answer = query.version === 2
+      ? glassesAnswer2(trips.data ?? [], { nowMs, refs: row.show_refs === true, tripId: query.tripId })
+      : glassesAnswer(trips.data ?? [], { nowMs, refs: row.show_refs === true });
     await stampFetched(row, nowMs);
     return glassesReply(req, answer.body, answer.tagged);
   }

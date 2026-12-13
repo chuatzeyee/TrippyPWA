@@ -1,18 +1,20 @@
-// What the glasses show (Even Realities G2): one model for the Now rail, the Today list, the Stop
-// detail and the fixed screens, built from the feed the trip-calendar function serves as .json.
+// What the glasses show (Even Realities G2): one model for the day view (Now is the day view of
+// today), the menu, the lists, the stop detail and the fixed screens, built from one trip of the
+// feed the trip-calendar function serves as .json. The day on screen is today unless one is asked for.
 // Pure: `now` and the device zone are passed in, and nothing here reads the clock, the zone of the
 // machine, storage or the network. The strings are clean text (the copy rule applied) but not yet
 // checked for glyphs, clipped or laid out: the plugin's screens do that with hud-text.js.
-import { tripStatus, tripZone, zonedToday } from './trip-status.js';
+import { tripStatus, zonedToday } from './trip-status.js';
 import { isoToUtc } from './trip-extras.js';
 import { clock, HUD_LIMITS } from './hud-text.js';
 import { HUD_WORDS, clean, dateLine, dateOnly, dayRows, isObject, listOf } from './hud-rows.js';
 
-export { HUD_WORDS };
+import { countdownWords, stateWord, stopFacts, dayFrame, dayInfo, pipsOf, daysList, menuOf, summaryOf, daysBetween } from './hud-days.js';
+
+export { HUD_WORDS, countdownWords, stateWord, stopFacts };
 
 const W = HUD_WORDS;
 const DAY_MINUTES = 1440;
-const DAY_MS = 86400000;
 
 function validZone(zone) {
   if (typeof zone !== 'string' || !zone) return 'UTC';
@@ -73,39 +75,56 @@ function todayList(rows) {
 
 const byDayNumber = (a, b) => (Number(a.day_number) || 0) - (Number(b.day_number) || 0);
 
-// The itinerary row of today for a live plan: the one tripStatus points at, unless it is dated
-// another day (rowOfToday in trip-overview-model.js). An upcoming plan previews its first day.
-function dayRowOf(days, status, date) {
-  if (status.phase === 'live') {
-    const found = status.live && status.live.dayIndex !== null ? days[status.live.dayIndex] : null;
-    return found && (dateOnly(found.date) || date) === date ? found : null;
-  }
+// The itinerary row of a day: the row dated that day, else the row with no date whose number is
+// the day's (the rule of rowOfToday in trip-overview-model.js, for any day of the plan).
+function dayRowOf(days, date, dayNumber) {
   return days.find((day) => dateOnly(day.date) === date)
-    ?? days.find((day) => Number(day.day_number) === 1 && !dateOnly(day.date))
+    ?? days.find((day) => Number(day.day_number) === dayNumber && !dateOnly(day.date))
     ?? null;
 }
 
-function readyParts(feed, now, deviceZone) {
+function readyParts(feed, now, deviceZone, wanted, showEnded) {
   const trip = feed.trip;
   const days = listOf(trip.itinerary_days).filter(isObject).sort(byDayNumber);
   const status = tripStatus(trip, days, now, deviceZone);
-  if (status.phase !== 'live' && status.phase !== 'upcoming') return null;
-  const live = status.phase === 'live';
-  const date = live ? zonedToday(now, tripZone(trip, deviceZone), deviceZone) : dateOnly(trip.start_date);
-  const day = dayRowOf(days, status, date);
+  const start = dateOnly(trip.start_date);
+  // A trip that has ended is shown only when it was asked for by name (the Trips list).
+  if (!start || !(status.phase === 'live' || status.phase === 'upcoming' || (status.phase === 'past' && showEnded))) return null;
+  const endDate = dateOnly(trip.end_date);
+  const deviceToday = zonedToday(now, deviceZone, deviceZone);
+  const frame = dayFrame({
+    start, end: endDate && endDate >= start ? endDate : start, phase: status.phase,
+    tripToday: zonedToday(now, status.zone, deviceZone), deviceToday, wanted,
+  });
+  const { date } = frame;
+  const rowFor = (day, dayNumber) => dayRowOf(days, day, dayNumber);
+  const dayRow = rowFor(date, daysBetween(start, date) + 1);
+  const day = dayInfo(frame, clean(dayRow?.title));
   // The day of the plan is read in the zone of the trip, the time of day on the phone: the stops of
   // the day someone leaves home are in home time, and in the trip's own zone the two agree. A phone
   // still on the date before marks nothing as passed, one already on the next date marks it all.
+  // Only today has a minute: on any other day nothing has passed and nothing is next.
   // ponytail: a phone with its automatic time zone switched off is out by the difference all trip;
   // give each stop a zone of its own when one plan spans two.
-  const deviceToday = zonedToday(now, deviceZone, deviceZone);
-  const nowMinutes = live ? zonedMinutes(now, deviceZone) + DAY_MINUTES * Math.round((isoToUtc(deviceToday) - isoToUtc(date)) / DAY_MS) : null;
-  const rows = dayRows({ trip, day, date, deviceToday, nowMinutes, refs: feed.refs === true });
+  const nowMinutes = day.isToday ? zonedMinutes(now, deviceZone) + DAY_MINUTES * daysBetween(date, deviceToday) : null;
+  const plain = dayRows({ trip, day: dayRow, date, deviceToday, nowMinutes, refs: feed.refs === true, bookBy: day.isHome });
+  const nextIndex = nextRowIndex(plain, nowMinutes);
+  const rows = plain.map((row, i) => ({ ...row, next: i === nextIndex }));
+  const next = nextIndex >= 0 ? rows[nextIndex] : null;
+  const countdown = next ? countdownWords(next.minutes - nowMinutes) : '';
+  const earlier = rows.filter((row) => row.passed).length;
+  const ahead = rows.length - earlier;
+  const title = clean(trip.title);
   return {
-    trip: { id: trip.id ?? null, title: clean(trip.title), phase: status.phase, dayLine: status.text, date, dateLine: dateLine(date), dayTitle: clean(day?.title) },
-    rows,
-    nextIndex: nextRowIndex(rows, nowMinutes),
-    list: todayList(rows),
+    trip: {
+      id: trip.id ?? null, title, phase: status.phase, dayLine: status.text, date, dateLine: day.dateLine, dayTitle: day.title,
+      start, end: frame.end, zone: status.zone,
+    },
+    rows, nextIndex, list: todayList(rows), day, nowMinutes, countdown, ahead, earlier,
+    pips: pipsOf(frame),
+    days: daysList(frame, (other, dayNumber) => clean(rowFor(other, dayNumber)?.title)),
+    menu: menuOf(frame, day, rows, nextIndex),
+    summary: summaryOf({ title, day, next, countdown, ahead }),
   };
 }
 
@@ -113,16 +132,19 @@ const NOT_LINKED = [[W.glasses, W.notLinked], [W.step1, W.step1Value], [W.step2,
 const fixedRows = (pairs) => pairs.map(([label, value]) => ({ label, value }));
 
 function fixedModel(state, base, pairs) {
-  return { ...base, state, fixed: fixedRows(pairs), trip: null, rows: [], nextIndex: -1, list: [] };
+  return {
+    ...base, state, fixed: fixedRows(pairs), trip: null, rows: [], nextIndex: -1, list: [],
+    day: null, nowMinutes: null, countdown: '', ahead: 0, earlier: 0, pips: null, days: [], menu: [], summary: [],
+  };
 }
 
-function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = false } = {}) {
+function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = false, date = null, showEnded = false } = {}) {
   const device = validZone(deviceZone);
   const at = toDate(now);
   const synced = toDate(syncedAt);
   const failed = syncFailed === true;
   const base = {
-    v: 1, zone: device, clock: clockIn(at, device), synced: clockIn(synced, device), syncFailed: failed,
+    v: 2, zone: device, clock: clockIn(at, device), synced: clockIn(synced, device), syncFailed: failed,
     refs: isObject(feed) && feed.linked === true && feed.refs === true,
   };
   const syncFailedModel = () => fixedModel('sync-failed', base, [[W.sync, [W.failed, base.clock].filter(Boolean).join(' ')]]);
@@ -130,26 +152,33 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
   if (!at || (feed !== null && !isObject(feed))) return syncFailedModel();
   if (feed === null) return failed ? syncFailedModel() : fixedModel('not-linked', base, NOT_LINKED);
   if (feed.linked !== true) return fixedModel('not-linked', base, NOT_LINKED);
-  const parts = isObject(feed.trip) ? readyParts(feed, at, device) : null;
+  const parts = isObject(feed.trip) ? readyParts(feed, at, device, date, showEnded === true) : null;
   if (!parts) return fixedModel('no-trip', base, [[W.trip, W.noneUpcoming]]);
-  return {
-    ...base, state: 'ready',
-    fixed: [], trip: parts.trip, rows: parts.rows, nextIndex: parts.nextIndex, list: parts.list,
-  };
+  return { ...base, state: 'ready', fixed: [], ...parts };
 }
 
 /**
- * The model of every glasses screen at one moment.
+ * The model of every glasses screen at one moment, for one day of one trip.
  * @param {object} given
- * @param {object|null} given.feed           the parsed .json answer, or null when nothing is cached
+ * @param {object|null} given.feed           { linked, refs, trip } (a version 1 or 2 answer, or the
+ *   same three keys built from a stored trip); null when nothing is cached. Only those keys are read.
  * @param {Date|number|string} given.now     the moment to show (never read from the clock)
  * @param {string} given.deviceZone          the IANA zone of the phone
  * @param {number|null} [given.syncedAt]     epoch ms of the last fetch that succeeded
  * @param {boolean} [given.syncFailed]       the latest fetch failed
- * @returns {{ v: 1, state: 'ready'|'not-linked'|'no-trip'|'sync-failed', zone: string, clock: string,
+ * @param {string|null} [given.date]         'YYYY-MM-DD' of the day to show; null, or a date that is
+ *   no day of the trip, is the home date: today for a live trip, the first day of an upcoming one,
+ *   the last day of an ended one
+ * @param {boolean} [given.showEnded]        true shows a trip that has ended (else it is no trip)
+ * @returns {{ v: 2, state: 'ready'|'not-linked'|'no-trip'|'sync-failed', zone: string, clock: string,
  *   synced: string, syncFailed: boolean, refs: boolean, fixed: Array<{ label: string, value: string }>,
- *   trip: { id: unknown, title: string, phase: 'live'|'upcoming', dayLine: string, date: string, dateLine: string, dayTitle: string }|null,
- *   rows: object[], nextIndex: number, list: Array<{ label: string, rowIndex: number }> }}
+ *   trip: { id: unknown, title: string, phase: 'live'|'upcoming'|'past', dayLine: string, date: string, dateLine: string,
+ *     dayTitle: string, start: string, end: string, zone: string }|null,
+ *   day: object|null, rows: object[], nextIndex: number, nowMinutes: number|null, countdown: string, ahead: number,
+ *   earlier: number, list: Array<{ label: string, rowIndex: number }>, pips: { count: number, shown: number, today: number }|null,
+ *   days: object[], menu: Array<{ id: string, label: string }>, summary: Array<[string, string]> }}
+ *   trip.date, dateLine and dayTitle describe the day on screen, dayLine where the trip stands.
+ *   passed, nextIndex, nowMinutes and countdown are worked out only when the day on screen is today.
  *   Never throws: a feed it cannot read gives the sync-failed model.
  */
 export function buildHud(given) {
@@ -160,6 +189,6 @@ export function buildHud(given) {
     // the next good fetch replaces it. Tell the cases apart when a real one turns up.
     const zone = validZone(given?.deviceZone);
     const time = clockIn(toDate(given?.now), zone);
-    return fixedModel('sync-failed', { v: 1, zone, clock: time, synced: '', syncFailed: true, refs: false }, [[W.sync, [W.failed, time].filter(Boolean).join(' ')]]);
+    return fixedModel('sync-failed', { v: 2, zone, clock: time, synced: '', syncFailed: true, refs: false }, [[W.sync, [W.failed, time].filter(Boolean).join(' ')]]);
   }
 }

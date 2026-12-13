@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { parseLink, feedUrl, TOKEN_PATTERN } from './link.js';
+import { parseLink, feedUrl, TOKEN_PATTERN, TRIP_ID_PATTERN } from './link.js';
 import { TOKEN_PATTERN as SERVER_PATTERN } from '../../supabase/functions/trip-calendar/feed.mjs';
-import { feedRequest } from '../../supabase/functions/trip-calendar/glasses.mjs';
+import { feedRequest, glassesQuery, TRIP_ID_PATTERN as SERVER_TRIP_PATTERN } from '../../supabase/functions/trip-calendar/glasses.mjs';
 import { feedUrls } from '../../js/data/calendar-repository.js';
 import { ORIGIN, TOKEN } from './test-kit.js';
 
@@ -41,8 +41,18 @@ describe('parseLink', () => {
 describe('feedUrl', () => {
   it('builds the one address the plugin reads, which the function reads as the glasses kind', () => {
     const url = feedUrl(TOKEN, ORIGIN);
-    expect(url).toBe(`${PATH}.json`);
+    expect(url).toBe(`${PATH}.json?v=2`);
     expect(feedRequest(url)).toEqual({ kind: 'json', token: TOKEN });
+    expect(glassesQuery(url)).toEqual({ version: 2, tripId: '' });
+  });
+
+  it('asks for one trip by its id, and leaves a malformed id out', () => {
+    const id = 'abcdef01-1111-4111-8111-111111111111';
+    const url = feedUrl(TOKEN, ORIGIN, id);
+    expect(url).toBe(`${PATH}.json?v=2&trip=${id}`);
+    expect(feedRequest(url)).toEqual({ kind: 'json', token: TOKEN });
+    expect(glassesQuery(url)).toEqual({ version: 2, tripId: id });
+    for (const bad of ['trip-1', id.toUpperCase(), `${id}&x=1`, `${id}0`, null, 7, '']) expect(feedUrl(TOKEN, ORIGIN, bad)).toBe(`${PATH}.json?v=2`);
   });
 
   it('gives nothing for a malformed code or a missing origin', () => {
@@ -53,5 +63,7 @@ describe('feedUrl', () => {
   it('holds the same code pattern as the function', () => {
     expect(TOKEN_PATTERN.source).toBe(SERVER_PATTERN.source);
     expect(TOKEN_PATTERN.flags).toBe(SERVER_PATTERN.flags);
+    expect(TRIP_ID_PATTERN.source).toBe(SERVER_TRIP_PATTERN.source);
+    expect(TRIP_ID_PATTERN.flags).toBe(SERVER_TRIP_PATTERN.flags);
   });
 });

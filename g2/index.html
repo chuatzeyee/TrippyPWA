@@ -16,8 +16,14 @@
       <dl id="status"></dl>
       <div class="buttons">
         <button type="button" id="refresh" disabled>Refresh</button>
-        <button type="button" id="unlink" class="quiet" disabled>Unlink</button>
       </div>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="trip-section" aria-labelledby="trip-title" hidden>
+      <h2 id="trip-title">Trip on the glasses</h2>
+      <div id="trips" role="radiogroup" aria-labelledby="trip-title" aria-describedby="trip-message" class="choices"></div>
+      <p id="trip-message" class="message" role="status" aria-live="polite"></p>
     </section>
 
     <section aria-labelledby="link-title">
@@ -26,10 +32,23 @@
         <label for="link">Trippy calendar link</label>
         <p id="link-hint" class="hint">Trippy, Settings, Calendar, Copy link</p>
         <input id="link" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="none"
-               autocorrect="off" spellcheck="false" aria-describedby="link-hint message">
+               autocorrect="off" spellcheck="false" aria-describedby="link-hint link-message">
+        <p id="link-message" class="message" role="status" aria-live="polite"></p>
         <button type="submit" class="primary">Link glasses</button>
       </form>
-      <p id="message" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button type="button" id="unlink" data-armed="false" disabled>Unlink</button>
+      </div>
+    </section>
+
+    <section id="display-section" aria-labelledby="display-title" hidden>
+      <h2 id="display-title">Display</h2>
+      <div id="settings" class="settings"></div>
+      <div class="buttons">
+        <button type="button" id="probe" aria-pressed="false" aria-describedby="probe-message">Display test</button>
+      </div>
+      <p id="probe-message" class="message" role="status" aria-live="polite"></p>
+      <dl id="probe-results" aria-live="polite"></dl>
     </section>
   </main>
   <script type="module" src="./src/main.js"></script>

@@ -1,0 +1,300 @@
+import { describe, it, expect, afterAll } from 'vitest';
+import { buildHud, countdownWords, stateWord, stopFacts } from './hud-model.js';
+import { sampleFeed, sampleTrip, tokyo, TOKYO, SINGAPORE } from './hud-test-kit.js';
+
+// The machine is in UTC for the whole file; the model never reads its zone.
+const MACHINE_ZONE = process.env.TZ;
+process.env.TZ = 'UTC';
+afterAll(() => {
+  if (MACHINE_ZONE === undefined) delete process.env.TZ; else process.env.TZ = MACHINE_ZONE;
+});
+
+const hud = (now, over = {}, feed = sampleFeed()) => buildHud({ feed, now, deviceZone: TOKYO, ...over });
+const atHome = (now, over = {}, feed = sampleFeed()) => hud(now, { deviceZone: SINGAPORE, ...over }, feed);
+const DAY2_NOON = tokyo('2027-03-11', '12:00');
+const keys = (model) => model.rows.map((row) => row.key);
+const menuOf = (model) => model.menu.map((item) => `${item.id}:${item.label}`);
+
+describe('today', () => {
+  const model = hud(DAY2_NOON);
+
+  it('describes the day, with the neighbours a menu can open', () => {
+    expect(model.v).toBe(2);
+    expect(model.day).toEqual({
+      date: '2027-03-11', dateLine: 'Thu 11 Mar', dayNumber: 2, dayCount: 5, dayOf: 'Day 2 of 5', title: 'South to Kumamoto',
+      offset: 0, stateWord: 'Today', isToday: true, isHome: true, homeDate: '2027-03-11', nextDate: '2027-03-12', prevDate: '2027-03-10',
+    });
+    expect(model.trip).toMatchObject({ phase: 'live', dayLine: 'Day 2 of 5', date: '2027-03-11', start: '2027-03-10', end: '2027-03-14', zone: TOKYO });
+  });
+
+  it('counts down to the next row and counts what is ahead and earlier', () => {
+    expect(model).toMatchObject({ nextIndex: 5, nowMinutes: 720, countdown: 'In 30 min', ahead: 5, earlier: 4 });
+    expect(model.rows.map((row) => row.next)).toEqual([false, false, false, false, false, true, false, false, false]);
+  });
+
+  it('words the countdown around the hour and under a minute', () => {
+    expect(hud(tokyo('2027-03-11', '10:48')).countdown).toBe('In 1h 42m');
+    expect(hud(tokyo('2027-03-11', '11:30')).countdown).toBe('In 1h');
+    expect(hud(tokyo('2027-03-11', '11:31')).countdown).toBe('In 59 min');
+    expect(hud(tokyo('2027-03-11', '12:29')).countdown).toBe('In 1 min');
+    expect(hud(Date.parse('2027-03-11T12:29:40+09:00')).countdown).toBe('In 1 min');
+    expect(hud(tokyo('2027-03-11', '12:30')).countdown).toBe('Now');
+    expect(hud(tokyo('2027-03-11', '12:31')).countdown).toBe('In 6h 29m');
+    expect(hud(tokyo('2027-03-11', '19:01'))).toMatchObject({ nextIndex: -1, countdown: '' });
+  });
+
+  it('marks each row with its picture', () => {
+    expect(model.rows.map((row) => row.mark)).toEqual(['bookby', 'stay', 'luggage', 'place', 'ride', 'food', 'place', 'place', 'stay']);
+  });
+
+  it('offers the next stop first, then tomorrow', () => {
+    expect(menuOf(model)).toEqual(['next:Next stop', 'nextDay:Tomorrow', 'stops:Stops', 'days:All days', 'trips:Trips']);
+  });
+
+  it('leaves out what leads nowhere: no next stop in the evening, no tomorrow on the last day, no stops on an empty day', () => {
+    expect(menuOf(hud(tokyo('2027-03-11', '19:30')))).toEqual(['nextDay:Tomorrow', 'stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(tokyo('2027-03-14', '09:00')))).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(tokyo('2027-03-13', '09:00')))).toEqual(['nextDay:Tomorrow', 'days:All days', 'trips:Trips']);
+  });
+
+  it('sums the day up for the menu card', () => {
+    expect(model.summary).toEqual([['Trip', 'Kyushu in spring'], ['Day', '2 of 5   Thu 11 Mar'], ['Next', '12:30   In 30 min'], ['', 'Ramen lunch'], ['Ahead', '5']]);
+    expect(hud(tokyo('2027-03-11', '19:30')).summary).toEqual([['Trip', 'Kyushu in spring'], ['Day', '2 of 5   Thu 11 Mar'], ['Ahead', '2']]);
+  });
+
+  it('is the Tokyo date at 00:30 and at 08:30, on a machine in UTC with the phone on Singapore time', () => {
+    expect(new Date(0).getTimezoneOffset()).toBe(0);
+    const night = atHome(tokyo('2027-03-11', '00:30'));
+    expect(night.day).toMatchObject({ date: '2027-03-11', dayOf: 'Day 2 of 5', stateWord: 'Today', isToday: true, isHome: true });
+    // The phone still reads 23:30 on the 10th, so the 08:00 row is eight and a half hours off on its clock.
+    expect(night).toMatchObject({ clock: '23:30', nowMinutes: -30, nextIndex: 2, countdown: 'In 8h 30m' });
+    const morning = atHome(tokyo('2027-03-11', '08:30'));
+    expect(morning.day).toMatchObject({ date: '2027-03-11', dayOf: 'Day 2 of 5', stateWord: 'Today', isToday: true });
+    expect(morning).toMatchObject({ clock: '07:30', nowMinutes: 450, countdown: 'In 30 min' });
+    expect(atHome(tokyo('2027-03-11', '08:30'), { date: '2027-03-12' }).day).toMatchObject({ stateWord: 'Tomorrow', offset: 1 });
+    expect(atHome(tokyo('2027-03-10', '23:59')).day).toMatchObject({ date: '2027-03-10', dayOf: 'Day 1 of 5' });
+  });
+});
+
+describe('a chosen day of a live trip', () => {
+  it('a day ahead: nothing passed, no next row, no countdown, the state word in the header', () => {
+    const model = hud(DAY2_NOON, { date: '2027-03-14' });
+    expect(model.day).toEqual({
+      date: '2027-03-14', dateLine: 'Sun 14 Mar', dayNumber: 5, dayCount: 5, dayOf: 'Day 5 of 5', title: '',
+      offset: 3, stateWord: 'In 3 days', isToday: false, isHome: false, homeDate: '2027-03-11', nextDate: '', prevDate: '2027-03-13',
+    });
+    expect(keys(model)).toEqual(['checkout:1', 'checkin:2']);
+    expect(model).toMatchObject({ state: 'ready', nextIndex: -1, countdown: '', nowMinutes: null, ahead: 2, earlier: 0, clock: '12:00' });
+    expect(model.rows.some((row) => row.passed || row.next)).toBe(false);
+    // The trip line still says where the trip stands; the date fields follow the day on screen.
+    expect(model.trip).toMatchObject({ dayLine: 'Day 2 of 5', date: '2027-03-14', dateLine: 'Sun 14 Mar', dayTitle: '' });
+    expect(hud(DAY2_NOON, { date: '2027-03-13' }).day).toMatchObject({ stateWord: 'In 2 days', dayOf: 'Day 4 of 5' });
+  });
+
+  it('tomorrow: its own rows, without the deadline of today', () => {
+    const model = hud(DAY2_NOON, { date: '2027-03-12' });
+    expect(model.day).toMatchObject({ stateWord: 'Tomorrow', offset: 1, dayOf: 'Day 3 of 5', title: 'Mount Aso', isToday: false });
+    expect(keys(model)).toEqual(['arrive:0']);
+    expect(model.list).toEqual([{ label: 'Luggage arrives, Kumamoto Castle Hotel', rowIndex: 0 }]);
+    expect(model.summary).toEqual([['Trip', 'Kyushu in spring'], ['Day', '3 of 5   Fri 12 Mar']]);
+  });
+
+  it('a past day: the whole day in order, nothing dimmed', () => {
+    const model = hud(DAY2_NOON, { date: '2027-03-10' });
+    expect(model.day).toMatchObject({ stateWord: 'Yesterday', offset: -1, dayOf: 'Day 1 of 5', prevDate: '', nextDate: '2027-03-11' });
+    expect(keys(model)).toEqual(['stop:a1', 'stop:a2', 'checkin:0']);
+    expect(model.rows.some((row) => row.passed)).toBe(false);
+    expect(model.list.map((item) => item.rowIndex)).toEqual([0, 1, 2]);
+    expect(hud(tokyo('2027-03-14', '09:00'), { date: '2027-03-11' }).day.stateWord).toBe('3 days ago');
+  });
+
+  it('opens its menu on the next day', () => {
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-12' }))).toEqual(['nextDay:Next day', 'stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-13' }))).toEqual(['nextDay:Next day', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-10' }))).toEqual(['nextDay:Today', 'stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-14' }))).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(tokyo('2027-03-12', '09:00'), { date: '2027-03-10' }))).toEqual(['nextDay:Next day', 'stops:Stops', 'days:All days', 'trips:Trips']);
+  });
+
+  it('back to today: the date of today is the same model as no date', () => {
+    expect(hud(DAY2_NOON, { date: '2027-03-11' })).toEqual(hud(DAY2_NOON));
+  });
+
+  it('reads a date outside the trip, or one that is no date, as no date', () => {
+    for (const date of ['2027-03-09', '2027-03-15', '2027-02-30', '11 March', '', 5, {}, undefined]) expect(hud(DAY2_NOON, { date }), String(date)).toEqual(hud(DAY2_NOON));
+  });
+});
+
+describe('before the trip starts', () => {
+  const now = Date.parse('2027-02-07T04:00:00Z');
+
+  it('the root is day 1, counted from the date on the phone', () => {
+    const model = atHome(now);
+    expect(model.day).toEqual({
+      date: '2027-03-10', dateLine: 'Wed 10 Mar', dayNumber: 1, dayCount: 5, dayOf: 'Day 1 of 5', title: 'Arrive in Fukuoka',
+      offset: 31, stateWord: 'In 31 days', isToday: false, isHome: true, homeDate: '2027-03-10', nextDate: '2027-03-11', prevDate: '',
+    });
+    expect(model).toMatchObject({ nextIndex: -1, countdown: '', nowMinutes: null, pips: { count: 5, shown: 0, today: -1 } });
+    expect(menuOf(model)).toEqual(['nextDay:Next day', 'stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(model.days.map((day) => day.lead)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5']);
+    expect(model.days.map((day) => day.offset)).toEqual([31, 32, 33, 34, 35]);
+  });
+
+  it('another day of it keeps the count and is not home', () => {
+    const model = atHome(now, { date: '2027-03-11' });
+    expect(model.day).toMatchObject({ dayOf: 'Day 2 of 5', offset: 32, stateWord: 'In 32 days', isHome: false, homeDate: '2027-03-10' });
+    expect(model.trip.dayLine).toBe('In 31 days');
+    // The book-by rows belong to the home day only (a phone in Kiritimati is on the 10th, a deadline day, before the trip is live).
+    const early = { feed: sampleFeed(), now: tokyo('2027-03-09', '23:30'), deviceZone: 'Pacific/Kiritimati' };
+    expect(buildHud(early).rows.filter((row) => row.kind === 'bookby').map((row) => row.facts)).toEqual([['Aso crater shuttle']]);
+    expect(buildHud({ ...early, date: '2027-03-11' }).rows.some((row) => row.kind === 'bookby')).toBe(false);
+    expect(hud(DAY2_NOON, { date: '2027-03-12' }).rows.some((row) => row.kind === 'bookby')).toBe(false);
+  });
+
+  it('says Tomorrow the day before, and Today on a phone already on the start date', () => {
+    expect(atHome(Date.parse('2027-03-09T04:00:00Z')).day).toMatchObject({ offset: 1, stateWord: 'Tomorrow' });
+    const early = buildHud({ feed: sampleFeed(), now: tokyo('2027-03-09', '23:30'), deviceZone: 'Pacific/Kiritimati' });
+    expect(early.trip).toMatchObject({ phase: 'upcoming', dayLine: 'Starts today' });
+    expect(early.day).toMatchObject({ offset: 0, stateWord: 'Today', isToday: false });
+    expect(menuOf(early)[0]).toBe('nextDay:Tomorrow');
+    expect(early.rows.some((row) => row.passed)).toBe(false);
+  });
+});
+
+describe('a trip that has ended', () => {
+  const now = tokyo('2027-03-17', '10:00');
+
+  it('is no trip unless it was asked for', () => {
+    expect(hud(now)).toMatchObject({ state: 'no-trip', day: null, pips: null, days: [], menu: [], summary: [], countdown: '', nowMinutes: null });
+    expect(hud(now, { showEnded: 'yes' }).state).toBe('no-trip');
+  });
+
+  it('opens on its last day when asked for', () => {
+    const model = hud(now, { showEnded: true });
+    expect(model.trip).toMatchObject({ phase: 'past', dayLine: 'Past plan', date: '2027-03-14' });
+    expect(model.day).toMatchObject({ date: '2027-03-14', dayOf: 'Day 5 of 5', offset: -3, stateWord: '3 days ago', isToday: false, isHome: true, nextDate: '' });
+    expect(model).toMatchObject({ state: 'ready', nextIndex: -1, countdown: '', pips: { count: 5, shown: 4, today: -1 } });
+    expect(model.rows.some((row) => row.passed)).toBe(false);
+    expect(menuOf(model)).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(model.days.map((day) => day.lead)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5']);
+    expect(hud(now, { showEnded: true, date: '2027-03-11' }).day).toMatchObject({ dayOf: 'Day 2 of 5', stateWord: '6 days ago', isHome: false });
+  });
+});
+
+describe('the pips and the list of days', () => {
+  it('pips: the shown day and today by index', () => {
+    expect(hud(DAY2_NOON).pips).toEqual({ count: 5, shown: 1, today: 1 });
+    expect(hud(DAY2_NOON, { date: '2027-03-13' }).pips).toEqual({ count: 5, shown: 3, today: 1 });
+  });
+
+  it('no pips for a trip of one day or of more than 13', () => {
+    const one = sampleFeed({}, { end_date: '2027-03-10' });
+    expect(hud(tokyo('2027-03-10', '12:00'), {}, one).pips).toBe(null);
+    expect(hud(DAY2_NOON, {}, sampleFeed({}, { end_date: '2027-03-22' })).pips).toEqual({ count: 13, shown: 1, today: 1 });
+    expect(hud(DAY2_NOON, {}, sampleFeed({}, { end_date: '2027-03-23' })).pips).toBe(null);
+  });
+
+  it('lists today first, then the days after it, then the days before', () => {
+    const model = hud(tokyo('2027-03-12', '09:00'), { date: '2027-03-14' });
+    expect(model.days).toEqual([
+      { date: '2027-03-12', dayNumber: 3, lead: 'Today', dateLine: 'Fri 12 Mar', title: 'Mount Aso', isToday: true, isShown: false, offset: 0 },
+      { date: '2027-03-13', dayNumber: 4, lead: 'Day 4', dateLine: 'Sat 13 Mar', title: '', isToday: false, isShown: false, offset: 1 },
+      { date: '2027-03-14', dayNumber: 5, lead: 'Day 5', dateLine: 'Sun 14 Mar', title: '', isToday: false, isShown: true, offset: 2 },
+      { date: '2027-03-11', dayNumber: 2, lead: 'Day 2', dateLine: 'Thu 11 Mar', title: 'South to Kumamoto', isToday: false, isShown: false, offset: -1 },
+      { date: '2027-03-10', dayNumber: 1, lead: 'Day 1', dateLine: 'Wed 10 Mar', title: 'Arrive in Fukuoka', isToday: false, isShown: false, offset: -2 },
+    ]);
+  });
+
+  it('keeps at most 20 days, the farthest dropped', () => {
+    const long = sampleFeed({}, { end_date: '2027-04-08' });
+    const days = hud(tokyo('2027-03-21', '09:00'), {}, long).days;
+    expect(days).toHaveLength(20);
+    expect(days[0]).toMatchObject({ date: '2027-03-21', lead: 'Today', dayNumber: 12 });
+    expect(days[18]).toMatchObject({ date: '2027-04-08', dayNumber: 30 });
+    expect(days[19]).toMatchObject({ date: '2027-03-20', dayNumber: 11 });
+    expect(atHome(Date.parse('2027-02-07T04:00:00Z'), {}, long).days.map((day) => day.dayNumber)).toEqual(Array.from({ length: 20 }, (unused, i) => i + 1));
+  });
+
+  it('finds the row of a day by its date, else by its number when the row has no date', () => {
+    const undated = sampleFeed({}, { extras: {}, itinerary_days: [
+      { day_number: 1, title: 'First', activities: [{ id: 'u1', start_time: '10:00', title: 'One' }] },
+      { day_number: 2, title: 'Second', activities: [{ id: 'u2', start_time: '10:00', title: 'Two' }] },
+      { day_number: 3, date: '2027-03-14', title: 'Dated the last day', activities: [{ id: 'u3', title: 'Three' }] },
+    ] });
+    expect(hud(DAY2_NOON, {}, undated).day.title).toBe('Second');
+    expect(keys(hud(DAY2_NOON, { date: '2027-03-10' }, undated))).toEqual(['stop:u1']);
+    // Day 3 by number is dated another day: the 12th has no row, the 14th has that one.
+    expect(hud(DAY2_NOON, { date: '2027-03-12' }, undated)).toMatchObject({ rows: [], day: { title: '' } });
+    expect(keys(hud(DAY2_NOON, { date: '2027-03-14' }, undated))).toEqual(['stop:u3']);
+    expect(hud(DAY2_NOON, {}, undated).days.map((day) => day.title)).toEqual(['Second', '', '', 'Dated the last day', 'First']);
+  });
+});
+
+describe('countdownWords and stateWord', () => {
+  it('counts minutes, then hours and minutes', () => {
+    expect([0, 1, 35, 59, 60, 61, 102, 120, 1500].map(countdownWords)).toEqual(['Now', 'In 1 min', 'In 35 min', 'In 59 min', 'In 1h', 'In 1h 1m', 'In 1h 42m', 'In 2h', 'In 25h']);
+  });
+  it('says nothing for a time that has gone or is no number', () => {
+    for (const none of [-1, -0.5, NaN, Infinity, null, undefined, '35', {}]) expect(countdownWords(none), String(none)).toBe('');
+  });
+  it('words a day by its distance', () => {
+    expect([0, 1, 2, 31, -1, -2, -9].map(stateWord)).toEqual(['Today', 'Tomorrow', 'In 2 days', 'In 31 days', 'Yesterday', '2 days ago', '9 days ago']);
+    for (const none of [0.5, NaN, null, undefined, '1']) expect(stateWord(none), String(none)).toBe('');
+  });
+});
+
+describe('stopFacts', () => {
+  const model = hud(DAY2_NOON);
+
+  it('the next stop: its time large, the countdown as the pill, its place in the list', () => {
+    const facts = stopFacts(model, 'stop:b3');
+    expect(facts).toEqual({
+      key: 'stop:b3', rowIndex: 5, mark: 'food', big: '12:30', pill: 'In 30 min', title: 'Ramen lunch', facts: ['Booked 12:30 for 2'],
+      pairs: model.rows[5].detail, position: { n: 2, of: 9 }, nextKey: 'stop:b4',
+    });
+    expect(facts.pairs[0]).toEqual({ label: 'Time', value: '12:30, About 1h 30m' });
+  });
+
+  it('a later timed stop counts down too, a passed one says Earlier, an untimed open one says nothing', () => {
+    expect(stopFacts(model, 'stop:b5')).toMatchObject({ big: '19:00', pill: 'In 7h', position: { n: 4, of: 9 } });
+    expect(stopFacts(model, 'stop:b1')).toMatchObject({ big: '09:00', pill: 'Earlier', position: { n: 8, of: 9 }, nextKey: 'train:b2' });
+    expect(stopFacts(model, 'checkout:0')).toMatchObject({ big: '', pill: 'Earlier', mark: 'stay' });
+    expect(stopFacts(model, 'stop:b4')).toMatchObject({ big: '', pill: '' });
+    expect(stopFacts(model, 'train:b2')).toMatchObject({ mark: 'ride', position: { n: 9, of: 9 }, nextKey: '' });
+  });
+
+  it('on another day the pill is the state word of the day', () => {
+    expect(stopFacts(hud(DAY2_NOON, { date: '2027-03-12' }), 'arrive:0')).toMatchObject({ big: '', pill: 'Tomorrow', mark: 'luggage', position: { n: 1, of: 1 }, nextKey: '' });
+    expect(stopFacts(hud(DAY2_NOON, { date: '2027-03-10' }), 'stop:a1')).toMatchObject({ big: '15:00', pill: 'Yesterday', nextKey: 'stop:a2' });
+    expect(stopFacts(atHome(Date.parse('2027-02-07T04:00:00Z')), 'stop:a2')).toMatchObject({ big: '19:00', pill: 'In 31 days' });
+  });
+
+  it('is null for a key that is not on the day, and never throws', () => {
+    expect(stopFacts(model, 'stop:a1')).toBe(null);
+    expect(stopFacts(model, null)).toBe(null);
+    expect(stopFacts(hud(DAY2_NOON, {}, null), 'stop:b3')).toBe(null);
+    for (const none of [null, undefined, 'x', {}, { rows: 'x' }]) expect(stopFacts(none, 'stop:b3')).toBe(null);
+  });
+
+  it('a row the list of 20 dropped has no place in it', () => {
+    const activities = Array.from({ length: 26 }, (unused, i) => ({ id: `s${i}`, sort_order: i, start_time: `${String(i % 24).padStart(2, '0')}:${i >= 24 ? '30' : '00'}`, title: `Stop ${i}` }));
+    const many = hud(DAY2_NOON, {}, sampleFeed({}, { extras: {}, itinerary_days: [{ day_number: 2, date: '2027-03-11', activities }] }));
+    expect(stopFacts(many, 'stop:s0')).toMatchObject({ pill: 'Earlier', position: { n: 0, of: 20 }, nextKey: '' });
+    expect(many).toMatchObject({ ahead: 12, earlier: 14 });
+  });
+});
+
+describe('long names and names with macrons', () => {
+  const title = 'Tōkyō Sukaitsurī kara Shōdoshima no Ōkina Kōen made aruku nagai sanpo';
+  const trip = sampleTrip({ title: `${title} ${title}`, extras: {}, itinerary_days: [{ day_number: 2, date: '2027-03-11', title, activities: [{ id: 'm', start_time: '13:00', title, category: 'Cafe' }] }] });
+  const model = hud(DAY2_NOON, {}, sampleFeed({ trip }));
+
+  it('are kept whole in the model, for the screens to fit', () => {
+    expect(model.trip.title).toBe(`${title} ${title}`);
+    expect(model.day.title).toBe(title);
+    expect(model.days[0].title).toBe(title);
+    expect(model.list[0].label).toBe(`13:00  ${title}`);
+    expect(model.summary).toEqual([['Trip', `${title} ${title}`], ['Day', '2 of 5   Thu 11 Mar'], ['Next', '13:00   In 1h'], ['', title], ['Ahead', '1']]);
+    expect(stopFacts(model, 'stop:m')).toMatchObject({ title, mark: 'food', big: '13:00', pill: 'In 1h' });
+  });
+});
