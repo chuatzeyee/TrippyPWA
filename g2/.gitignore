@@ -1,0 +1,5 @@
+node_modules
+dist
+*.ehpk
+# written by `npm run manifest` from app.template.json and the project address in ../.env.local
+app.json

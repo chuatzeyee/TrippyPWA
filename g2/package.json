@@ -1,0 +1,27 @@
+{
+  "name": "trippy-g2",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trippy for Even Realities G2: a read-only day rail on the glasses",
+  "type": "module",
+  "engines": { "node": "^20.17.0 || ^22.13.0 || >=23.5.0" },
+  "scripts": {
+    "dev": "vite",
+    "dev:phone": "vite --host",
+    "build": "vite build",
+    "manifest": "node scripts/manifest.mjs",
+    "mock": "node dev/mock-feed.mjs",
+    "sim": "evenhub-simulator http://localhost:5174",
+    "qr": "evenhub qr --port 5174",
+    "pack": "npm run manifest && vite build && evenhub pack app.json dist -o trippy.ehpk --sdk-ver 0.0.16"
+  },
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "0.0.16",
+    "@evenrealities/pretext": "0.1.4"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-cli": "0.3.1",
+    "@evenrealities/evenhub-simulator": "0.9.5",
+    "vite": "8.4.2"
+  }
+}

@@ -1,0 +1,239 @@
+// The rows of one day for the glasses: stops, train rides, stays, luggage and book-by deadlines,
+// each with its short rail facts and its labelled detail rows. Pure: no clock, no zone, no storage;
+// hud-model.js passes the dates and the minute of the day. A missing fact has no row, and nothing
+// is invented. The words are the PWA's own (HUD_WORDS, held to the components by hud-rows.test.js).
+import { plainDashes } from './plain-text.js';
+import { startMinutes, sortDayActivities } from './day-order.js';
+import { trainLegs } from './trains.js';
+import { isBookedStay, stayInfo, bookByDate, isoToUtc } from './trip-extras.js';
+import { checklistKey, legacyChecklistKey } from './tick-keys.js';
+import { clock } from './hud-text.js';
+
+/** Every fixed English word the glasses show, in one place. */
+export const HUD_WORDS = Object.freeze({
+  // Train states and facts, as js/components/trip-trains.js words them.
+  booked: 'Booked', walkup: 'No booking needed', past: 'Travelled', open: 'Open to book', toBook: 'To book',
+  opensTomorrow: 'Opens tomorrow', opensIn: 'Opens in', days: 'days', about: 'About', min: 'min',
+  seatRequired: 'Reservation required', seatRecommended: 'Reservation recommended', seatOptional: 'Reservation optional', seatNone: 'No reservation',
+  // Luggage, as js/components/trip-luggage.js words it.
+  sendBy: 'Send by', send: 'Send', from: 'From', to: 'To', arrives: 'Arrives', carrier: 'Carrier', cost: 'Cost', reference: 'Reference', notes: 'Notes',
+  // Row titles.
+  checkIn: 'Check in', checkOut: 'Check out', luggage: 'Luggage', luggageArrives: 'Luggage arrives', bookByToday: 'Book by today',
+  // Detail labels.
+  time: 'Time', booking: 'Booking', venue: 'Venue', address: 'Address', gettingThere: 'Getting there', tips: 'Tips',
+  state: 'State', operator: 'Operator', via: 'Via', ride: 'Ride', seats: 'Seats', fare: 'Fare',
+  name: 'Name', nights: 'Nights', item: 'Item', day: 'Day', for: 'for',
+  // Fixed screens.
+  glasses: 'Glasses', notLinked: 'Not linked', step1: 'Step 1', step1Value: 'Trippy, Settings, Calendar, Copy link',
+  step2: 'Step 2', step2Value: 'Phone, this app, Paste link', trip: 'Trip', noneUpcoming: 'None upcoming', sync: 'Sync', failed: 'Failed',
+});
+const W = HUD_WORDS;
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// The end of an untimed stop's part of the day (the rule of todayStops in trip-overview-model.js).
+const SLOT_END = { morning: 720, afternoon: 1020 };
+const DAY_MINUTES = 1440;
+
+export const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+export const listOf = (value) => (Array.isArray(value) ? value : []);
+
+/** Clean one-line text: the copy rule applied and white space collapsed. A list is joined with commas. */
+export function clean(value) {
+  if (Array.isArray(value)) return value.map(clean).filter(Boolean).join(', ');
+  return typeof value === 'string' || typeof value === 'number' ? plainDashes(String(value)).replace(/\s+/g, ' ').trim() : '';
+}
+
+/** 'YYYY-MM-DD' when the value starts with a real calendar date, else ''. */
+export function dateOnly(value) {
+  const day = typeof value === 'string' ? value.slice(0, 10) : '';
+  return isoToUtc(day) === null ? '' : day;
+}
+
+/** "Mon 18 Jan" for an ISO day, from fixed English names; '' for anything else. */
+export function dateLine(iso) {
+  const at = isoToUtc(dateOnly(iso));
+  if (at === null) return '';
+  const date = new Date(at);
+  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}
+
+// The labelled rows of a detail screen: a pair with no value is left out.
+const details = (pairs) => pairs.map(([label, value]) => ({ label, value: clean(value) })).filter((row) => row.value);
+const facts = (values) => values.map(clean).filter(Boolean);
+const row = (key, kind, minutes, title, factList, passed, pairs) => ({
+  key, kind, time: clock(minutes), minutes: clock(minutes) ? minutes : null, title: clean(title), facts: facts(factList), passed, detail: details(pairs),
+});
+
+/** "About 1h 35m", "About 2h", "About 40 min"; '' when there is no usable time. */
+export function rideWords(minutes) {
+  const n = Number(minutes);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const whole = Math.round(n);
+  return whole >= 60 ? `${W.about} ${Math.floor(whole / 60)}h${whole % 60 ? ` ${whole % 60}m` : ''}` : `${W.about} ${whole} ${W.min}`;
+}
+
+/** Where a train ride's booking stands, in the words of the Trains tab. */
+export function trainStateWords(leg) {
+  if (leg.state === 'booked') return W.booked;
+  if (leg.state === 'walkup') return W.walkup;
+  if (leg.state === 'past') return W.past;
+  if (leg.state === 'open') return leg.opens ? W.open : W.toBook;
+  return leg.daysToOpen === 1 ? W.opensTomorrow : `${W.opensIn} ${leg.daysToOpen} ${W.days}`;
+}
+
+function seatWords(leg) {
+  if (leg.reservedOnly) return W.seatRequired;
+  if (leg.kind !== 'reserve') return W.seatNone;
+  return { required: W.seatRequired, recommended: W.seatRecommended, optional: W.seatOptional }[leg.operator?.seat] || '';
+}
+
+// "Booked 12:30 for 2": the booking time when it reads as one, the party when it is 1 to 99.
+function bookingWords(booking) {
+  if (!isObject(booking) || booking.booked !== true) return '';
+  const party = Number(booking.party);
+  return [W.booked, clock(startMinutes(booking.time)), Number.isInteger(party) && party >= 1 && party <= 99 ? `${W.for} ${party}` : ''].filter(Boolean).join(' ');
+}
+
+function stopRow(stop, id, minutes, passed, refs) {
+  const title = clean(stop.title);
+  const venue = clean(stop.venue_name);
+  const length = Number(stop.duration_minutes);
+  const booked = bookingWords(stop.booking);
+  return row(`stop:${id}`, 'stop', minutes, title, [booked], passed, [
+    [W.time, [clock(minutes), length >= 5 && length <= DAY_MINUTES ? rideWords(length) : '']],
+    [W.booking, booked],
+    [W.reference, refs && booked ? stop.booking.ref : ''],
+    [W.venue, venue.toLowerCase() === title.toLowerCase() ? '' : venue],
+    [W.address, stop.venue_address],
+    [W.gettingThere, stop.getting_there],
+    [W.tips, stop.tips],
+    [W.notes, stop.notes],
+  ]);
+}
+
+function trainRow(stop, id, leg, minutes, passed, refs) {
+  const from = clean(leg.from);
+  const to = clean(leg.to);
+  const state = trainStateWords(leg);
+  const ride = rideWords(leg.minutes);
+  const fare = leg.fare ? [[leg.fare.amount, leg.fare.currency].map(clean).filter(Boolean).join(' '), leg.fare.note] : '';
+  return row(`train:${id}`, 'train', minutes, from && to ? `${from} ${W.to.toLowerCase()} ${to}` : stop.title, [leg.operator?.name, ride, state], passed, [
+    [W.time, clock(minutes)],
+    [W.state, state],
+    [W.operator, leg.operator?.name],
+    [W.via, listOf(leg.via)],
+    [W.ride, ride],
+    [W.seats, seatWords(leg)],
+    [W.fare, fare],
+    [W.reference, refs ? leg.ref : ''],
+  ]);
+}
+
+// A stop without a time has passed when it is listed before the last timed stop that has passed,
+// or when its part of the day has ended. `nowMinutes` is null when the day is not today.
+function stopRows(day, legs, nowMinutes, refs) {
+  const stops = sortDayActivities(listOf(day?.activities).filter(isObject)).map((stop) => ({ stop, at: startMinutes(stop.start_time) }));
+  const live = nowMinutes !== null;
+  const lastPassed = live ? stops.reduce((last, { at }, i) => (at !== null && at < nowMinutes ? i : last), -1) : -1;
+  return stops.map(({ stop, at }, i) => {
+    const passed = live && (i <= lastPassed || (at === null && nowMinutes >= (SLOT_END[stop.time_slot] ?? DAY_MINUTES)));
+    const leg = stop.id == null ? null : legs.get(stop.id);
+    const id = stop.id ?? `n${i}`;   // a stop saved without an id still gets a key of its own
+    return leg ? trainRow(stop, id, leg, at, passed, refs) : stopRow(stop, id, at, passed, refs);
+  });
+}
+
+// The things of a morning with no time stored (a check-out, luggage to send) have passed by noon.
+// ponytail: noon for both; read the real hour when stays or hops start to store one.
+const morningOver = (nowMinutes) => nowMinutes !== null && nowMinutes >= SLOT_END.morning;
+
+function stayRow(stay, n, checkingIn, nowMinutes, refs) {
+  const info = stayInfo(dateOnly(stay.checkIn), dateOnly(stay.checkOut));
+  // Area and city are often the same words: each is said once.
+  const place = [stay.area, stay.city].map(clean).filter((value, i, all) => value && all.findIndex((other) => other.toLowerCase() === value.toLowerCase()) === i);
+  return row(`${checkingIn ? 'checkin' : 'checkout'}:${n}`, checkingIn ? 'checkin' : 'checkout', null, checkingIn ? W.checkIn : W.checkOut, [stay.name], !checkingIn && morningOver(nowMinutes), [
+    [W.name, stay.name],
+    [W.address, clean(stay.address) || place],
+    [W.nights, info ? info.nights : ''],
+    [W.booking, isBookedStay(stay) ? W.booked : ''],
+    [W.reference, refs ? stay.bookingRef : ''],
+  ]);
+}
+
+function luggageRow(hop, n, sending, nowMinutes, refs) {
+  const at = sending ? startMinutes(hop.sendBy) : null;
+  const by = at === null ? clean(hop.sendBy) : clock(at);
+  const pairs = [
+    [by ? W.sendBy : W.send, [dateLine(hop.sendOn) || hop.sendOn, by]],
+    [W.from, hop.from],
+    [W.to, hop.to],
+    [W.arrives, dateLine(hop.arrives) || hop.arrives],
+    [W.carrier, hop.carrier],
+    [W.cost, hop.cost],
+    [W.reference, refs ? hop.ref : ''],
+    [W.notes, hop.note],
+  ];
+  if (!sending) return row(`arrive:${n}`, 'luggage', null, W.luggageArrives, [hop.to], false, pairs);
+  const route = [hop.from, hop.to].map(clean).filter(Boolean).join(` ${W.to.toLowerCase()} `);
+  return row(`send:${n}`, 'luggage', at, W.luggage, [by ? `${W.sendBy} ${by}` : W.send, route], at === null ? morningOver(nowMinutes) : nowMinutes !== null && at < nowMinutes, pairs);
+}
+
+// The tick rule of readiness.js: the item's own key decides when it was ever written, else the key
+// saved before that one existed.
+function isTicked(ticks, group, item) {
+  const key = checklistKey(group, item);
+  if (Object.hasOwn(ticks, key)) return Boolean(ticks[key]);
+  const legacy = legacyChecklistKey(item);
+  return Object.hasOwn(ticks, legacy) && Boolean(ticks[legacy]);
+}
+
+function bookByRows(trip, deviceToday) {
+  const stored = trip.extras?.prep?.ticks?.checklist;
+  const ticks = isObject(stored) ? stored : {};
+  const dayDate = (n) => dateLine(listOf(trip.itinerary_days).find((day) => Number(day?.day_number) === n)?.date);
+  return listOf(trip.extras?.bookingChecklist).filter((group) => isObject(group)).flatMap((group) => listOf(group.items)
+    .filter((item) => isObject(item) && clean(item.label) && bookByDate(item, dateOnly(trip.start_date)) === deviceToday && !isTicked(ticks, group.group, item))
+    .map((item) => {
+      const day = Number(item.day);
+      return row(`bookby:${checklistKey(group.group, item)}`, 'bookby', null, W.bookByToday, [item.label], false, [
+        [W.item, item.label],
+        [W.day, Number.isInteger(day) && day >= 1 ? [day, dayDate(day)] : ''],
+        [W.notes, item.note],
+      ]);
+    }));
+}
+
+// A timed luggage row goes before the first row at or after its minute, else after the last stop.
+function mergeTimed(stops, timed) {
+  return [...timed].sort((a, b) => a.minutes - b.minutes).reduce((list, extra) => {
+    const at = list.findIndex((entry) => entry.kind !== 'luggage' && entry.minutes !== null && entry.minutes >= extra.minutes);
+    return at < 0 ? [...list, extra] : [...list.slice(0, at), extra, ...list.slice(at)];
+  }, stops);
+}
+
+/**
+ * The rail of one day, in order: book-by deadlines, check-outs and untimed luggage first, then the
+ * stops with timed luggage merged in, check-ins last.
+ * @param {{ trip: object, day: object|null, date: string, deviceToday: string, nowMinutes: number|null, refs: boolean }} given
+ *   `day` is the itinerary row of `date` (null when the plan has none); `nowMinutes` is the minute
+ *   of `date` on the phone's clock while the plan is live (below 0 or past 1439 when the phone is on
+ *   another date), else null
+ * @returns {object[]} HudRow values
+ */
+export function dayRows({ trip, day, date, deviceToday, nowMinutes, refs }) {
+  const legs = new Map(trainLegs(trip, { today: deviceToday }).filter((leg) => leg.id != null).map((leg) => [leg.id, leg]));
+  const stays = listOf(trip.extras?.accommodation).map((stay, n) => ({ stay, n })).filter(({ stay }) => isObject(stay));
+  const hops = listOf(trip.extras?.luggage).map((hop, n) => ({ hop, n })).filter(({ hop }) => isObject(hop));
+  const luggage = [
+    ...hops.filter(({ hop }) => dateOnly(hop.sendOn) === date).map(({ hop, n }) => luggageRow(hop, n, true, nowMinutes, refs)),
+    ...hops.filter(({ hop }) => dateOnly(hop.arrives) === date).map(({ hop, n }) => luggageRow(hop, n, false, nowMinutes, refs)),
+  ];
+  return [
+    ...bookByRows(trip, deviceToday),
+    ...stays.filter(({ stay }) => dateOnly(stay.checkOut) === date).map(({ stay, n }) => stayRow(stay, n, false, nowMinutes, refs)),
+    ...luggage.filter((entry) => entry.minutes === null),
+    ...mergeTimed(stopRows(day, legs, nowMinutes, refs), luggage.filter((entry) => entry.minutes !== null)),
+    ...stays.filter(({ stay }) => dateOnly(stay.checkIn) === date).map(({ stay, n }) => stayRow(stay, n, true, nowMinutes, refs)),
+  ];
+}

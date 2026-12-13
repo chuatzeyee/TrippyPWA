@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <title>Trippy for glasses</title>
+</head>
+<body>
+  <main>
+    <h1>Trippy for glasses</h1>
+
+    <section aria-labelledby="status-title">
+      <h2 id="status-title">Status</h2>
+      <dl id="status"></dl>
+      <div class="buttons">
+        <button type="button" id="refresh" disabled>Refresh</button>
+        <button type="button" id="unlink" class="quiet" disabled>Unlink</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="link-title">
+      <h2 id="link-title">Link</h2>
+      <form id="link-form" novalidate>
+        <label for="link">Trippy calendar link</label>
+        <p id="link-hint" class="hint">Trippy, Settings, Calendar, Copy link</p>
+        <input id="link" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="none"
+               autocorrect="off" spellcheck="false" aria-describedby="link-hint message">
+        <button type="submit" class="primary">Link glasses</button>
+      </form>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
