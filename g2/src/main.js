@@ -5,6 +5,10 @@ import { measure } from './measure.js';
 import { painter } from './canvas.js';
 import { createApp } from './app.js';
 import { mountPhone, bindPhone } from './phone.js';
+import { loadDisplayFace, FACE_WAIT_MS } from './face.js';
+// The display face of the large words, as a data address inside the script itself: it is part of
+// the package, works offline, and no request is ever made for it (so no host is whitelisted for it).
+import displayFont from './fonts/TrippyDisplay-Regular.woff2?inline';
 
 // The clock on the glasses shows minutes; looking four times a minute keeps it within 15 seconds
 // of the phone. A look that changes nothing sends nothing.
@@ -56,15 +60,31 @@ function withDevFix(phone) {
   return { ...host, locate: async () => walkedTo ?? ({ latitude, longitude, ...(Number.isFinite(accuracy) ? { accuracy } : {}), ...(Number.isFinite(heading) ? { heading } : {}) }) };
 }
 
+// The display face is asked for at once, beside the bridge. It answers within FACE_WAIT_MS, yes
+// or no, and never holds the plugin back: without it the large words keep the face they had.
+function startFace(onLate) {
+  try {
+    return loadDisplayFace({ bytes: displayFont, FontFace: window.FontFace, fonts: document.fonts, timeoutMs: FACE_WAIT_MS, onLate });
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
 async function main() {
   mountPhone();
+  let app = null;
+  let lateFace = false;
+  // A font that loads after its limit is used from then on: what is on the glasses is drawn again.
+  // Development only: ?noface leaves the font out, to see the pages as they are when it cannot load.
+  const skipFace = import.meta.env.DEV && new URLSearchParams(window.location.search).has('noface');
+  const face = skipFace ? Promise.resolve(false) : startFace(() => { lateFace = true; app?.setFace(true); });
   const host = await connectBridge();
   // Development only: the simulator has no location, so ?fix=<lat>,<lng>,<accuracy>,<heading>
   // stands in for the reading of the phone (an invented place) and ?walk=<lat>,<lng>;<lat>,<lng>
   // for the stream of readings on the Route page. A built plugin has no such door.
   const bridge = import.meta.env.DEV ? withDevFix(host) : host;
   let draw = () => {};
-  const app = createApp({
+  app = createApp({
     bridge, measure, painter,
     fetchImpl: (url, init) => fetch(url, init),
     origin: __FEED_ORIGIN__,
@@ -76,6 +96,9 @@ async function main() {
   draw = bindPhone(app);
   // Opened again from the phone or the glasses menu while this page was kept alive.
   bridge.onLaunch(() => { app.reopen(); });
+  // Known before the first picture is painted: a page is never drawn in one face and then the other
+  // unless the font was slower than its limit.
+  app.setFace((await face) || lateFace);
   await app.start();
   // The one timer of the plugin (SDK 0.0.16 shares timer ids with the Even app: never clear it).
   setInterval(() => { app.tick(); }, TICK_MS);

@@ -23,7 +23,7 @@ describe('Directions off', () => {
     expect(footOf(bridge).at(-1)).toBe('Page 2 of 2');
     await press(TAP);
     expect(screenOf(bridge)).toBe('detail');
-    expect(bridge.words().body).toContain('Suizenji Garden');
+    expect(bridge.words().what).toContain('Suizenji Garden');
     for (const event of [TAP, TAP, SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP]) await press(event);
     await chooseItem(made, 'All days');
     await press(DOUBLE_TAP);
@@ -66,7 +66,7 @@ describe('Directions on', () => {
     await made.openStop('Ramen lunch');
     await made.press(SWIPE_DOWN);
     await made.press(SWIPE_DOWN);
-    expect(made.bridge.words().body).toContain('Suizenji Garden');
+    expect(made.bridge.words().what).toContain('Suizenji Garden');
     expect(onRoute(made.bridge)).toBe(false);
   });
 
@@ -75,8 +75,8 @@ describe('Directions on', () => {
     await openRoute(made);
     expect(headOf(made.bridge)).toBe('Route   Thu 11 Mar   Day 2 of 5');
     expect(stateOf(made)).toBe('Ready');
-    expect(made.bridge.words().values).toBe('Position and stop\nTrippy, then Geoapify\nOpenStreetMap');
-    expect(made.bridge.words().body).toBe('Ramen lunch\nAbout 600 m NE');
+    expect(made.bridge.words().values).toBe('Position and stop\nTrippy, then Geoapify\nOpenStreetMap\n ');
+    expect(made.bridge.words().what).toBe(' \nRamen lunch\nAbout 600 m NE');
     expect(footOf(made.bridge)).toEqual([WORDS.tapAsk, WORDS.toHome]);
     for (let i = 0; i < 12; i += 1) { made.clock.ms += 15000; await made.app.tick(); }
     made.bridge.stream.listener(reading(START.lat, START.lng));
@@ -177,8 +177,8 @@ describe('Directions on', () => {
     const far = await routed({ reading: reading(STOP.lat - 0.06, STOP.lng) });
     await askRoute(far);
     expect([stateOf(far), far.server.posts.length]).toEqual(['Too far', 0]);
-    expect(far.bridge.words().values).toBe('5 km\n \n ');
-    expect(far.bridge.words().body).toBe('Ramen lunch\nAbout 7 km N');
+    expect(far.bridge.words().values).toBe('5 km\n \n \n ');
+    expect(far.bridge.words().what).toBe(' \nRamen lunch\nAbout 7 km N');
   });
 
   it('off route says so after three readings and asks nothing; the tap there is one new request', async () => {

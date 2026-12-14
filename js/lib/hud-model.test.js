@@ -26,16 +26,16 @@ describe('the fixed screens', () => {
     const model = atHome(DAY2_NOON, {}, null);
     expect(model).toMatchObject({ v: 2, state: 'not-linked', zone: SINGAPORE, clock: '11:00', synced: '', syncFailed: false, refs: false, trip: null, rows: [], nextIndex: -1, list: [] });
     expect(model.fixed).toEqual([
-      { label: 'Glasses', value: 'Not linked' },
-      { label: 'Step 1', value: 'Trippy, Settings, Calendar, Copy link' },
-      { label: 'Step 2', value: 'Phone, this app, Paste link' },
+      { key: 'glasses', label: 'Glasses', value: 'Not linked' },
+      { key: 'step1', label: 'Step 1', value: 'Trippy, Settings, Calendar, Copy link' },
+      { key: 'step2', label: 'Step 2', value: 'Phone, this app, Paste link' },
     ]);
   });
 
   it('nothing cached and the fetch failed: sync failed, with the time', () => {
     const model = atHome(DAY2_NOON, { syncFailed: true }, null);
     expect(model.state).toBe('sync-failed');
-    expect(model.fixed).toEqual([{ label: 'Sync', value: 'Failed 11:00' }]);
+    expect(model.fixed).toEqual([{ key: 'sync', label: 'Sync', value: 'Failed 11:00' }]);
     expect(model.syncFailed).toBe(true);
   });
 
@@ -45,7 +45,7 @@ describe('the fixed screens', () => {
   });
 
   it('linked with no trip, a past trip or an undated one: no trip', () => {
-    expect(hud(DAY2_NOON, {}, sampleFeed({ trip: null }))).toMatchObject({ state: 'no-trip', fixed: [{ label: 'Trip', value: 'None upcoming' }], trip: null, rows: [] });
+    expect(hud(DAY2_NOON, {}, sampleFeed({ trip: null }))).toMatchObject({ state: 'no-trip', fixed: [{ key: 'trip', label: 'Trip', value: 'None upcoming' }], trip: null, rows: [] });
     expect(hud(tokyo('2027-03-15', '00:01')).state).toBe('no-trip');
     expect(hud(DAY2_NOON, {}, sampleFeed({}, { start_date: null, end_date: null })).state).toBe('no-trip');
   });
@@ -279,13 +279,18 @@ describe('HUD_WORDS', () => {
 
 // The fields the first plugin build reads, hashed from the model as it was before a day could be
 // chosen (recorded from the untouched code). With the new arguments left out they must not move:
-// only `v` changed, and each row gained `mark` and `next`.
+// only `v` changed, each row gained `mark` and `next`, and each labelled pair gained `key` (left
+// out of the hash here, so the label and the value of every pair are held to what they were).
 describe('the backward rule', () => {
   const OLD = ['state', 'zone', 'clock', 'synced', 'syncFailed', 'refs', 'fixed', 'trip', 'rows', 'nextIndex', 'list'];
   const TRIP = ['id', 'title', 'phase', 'dayLine', 'date', 'dateLine', 'dayTitle'];
   const ROW = ['key', 'kind', 'time', 'minutes', 'title', 'facts', 'passed', 'detail'];
   const pick = (from, names) => (from ? Object.fromEntries(names.map((name) => [name, from[name]])) : from);
-  const oldText = (model) => JSON.stringify({ ...pick(model, OLD), trip: pick(model.trip, TRIP), rows: model.rows.map((row) => pick(row, ROW)) });
+  const unkeyed = (pairs) => pairs.map(({ label, value }) => ({ label, value }));
+  const oldText = (model) => JSON.stringify({
+    ...pick(model, OLD), fixed: unkeyed(model.fixed), trip: pick(model.trip, TRIP),
+    rows: model.rows.map((row) => ({ ...pick(row, ROW), detail: unkeyed(row.detail) })),
+  });
   const cases = {
     'day 1 23:59 at home': { feed: sampleFeed(), now: tokyo('2027-03-10', '23:59'), deviceZone: SINGAPORE },
     'day 2 00:30 at home': { feed: sampleFeed(), now: tokyo('2027-03-11', '00:30'), deviceZone: SINGAPORE },
@@ -323,6 +328,7 @@ describe('the backward rule', () => {
     expect(createHash('sha256').update(oldText(model)).digest('hex').slice(0, 16)).toBe(hash);
     expect(model.v).toBe(2);
     expect(model.rows.every((row) => typeof row.mark === 'string' && typeof row.next === 'boolean')).toBe(true);
+    expect([...model.fixed, ...model.rows.flatMap((row) => row.detail)].every((pair) => typeof pair.key === 'string' && pair.key)).toBe(true);
   });
 
   it('a version 2 body gives the same model as its trip in a version 1 body', () => {

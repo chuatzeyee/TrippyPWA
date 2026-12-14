@@ -50,9 +50,18 @@ describe('the header in drawn mode', () => {
     expect(head(fit, []).content).toBe(' ');
   });
 
-  it('is a box just wide enough for its words', () => {
-    const box = head(t, ['Home', 'Tue 9 Feb', 'Day 2 of 6']);
-    expect(box).toMatchObject({ id: 1, name: 'head', x: 32, y: 0, h: 27, color: 4, w: fakeMeasure.width(box.content) + 12 });
+  it('is a box of one width whatever its words: up to the status picture, or the clock without one', () => {
+    // The width of a box is layout: a box that followed its words would make the page be built
+    // anew whenever a digit of the page word changed ("Stop 4 of 9" to "Stop 5 of 9").
+    const status = picture(header(t, QUIET, DRAWN, ['Home']), 'status');
+    for (const parts of [['Home', 'Tue 9 Feb', 'Day 2 of 6'], ['Stop 1 of 9', 'Tue 9 Feb', 'Day 2 of 6'], ['Stop 7 of 9', 'Tue 9 Feb', 'Day 2 of 6'], ['Home'], []]) {
+      expect(head(t, parts)).toMatchObject({ id: 1, name: 'head', x: 32, y: 0, h: 27, color: 4, w: status.x - 32 });
+    }
+    expect(head(t, ['Home'], { ...QUIET, state: 'not-linked' }).w).toBe(512 - 32);
+    // Text mode: from x 4 to the clock text, with or without the sync mark before the time.
+    expect(head(t, ['Home'], QUIET, DOTS).w).toBe(486 - 4);
+    expect(head(t, ['Stops 8', 'Winter'], QUIET, DOTS).w).toBe(486 - 4);
+    expect(head(t, ['Home'], { ...QUIET, state: 'not-linked' }, DOTS).w).toBe(512 - 4);
   });
 
   it('cuts a title at a whole word before it reaches the status picture', () => {

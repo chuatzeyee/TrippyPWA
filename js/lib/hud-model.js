@@ -140,8 +140,9 @@ function readyParts(feed, now, deviceZone, wanted, showEnded, { tempUnit, positi
   };
 }
 
-const NOT_LINKED = [[W.glasses, W.notLinked], [W.step1, W.step1Value], [W.step2, W.step2Value]];
-const fixedRows = (pairs) => pairs.map(([label, value]) => ({ label, value }));
+// A fixed row has a key, as a detail pair has: the glasses choose its mark by it.
+const NOT_LINKED = [['glasses', W.glasses, W.notLinked], ['step1', W.step1, W.step1Value], ['step2', W.step2, W.step2Value]];
+const fixedRows = (pairs) => pairs.map(([key, label, value]) => ({ key, label, value }));
 
 function fixedModel(state, base, pairs) {
   return {
@@ -159,13 +160,13 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
     v: 2, zone: device, clock: clockIn(at, device), synced: clockIn(synced, device), syncFailed: failed,
     refs: isObject(feed) && feed.linked === true && feed.refs === true,
   };
-  const syncFailedModel = () => fixedModel('sync-failed', base, [[W.sync, [W.failed, base.clock].filter(Boolean).join(' ')]]);
+  const syncFailedModel = () => fixedModel('sync-failed', base, [['sync', W.sync, [W.failed, base.clock].filter(Boolean).join(' ')]]);
   // Without a real `now` nothing can be placed in time, and a feed that is no object was never one.
   if (!at || (feed !== null && !isObject(feed))) return syncFailedModel();
   if (feed === null) return failed ? syncFailedModel() : fixedModel('not-linked', base, NOT_LINKED);
   if (feed.linked !== true) return fixedModel('not-linked', base, NOT_LINKED);
   const parts = isObject(feed.trip) ? readyParts(feed, at, device, date, showEnded === true, { tempUnit, position }) : null;
-  if (!parts) return fixedModel('no-trip', base, [[W.trip, W.noneUpcoming]]);
+  if (!parts) return fixedModel('no-trip', base, [['trip', W.trip, W.noneUpcoming]]);
   return { ...base, state: 'ready', fixed: [], ...parts };
 }
 
@@ -186,7 +187,7 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
  * @param {object|null} [given.position]     { lat, lng, accuracy, heading, ageMs } of the phone, or
  *   null. It is used to word `where` on each row and is never part of what is returned
  * @returns {{ v: 2, state: 'ready'|'not-linked'|'no-trip'|'sync-failed', zone: string, clock: string,
- *   synced: string, syncFailed: boolean, refs: boolean, fixed: Array<{ label: string, value: string }>,
+ *   synced: string, syncFailed: boolean, refs: boolean, fixed: Array<{ key: string, label: string, value: string }>,
  *   trip: { id: unknown, title: string, phase: 'live'|'upcoming'|'past', dayLine: string, date: string, dateLine: string,
  *     dayTitle: string, start: string, end: string, zone: string }|null,
  *   day: object|null, rows: object[], nextIndex: number, nowMinutes: number|null, countdown: string, ahead: number,
@@ -206,6 +207,6 @@ export function buildHud(given) {
     // the next good fetch replaces it. Tell the cases apart when a real one turns up.
     const zone = validZone(given?.deviceZone);
     const time = clockIn(toDate(given?.now), zone);
-    return fixedModel('sync-failed', { v: 2, zone, clock: time, synced: '', syncFailed: true, refs: false }, [[W.sync, [W.failed, time].filter(Boolean).join(' ')]]);
+    return fixedModel('sync-failed', { v: 2, zone, clock: time, synced: '', syncFailed: true, refs: false }, [['sync', W.sync, [W.failed, time].filter(Boolean).join(' ')]]);
   }
 }

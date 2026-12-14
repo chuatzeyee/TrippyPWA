@@ -5,6 +5,7 @@ import { fakeMeasure, shapedMeasure } from './test-kit.js';
 import { specProblems } from './spec-check.js';
 import { routeScreen, stepsPageOf } from './views.js';
 import { WORDS, ICON } from './words.js';
+import { iconOps } from './art-icons.js';
 import { seasonAt, fixNear, factsOf, LOOKS, DRAWN, DOTS, VIEW, box, lines, picture, headParts, footParts } from './test-models.js';
 import { buildRoute, ROUTE_WORDS as R } from '../../js/lib/hud-route.js';
 import { progress } from '../../js/lib/hud-route-progress.js';
@@ -53,9 +54,9 @@ describe('the limits of the display', () => {
     expect(pages).toBeGreaterThan(500);
   });
 
-  it('the box that takes the input always holds the same number of lines: 3, or 8 on a Steps page', () => {
+  it('the box that takes the input always holds the same number of lines: 4 on a state page, 3 on Route, 8 on a Steps page', () => {
     const captured = (spec) => spec.containers.find((entry) => entry.capture).content.split('\n').length;
-    for (const state of STATES) expect([state, captured(screen({ state }))]).toEqual([state, 3]);
+    for (const state of STATES) for (const look of [DRAWN, DOTS]) expect([state, captured(screen({ state, look }))]).toEqual([state, 4]);
     expect(captured(screen())).toBe(3);
     expect(captured(screen({ state: 'off' }))).toBe(3);
     expect(captured(screen({ page: 1 }))).toBe(8);
@@ -64,10 +65,12 @@ describe('the limits of the display', () => {
 
   it('the first page of a route has exactly four pictures, the state page three, a Steps page two', () => {
     expect(screen().images.map((entry) => [entry.id, entry.name])).toEqual([[14, 'logo'], [10, 'status'], [15, 'arrow'], [16, 'map']]);
-    expect(screen({ state: 'ready' }).images.map((entry) => entry.name)).toEqual(['logo', 'status', 'big']);
+    // The state word is the first picture to land.
+    expect(screen({ state: 'ready' }).images.map((entry) => [entry.id, entry.name])).toEqual([[13, 'hero'], [14, 'logo'], [10, 'status']]);
     expect(screen({ page: 1 }).images.map((entry) => entry.name)).toEqual(['logo', 'status']);
     expect([screen().containers.length, screen({ state: 'ready' }).containers.length, screen({ page: 1 }).containers.length]).toEqual([6, 7, 8]);
     for (const spec of [screen({ look: DOTS }), screen({ look: DOTS, state: 'ready' }), screen({ look: DOTS, page: 1 })]) expect(spec.images).toEqual([]);
+    for (const state of STATES) expect([state, screen({ state }).containers.length, screen({ state, look: DOTS }).containers.length]).toEqual([state, 7, 8]);
   });
 
   it('the pictures stand where the page keeps room for them', () => {
@@ -90,27 +93,65 @@ describe('the limits of the display', () => {
 });
 
 describe('the state page', () => {
+  const heroText = (spec) => picture(spec, 'hero').ops.find((op) => op.op === 'text');
+  const frames = (spec) => spec.containers.map((entry) => [entry.id, entry.name, entry.x, entry.y, entry.w, entry.h, entry.color, entry.capture]);
+
   it('is headed Route with the day, and says the state in large words, a picture or plain text', () => {
     const spec = screen({ state: 'ready' });
     expect(headParts(spec)).toEqual(['Route', 'Tue 9 Feb', 'Day 2 of 6']);
-    expect(picture(spec, 'big').ops[0].text).toBe('Ready');
-    expect(box(screen({ state: 'ready', look: DOTS }), 'state').content).toBe('Ready');
-    const words = Object.fromEntries(STATES.map((state) => [state, picture(screen({ state }), 'big').ops[0].text]));
+    expect(picture(spec, 'hero')).toMatchObject({ id: 13, x: 2, y: 37, w: 234, h: 58 });
+    expect(heroText(spec)).toMatchObject({ text: 'Ready', size: 34, fit: 168, x: 28, y: 50, anchor: 'ls', fill: 255, font: 'narrow', bold: true });
+    expect(heroText(screen({ state: 'ready', look: { ...DRAWN, face: true } })).font).toBe('display');
+    expect(lines(screen({ state: 'ready', look: DOTS }), 'when')).toEqual(['Ready', ' ']);
+    const words = Object.fromEntries(STATES.map((state) => [state, heroText(screen({ state })).text]));
     expect(words).toEqual({ ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', 'no-position': 'No position', offline: 'Offline', none: 'No route', busy: 'Busy', setup: 'Not set up', failed: 'Failed' });
+    // Every state word in one size: none is shrunk by hand, and no state is greyed.
+    for (const state of STATES) expect([state, heroText(screen({ state })).size, heroText(screen({ state })).fill]).toEqual([state, 34, 255]);
+  });
+
+  it('has one frame in every state: seven boxes and three pictures drawn, eight boxes in text alone', () => {
+    for (const state of STATES) {
+      expect([state, frames(screen({ state }))]).toEqual([state, [
+        [1, 'head', 32, 0, 350, 27, 4, false], [2, 'clock', 512, 0, 60, 27, 4, false], [5, 'what', 240, 38, 328, 81, 4, false],
+        [6, 'rule', 4, 119, 568, 27, 2, false], [3, 'labels', 32, 146, 104, 108, 2, false], [7, 'values', 140, 146, 428, 108, 4, true], [9, 'foot', 4, 259, 568, 27, 1, false],
+      ]]);
+      expect([state, frames(screen({ state, look: DOTS }))]).toEqual([state, [
+        [1, 'head', 4, 0, 482, 27, 4, false], [2, 'clock', 486, 0, 86, 27, 4, false],
+        [4, 'when', 4, 38, 132, 54, 4, false], [5, 'what', 140, 38, 428, 81, 4, false], [6, 'rule', 4, 119, 568, 27, 2, false],
+        [3, 'labels', 4, 146, 132, 108, 2, false], [7, 'values', 140, 146, 428, 108, 4, true], [9, 'foot', 4, 259, 568, 27, 1, false],
+      ]]);
+      expect(screen({ state }).containers.some((entry) => entry.border || entry.radius)).toBe(false);
+    }
   });
 
   it('shows the stop and the straight line to it, so a wild place is seen before asking', () => {
-    expect(lines(screen({ state: 'ready' }), 'body')).toEqual(['Matsumoto Castle', 'About 500 m NE']);
+    // A title of one line stands on line 2, over the distance, with the kind mark before it.
+    expect(lines(screen({ state: 'ready' }), 'what')).toEqual([' ', 'Matsumoto Castle', 'About 500 m NE']);
+    expect(picture(screen({ state: 'ready' }), 'hero').ops.filter((op) => op.op !== 'text')).toEqual(iconOps('place', 212, 31, 255));
+    expect(lines(screen({ state: 'ready', look: DOTS }), 'what')).toEqual(['Matsumoto Castle', 'About 500 m NE']);
+    // A title of two lines starts on line 1, and so does its mark.
+    const hud = seasonAt('2027-02-11', '10:20', { position: fixNear('d3', -300, -400) });
+    const long = routeScreen(hud, { ...VIEW, facts: factsOf(hud, 'stop:d3'), page: 0, under: null, route: { state: 'ready', pages: 1, route: null, prog: null } }, fakeMeasure, DRAWN);
+    expect(lines(long, 'what')).toEqual(['Jigokudani Snow Monkey Park Visitor', 'Centre and the long forest path', 'About 500 m NE']);
+    expect(picture(long, 'hero').ops.filter((op) => op.op !== 'text')).toEqual(iconOps('place', 212, 4, 255));
+  });
+
+  it('draws the rule only over rows', () => {
+    for (const state of STATES) for (const look of [DRAWN, DOTS]) {
+      expect([state, look.rail, box(screen({ state, look }), 'rule').content]).toEqual([state, look.rail, ['ready', 'asking', 'far'].includes(state) ? ICON.rule.repeat(28) : ' ']);
+    }
   });
 
   it('before a request says what is sent, to whom, and whose map data: in Ready and Asking alone', () => {
     for (const state of ['ready', 'asking']) {
-      expect(lines(screen({ state }), 'labels')).toEqual(['Sends', 'To', 'Map data']);
-      expect(lines(screen({ state }), 'values')).toEqual(['Position and stop', 'Trippy, then Geoapify', 'OpenStreetMap']);
+      for (const look of [DRAWN, DOTS]) {
+        expect(lines(screen({ state, look }), 'labels')).toEqual(['Sends', 'To', 'Map data', ' ']);
+        expect(lines(screen({ state, look }), 'values')).toEqual(['Position and stop', 'Trippy, then Geoapify', 'OpenStreetMap', ' ']);
+      }
     }
-    expect(lines(screen({ state: 'far' }), 'labels')).toEqual(['Limit', ' ', ' ']);
-    expect(lines(screen({ state: 'far' }), 'values')).toEqual(['5 km', ' ', ' ']);
-    for (const state of STATES.filter((entry) => !['ready', 'asking', 'far'].includes(entry))) expect([state, lines(screen({ state }), 'values')]).toEqual([state, [' ', ' ', ' ']]);
+    expect(lines(screen({ state: 'far' }), 'labels')).toEqual(['Limit', ' ', ' ', ' ']);
+    expect(lines(screen({ state: 'far' }), 'values')).toEqual(['5 km', ' ', ' ', ' ']);
+    for (const state of STATES.filter((entry) => !['ready', 'asking', 'far'].includes(entry))) expect([state, lines(screen({ state }), 'values')]).toEqual([state, [' ', ' ', ' ', ' ']]);
   });
 
   it('the footer: Ask in Ready, Retry after a failure, and the double tap alone where a tap does nothing', () => {

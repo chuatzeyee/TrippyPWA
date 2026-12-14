@@ -21,7 +21,7 @@ export const COLOR = Object.freeze({ bright: 4, plain: 3, label: 2, dim: 1 });
 // Text mode (Rail set to Dots, or after a picture failed: no picture on the page): the head text
 // starts at x 4 with the word Trippy, the columns follow 69 px in, and the clock text starts at
 // x 486 with the sync mark before the time.
-const HEAD = Object.freeze({ x: 32, y: 0, h: LINE, columns: [0, 112, 233], pad: 12, clear: 8 });
+const HEAD = Object.freeze({ x: 32, y: 0, h: LINE, columns: [0, 112, 233], clear: 8 });
 const HEAD_TEXT = Object.freeze({ x: 4, columns: [0, 69, 69 + 112, 69 + 233] });
 const LOGO_AT = Object.freeze({ x: 2, y: 2, ...LOGO });
 const STATUS_AT = Object.freeze({ end: 506, y: 4 });
@@ -75,8 +75,10 @@ function inColumns(t, parts, columns) {
   }, '');
 }
 
-// The head text: the parts in their columns, in a box just wide enough for them. The last part is
-// cut at a whole word when the line would pass its room (`before` is the x the box must end at).
+// The head text: the parts in their columns, in a box of one width, up to `before` (the x of the
+// status picture or of the clock), whatever its words: the width of a box is layout, and a box as
+// wide as its words would have the page built anew when a digit of the page word changed. The
+// last part is cut at a whole word when the line would pass its room.
 function headBox(t, parts, { x, columns }, before, own = false) {
   // The Display test's header is the plugin's own words (an icon hint among them): no glyph check.
   const clean = own ? parts.map(String) : parts.map(t.one);
@@ -88,8 +90,7 @@ function headBox(t, parts, { x, columns }, before, own = false) {
     const cut = t.words(clean[last], room - t.width(lead));
     words = cut ? `${lead}${cut}` : t.fit(words, room);
   }
-  const w = Math.min(Math.ceil(t.width(words)) + HEAD.pad, before - x);
-  return text(1, 'head', { x, y: HEAD.y, w, h: HEAD.h }, words.trimEnd() || ' ', { color: COLOR.bright });
+  return text(1, 'head', { x, y: HEAD.y, w: before - x, h: HEAD.h }, words.trimEnd() || ' ', { color: COLOR.bright });
 }
 
 /** Whether the rail, the large words, the logo and the sync mark are drawn as pictures. */

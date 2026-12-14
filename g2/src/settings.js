@@ -37,8 +37,10 @@ export function withSetting(settings, name, value) {
 /**
  * What every screen is handed. `trouble` is the verdict of this session's picture sends
  * ('failed' or 'slow', see imageTrouble in images.js): with one, the rail is dots whatever is stored.
+ * `face` says the display face has loaded (face.js): until it has, large words are drawn in the
+ * face they had before. It is no setting: it is found out at every launch.
  */
-export const lookOf = (settings, trouble) => ({ rail: settings.rail === 'drawn' && !trouble ? 'drawn' : 'dots', dim: settings.dim });
+export const lookOf = (settings, trouble, face = false) => ({ rail: settings.rail === 'drawn' && !trouble ? 'drawn' : 'dots', dim: settings.dim, face: face === true });
 
 /** Whether a walking route may be asked for: Directions is in force only with Location on too. */
 export const directionsOn = (settings) => settings?.location === true && settings?.directions === true;

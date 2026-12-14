@@ -27,7 +27,7 @@ const hasBanned = (text) => [...text].some((char) => BANNED.includes(char.codePo
 // as escapes in words.js alone, and allowed in the words that file builds from them.
 const ICON_GLYPHS = Object.values(ICON).join('');
 const withoutIcons = (words) => [...words].filter((char) => !ICON_GLYPHS.includes(char)).join('');
-const ICON_ESCAPES = /\\u(25cf|25b2|25bc|2502|25b6|21d4|2573)/i;
+const ICON_ESCAPES = /\\u(25cf|25b2|25bc|2502|25b6|21d4|2573|2500)/i;
 // Three dots in a row that are not the spread of JavaScript (which is followed by a name or a bracket).
 const ELLIPSIS = /\.\.\.(?![\w$[({])/;
 
@@ -44,7 +44,7 @@ describe('copy rules', () => {
 
   it('the icons of the chrome are written in words.js alone, as escapes, and nowhere else in the plugin', () => {
     expect(SOURCES.filter((file) => ICON_ESCAPES.test(file.text)).map((file) => file.path)).toEqual(['src/words.js']);
-    expect(Object.values(ICON).map((glyph) => [...glyph].map((char) => char.codePointAt(0).toString(16)).join(' '))).toEqual(['25cf', '25cf 25cf', '25b2 25bc', '2502', '25b6', '21d4', '2573']);
+    expect(Object.values(ICON).map((glyph) => [...glyph].map((char) => char.codePointAt(0).toString(16)).join(' '))).toEqual(['25cf', '25cf 25cf', '25b2 25bc', '2502', '25b6', '21d4', '2573', '2500']);
     // No sync word is left on the glasses but Syncing (a fixed screen, after a tap).
     expect(Object.values(WORDS).filter((words) => /sync/i.test(words) && words !== WORDS.tapSync)).toEqual(['Syncing']);
   });

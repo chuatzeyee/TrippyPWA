@@ -77,9 +77,44 @@ The lists are columns that line up from row to row:
 | Stops | the time, the title with its first fact, and on today "Next" or "Earlier"; the focus stays on the same stop when a stop passes and the rows reorder |
 | Menu | the items, beside the card of the day: an icon and a value on each line (a suitcase the trip, a calendar the day and its date, a thermometer the typical range, a pin the time of the next stop with its name on the line under it, two stops on a piece of the rail the count of stops still ahead) |
 
+The Stop page is two columns over one hairline. At the left the time stands large (60 px, in the
+display face, see "The typeface" under Develop) with the countdown under it; a stop that has passed
+has its time dim and reads "Earlier", a stop with no time has its day as a word in the place of the
+time ("Today", "Tomorrow", "Earlier"). At the right stand the mark of its kind, the title on one or
+two lines (two lines break where they are most alike, so no word stands alone on the second; a
+longer title ends at a whole word and stands whole as the first fact), the place, and with
+Location on the distance. The large words stand on the firmware lines beside them: their baseline
+is that of the second line, and the digits of a time reach the capital top of the first. Going
+from stop to stop changes words in place and sends the two pictures of the stop; the page is not
+built anew, because every box keeps its place and size (the head box of every page is as wide as
+its room, whatever its words). Under the hairline come the facts, four lines a page, each with a
+20 px mark where its label word stood; a fact of up to four lines is never split over two pages:
+
+| Mark | Fact |
+|---|---|
+| clock | how long it lasts, or the ride |
+| ticket | booking, seats (with their word: "Seats No reservation"), reference (on one line when they fit) |
+| pin | address, venue, where luggage goes |
+| bent arrow | getting there |
+| bulb | tips |
+| three lines | notes |
+| rail | operator, via |
+| banknote | fare, cost |
+| bed, moon | the name of a stay, its nights ("2 nights") |
+| calendar, ring, suitcase | luggage: send by and arrival, from, the carrier |
+
+The fixed pages (Not linked, no trip, sync failed) and the state pages of Route (Ready, No route,
+Too far and the others) have the same look: their word large, the hairline, their rows under it.
+Not linked numbers its two steps with a 1 and a 2 in a ring. After a read that failed the large
+word is "Failed" alone: the clock stands in the header as text, so no picture changes with the
+minute (in text alone the row reads "Failed 18:49").
+
 With Rail set to Dots, or after a picture failed, no page has a picture: the header starts with the
 word Trippy, a glyph before the time stands for the sync mark (a double arrow, or a cross), and
-the card of the Menu has the words Trip, Day, Typical, Next and Ahead where its icons were.
+the card of the Menu has the words Trip, Day, Typical, Next and Ahead where its icons were. The
+Stop page is then text alone on the same lines: the time and the countdown at the left, the title,
+the place and the distance beside them, the hairline, and the facts as label words and values in
+two columns.
 
 | From Home | Presses |
 |---|---|
@@ -100,7 +135,7 @@ The first version drew plain text screens of one trip. The second was a redesign
 day, other days a swipe away, the menu, stop detail, the Trips list, feed version 2, pictures and
 the Display test. 0.2.0 added the Dashboard card (step 8). 0.3.0 is the branding: the Trippy plane
 in every header and the logo on the card, icon hints in the footer, lists in columns, and a sync
-mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words. 0.5.0: Directions, a walking route to a stop of any trip, asked for on the glasses (`LOCATION.md`); it needs the `trip-route` server function, and reads `Not set up` until the owner has given that function a Geoapify key.
+mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words. 0.5.0: Directions, a walking route to a stop of any trip, asked for on the glasses (`LOCATION.md`); it needs the `trip-route` server function, and reads `Not set up` until the owner has given that function a Geoapify key. 0.5.1: the Stop page drawn again (the time in a bundled display face, marks in place of the label words of its facts, one hairline, no frame), and the fixed pages and the state pages of Route in the same look.
 
 ## Update the copy on the Mac and reload by QR
 
@@ -158,7 +193,7 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.5.0 --to beta
+    npx evenhub promote 0.5.1 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then
@@ -238,7 +273,8 @@ button and stays there after the test. Tap moves on (pages 1 to 4), double tap g
    other values: 300 ms between swipes, 400 ms before a tap).
 6. Double tap on Home shows the system exit dialog, and the dialog works. After choosing to
    stay, the rail pictures still arrive (if not, the rail turns to dots until the next launch).
-7. The minute changes in place: no flicker when only the clock and the countdown change.
+7. The minute changes in place: no flicker when only the clock and the countdown change. On a
+   stop, swipe to the next stop: the words change in place and the time follows, with no flicker of the whole page.
 8. Trips: switch on the phone page, then on the glasses; then again in flight mode.
 9. With the phone in flight mode, opening the plugin shows the trip under the broken sync mark (an arrow over a cross).
    Are the plane, the pips and the two sync marks sharp at their size, and do they arrive without
@@ -251,103 +287,8 @@ button and stays there after the test. Tap moves on (pages 1 to 4), double tap g
 
 ### 8. The Dashboard card
 
-A card for the Dashboard of the glasses (the screen with the clock): the trip, and what is left.
-The Even app draws it, not this plugin. Every 5 minutes the app asks
-`<project>/functions/v1/trip-calendar/widget.json` and adds three values the plugin keeps in the
-app's storage: the code of the link (`trippy.widget.t`), the pinned trip (`trippy.widget.trip`)
-and the zone of the phone (`trippy.widget.z`). It needs Even app 2.5.0 or later; `app.json` says so.
-
-| When | Card (352 by 288) | Expanded (576 by 288) |
-|---|---|---|
-| Before the trip | Starts, To book, then Book by (else Overdue, Stays or Flights) | the same facts on one line, then up to five rows still to book |
-| During the trip | Day, Next (or Tomorrow), Left (stops today, days after today) | the next stops by time, then Tonight or Check in |
-| Up to 14 days after | Ended, Days | the same |
-| No trip, or not linked | Trip None upcoming, or Glasses Not linked with the two steps | the same |
-
-Every card ends with "As of" and the time it was made. The Even app keeps the last card when it
-cannot fetch and marks nothing, so that line and the clock of the Dashboard beside it are the only
-way to see that a card is old. Times, titles and place names only: never a booking reference,
-even with "Show booking references" on, and never an address or a note.
-
-**Deploy first, and upload 0.3.0 in the same sitting.** The card is one more path of the calendar
-function (step 1, the same command), and from 0.3.0 its logo and icons come from it. A 0.2.0 card
-keeps its words after the deploy but has no logo box, so its title is blank on the Not linked and
-no trip cards until 0.3.0 is installed. After the deploy:
-
-    curl -s "<project>/functions/v1/trip-calendar/widget.json?t=<64 times the digit 0>"
-    curl -s "<project>/functions/v1/trip-calendar/widget.json?t=<the code of your link>&z=Asia/Singapore"
-
-Expect `"state":"not-linked"` for the first and your trip for the second. The code is the 64
-characters before `.ics` in the calendar link. Keep it out of shell history.
-
-**Add it, as a Private build** (the way to keep it):
-
-1. `npm run pack`, then `npx evenhub upload trippy.ehpk -m "Dashboard card"` (or upload the file
-   under Builds at hub.evenrealities.com). It lands under Private builds.
-2. On the phone: Even app, Even Hub tab, Me, Apps, Private builds, Install. An installed Beta
-   build of the same app wins over a Private one: if 0.2.0 is installed as Beta, promote 0.3.0 to
-   Beta instead (`npx evenhub promote 0.5.0 --to beta`) and update.
-3. Open Trippy in the Even app once. The Status reads `Dashboard card   Ready`. If the phone was
-   not linked in this install mode, paste the calendar link first (step 4). Close the page: that
-   is when the Even app reads the three values.
-4. Even app home, Dashboard, turn Widgets on, tap the widgets card, Add widget, Trippy. The
-   Dashboard has five slots, shared with the built-in widgets.
-5. On the glasses, open the Dashboard and swipe to the Trippy card if another one is shown.
-
-**Or look at it first by QR** (Widget preview, nothing to upload):
-
-1. `npm run dev:phone` and `npm run qr -- http://<the address of this computer>:5174/`, as in 3a.
-   `dev:phone` writes `public/widget/manifest.json` first.
-2. Even app, Even Hub, profile, Developer hub, Widget preview, scan. It shows Card and Expanded,
-   the packed first paint (an invented trip, marked "Sample card") and then the live card. Reload fetches again; the
-   settings button opens the phone page; Add to Dashboard puts it on the glasses.
-3. A preview has its own storage, kept by the full address: open the phone page from the preview's
-   settings button and paste the link there. Keep the address, port and trailing slash the same.
-
-The preview by QR is for layout, wrapping, first paint and Reload after an edit; only the Private
-build proves the package, the 5 minute refresh and a locked phone.
-
-Afterwards: a trip picked under "Trip on the glasses" moves the card to it (a trip that has ended
-is opened for the session only and does not). Unlink empties the code and the card reads Not
-linked at its next fetch; resetting or turning off the link in Trippy does the same with nothing
-to do on the phone. `Dashboard card   Not saved` means the Even app refused the values; `Not
-cleared`, after Unlink, means the code is still in the app's storage: press Link and Unlink again,
-or reset the link in Trippy.
-
-**Checks only the glasses and the phone can answer, in order** (note the app and firmware versions).
-
-1. Does Trippy appear under Add widget after a Private install? A bad declaration can leave it
-   absent with no error.
-2. Is the card visible with no touch, or does it need a swipe each time? Does the Dashboard
-   remember the last card shown?
-3. Does the system draw an app name or title on the card? If so the title line is doubled and the
-   boxes of `public/widget/layout.json` need to move down.
-4. Text fit: do "Tomorrow" in the label column and "In 31 days   Wed 13 Jan" in the value column
-   fit on one line? Does a long title lose its tail cleanly at the box edge?
-5. Do two-line values wrap inside their boxes, and does a third line stay hidden?
-6. Blanks: when a line drops on the next fetch, is the old text cleared (a single space is sent)?
-7. Japanese and accented names in titles: drawn, blank or a box?
-8. First paint: is the sample ("Sample card") shown, and for how long? Do the logo and the icons
-   draw on both views, and do the two icon strips of the expanded view sit on their rows?
-9. Refresh: does "As of" advance every 5 minutes with the Even app open? After 60 minutes with
-   the phone locked? With the app in the background? After the glasses restart?
-10. With the phone in flight mode: does the last card stay, and is the old "As of" time enough to
-    notice?
-11. Not linked: after Unlink on the phone page, and after turning the link off in Trippy
-    Settings, does the card change to Not linked within one poll?
-12. Trip choice: after picking another trip on the phone page, does the card follow?
-13. Does the phone page still open and work with the widget on the Dashboard (two readers of the
-    same storage)?
-14. On a trip day: is the next stop right at the local time, including the day of departure?
-15. Which trip leads today: the automatic one is chosen by date alone. Pick the trip on the phone
-    page if the card shows the wrong one.
-
-Known limits. The code of the link travels in the query of each request (the calendar link
-carries it in its path already); a leak is undone only by resetting the link, which also resets
-the calendar. An install that is not linked still asks every 5 minutes; that request reads no
-database. During a trip the clock is read in the zone of the trip, so on the day of departure
-and on a trip across zones "Next" can be off by the difference. The card counts the checklist
-only: trains, luggage and entry requirements are not on it.
+The card on the Dashboard of the glasses, its preview by QR, its checks and its limits are in
+[`DASHBOARD.md`](DASHBOARD.md).
 
 ## Develop
 
@@ -365,13 +306,38 @@ The mock serves three invented trips (one under way, one in 20 days, one ended) 
 Dashboard card: `curl "http://127.0.0.1:8787/functions/v1/trip-calendar/widget.json?t=<64 times the letter a>"`.
 The simulator cannot draw a widget. The page also takes `&rail=dots`, `&tapGap=400`, `&dim=false`,
 `&location=true`, `&directions=true`, `&fix=<lat>,<lng>,<accuracy>,<heading>`, `&walk=<lat>,<lng>;<lat>,<lng>` (readings for the Route page, one every five seconds) and `&probe` (start the Display test), since the
-simulator cannot press the phone page. These work in the dev server only; a built plugin has no
+simulator cannot press the phone page, and `&noface` (leave the display face out, to see the
+large words in the face they fall back to). These work in the dev server only; a built plugin has no
 such door. The dev server may read this folder and `../js/lib`, nothing else of the checkout. `app.json` is written from `app.template.json`
 with the one allowed origin (from `../.env.local`) and is not committed. The same script
 (`scripts/manifest.mjs`) writes `public/widget/manifest.json` from `widget.manifest.template.json`
 with the card's endpoint on that origin; it is not committed either. `public/widget/layout.json`
 holds the boxes and is; `node scripts/widget-samples.mjs` rewrites the sample card (`defaultData`
 and `public/widget/fixture.json`) after a grid of `src/art-brand-grids.js` or a sample changes. Vite copies both to `dist/widget/`, and `npm run pack` packs them.
+
+### The typeface
+
+The large words (the time of a stop, the word of a fixed page or of a Route state page) are drawn
+in Google Sans Flex, copyright the Google Sans Flex Authors, under the SIL Open Font License 1.1.
+The licence text is `public/fonts/OFL.txt` and is packed with the plugin (`dist/fonts/OFL.txt`).
+The file is `src/fonts/TrippyDisplay-Regular.woff2`, 8,360 bytes: the Regular of version 5.000
+with the letters, digits and signs of U+0020 to U+007E only, a Modified Version in the words of
+the licence. The plugin loads it under a family name of its own, "Trippy Display"; the product
+and the listing do not carry the name of the font. Nothing is fetched: Vite puts the file into the
+script as text (`?inline`), so it needs no network and no whitelisted origin.
+
+How the file was made, with fonttools (`fontTools.varLib.instancer`, then `fontTools.subset`), from
+the variable font of the Google Fonts repository (`ofl/googlesansflex`): one instance at weight 400,
+width 100, optical size 18, upright, not rounded; then only U+0020 to U+007E kept, with the `kern`
+feature, without hinting, with the name records 0 to 7, 13 and 14 (the copyright and the licence
+lines stay in the file), saved as woff2. Its SHA-256 is
+`f658ba295709651f5099b98a2c2fea0b7463054f6a458134aeed282b2d6fd6e9`.
+
+`src/face.js` loads it before the first page, waiting 400 ms at most. If it has not loaded by
+then, or cannot load at all, the plugin starts as before and draws the large words in a narrow
+system face in the same place and size; a face that arrives later draws the large word of the
+page on screen once more, in place. Text containers are not touched by any of this: they are drawn by the firmware font.
+A word with a letter outside the file (a macron vowel, kana) is drawn in the system face.
 
 ## Where things are
 
@@ -391,9 +357,14 @@ and `public/widget/fixture.json`) after a grid of `src/art-brand-grids.js` or a 
   (`src/images.js`). `src/probe.js` and `src/screen-probe.js` are the Display test.
 - `src/layout.js` is the header and the footer every screen shares; `src/words.js` holds the words
   and the icon glyphs of the hints; `src/list-focus.js` the columns and the focus mark of a list;
-  `src/art-icons.js` the 20 px marks of the rail and of the Menu card, `src/art-card.js` the icon
+  `src/art-icons.js` the 20 px marks of the rail, of the Menu card and of the facts of a stop, `src/art-card.js` the icon
   column of that card; `src/art-brand-grids.js` the pixel grids of the plane, the sync marks and the card's icons (the
   function draws the card's pictures from its own copy, held equal by `../js/lib/trip-widget-parity.test.js`).
+- The Stop page, the fixed pages and the Route state pages: `src/screen-detail.js` and
+  `src/screen-route.js` lay them out on the grid of `src/stop-look.js`; `src/stop-rows.js` says
+  which fact stands where and under which mark, and cuts the facts into pages;
+  `src/art-hero.js` draws the large word and the column of marks; `src/face.js` loads the display
+  face (`src/fonts/`, licence in `public/fonts/OFL.txt`).
 - `src/phone.js` and `src/phone-view.js` are the phone page.
 - Storage, in the Even app with a second copy in the page's own: `trippy.g2.link` (the only place
   the code of the link is kept), `trippy.g2.settings`, `trippy.g2.choice`, `trippy.g2.list`,

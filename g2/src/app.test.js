@@ -5,7 +5,7 @@ import { KEYS, OLD_KEY } from './store.js';
 import { CARD_KEYS } from './card.js';
 import { sampleFeed, sampleTrip, sampleTripList, tokyo, LIVE_ID, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
 import { ORIGIN, TOKEN, OTHER_TOKEN, TAP, DOUBLE_TAP } from './test-kit.js';
-import { setupApp, screenOf, threeTrips, headOf, footOf, MORNING, rowTap, rowsOf, syncMarkOf } from './test-feed.js';
+import { setupApp, screenOf, threeTrips, headOf, footOf, MORNING, rowTap, rowsOf, syncMarkOf, heroOf, callNames } from './test-feed.js';
 
 const HOUR_AGO = MORNING - 3600000;
 const texts = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
@@ -82,21 +82,22 @@ describe('launch', () => {
   });
 
   it('not linked: the fixed screen, and no request is made', async () => {
-    const { app, bridge, server, press } = await started();
-    expect(bridge.words()).toMatchObject({ head: 'Home', under: 'Glasses', labels: 'Step 1\nStep 2', foot: '\u25cf\u25cf Exit' });
-    // Not linked: the logo and the large words, and no sync mark at all.
-    expect([...bridge.pictures.keys()]).toEqual(['logo', 'big']);
+    const { app, bridge, server, press, painter } = await started();
+    expect(bridge.words()).toMatchObject({ head: 'Home', facts: 'Trippy, Settings, Calendar, Copy link\nPhone, this app, Paste link\n \n ', foot: '\u25cf\u25cf Exit' });
+    expect(heroOf({ bridge, painter })).toBe('Not linked');
+    // Not linked: the large words first, the digits of the two steps, the logo, and no sync mark at all.
+    expect([...bridge.pictures.keys()]).toEqual(['hero', 'marks', 'logo']);
     await press(TAP);
     expect(server.urls).toEqual([]);
     expect(app.status()).toMatchObject({ linked: false, state: 'not-linked', trips: [] });
   });
 
   it('no trip: the fixed screen with the sync mark, and no word of when it was read', async () => {
-    const { bridge, app } = await started({ stored: linked(), trips: [] });
-    expect(bridge.words()).toMatchObject({ under: 'Trip' });
-    expect(bridge.pictures.has('big')).toBe(true);
+    const { bridge, app, painter } = await started({ stored: linked(), trips: [] });
+    expect(heroOf({ bridge, painter })).toBe('None upcoming');
+    expect(screenOf(bridge)).toBe('fixed');
     expect(bridge.words().foot).toBe('\u25cf Sync \u2502 \u25cf\u25cf Exit');
-    expect([...bridge.pictures.keys()]).toEqual(['logo', 'status', 'big']);
+    expect([...bridge.pictures.keys()]).toEqual(['hero', 'logo', 'status']);
     expect(app.status().state).toBe('no-trip');
   });
 
@@ -106,9 +107,17 @@ describe('launch', () => {
   });
 
   it('sync failed with nothing stored: the fixed screen, and a tap tries again', async () => {
-    const { app, bridge, server, press } = await started({ stored: linked({ [KEYS.list]: null, [KEYS.a]: null }), mode: 'down' });
-    expect(bridge.words()).toMatchObject({ under: 'Sync', foot: '\u25cf Retry \u2502 \u25cf\u25cf Exit' });
+    const { app, bridge, server, press, painter, clock } = await started({ stored: linked({ [KEYS.list]: null, [KEYS.a]: null }), mode: 'down' });
+    expect(bridge.words()).toMatchObject({ foot: '\u25cf Retry \u2502 \u25cf\u25cf Exit' });
+    expect(heroOf({ bridge, painter })).toBe('Failed');
+    expect(screenOf(bridge)).toBe('fixed');
     expect(app.status().state).toBe('sync-failed');
+    // A minute on that page moves the clock, as text: no picture is sent again.
+    const before = bridge.calls.length;
+    clock.ms += 60000;
+    await app.tick();
+    await app.settled();
+    expect(callNames(bridge, before)).toEqual(['upgrade:clock']);
     server.mode = 'ok';
     await press(TAP);
     expect(server.urls).toHaveLength(2);
@@ -116,8 +125,8 @@ describe('launch', () => {
   });
 
   it('a link turned off or reset: Not linked, the trips forgotten, the code kept for the phone page', async () => {
-    const { app, bridge } = await started({ stored: linked({ [KEYS.choice]: { v: 1, tripId: SEOUL_ID } }), mode: 'unlinked' });
-    expect(bridge.words()).toMatchObject({ under: 'Glasses' });
+    const { app, bridge, painter } = await started({ stored: linked({ [KEYS.choice]: { v: 1, tripId: SEOUL_ID } }), mode: 'unlinked' });
+    expect(heroOf({ bridge, painter })).toBe('Not linked');
     expect(app.status()).toMatchObject({ linked: true, refused: true, state: 'not-linked', trips: [] });
     expect(read(bridge, KEYS.link)).toEqual({ v: 2, link: TOKEN, refused: true });
     for (const key of [KEYS.list, KEYS.a, KEYS.b, KEYS.choice]) expect(bridge.items.get(key) ?? '').toBe('');
@@ -288,9 +297,12 @@ describe('the phone page actions', () => {
     const made = await started();
     const fetch = made.server.fetch;
     let during = null;
-    made.server.fetch = async (url) => { during = { words: made.bridge.words(), status: made.app.status() }; return fetch(url); };
+    made.server.fetch = async (url) => { during = { words: made.bridge.words(), status: made.app.status(), screen: screenOf(made.bridge) }; return fetch(url); };
     await made.app.link(TOKEN);
-    expect(during.words).toMatchObject({ under: 'Sync', foot: '\u25cf Sync \u2502 \u25cf\u25cf Exit \u2502 Syncing' });
+    expect(during.words).toMatchObject({ foot: '\u25cf Sync \u2502 \u25cf\u25cf Exit \u2502 Syncing' });
+    // The large word is a picture (the model's row reads Sync, Syncing): the page is the fixed one, with no step left on it.
+    expect(during.screen).toBe('fixed');
+    expect(during.words.facts).toBe(' \n \n \n ');
     expect(during.status).toMatchObject({ linked: true, syncing: true, state: 'waiting' });
   });
 

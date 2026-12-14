@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dayRows, dateLine, shortDate, rideWords, trainStateWords, clean, HUD_WORDS } from './hud-rows.js';
+import { dayRows, dateLine, shortDate, rideWords, trainStateWords, nightsWords, clean, HUD_WORDS } from './hud-rows.js';
 import { trainLegs } from './trains.js';
 import { BANNED_GLYPH } from './plain-text.js';
 import { sampleTrip } from './hud-test-kit.js';
@@ -19,20 +19,20 @@ describe('a stop', () => {
   it('drops the row of every missing fact, and a venue that repeats the title', () => {
     const row = find(rowsOf(), 'stop:b1');
     expect(row).toMatchObject({ kind: 'stop', time: '09:00', minutes: 540, title: 'Kushida Shrine', facts: [], passed: true });
-    expect(row.detail).toEqual([{ label: 'Time', value: '09:00' }]);
+    expect(row.detail).toEqual([{ key: 'time', label: 'Time', value: '09:00' }]);
     expect(find(rowsOf(), 'stop:b4')).toMatchObject({ time: '', minutes: null, detail: [] });
   });
 
   it('lists its facts in order when they are all there', () => {
     const row = find(rowsOf(), 'stop:b3');
     expect(row.detail).toEqual([
-      { label: 'Time', value: '12:30, About 1h 30m' },
-      { label: 'Booking', value: 'Booked 12:30 for 2' },
-      { label: 'Venue', value: 'Menya Kokoro' },
-      { label: 'Address', value: '4-5 Shimotori, Kumamoto' },
-      { label: 'Getting there', value: 'Tram to Torichosuji' },
-      { label: 'Tips', value: 'Cash only' },
-      { label: 'Notes', value: 'Ask for the counter' },
+      { key: 'time', label: 'Time', value: '12:30, About 1h 30m' },
+      { key: 'booking', label: 'Booking', value: 'Booked 12:30 for 2' },
+      { key: 'venue', label: 'Venue', value: 'Menya Kokoro' },
+      { key: 'address', label: 'Address', value: '4-5 Shimotori, Kumamoto' },
+      { key: 'gettingThere', label: 'Getting there', value: 'Tram to Torichosuji' },
+      { key: 'tips', label: 'Tips', value: 'Cash only' },
+      { key: 'notes', label: 'Notes', value: 'Ask for the counter' },
     ]);
     expect(row.detail.every((entry) => entry.value)).toBe(true);
   });
@@ -122,13 +122,13 @@ describe('stays and luggage', () => {
     const send = find(rows, 'send:0');
     expect(send).toMatchObject({ time: '08:00', minutes: 480, title: 'Luggage', facts: ['Send by 08:00', 'Hakata Riverside Inn to Kumamoto Castle Hotel'], passed: true });
     expect(send.detail).toEqual([
-      { label: 'Send by', value: 'Thu 11 Mar, 08:00' }, { label: 'From', value: 'Hakata Riverside Inn' }, { label: 'To', value: 'Kumamoto Castle Hotel' },
-      { label: 'Arrives', value: 'Fri 12 Mar' }, { label: 'Carrier', value: 'Yamato' }, { label: 'Cost', value: '2,400 yen' }, { label: 'Notes', value: 'Front desk' },
+      { key: 'sendBy', label: 'Send by', value: 'Thu 11 Mar, 08:00' }, { key: 'from', label: 'From', value: 'Hakata Riverside Inn' }, { key: 'to', label: 'To', value: 'Kumamoto Castle Hotel' },
+      { key: 'arrives', label: 'Arrives', value: 'Fri 12 Mar' }, { key: 'carrier', label: 'Carrier', value: 'Yamato' }, { key: 'cost', label: 'Cost', value: '2,400 yen' }, { key: 'notes', label: 'Notes', value: 'Front desk' },
     ]);
     const checkIn = find(rows, 'checkin:1');
     expect(checkIn).toMatchObject({ kind: 'checkin', time: '', minutes: null, title: 'Check in', facts: ['Kumamoto Castle Hotel'], passed: false });
     expect(checkIn.detail).toEqual([
-      { label: 'Name', value: 'Kumamoto Castle Hotel' }, { label: 'Address', value: 'Chuo, Kumamoto' }, { label: 'Nights', value: '3' }, { label: 'Booking', value: 'Booked' },
+      { key: 'name', label: 'Name', value: 'Kumamoto Castle Hotel' }, { key: 'address', label: 'Address', value: 'Chuo, Kumamoto' }, { key: 'nights', label: 'Nights', value: '3' }, { key: 'booking', label: 'Booking', value: 'Booked' },
     ]);
     expect(find(rows, 'checkout:0').detail.map((entry) => entry.value)).toEqual(['Hakata Riverside Inn', '1-2-3 Nakasu, Fukuoka', '1', 'Booked']);
   });
@@ -152,8 +152,8 @@ describe('stays and luggage', () => {
     expect(hop('noon')).toMatchObject({ time: '', minutes: null, facts: ['Send by noon', 'Next hotel'] });
     expect(hop('')).toMatchObject({ time: '', facts: ['Send', 'Next hotel'] });
     // Without a deadline the date is the day to send on, under the word the Luggage tab uses.
-    expect(hop('').detail).toEqual([{ label: 'Send', value: 'Thu 11 Mar' }, { label: 'To', value: 'Next hotel' }]);
-    expect(hop('noon').detail[0]).toEqual({ label: 'Send by', value: 'Thu 11 Mar, noon' });
+    expect(hop('').detail).toEqual([{ key: 'send', label: 'Send', value: 'Thu 11 Mar' }, { key: 'to', label: 'To', value: 'Next hotel' }]);
+    expect(hop('noon').detail[0]).toEqual({ key: 'sendBy', label: 'Send by', value: 'Thu 11 Mar, noon' });
   });
 
   it('says an area and a city that are the same words once', () => {
@@ -185,7 +185,7 @@ describe('book by today', () => {
     expect(due).toHaveLength(1);
     expect(due[0]).toMatchObject({ title: 'Book by today', facts: ['Aso crater shuttle'], time: '', passed: false });
     expect(due[0].key).toMatch(/^bookby:ck-[0-9a-z]+$/);
-    expect(due[0].detail).toEqual([{ label: 'Item', value: 'Aso crater shuttle' }, { label: 'Day', value: '3, Fri 12 Mar' }, { label: 'Notes', value: 'Seats are few' }]);
+    expect(due[0].detail).toEqual([{ key: 'item', label: 'Item', value: 'Aso crater shuttle' }, { key: 'day', label: 'Day', value: '3, Fri 12 Mar' }, { key: 'notes', label: 'Notes', value: 'Seats are few' }]);
   });
 
   it('reads a deadline out of a note when the item has no date of its own', () => {
@@ -252,6 +252,43 @@ describe('shortDate', () => {
     expect(shortDate('2027-02-08')).toBe('8 Feb');
     expect(shortDate('2027-12-31T10:00:00Z')).toBe('31 Dec');
     for (const none of ['2027-02-30', 'soon', '', null, 5]) expect(shortDate(none)).toBe('');
+  });
+});
+
+describe('what the Stop page of the glasses reads', () => {
+  const KEYS = {
+    Time: 'time', Booking: 'booking', Reference: 'reference', Venue: 'venue', Address: 'address', 'Getting there': 'gettingThere', Tips: 'tips', Notes: 'notes',
+    State: 'state', Operator: 'operator', Via: 'via', Ride: 'ride', Seats: 'seats', Fare: 'fare', Name: 'name', Nights: 'nights',
+    'Send by': 'sendBy', Send: 'send', From: 'from', To: 'to', Arrives: 'arrives', Carrier: 'carrier', Cost: 'cost', Item: 'item', Day: 'day',
+  };
+
+  it('every detail pair of every kind of row has the key of its label', () => {
+    const rows = [...rowsOf({}, { refs: true }), ...rowsOf({}, { refs: true, date: '2027-03-12', nowMinutes: null })];
+    const pairs = rows.flatMap((row) => row.detail);
+    expect(pairs.length).toBeGreaterThan(30);
+    for (const pair of pairs) expect([pair.label, pair.key]).toEqual([pair.label, KEYS[pair.label]]);
+    const kinds = new Set(rows.map((row) => row.kind));
+    for (const kind of ['bookby', 'checkout', 'luggage', 'stop', 'train', 'checkin']) expect(kinds, kind).toContain(kind);
+    const seen = new Set(pairs.map((pair) => pair.key));
+    for (const key of ['time', 'booking', 'reference', 'venue', 'address', 'state', 'operator', 'ride', 'seats', 'name', 'nights', 'sendBy', 'from', 'to', 'arrives', 'carrier', 'item', 'day']) expect(seen, key).toContain(key);
+    // A hop with no hour stored says Send, under its own key.
+    const hop = find(rowsOf({ extras: { luggage: [{ to: 'Next hotel', sendOn: DAY }] } }), 'send:0');
+    expect(hop.detail[0]).toEqual({ key: 'send', label: 'Send', value: 'Thu 11 Mar' });
+  });
+
+  it('a row says how long it takes: a stop of 5 minutes to a day, a ride by its ride words, nothing else', () => {
+    const timed = (duration_minutes) => find(rowsOf({ itinerary_days: [{ date: DAY, day_number: 2, activities: [{ id: 'z', title: 'Tea', start_time: '09:00', duration_minutes }] }] }), 'stop:z').length;
+    expect([45, 5, 1440, 90].map(timed)).toEqual(['About 45 min', 'About 5 min', 'About 24h', 'About 1h 30m']);
+    expect([4, 1441, 0, undefined, 'x'].map(timed)).toEqual(['', '', '', '', '']);
+    const rows = rowsOf();
+    expect(find(rows, 'train:b2').length).toBe(find(rows, 'train:b2').detail.find((pair) => pair.key === 'ride').value);
+    expect(find(rows, 'train:b2').length).toMatch(/^About /);
+    for (const key of ['checkin:1', 'checkout:0', 'send:0']) expect([key, find(rows, key).length]).toEqual([key, '']);
+  });
+
+  it('words a count of nights', () => {
+    expect([1, 2, 14, '3', '1'].map(nightsWords)).toEqual(['1 night', '2 nights', '14 nights', '3 nights', '1 night']);
+    expect([0, -1, 1.5, 'two', '', null, undefined].map(nightsWords)).toEqual(['', '', '', '', '', '', '']);
   });
 });
 

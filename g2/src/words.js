@@ -20,6 +20,8 @@ import { HUD_WORDS } from '../../js/lib/hud-rows.js';
  */
 export const ICON = Object.freeze({
   tap: '\u25cf', double: '\u25cf\u25cf', swipe: '\u25b2\u25bc', bar: '\u2502', focus: '\u25b6', sync: '\u21d4', syncBroken: '\u2573',
+  // One piece of a hairline: a row of them is the rule between the top of a Stop page and its facts.
+  rule: '\u2500',
 });
 /** What stands between two parts of a footer. */
 export const SEP = ` ${ICON.bar} `;

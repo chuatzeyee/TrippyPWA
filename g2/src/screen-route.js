@@ -1,7 +1,8 @@
 // The walking route of a stop, in three looks. Pure.
-//   The state page: the framed block of a Stop page with the state in large words (Ready, Asking,
-//     Too far, Offline and so on), the stop and how far off it lies in a straight line, and before
-//     every request what it would send and to whom.
+//   The state page: the look of a Stop page (stop-look.js) with the state in large words where the
+//     time of the stop stands (Ready, Asking, Too far, Offline and so on), the stop and how far off
+//     it lies in a straight line, and before every request what it would send and to whom. Those
+//     rows keep their label words in both modes: no mark can say Sends or Map data.
 //   Route: the arrow of the coming manoeuvre with its word and distance, the map outline, and how
 //     far and how long is left. At the limit of four pictures: logo, status, arrow, map.
 //   Steps: every step as a row in columns, eight a page, the row being walked marked.
@@ -10,19 +11,15 @@
 // same number of lines, so the firmware never scrolls it.
 import { fitter } from './text-fit.js';
 import { WORDS, ICON } from './words.js';
-import { bigOps } from './art.js';
 import { arrowOps, mapOps, ARROW, MAP } from './art-route.js';
 import { placeOf } from './day-pages.js';
 import { STEPS_A_PAGE } from './route.js';
 import { ROUTE_WORDS as R } from '../../js/lib/hud-route.js';
 import { routeView, stepRows } from '../../js/lib/hud-route-progress.js';
 import { SLACK, COLOR, RANK, spaced, column, text, image, page, header, foot, pageWords, isDrawn } from './layout.js';
+import { GRID, DOTS_GRID, VALUE_ROOM, whatRoom, whatStack, topWords, ruleBox, tableBoxes, heroImage } from './stop-look.js';
+import { titleLines } from './stop-rows.js';
 
-const FRAME = Object.freeze({ x: 2, y: 30, w: 572, h: 110 });
-const FRAME_LOOK = Object.freeze({ border: 2, borderColor: 15, radius: 10 });
-const STATE = Object.freeze({ big: { x: 14, y: 40, w: 192, h: 48 }, line: { x: 16, y: 42, w: 200, h: 27 }, size: 40 });
-const BODY = Object.freeze({ x: 222, y: 42, w: 346, h: 81, lines: 3 });
-const FACTS = Object.freeze({ labels: { x: 16, y: 146, w: 92, h: 81 }, values: { x: 112, y: 146, w: 456, h: 81 }, lines: 3 });
 const ARROW_AT = Object.freeze({ x: 4, y: 34, w: ARROW.w, h: ARROW.h });
 const TURN = Object.freeze({ x: 146, y: 60, w: 132, h: 54, alone: { x: 16, w: 262 } });
 const MAP_AT = Object.freeze({ x: 284, y: 30, w: MAP.w, h: MAP.h });
@@ -53,25 +50,27 @@ const stopTitle = (t, facts) => t.one(facts.title) || WORDS.stop;
 const backWords = (model, view) => (placeOf(model, view.under).home ? WORDS.toHome : WORDS.back);
 
 // The state page: nothing has been asked yet, an answer is on its way, or there is no route to show.
+// One frame for every state: seven boxes and three pictures drawn, eight boxes in text alone.
 function stateScreen(t, model, view, look) {
   const { facts, route } = view;
   const drawn = isDrawn(look);
   const word = STATE_WORDS[route.state] ?? R.failed;
-  const room = BODY.w - SLACK;
-  const title = t.wrap(stopTitle(t, facts), room).slice(0, 2).map((line) => t.fit(line, room));
+  const room = whatRoom(drawn);
+  const title = titleLines(t, facts.title, room).lines;
   const where = t.fit(t.one(facts.where), room);
   const pairs = route.state === 'ready' || route.state === 'asking' ? SENDS : route.state === 'far' ? [{ label: R.limit, value: R.limitValue }] : [];
+  const rows = pairs.map((pair) => ({ label: pair.label, words: t.fit(spaced(t, pair.value), VALUE_ROOM) }));
   const top = header(t, model, look, [R.route, model.day.dateLine, model.day.dayOf]);
-  const containers = [
-    ...top.boxes,
-    text(3, 'frame', FRAME, ' ', FRAME_LOOK),
-    ...(drawn ? [] : [text(4, 'state', STATE.line, word, { color: COLOR.bright })]),
-    text(5, 'body', BODY, column([...title, where].filter(Boolean).slice(0, BODY.lines)), { color: COLOR.bright }),
-    ...pairBoxes(t, pairs, FACTS),
-    foot(t, [[QUIET.has(route.state) || route.askable === false ? '' : route.state === 'ready' ? WORDS.tapAsk : WORDS.tapRetry, RANK.keep], [backWords(model, view), RANK.keep]]),
-  ];
-  const big = drawn ? [image(13, 'big', STATE.big, bigOps(word, { ...STATE.big, size: STATE.size }))] : [];
-  return page('route', containers, [...top.images, ...big], { pages: 1, page: 0 });
+  const bottom = foot(t, [[QUIET.has(route.state) || route.askable === false ? '' : route.state === 'ready' ? WORDS.tapAsk : WORDS.tapRetry, RANK.keep], [backWords(model, view), RANK.keep]]);
+  if (!drawn) {
+    const containers = [...top.boxes, ...topWords([word, ''], [...title, where]), ruleBox(rows.length > 0), ...tableBoxes(rows, DOTS_GRID.edge), bottom];
+    return page('route', containers, [], { pages: 1, page: 0 });
+  }
+  const what = whatStack(title, '', where, { withPlace: false });
+  const containers = [...top.boxes, ...what.boxes, ruleBox(rows.length > 0), ...tableBoxes(rows, GRID.edge), bottom];
+  // The state word is sent first; no state greys it.
+  const hero = heroImage({ text: word, form: 'word', mark: facts.mark, line: what.line, face: look?.face === true });
+  return page('route', containers, [hero, ...top.images], { pages: 1, page: 0 });
 }
 
 // The footer of a page of a route: the swipe turns the pages, the tap goes on (or asks again when

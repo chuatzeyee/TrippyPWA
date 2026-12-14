@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { KEYS } from './store.js';
 import { tokyo, LIVE_ID } from '../../js/lib/hud-test-kit.js';
-import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP } from './test-kit.js';
+import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP, digitMeasure } from './test-kit.js';
 import { setupApp, screenOf, threeTrips, readyApp, linkedStore, callNames, headOf, footOf, rowTap, rowsOf, focusOf, syncMarkOf } from './test-feed.js';
 
 const FOREGROUND = { sysEvent: { eventType: 4 } };
@@ -35,7 +35,7 @@ describe('Home and the menu', () => {
     await press(rowTap(0));
     expect(screenOf(bridge)).toBe('detail');
     expect(headOf(bridge)).toBe('Stop 5 of 9   Thu 11 Mar   Day 2 of 5');
-    expect(bridge.words()).toMatchObject({ pill: 'In 30 min', body: expect.stringContaining('Hakata to Kumamoto') });
+    expect(bridge.words()).toMatchObject({ count: 'In 30 min', what: expect.stringContaining('Hakata to Kumamoto') });
     await press(DOUBLE_TAP);
     expect(headOf(bridge)).toBe(HOME);
   });
@@ -110,13 +110,13 @@ describe('stops and stop detail', () => {
     expect(bridge.words().foot).toBe('\u25b2\u25bc Move \u2502 \u25cf Open \u2502 \u25cf\u25cf Back \u2502 Page 1 of 2 \u2502 Ahead 7 \u2502 Earlier 2');
     const at = rowsOf(bridge).findIndex((item) => item.includes('Ramen lunch'));
     await press(rowTap(at));
-    expect(bridge.words().body).toContain('Ramen lunch');
+    expect(bridge.words().what).toContain('Ramen lunch');
     expect(headOf(bridge)).toBe('Stop 6 of 9   Thu 11 Mar   Day 2 of 5');
     let taps = 0;
-    while (bridge.words().body.includes('Ramen lunch') && taps < 6) { await press(TAP); taps += 1; }
-    expect(bridge.words().body).toContain('Suizenji Garden');
-    while (bridge.words().body.includes('Suizenji Garden') && taps < 12) { await press(SWIPE_UP); taps += 1; }
-    expect(bridge.words().body).toContain('Ramen lunch');
+    while (bridge.words().what.includes('Ramen lunch') && taps < 6) { await press(TAP); taps += 1; }
+    expect(bridge.words().what).toContain('Suizenji Garden');
+    while (bridge.words().what.includes('Suizenji Garden') && taps < 12) { await press(SWIPE_UP); taps += 1; }
+    expect(bridge.words().what).toContain('Ramen lunch');
     expect(bridge.words().foot).toMatch(/Page \d of \d$/);
     await press(DOUBLE_TAP);
     expect(headOf(bridge)).toBe(HOME);
@@ -139,7 +139,7 @@ describe('stops and stop detail', () => {
     expect(focused().split('  ').slice(0, 2)).toEqual(before.split('  ').slice(0, 2));
     await press(TAP);
     expect(screenOf(bridge)).toBe('detail');
-    expect(bridge.words().body.split('\n')[0]).toBe(before.split('  ')[1].split(',')[0]);
+    expect(bridge.words().what.trim().split('\n')[0]).toBe(before.split('  ')[1].split(',')[0]);
   });
 
   it('the ends of the day stop quietly: the last stop says so, and a tap or a swipe there draws nothing', async () => {
@@ -197,6 +197,27 @@ describe('stored data', () => {
   });
 });
 
+describe('from stop to stop', () => {
+  it('a swipe changes the words in place and sends the time and the marks: the page is never rebuilt, in the digits of the glasses', async () => {
+    const { bridge, press } = await readyApp({ measure: digitMeasure });
+    await press(TAP);
+    await press(rowTap(0));
+    expect(headOf(bridge)).toBe('Stop 5 of 9   Thu 11 Mar   Day 2 of 5');
+    const before = bridge.calls.length;
+    // Down to the last stop and up to the first; a swipe on a stop of two pages turns its page first.
+    const heads = new Set();
+    for (const swipe of [...Array(6).fill(SWIPE_DOWN), ...Array(12).fill(SWIPE_UP)]) {
+      await press(swipe);
+      heads.add(headOf(bridge).split('   ')[0]);
+    }
+    expect([...heads].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Stop ${n} of 9`));
+    const calls = callNames(bridge, before);
+    expect(calls.filter((name) => name === 'rebuild' || name === 'create')).toEqual([]);
+    // Only the pictures of the stop are sent again, never the logo or the status picture.
+    expect([...new Set(calls.filter((name) => name.startsWith('image:')))].sort()).toEqual(['image:hero', 'image:marks']);
+  });
+});
+
 describe('the minute tick and the foreground', () => {
   it('the tick changes the clock and the countdown in place: upgrades only, no rebuild, no picture, no request', async () => {
     const { app, bridge, server, clock } = await readyApp();
@@ -250,7 +271,7 @@ describe('the minute tick and the foreground', () => {
     await press(TAP);
     await press(rowTap(1));
     await press(rowTap(rowsOf(bridge).findIndex((item) => item.includes('Ramen lunch'))));
-    expect(bridge.words().body).toContain('Ramen lunch');
+    expect(bridge.words().what).toContain('Ramen lunch');
     server.trips = threeTrips().map((trip) => (trip.id !== LIVE_ID ? trip
       : { ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.filter((stop) => stop.id !== 'b3') })) }));
     await app.refresh();

@@ -36,6 +36,8 @@ export const HUD_WORDS = Object.freeze({
   ended: 'Ended', notStored: 'Not stored', syncing: 'Syncing',
   // The typical weather of a day (a seasonal estimate) and where a stop lies from the phone.
   typical: 'Typical', here: 'Here',
+  // A count of nights beside its mark on the glasses ("2 nights").
+  nightOne: 'night', nightMany: 'nights',
 });
 const W = HUD_WORDS;
 
@@ -76,13 +78,20 @@ export function shortDate(iso) {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
-// The labelled rows of a detail screen: a pair with no value is left out.
-const details = (pairs) => pairs.map(([label, value]) => ({ label, value: clean(value) })).filter((row) => row.value);
+// The labelled rows of a detail screen: a pair with no value is left out. `key` names the fact
+// whatever its label reads (the glasses choose a mark by it); LABELS holds the word of each key.
+const LABELS = Object.freeze({
+  time: W.time, booking: W.booking, reference: W.reference, venue: W.venue, address: W.address, gettingThere: W.gettingThere, tips: W.tips, notes: W.notes,
+  state: W.state, operator: W.operator, via: W.via, ride: W.ride, seats: W.seats, fare: W.fare, name: W.name, nights: W.nights,
+  sendBy: W.sendBy, send: W.send, from: W.from, to: W.to, arrives: W.arrives, carrier: W.carrier, cost: W.cost, item: W.item, day: W.day,
+});
+const details = (pairs) => pairs.map(([key, value]) => ({ key, label: LABELS[key], value: clean(value) })).filter((row) => row.value);
 const facts = (values) => values.map(clean).filter(Boolean);
 // `mark` is the picture of the row on the rail: ride, stay, luggage, food, bookby or place.
 // `point` is where the row is, { lat, lng }, for a stop or a stay that stores one; null for the rest.
-const row = (key, kind, mark, minutes, title, factList, passed, pairs, point = null) => ({
-  key, kind, time: clock(minutes), minutes: clock(minutes) ? minutes : null, title: clean(title), facts: facts(factList), passed, detail: details(pairs), mark, point,
+// `length` is how long the row takes in words ("About 45 min"), '' when that is not known.
+const row = (key, kind, mark, minutes, title, factList, passed, pairs, point = null, length = '') => ({
+  key, kind, time: clock(minutes), minutes: clock(minutes) ? minutes : null, title: clean(title), facts: facts(factList), passed, detail: details(pairs), mark, point, length,
 });
 
 const FOOD = new Set(['food', 'restaurant', 'cafe']);
@@ -100,6 +109,12 @@ export function rideWords(minutes) {
   if (!Number.isFinite(n) || n <= 0) return '';
   const whole = Math.round(n);
   return whole >= 60 ? `${W.about} ${Math.floor(whole / 60)}h${whole % 60 ? ` ${whole % 60}m` : ''}` : `${W.about} ${whole} ${W.min}`;
+}
+
+/** "1 night", "2 nights"; '' for anything that is no whole number of nights from 1 up. */
+export function nightsWords(count) {
+  const n = typeof count === 'string' && count.trim() ? Number(count) : count;
+  return Number.isInteger(n) && n >= 1 ? `${n} ${n === 1 ? W.nightOne : W.nightMany}` : '';
 }
 
 /** Where a train ride's booking stands, in the words of the Trains tab. */
@@ -129,16 +144,17 @@ function stopRow(stop, id, minutes, passed, refs) {
   const venue = clean(stop.venue_name);
   const length = Number(stop.duration_minutes);
   const booked = bookingWords(stop.booking);
+  const lasts = length >= 5 && length <= DAY_MINUTES ? rideWords(length) : '';
   return row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
-    [W.time, [clock(minutes), length >= 5 && length <= DAY_MINUTES ? rideWords(length) : '']],
-    [W.booking, booked],
-    [W.reference, refs && booked ? stop.booking.ref : ''],
-    [W.venue, venue.toLowerCase() === title.toLowerCase() ? '' : venue],
-    [W.address, stop.venue_address],
-    [W.gettingThere, stop.getting_there],
-    [W.tips, stop.tips],
-    [W.notes, stop.notes],
-  ], validPoint(stop.latitude, stop.longitude));
+    ['time', [clock(minutes), lasts]],
+    ['booking', booked],
+    ['reference', refs && booked ? stop.booking.ref : ''],
+    ['venue', venue.toLowerCase() === title.toLowerCase() ? '' : venue],
+    ['address', stop.venue_address],
+    ['gettingThere', stop.getting_there],
+    ['tips', stop.tips],
+    ['notes', stop.notes],
+  ], validPoint(stop.latitude, stop.longitude), lasts);
 }
 
 function trainRow(stop, id, leg, minutes, passed, refs) {
@@ -148,15 +164,15 @@ function trainRow(stop, id, leg, minutes, passed, refs) {
   const ride = rideWords(leg.minutes);
   const fare = leg.fare ? [[leg.fare.amount, leg.fare.currency].map(clean).filter(Boolean).join(' '), leg.fare.note] : '';
   return row(`train:${id}`, 'train', 'ride', minutes, from && to ? `${from} ${W.to.toLowerCase()} ${to}` : stop.title, [leg.operator?.name, ride, state], passed, [
-    [W.time, clock(minutes)],
-    [W.state, state],
-    [W.operator, leg.operator?.name],
-    [W.via, listOf(leg.via)],
-    [W.ride, ride],
-    [W.seats, seatWords(leg)],
-    [W.fare, fare],
-    [W.reference, refs ? leg.ref : ''],
-  ], validPoint(stop.latitude, stop.longitude));   // for a ride: where it is boarded
+    ['time', clock(minutes)],
+    ['state', state],
+    ['operator', leg.operator?.name],
+    ['via', listOf(leg.via)],
+    ['ride', ride],
+    ['seats', seatWords(leg)],
+    ['fare', fare],
+    ['reference', refs ? leg.ref : ''],
+  ], validPoint(stop.latitude, stop.longitude), ride);   // the point of a ride: where it is boarded
 }
 
 // A stop without a time has passed when it is listed before the last timed stop that has passed,
@@ -182,11 +198,11 @@ function stayRow(stay, n, checkingIn, nowMinutes, refs) {
   // Area and city are often the same words: each is said once.
   const place = [stay.area, stay.city].map(clean).filter((value, i, all) => value && all.findIndex((other) => other.toLowerCase() === value.toLowerCase()) === i);
   return row(`${checkingIn ? 'checkin' : 'checkout'}:${n}`, checkingIn ? 'checkin' : 'checkout', 'stay', null, checkingIn ? W.checkIn : W.checkOut, [stay.name], !checkingIn && morningOver(nowMinutes), [
-    [W.name, stay.name],
-    [W.address, clean(stay.address) || place],
-    [W.nights, info ? info.nights : ''],
-    [W.booking, isBookedStay(stay) ? W.booked : ''],
-    [W.reference, refs ? stay.bookingRef : ''],
+    ['name', stay.name],
+    ['address', clean(stay.address) || place],
+    ['nights', info ? info.nights : ''],
+    ['booking', isBookedStay(stay) ? W.booked : ''],
+    ['reference', refs ? stay.bookingRef : ''],
   ], validPoint(stay.lat, stay.lng));
 }
 
@@ -194,14 +210,14 @@ function luggageRow(hop, n, sending, nowMinutes, refs) {
   const at = sending ? startMinutes(hop.sendBy) : null;
   const by = at === null ? clean(hop.sendBy) : clock(at);
   const pairs = [
-    [by ? W.sendBy : W.send, [dateLine(hop.sendOn) || hop.sendOn, by]],
-    [W.from, hop.from],
-    [W.to, hop.to],
-    [W.arrives, dateLine(hop.arrives) || hop.arrives],
-    [W.carrier, hop.carrier],
-    [W.cost, hop.cost],
-    [W.reference, refs ? hop.ref : ''],
-    [W.notes, hop.note],
+    [by ? 'sendBy' : 'send', [dateLine(hop.sendOn) || hop.sendOn, by]],
+    ['from', hop.from],
+    ['to', hop.to],
+    ['arrives', dateLine(hop.arrives) || hop.arrives],
+    ['carrier', hop.carrier],
+    ['cost', hop.cost],
+    ['reference', refs ? hop.ref : ''],
+    ['notes', hop.note],
   ];
   if (!sending) return row(`arrive:${n}`, 'luggage', 'luggage', null, W.luggageArrives, [hop.to], false, pairs);
   const route = [hop.from, hop.to].map(clean).filter(Boolean).join(` ${W.to.toLowerCase()} `);
@@ -226,9 +242,9 @@ function bookByRows(trip, deviceToday) {
     .map((item) => {
       const day = Number(item.day);
       return row(`bookby:${checklistKey(group.group, item)}`, 'bookby', 'bookby', null, W.bookByToday, [item.label], false, [
-        [W.item, item.label],
-        [W.day, Number.isInteger(day) && day >= 1 ? [day, dayDate(day)] : ''],
-        [W.notes, item.note],
+        ['item', item.label],
+        ['day', Number.isInteger(day) && day >= 1 ? [day, dayDate(day)] : ''],
+        ['notes', item.note],
       ]);
     }));
 }

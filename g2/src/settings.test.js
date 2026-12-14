@@ -62,8 +62,14 @@ describe('the settings', () => {
   });
 
   it('the look falls back to dots for the session when the pictures gave trouble, and holds nothing of Location', () => {
-    expect(lookOf(DEFAULT_SETTINGS, '')).toEqual({ rail: 'drawn', dim: true });
-    expect(lookOf(DEFAULT_SETTINGS, 'slow')).toEqual({ rail: 'dots', dim: true });
-    expect(lookOf({ ...DEFAULT_SETTINGS, rail: 'dots', dim: false, location: true }, '')).toEqual({ rail: 'dots', dim: false });
+    expect(lookOf(DEFAULT_SETTINGS, '')).toEqual({ rail: 'drawn', dim: true, face: false });
+    expect(lookOf(DEFAULT_SETTINGS, 'slow')).toEqual({ rail: 'dots', dim: true, face: false });
+    expect(lookOf({ ...DEFAULT_SETTINGS, rail: 'dots', dim: false, location: true }, '')).toEqual({ rail: 'dots', dim: false, face: false });
+  });
+
+  it('the look carries whether the display face has loaded: true only when told so in as many words', () => {
+    expect(lookOf(DEFAULT_SETTINGS, '', true)).toEqual({ rail: 'drawn', dim: true, face: true });
+    expect(lookOf(DEFAULT_SETTINGS, 'failed', true)).toEqual({ rail: 'dots', dim: true, face: true });
+    for (const none of [false, undefined, null, 'true', 1, {}]) expect(lookOf(DEFAULT_SETTINGS, '', none).face).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { RAIL, railOps, band, bigOps } from './art.js';
+import { RAIL, railOps, band } from './art.js';
+import * as art from './art.js';
 import { iconOps } from './art-icons.js';
 
 describe('the rail', () => {
@@ -54,8 +55,7 @@ describe('bands and large words', () => {
     expect(ops[1].y).toBe(150);
   });
 
-  it('large words are one bold text told to stay within the picture', () => {
-    expect(bigOps('10:40', { w: 180, h: 48 })).toEqual([{ op: 'text', x: 0, y: 23, text: '10:40', size: 54, bold: true, font: 'narrow', fill: 255, anchor: 'lm', fit: 178 }]);
-    expect(bigOps('Not linked', { w: 280, h: 48, size: 40 })[0]).toMatchObject({ size: 40, fit: 278 });
+  it('draws no large words any more: every one of them is the hero of art-hero.js, in the one display face', () => {
+    expect(art.bigOps).toBeUndefined();
   });
 });

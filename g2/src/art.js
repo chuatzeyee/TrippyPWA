@@ -1,12 +1,12 @@
-// What the plugin draws as pictures: the rail of the day and the large time or words of the detail
-// and fixed screens (the logo and the status picture of the header are in art-brand.js). Pure: each
+// What the plugin draws as pictures: the rail of the day (the logo and the status picture of the
+// header are in art-brand.js, the large words of a page and the marks of its facts in art-hero.js). Pure: each
 // function returns plain drawing ops, and canvas.js paints them at run time. The ops are data so an unchanged picture has the same
 // text and is never sent twice (images.js).
 //   { op: 'rect', x, y, w, h, fill?, outline?, width?, radius? }   the box covers x to x + w - 1
 //   { op: 'ellipse', x, y, w, h, fill?, outline?, width? }
 //   { op: 'line', xy: [x0, y0, x1, y1], fill, width }
 //   { op: 'poly', xy: [x0, y0, x1, y1, x2, y2], fill }
-//   { op: 'text', x, y, text, size, bold, font: 'narrow', fill, anchor: 'lm', fit? }
+//   { op: 'text', x, y, text, size, bold?, font: 'display'|'narrow', fill, anchor: 'ls', fit? }
 //   { op: 'bits', x, y, rows, fill }   a pixel grid, one pixel for every '#'
 // Greys are 0 to 255; `fit` is the widest a text may be drawn (the painter lowers the size).
 import { iconOps } from './art-icons.js';
@@ -66,9 +66,4 @@ const moved = (op, dy) => (op.xy ? { ...op, xy: op.xy.map((value, i) => (i % 2 ?
 /** The ops that touch the band from `top` for `height` pixels, moved so the band starts at 0. */
 export function band(ops, top, height) {
   return ops.filter((op) => { const [from, to] = span(op); return to >= top && from < top + height; }).map((op) => moved(op, top));
-}
-
-/** Large bold words or digits, left aligned and centred in the height, shrunk to the width. */
-export function bigOps(words, { w, h, size = 54 }) {
-  return [{ op: 'text', x: 0, y: Math.round(h / 2) - 1, text: words, size, bold: true, font: 'narrow', fill: BRIGHT, anchor: 'lm', fit: w - 2 }];
 }

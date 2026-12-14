@@ -2,7 +2,7 @@
 // Directions on and a host that has a stream of readings, an invented walk to the lunch stop in the
 // shape the route function answers, and the taps that open the Route page and ask. A test helper only.
 import { TAP } from './test-kit.js';
-import { headOf } from './test-feed.js';
+import { headOf, heroOf } from './test-feed.js';
 import { located, LATE_MORNING } from './test-located.js';
 import { PLACES } from '../../js/lib/hud-test-kit.js';
 
@@ -20,7 +20,7 @@ export const reading = (lat, lng) => ({ latitude: lat, longitude: lng, accuracy:
 export const routed = (given = {}) => located({ directions: true, stream: true, at: LATE_MORNING, ...given });
 export const named = (bridge, name) => bridge.calls.filter(([call]) => call === name);
 export const onRoute = (bridge) => headOf(bridge).startsWith('Route') || headOf(bridge).startsWith('Steps');
-export const stateOf = (made) => made.painter.opsOf(made.bridge.pictures.get('big'))?.[0].text ?? null;
+export const stateOf = (made) => heroOf(made);
 export async function openRoute(made, title = 'Ramen lunch') {
   await made.openStop(title);
   await made.press(TAP);

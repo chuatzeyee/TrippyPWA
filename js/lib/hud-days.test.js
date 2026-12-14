@@ -267,8 +267,40 @@ describe('stopFacts', () => {
     expect(facts).toEqual({
       key: 'stop:b3', rowIndex: 5, mark: 'food', big: '12:30', pill: 'In 30 min', title: 'Ramen lunch', facts: ['Booked 12:30 for 2'],
       where: '', point: null, pairs: model.rows[5].detail, position: { n: 6, of: 9 }, nextKey: 'stop:b4', prevKey: 'train:b2',
+      length: 'About 1h 30m', passed: false, word: '',
     });
-    expect(facts.pairs[0]).toEqual({ label: 'Time', value: '12:30, About 1h 30m' });
+    expect(facts.pairs[0]).toEqual({ key: 'time', label: 'Time', value: '12:30, About 1h 30m' });
+  });
+
+  it('a row without a time says its day in a word: Today, Earlier once it has passed, the day word on another day', () => {
+    expect(stopFacts(model, 'stop:b3').word).toBe('');
+    expect(stopFacts(model, 'stop:b4')).toMatchObject({ big: '', word: 'Today', passed: false });
+    expect(stopFacts(model, 'checkout:0')).toMatchObject({ big: '', word: 'Earlier', passed: true });
+    expect(stopFacts(hud(DAY2_NOON, { date: '2027-03-12' }), 'arrive:0')).toMatchObject({ word: 'Tomorrow', passed: false });
+    expect(stopFacts(hud(DAY2_NOON, { date: '2027-03-10' }), 'stop:a1')).toMatchObject({ big: '15:00', word: '', pill: 'Yesterday' });
+    // Before the trip the first day is some days off, and nothing is today.
+    const ahead = atHome(Date.parse('2027-02-07T04:00:00Z'));
+    const untimed = ahead.rows.filter((entry) => !entry.time);
+    expect(untimed.length).toBeGreaterThan(0);
+    for (const row of untimed) expect(stopFacts(ahead, row.key).word).toBe('In 31 days');
+  });
+
+  it('a row has passed when its day lies before today, or when today says so; never ahead', () => {
+    expect(stopFacts(model, 'stop:b1').passed).toBe(true);
+    expect(stopFacts(model, 'stop:b5').passed).toBe(false);
+    const yesterday = hud(DAY2_NOON, { date: '2027-03-10' });
+    for (const row of yesterday.rows) expect([row.key, stopFacts(yesterday, row.key).passed]).toEqual([row.key, true]);
+    const tomorrow = hud(DAY2_NOON, { date: '2027-03-12' });
+    for (const row of tomorrow.rows) expect([row.key, stopFacts(tomorrow, row.key).passed]).toEqual([row.key, false]);
+    const before = atHome(Date.parse('2027-02-07T04:00:00Z'));
+    expect(stopFacts(before, 'stop:a2').passed).toBe(false);
+  });
+
+  it('carries how long the row takes', () => {
+    expect(stopFacts(model, 'train:b2').length).toBe(model.rows.find((row) => row.key === 'train:b2').length);
+    expect(stopFacts(model, 'train:b2').length).toMatch(/^About /);
+    expect(stopFacts(model, 'checkout:0').length).toBe('');
+    expect(stopFacts({ rows: [{ key: 'x' }], day: null }, 'x')).toMatchObject({ length: '', passed: false, word: '' });
   });
 
   it('a later timed stop counts down too, a passed one says Earlier, an untimed open one says nothing', () => {

@@ -147,6 +147,15 @@ export function summaryOf({ title, day, next, countdown, ahead }) {
   ].filter((pair) => pair[1]);
 }
 
+// The day of a row without a time, in a word: the pill's (Earlier, Tomorrow, In 2 days), or Today.
+function wordOf(model, row, pill) {
+  if (row.time) return '';
+  return pill || (model.day?.isToday ? W.today : '');
+}
+
+// A row lies behind when its day is before today, or when today says so.
+const hasPassed = (model, row) => (Number.isInteger(model.day?.offset) && model.day.offset < 0) || (model.day?.isToday === true && row.passed === true);
+
 function pillOf(model, row) {
   if (!model.day?.isToday) return model.day?.stateWord ?? '';
   if (row.passed) return W.earlier;
@@ -159,8 +168,11 @@ function pillOf(model, row) {
  * @param {string} rowKey  the key of a row of the day on screen
  * @returns {{ key: string, rowIndex: number, mark: string, big: string, pill: string, title: string, facts: string[],
  *   where: string, point: { lat: number, lng: number }|null,
- *   pairs: Array<{ label: string, value: string }>, position: { n: number, of: number }, nextKey: string, prevKey: string }|null}
- *   big is the time ('' when the row has none); position is the 1-based place among the rows of the
+ *   pairs: Array<{ key: string, label: string, value: string }>, position: { n: number, of: number }, nextKey: string, prevKey: string,
+ *   length: string, passed: boolean, word: string }|null}
+ *   big is the time ('' when the row has none); length is how long the row takes ("About 45 min",
+ *   '' when not known); passed says the row lies behind; word is the day of a row without a time
+ *   ("Today", "Earlier", "Tomorrow"; '' for a row with a time); position is the 1-based place among the rows of the
  *   day, in the order of the day; nextKey and prevKey are the rows after and before it in that
  *   order, '' at the ends; where is how far off and which way the row lies from the phone ('' when
  *   that is not known). null when the key is not a row of the model. Never throws.
@@ -172,10 +184,12 @@ export function stopFacts(model, rowKey) {
   if (rowIndex < 0) return null;
   const row = rows[rowIndex];
   const keyAt = (index) => (isObject(rows[index]) && typeof rows[index].key === 'string' ? rows[index].key : '');
+  const pill = pillOf(model, row);
   return {
-    key: row.key, rowIndex, mark: row.mark, big: row.time || '', pill: pillOf(model, row), title: row.title, facts: listOf(row.facts),
+    key: row.key, rowIndex, mark: row.mark, big: row.time || '', pill, title: row.title, facts: listOf(row.facts),
     where: typeof row.where === 'string' ? row.where : '', point: isObject(row.point) ? row.point : null,
     pairs: listOf(row.detail), position: { n: rowIndex + 1, of: rows.length }, nextKey: keyAt(rowIndex + 1), prevKey: keyAt(rowIndex - 1),
+    length: typeof row.length === 'string' ? row.length : '', passed: hasPassed(model, row), word: wordOf(model, row, pill),
   };
 }
 

@@ -77,10 +77,10 @@ describe('switching Location on', () => {
   it('switching it off forgets the reading: the distance leaves the screen and nothing more is asked', async () => {
     const { app, bridge, flush, asks, openStop, clock } = await located();
     await openStop('Ramen lunch');
-    expect(bridge.words().body).toBe('Ramen lunch\nAbout 600 m NE   Booked 12:30 for 2');
+    expect(bridge.words().what).toBe('Ramen lunch\n \nAbout 600 m NE');
     await app.setSetting('location', 'false');
     await flush();
-    expect(bridge.words().body).toBe('Ramen lunch\nBooked 12:30 for 2');
+    expect(bridge.words().what).toBe('Ramen lunch\n \n ');
     const before = asks().length;
     clock.ms += 300000;
     await app.tick();
@@ -110,7 +110,7 @@ describe('when the phone is asked', () => {
     await made.press(DOUBLE_TAP);
     await made.openStop('Ramen lunch');
     expect(made.asks()).toEqual([['locate', LOCATE_TIMEOUT_MS]]);
-    expect(made.bridge.words().body).toBe('Ramen lunch\nAbout 600 m NE   Booked 12:30 for 2');
+    expect(made.bridge.words().what).toBe('Ramen lunch\n \nAbout 600 m NE');
   });
 
   it('Home asks only when its next stop has a place', async () => {
@@ -163,7 +163,7 @@ describe('when the phone is asked', () => {
     const made = await located({ at: LATE_MORNING });
     await made.openStop('Suizenji Garden');
     expect(made.asks()).toHaveLength(1);
-    expect(made.bridge.words().body).toMatch(/^Suizenji Garden\nAbout \d km (E|SE|NE)$/);
+    expect(made.bridge.words().what).toMatch(/^( \n)?Suizenji Garden\n( \n)?About \d km (E|SE|NE)$/);
   });
 
   it('the closed page drops the reading and asks nothing until the plugin is opened again', async () => {
@@ -288,7 +288,7 @@ describe('the position stays on the phone', () => {
     // A session that touches everything: both screens with a distance, the lists, a setting, a
     // choice of trip, reads of the feed, the Display test with its Location page, and the tick.
     await openStop('Ramen lunch');
-    expect(bridge.words().body).toContain('About 600 m NE');
+    expect(bridge.words().what).toContain('About 600 m NE');
     await press(DOUBLE_TAP);
     await app.setSetting('dim', 'false');
     await app.setSetting('location', 'false');

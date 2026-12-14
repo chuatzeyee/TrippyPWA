@@ -260,41 +260,46 @@ describe('how far off the next stop is, on Home', () => {
 describe('how far off a stop is, on the Stop screen', () => {
   const castle = (position, look = DRAWN, measure = shapedMeasure) => detail(seasonAt(...DAY2, { position }), 'stop:b4', look, measure);
 
-  it('is the first fact of the body, before the facts of the row', () => {
-    expect(lines(castle(fixNear('b4', -283, -283)), 'body')).toEqual(['Matsumoto Castle', 'About 400 m NE']);
-    expect(lines(castle(fixNear('b4', 30, 10)), 'body')).toEqual(['Matsumoto Castle', 'Here']);
-    expect(lines(castle(fixNear('b4', -2100, 0)), 'body')).toEqual(['Matsumoto Castle', 'About 2 km N']);
+  it('stands on the live line of the right column, the third, level with the countdown', () => {
+    expect(lines(castle(fixNear('b4', -283, -283)), 'what')).toEqual([' ', 'Matsumoto Castle', 'About 400 m NE']);
+    expect(lines(castle(fixNear('b4', 30, 10)), 'what')).toEqual([' ', 'Matsumoto Castle', 'Here']);
+    expect(lines(castle(fixNear('b4', -2100, 0)), 'what')).toEqual([' ', 'Matsumoto Castle', 'About 2 km N']);
+    expect(box(castle(fixNear('b4', -283, -283)), 'what').y + 54).toBe(box(castle(fixNear('b4', -283, -283)), 'count').y);
     const train = detail(seasonAt(...DAY2, { position: fixNear('b2', 0, 600) }), 'train:b2');
-    expect(lines(train, 'body')).toEqual(['Nagano to Matsumoto', 'About 600 m W   JR Central   About 50 min', 'Booked']);
+    expect(lines(train, 'what')).toEqual(['Nagano to Matsumoto', ' ', 'About 600 m W']);
+    expect(box(train, 'place').content).toBe('JR Central');
+    // In text alone it follows the title and the place.
+    expect(lines(detail(seasonAt(...DAY2, { position: fixNear('b2', 0, 600) }), 'train:b2', DOTS), 'what')).toEqual(['Nagano to Matsumoto', 'JR Central', 'About 600 m W']);
   });
 
-  it('a fact of the row it leaves no room for is still said, as a pair below', () => {
+  it('under a title of two lines it keeps its line, and the place the title left no room for is a fact below', () => {
     const long = seasonAt(...DAY2, { position: fixNear('b2', 0, 600) });
     const facts = { ...factsOf(long, 'train:b2'), title: 'JR Shinano limited express from Nagano station to Matsumoto station' };
     const spec = detailScreen(long, { ...VIEW, facts, page: 0 }, shapedMeasure, DRAWN);
-    expect(lines(spec, 'body')).toHaveLength(3);
-    expect(lines(spec, 'body')[2]).toBe('About 600 m W   JR Central   About 50 min');
+    expect(lines(spec, 'what')).toHaveLength(3);
+    expect(lines(spec, 'what')[2]).toBe('About 600 m W');
+    expect(box(spec, 'place').content).toBe(' ');
     const all = Array.from({ length: spec.pages }, (unused, page) => detailScreen(long, { ...VIEW, facts, page }, shapedMeasure, DRAWN));
-    const said = all.flatMap((page) => lines(page, 'labels').map((label, i) => `${label} ${lines(page, 'values')[i]}`));
-    expect(said).toEqual(expect.arrayContaining(['State Booked']));
+    expect(all.flatMap((page) => lines(page, 'facts'))).toEqual(expect.arrayContaining(['JR Central']));
   });
 
   it('a passed stop and a stop of another day say it too', () => {
     const evening = detail(seasonAt('2027-02-09', '18:00', { position: fixNear('b4', 0, -900) }), 'stop:b4');
-    expect(lines(evening, 'body')[1]).toBe('About 900 m E');
+    expect(lines(evening, 'what')[2]).toBe('About 900 m E');
     const ahead = detail(seasonAt(...DAY2, { date: '2027-02-11', position: fixNear('b4', 0, 0) }), 'stop:d3');
-    expect(lines(ahead, 'body').some((line) => /^About \d+ km [NSEW]{1,2}$/.test(line))).toBe(true);
+    expect(lines(ahead, 'what')[2]).toMatch(/^About \d+ km [NSEW]{1,2}$/);
     const stay = detail(seasonAt(...DAY2, { position: fixNear('b4', 0, 0) }), 'checkin:1');
-    expect(lines(stay, 'body')).toEqual(['Check in', 'About 200 m S   Matsumoto Castle View Hotel']);
+    expect(lines(stay, 'what')).toEqual(['Check in', ' ', 'About 200 m S']);
+    expect(box(stay, 'place').content).toBe('Matsumoto Castle View Hotel');
   });
 
   it('a stop with no place, and any stop with no usable fix, is the screen without Location', () => {
     const position = fixNear('b4', 100, 100);
     const lunch = (given) => detail(seasonAt(...DAY2, given), 'stop:b3');
     expect(lunch({ position })).toEqual(lunch({}));
-    expect(lines(lunch({ position }), 'body')).toEqual(['Soba lunch', 'Booked 12:30 for 2']);
+    expect(lines(lunch({ position }), 'what')).toEqual(['Soba lunch', ' ', ' ']);
     const plain = castle(null);
-    expect(lines(plain, 'body')).toEqual(['Matsumoto Castle']);
+    expect(lines(plain, 'what')).toEqual([' ', 'Matsumoto Castle', ' ']);
     for (const bad of [undefined, fixNear('b4', 100, 0, { ageMs: 180001 }), fixNear('b4', 100, 0, { accuracy: 1001 }), fixNear('b4', 100, 0, { ageMs: -5 }), { lat: 95, lng: 10, accuracy: 5, ageMs: 0 }]) {
       expect(castle(bad)).toEqual(plain);
     }
@@ -315,10 +320,10 @@ describe('how far off a stop is, on the Stop screen', () => {
               const spec = detail(model, row.key, look, measure, page);
               expect([row.key, look.rail, page, specProblems(spec, measure)]).toEqual([row.key, look.rail, page, []]);
               expect(spec.containers.length).toBeLessThanOrEqual(8);
-              expect(spec.images.length).toBeLessThanOrEqual(3);
+              expect(spec.images.length).toBe(look.rail === 'drawn' ? 4 : 0);
               const taker = spec.containers.filter((entry) => entry.capture);
-              expect(taker.map((entry) => [entry.name, entry.h, entry.content.split('\n').length <= 4])).toEqual([['values', 108, true]]);
-              expect(lines(spec, 'body').length).toBeLessThanOrEqual(3);
+              expect(taker.map((entry) => [entry.name, entry.h, entry.content.split('\n').length])).toEqual([[look.rail === 'drawn' ? 'facts' : 'values', 108, 4]]);
+              expect(lines(spec, 'what').length).toBeLessThanOrEqual(3);
             }
           }
         }

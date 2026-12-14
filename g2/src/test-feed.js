@@ -78,7 +78,7 @@ export function fakeFeed2({ trips = threeTrips(), now, version = 2 } = {}) {
  * `press` sends one glasses event a second after the one before (a real second tap comes later
  * than the gap that folds two reports of one tap together); for a rowTap it swipes to the row first.
  */
-export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}) } = {}) {
+export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}), measure = fakeMeasure } = {}) {
   const clock = { ms: at };
   const time = fakeTime(0);
   const bridge = fakeBridge({ stored, time, ...bridgeOptions });
@@ -87,7 +87,7 @@ export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok
   const painter = fakePainter();
   const seen = [];
   const app = createApp({
-    bridge, measure: fakeMeasure, painter, fetchImpl: (...args) => server.fetch.call(server, ...args), origin: ORIGIN, now: () => clock.ms, deviceZone, backup,
+    bridge, measure, painter, fetchImpl: (...args) => server.fetch.call(server, ...args), origin: ORIGIN, now: () => clock.ms, deviceZone, backup,
     pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status), guard,
   });
   const send = async (event) => { clock.ms += 1000; await bridge.emit(event); await app.settled(); };
@@ -106,8 +106,9 @@ export function screenOf(bridge) {
   if (words.card !== undefined) return 'menu';
   if (words.col0 !== undefined) return { Stops: 'stops', Days: 'days', Trips: 'trips' }[['Stops', 'Days', 'Trips'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
   if (bridge.page?.listObject || words.head?.startsWith('Test ')) return 'probe';
-  if (words.under !== undefined) return 'fixed';
-  if (words.body !== undefined) return 'detail';
+  // The Stop look (a rule under the top block): a stop or the state page of its route by the page
+  // word, else a fixed page.
+  if (words.rule !== undefined) return /^(Trippy\s+)?(Stop|Route)\b/.test(words.head ?? '') ? 'detail' : 'fixed';
   return words.anames !== undefined ? 'day' : 'other';
 }
 
@@ -136,6 +137,8 @@ export function syncMarkOf({ bridge, painter }) {
   if (!ops) return 'none';
   return ops.at(-1).rows === BRAND_GRIDS.syncBroken ? 'broken' : 'ok';
 }
+/** The large words now on the glasses: the text of the hero picture the fake painter made, null without one. */
+export const heroOf = ({ bridge, painter }) => painter.opsOf(bridge.pictures.get('hero'))?.find((op) => op.op === 'text')?.text ?? null;
 /** A tap on a row of a list the plugin draws: for `press`, which swipes the focus there first. */
 export const rowTap = (index) => ({ row: index });
 

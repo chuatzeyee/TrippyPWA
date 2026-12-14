@@ -38,7 +38,7 @@ const STALE_MS = 15 * 60000;
 const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
 const SCREENS = Object.freeze({ day: dayScreen, menu: menuScreen, stops: stopsScreen, days: daysScreen });
-const fixedRows = (label, value) => [{ label, value }];
+const fixedRows = (key, label, value) => [{ key, label, value }];
 
 /**
  * @param {object} given
@@ -77,8 +77,9 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   let trouble = NO_TROUBLE;    // this session's picture sends (imageTrouble)
   let probe = null;            // the state of the Display test while it runs
   let found = [];              // what the last Display test found, kept for the phone page after it ends
+  let face = false;            // the display face has loaded (face.js); the large words use it from then on
 
-  const look = () => lookOf(data.state.settings, trouble.verdict);
+  const look = () => lookOf(data.state.settings, trouble.verdict, face);
   function endProbe() {
     if (probe) found = probeResults(probe);
     probe = null;
@@ -112,12 +113,12 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (!st.list) {
       // Linked and never read: "Syncing" until the first answer, not "Not linked".
       const model = buildHud({ ...base, feed: null });
-      return { model: st.syncFailed ? model : { ...model, state: 'waiting', fixed: fixedRows(W.sync, W.syncing) }, syncedAt: null };
+      return { model: st.syncFailed ? model : { ...model, state: 'waiting', fixed: fixedRows('sync', W.sync, W.syncing) }, syncedAt: null };
     }
     const syncedAt = want.slot?.syncedAt ?? st.list.syncedAt;
     if (!want.id || !want.slot) {
       const model = buildHud({ ...base, feed: { linked: true, trip: null }, syncedAt });
-      return { model: want.id ? { ...model, state: 'not-stored', fixed: fixedRows(W.trip, syncing ? W.syncing : W.notStored) } : model, syncedAt };
+      return { model: want.id ? { ...model, state: 'not-stored', fixed: fixedRows('trip', W.trip, syncing ? W.syncing : W.notStored) } : model, syncedAt };
     }
     const feed = { linked: true, refs: want.slot.refs, trip: want.slot.trip };
     return { model: buildHud({ ...base, feed, syncedAt, date: shownDate(stack), showEnded: want.source !== 'auto' }), syncedAt };
@@ -385,6 +386,8 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       if (name === 'location' && changed) position.ask(QUICK_GAP_MS);
       return render();
     },
+    /** The display face has loaded, or has not (main.js): what is on screen is drawn again in it. */
+    setFace(loaded) { const was = face; face = loaded === true; return face !== was && shown && !closed ? render() : null; },
     startProbe: opened(() => { probe = probeStart(); return render(); }),
     endProbe() { endProbe(); return render(); },
     status,

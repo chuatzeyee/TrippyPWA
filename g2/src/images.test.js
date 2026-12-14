@@ -105,6 +105,22 @@ describe('the image sender', () => {
     expect(reports).toEqual([{ id: 12, name: 'p12', ok: true, ms: 0 }]);
   });
 
+  it('a picture painted in the fallback face is not taken for the same words in the display face', async () => {
+    const { sender, painter, bridge } = await setup();
+    const hero = (font) => picture(10, [{ op: 'text', ...font, text: '10:40', x: 28, y: 50, anchor: 'ls', size: 60, fit: 176, fill: 255 }]);
+    await sender.send([hero({ font: 'narrow', bold: true })], { all: true });
+    const fallback = bridge.pictures.get('p10');
+    // The face loads: the same words are painted again and sent again.
+    await sender.send([hero({ font: 'display' })]);
+    expect(painter.painted).toHaveLength(2);
+    expect(bridge.pictures.get('p10')).not.toBe(fallback);
+    expect(painter.opsOf(bridge.pictures.get('p10'))[0].font).toBe('display');
+    // A page in the old face again (a word the file has no letters for) gets the old bytes back, not the new ones.
+    await sender.send([hero({ font: 'narrow', bold: true })]);
+    expect(painter.painted).toHaveLength(2);
+    expect(bridge.pictures.get('p10')).toBe(fallback);
+  });
+
   it('cancel stops what waits, and a listener that throws stops nothing', async () => {
     const quiet = await setup({ onImage: () => { throw new Error('listener'); } });
     await quiet.sender.send([picture(10), picture(11)], { all: true });

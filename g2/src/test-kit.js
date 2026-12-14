@@ -22,6 +22,17 @@ export const shapedMeasure = Object.freeze({
 });
 
 /**
+ * The digits as the glasses draw them: 12 px, the 1 is 8 and the 4 and the 7 are 13 (measured on
+ * the firmware font); a colon 4, a space 5, other Latin 10, anything outside Latin 20. For tests
+ * about a layout that must not follow the digits of a page.
+ */
+const DIGIT_PX = Object.freeze({ 1: 8, 4: 13, 7: 13, ':': 4, ' ': 5 });
+export const digitMeasure = Object.freeze({
+  width: (text) => [...String(text)].reduce((sum, char) => sum + (DIGIT_PX[char] ?? (/\d/.test(char) ? 12 : char.codePointAt(0) > 0x24ff ? 20 : 10)), 0),
+  hasGlyph: defaultHasGlyph,
+});
+
+/**
  * @param {{ stored?: Record<string, string>, maxBytes?: number, createResult?: number, locate?: unknown }} [given]
  *   maxBytes: values longer than this are refused, like a store with a size limit
  *   locate: what the host answers when asked where the phone is (a reading, null, or a function

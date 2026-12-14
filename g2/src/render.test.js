@@ -104,13 +104,19 @@ describe('the renderer', () => {
   it('after an upgrade in place only a picture whose content changed is sent', async () => {
     const { renderer, since, bridge } = setup();
     const model = midMorning();
-    const detail = (key) => detailScreen(model, { ...VIEW, facts: { ...factsOf(model, key), pairs: [], position: { n: 1, of: 2 } }, page: 0 }, fakeMeasure, DRAWN);
+    const detail = (key, more = {}) => detailScreen(model, { ...VIEW, facts: { ...factsOf(model, key), pairs: [], length: '', position: { n: 1, of: 2 }, ...more }, page: 0 }, fakeMeasure, DRAWN);
     await renderer.draw(detail('stop:b4'));
     await renderer.settled();
     const from = bridge.calls.length;
+    // Another stop with the same facts: the time changes, the marks do not.
     await renderer.draw(detail('stop:b5'));
     await renderer.settled();
-    expect(since(from).filter((call) => call.startsWith('image') || call === 'rebuild')).toEqual(['image:big']);
+    expect(since(from).filter((call) => call.startsWith('image') || call === 'rebuild')).toEqual(['image:hero']);
+    // With other facts the marks follow the time, and still nothing is made anew: a Stop page has one frame.
+    const then = bridge.calls.length;
+    await renderer.draw(detail('checkin:1', { length: 'About 1h' }));
+    await renderer.settled();
+    expect(since(then).filter((call) => call.startsWith('image') || call === 'rebuild')).toEqual(['image:hero', 'image:marks']);
   });
 
   it('a draw that changes nothing leaves the picture on its way alone: each is sent and reported once', async () => {

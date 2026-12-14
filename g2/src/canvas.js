@@ -2,10 +2,16 @@
 // WebView, and returns the picture as PNG bytes for the bridge. Imported by main.js alone; tests
 // use the fake painter of test-kit.js. White on black, in the 16 greys of the glasses.
 import { greyPng, toGrey16 } from './png.js';
+import { FACE_FAMILY } from './face.js';
 
-// A condensed bold face where the WebView has one (iOS, Android, then desktop for the simulator).
+// narrow: a condensed bold face where the WebView has one (iOS, Android, then desktop for the
+// simulator). display: the bundled face of the large words, under the private family name face.js
+// loads it by, drawn at its own weight; an op names it only once it has loaded (art-hero.js), and
+// the narrow faces stand behind it all the same.
+const NARROW = '"HelveticaNeue-CondensedBold", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", Arial, sans-serif';
 const FACES = Object.freeze({
-  narrow: '"HelveticaNeue-CondensedBold", "Roboto Condensed", "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", Arial, sans-serif',
+  narrow: NARROW,
+  display: `"${FACE_FAMILY}", ${NARROW}`,
   sans: '"Helvetica Neue", Arial, sans-serif',
 });
 const SMALLEST_TEXT = 14;

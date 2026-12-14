@@ -90,6 +90,14 @@ What the plugin does, and never does:
   seconds have passed. If it is slow to send twice, the page goes on without it. With the rail set
   to Dots (or pictures in trouble) the page is text alone: the turn word and its distance.
 - The name of a street is shown only when the font of the glasses has every character of it.
+- The function merges steps shorter than 20 m before it answers (`_shared/route-merge.mjs`): a
+  left and a right across a road are no turn, two lefts within a few metres are one, and the kind
+  of a merged turn is measured on the line, 20 m before it against 20 m after it. The merged turn
+  sits at the first of its corners where the line turns. A chain of short steps longer than 40 m
+  is cut into turns of its own. A lone turn after which the way is the way before it (a sidestep
+  the service tells as one turn) is left out. A turn within 20 m of the end is left out (the page
+  says Arrived before it). A roundabout is never merged. Every other step keeps the kind the
+  service gave it.
 
 Without the owner's setup of the server (Geoapify key, migration, deploy) every request answers
 `Not set up`, and nothing else in the plugin changes.
