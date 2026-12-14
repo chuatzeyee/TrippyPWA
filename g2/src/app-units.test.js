@@ -34,6 +34,8 @@ describe('the temperature unit of the feed', () => {
 
   it('a trip with no estimate has the card it had', async () => {
     const made = await readyApp();
-    expect((await menuCard(made)).cardLabels.split('\n')).toEqual(['Trip', 'Day', 'Next', ' ', 'Ahead']);
+    const card = await menuCard(made);
+    expect(card.cardLabels).toBeUndefined();
+    expect(card.cardValues.split('\n')).toHaveLength(5);
   });
 });

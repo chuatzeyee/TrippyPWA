@@ -45,7 +45,7 @@ function placed(trip, date, offset, nowMs) {
 
 // For the store screenshots: the evening stop of the long day with a place, a length and a tip, so
 // the Stop screen has its labelled rows filled. Invented, as the rest of the trip.
-const SHOT_STOP = { id: 'd10', venue_address: 'Shibu Onsen, Yamanouchi', duration_minutes: 45, tips: 'Wooden geta at the door of the ryokan', notes: 'Nine lanterns mark the nine baths' };
+const SHOT_STOP = { id: 'd10', venue_address: 'Shibu Onsen, Yamanouchi', duration_minutes: 45, tips: 'Wooden geta at the door of the ryokan', notes: 'Nine lanterns mark the nine baths', latitude: 36.7336, longitude: 138.4318 };
 function withFacts(trip) {
   const filled = (stop) => (stop.id === SHOT_STOP.id ? { ...stop, ...SHOT_STOP } : stop);
   return { ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map(filled) })) };

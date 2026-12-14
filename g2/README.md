@@ -2,7 +2,7 @@
 
 A read-only plugin for the Even Hub. Home is the rail of today: the passed rows dim, the next stop
 boxed with its countdown. Swipe walks through the days, tap opens a menu, double tap goes home. It
-draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu ("Typical") and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home; the position stays on the phone (`LOCATION.md`).
+draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu (beside a thermometer) and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home; the position stays on the phone (`LOCATION.md`).
 
 ## Gestures: four rules
 
@@ -75,10 +75,11 @@ The lists are columns that line up from row to row:
 | Trips | the title (cut at a whole word; the column is as wide as the widest title needs), the first day, where it stands: "Day 2 of 6", "In 20 days", "Ended 10 Dec" or "Not stored" |
 | All days | "Day 3" or "Today", the date, the title of the day; it opens on the day on screen |
 | Stops | the time, the title with its first fact, and on today "Next" or "Earlier"; the focus stays on the same stop when a stop passes and the rows reorder |
-| Menu | the items, beside the card of the day |
+| Menu | the items, beside the card of the day: an icon and a value on each line (a suitcase the trip, a calendar the day and its date, a thermometer the typical range, a pin the time of the next stop with its name on the line under it, two stops on a piece of the rail the count of stops still ahead) |
 
 With Rail set to Dots, or after a picture failed, no page has a picture: the header starts with the
-word Trippy, and a glyph before the time stands for the sync mark (a double arrow, or a cross).
+word Trippy, a glyph before the time stands for the sync mark (a double arrow, or a cross), and
+the card of the Menu has the words Trip, Day, Typical, Next and Ahead where its icons were.
 
 | From Home | Presses |
 |---|---|
@@ -99,7 +100,7 @@ The first version drew plain text screens of one trip. The second was a redesign
 day, other days a swipe away, the menu, stop detail, the Trips list, feed version 2, pictures and
 the Display test. 0.2.0 added the Dashboard card (step 8). 0.3.0 is the branding: the Trippy plane
 in every header and the logo on the card, icon hints in the footer, lists in columns, and a sync
-mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`).
+mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words.
 
 ## Update the copy on the Mac and reload by QR
 
@@ -157,7 +158,7 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.4.0 --to beta
+    npx evenhub promote 0.4.1 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then
@@ -240,7 +241,7 @@ button and stays there after the test. Tap moves on (pages 1 to 4), double tap g
 8. Trips: switch on the phone page, then on the glasses; then again in flight mode.
 9. With the phone in flight mode, opening the plugin shows the trip under the broken sync mark (an arrow over a cross).
    Are the plane, the pips and the two sync marks sharp at their size, and do they arrive without
-   a visible delay after the text? Does the focus mark of a list follow each swipe at once?
+   a visible delay after the text? Do the icons of the Menu card sit on their lines? Does the focus mark of a list follow each swipe at once?
 10. Beta build: lock the phone for 30 minutes, then tap. The screens still answer, and the clock
     in the header is right or catches up.
 11. After the Even app is force quit and opened again, the page still reads Offline copy Saved
@@ -284,7 +285,7 @@ characters before `.ics` in the calendar link. Keep it out of shell history.
    under Builds at hub.evenrealities.com). It lands under Private builds.
 2. On the phone: Even app, Even Hub tab, Me, Apps, Private builds, Install. An installed Beta
    build of the same app wins over a Private one: if 0.2.0 is installed as Beta, promote 0.3.0 to
-   Beta instead (`npx evenhub promote 0.4.0 --to beta`) and update.
+   Beta instead (`npx evenhub promote 0.4.1 --to beta`) and update.
 3. Open Trippy in the Even app once. The Status reads `Dashboard card   Ready`. If the phone was
    not linked in this install mode, paste the calendar link first (step 4). Close the page: that
    is when the Even app reads the three values.
@@ -385,7 +386,8 @@ and `public/widget/fixture.json`) after a grid of `src/art-brand-grids.js` or a 
   (`src/images.js`). `src/probe.js` and `src/screen-probe.js` are the Display test.
 - `src/layout.js` is the header and the footer every screen shares; `src/words.js` holds the words
   and the icon glyphs of the hints; `src/list-focus.js` the columns and the focus mark of a list;
-  `src/art-brand-grids.js` the pixel grids of the plane, the sync marks and the card's icons (the
+  `src/art-icons.js` the 20 px marks of the rail and of the Menu card, `src/art-card.js` the icon
+  column of that card; `src/art-brand-grids.js` the pixel grids of the plane, the sync marks and the card's icons (the
   function draws the card's pictures from its own copy, held equal by `../js/lib/trip-widget-parity.test.js`).
 - `src/phone.js` and `src/phone-view.js` are the phone page.
 - Storage, in the Even app with a second copy in the page's own: `trippy.g2.link` (the only place

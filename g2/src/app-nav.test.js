@@ -240,7 +240,7 @@ describe('the minute tick and the foreground', () => {
     // of the day, and not on the menu card.
     expect(bridge.words().foot).not.toContain('Sync');
     await press(TAP);
-    expect(bridge.words().cardLabels.split('\n')).not.toContain('Synced');
+    expect(bridge.words().cardLabels).toBeUndefined();
     expect(bridge.words().cardValues.split('\n')).not.toContain('10:16');
     expect(app.status().synced).toBe('10:16');
   });

@@ -12,7 +12,8 @@ import { fitter } from './text-fit.js';
 import { WORDS } from './words.js';
 import { placeOf } from './day-pages.js';
 import { LIST, listLines, startFocus } from './list-focus.js';
-import { COLOR, RANK, SLACK, column, spaced, text, page, header, foot, pageWords } from './layout.js';
+import { CARD_ICONS, cardIconOps } from './art-card.js';
+import { COLOR, LINE, RANK, SLACK, column, spaced, text, image, page, header, foot, pageWords, isDrawn } from './layout.js';
 
 // The columns of each list, as x and width. The first starts 25 px after the focus mark at x 4.
 const COLUMNS = Object.freeze({
@@ -33,9 +34,23 @@ function daysColumns(t, ranges) {
   return [DAYS_RANGE.lead, DAYS_RANGE.date, { x: DAYS_RANGE.x, w }, { x, w: DAYS_RANGE.end - x }];
 }
 
+// The card of the menu. Drawn: a column of icons (art-card.js) and the values right beside it,
+// which so have 58 px more room than beside the words. The icons are two pictures of three lines
+// each, since a picture is at most 144 px high; with the logo and the status picture of the header
+// that is four, the most a page may hold. Without pictures (Rail set to Dots, or after a picture
+// failed) the card keeps its column of words, as every page then has words for its pictures.
 const CARD = Object.freeze({
   frame: { x: 244, y: 34, w: 330, h: 200 }, labels: { x: 258, y: 46, w: 84, h: 162 }, values: { x: 346, y: 46, w: 220, h: 162 }, lines: 6,
+  icons: { x: 258, y: 46, w: CARD_ICONS.w, half: 3 }, beside: { x: 288, y: 46, w: 278, h: 162 },
 });
+
+// The icon column as pictures: one for each half of the card that has an icon.
+function cardIcons(labels) {
+  const { x, y, w, half } = CARD.icons;
+  const h = half * LINE;
+  const part = (id, name, from) => image(id, name, { x, y: y + from * LINE, w, h }, cardIconOps(labels.slice(from, from + half)));
+  return [part(11, 'cardIconsA', 0), part(12, 'cardIconsB', half)].filter((entry) => entry.ops.length);
+}
 
 // The columns of Trips: the name column narrowed to the widest name (in steps, so a small change of
 // a name does not move the columns), the date and the state following it at their own widths.
@@ -53,7 +68,7 @@ const dayHead = (model, word) => [word, model.day.dateLine, model.day.dayOf];
 
 // A list page: the header, the focus line, the columns and the footer. A list with no row reads
 // None in its first line (the header says which list; the first column still takes the input).
-function listPage(t, name, model, look, { title, columns, rows, picks, focus, facts = [], withPips = true, extra = [], span = 1, closed = [] }) {
+function listPage(t, name, model, look, { title, columns, rows, picks, focus, facts = [], withPips = true, extra = [], pictures = [], span = 1, closed = [] }) {
   const top = header(t, model, look, title, { withPips });
   const made = listLines(t, { columns, rows, focus, none: WORDS.none, span });
   const frame = (col) => ({ x: col.x, y: LIST.y, w: col.w, h: LIST.h });
@@ -69,11 +84,12 @@ function listPage(t, name, model, look, { title, columns, rows, picks, focus, fa
     ...extra,
     foot(t, hints),
   ];
-  return page(name, containers, top.images, { picks, focus: made.focus });
+  return page(name, containers, [...top.images, ...pictures], { picks, focus: made.focus });
 }
 
 /**
- * The menu of a day page beside a card of the day (the model's summary).
+ * The menu of a day page beside a card of the day (the model's summary): an icon for each fact,
+ * or its label in words on a page without pictures. Never both.
  * Its first item is the one shortcut: the next stop on Home, Home on any other page.
  * @param {{ page?: number|null, focus?: number }} view  page: the page of the day under the menu
  * picks: the ids of the menu items.
@@ -82,13 +98,16 @@ export function menuScreen(model, view, measure, look) {
   const t = fitter(measure);
   const menu = menuFor(model, placeOf(model, view.page).home);
   const pairs = model.summary.slice(0, CARD.lines);
+  const drawn = isDrawn(look);
+  const labels = pairs.map(([label]) => t.one(label));
+  const values = drawn ? CARD.beside : CARD.values;
   const card = [
     text(6, 'card', CARD.frame, ' ', { border: 1, borderColor: 8, radius: 10 }),
-    text(7, 'cardLabels', CARD.labels, column(pairs.map(([label]) => t.fit(t.one(label), CARD.labels.w - 4))), { color: COLOR.label }),
-    text(8, 'cardValues', CARD.values, column(pairs.map(([, value]) => t.fit(spaced(t, value), CARD.values.w - 8))), { color: COLOR.bright }),
+    ...(drawn ? [] : [text(7, 'cardLabels', CARD.labels, column(labels.map((label) => t.fit(label, CARD.labels.w - 4))), { color: COLOR.label })]),
+    text(8, 'cardValues', values, column(pairs.map(([, value]) => t.fit(spaced(t, value), values.w - 8))), { color: COLOR.bright }),
   ];
   return listPage(t, 'menu', model, look, {
-    title: dayHead(model, WORDS.menu), columns: COLUMNS.menu, extra: card,
+    title: dayHead(model, WORDS.menu), columns: COLUMNS.menu, extra: card, pictures: drawn ? cardIcons(labels) : [],
     rows: menu.map((entry) => [t.one(entry.label)]), picks: menu.map((entry) => entry.id), focus: startFocus(view.focus),
   });
 }

@@ -7,7 +7,8 @@ import { specProblems } from './spec-check.js';
 import { dayScreen, menuScreen, stopsScreen, daysScreen, tripsScreen, detailScreen } from './views.js';
 import { WINTER_TRIPS, winterFortnight } from './test-winter.js';
 import { ICON } from './words.js';
-import { seasonAt, winterAt, fixNear, factsOf, LOOKS, DRAWN, DOTS, VIEW, box, lines, headParts } from './test-models.js';
+import { cardIconOps } from './art-card.js';
+import { seasonAt, winterAt, fixNear, factsOf, LOOKS, DRAWN, DOTS, VIEW, box, lines, headParts, picture } from './test-models.js';
 
 const MEASURES = [fakeMeasure, shapedMeasure];
 const DAY2 = ['2027-02-09', '10:05'];
@@ -176,10 +177,13 @@ describe('the typical range on the menu card', () => {
     for (const look of [DRAWN, DOTS]) {
       for (const fortnight of [false, true]) {
         const spec = menuScreen(seasonAt(...DAY2, { fortnight }), VIEW, shapedMeasure, look);
-        expect(lines(spec, 'cardLabels')).toEqual(['Trip', 'Day', 'Typical', 'Next', ' ', 'Ahead']);
+        // With pictures the thermometer stands for the word, on the third line of the first picture.
+        if (look === DOTS) expect(lines(spec, 'cardLabels')).toEqual(['Trip', 'Day', 'Typical', 'Next', ' ', 'Ahead']);
+        else expect(picture(spec, 'cardIconsA').ops).toEqual(cardIconOps(['Trip', 'Day', 'Typical']));
         expect(lines(spec, 'cardValues')[2]).toBe('-9° to -3°');
         expect(specProblems(spec, shapedMeasure)).toEqual([]);
-        expect(spec.containers).toHaveLength(8);
+        expect(spec.containers).toHaveLength(look === DOTS ? 8 : 7);
+        expect(spec.images).toHaveLength(look === DOTS ? 0 : 4);
       }
     }
     expect(lines(menuScreen(seasonAt(...DAY2, { tempUnit: 'F' }), VIEW, fakeMeasure, DRAWN), 'cardValues')[2]).toBe('16°F to 27°F');
@@ -187,7 +191,7 @@ describe('the typical range on the menu card', () => {
 
   it('a day with no estimate has the card it had', () => {
     const spec = menuScreen(seasonAt(...DAY2, { date: '2027-02-13' }), VIEW, shapedMeasure, DRAWN);
-    expect(lines(spec, 'cardLabels')).toEqual(['Trip', 'Day']);
+    expect(picture(spec, 'cardIconsA').ops).toEqual(cardIconOps(['Trip', 'Day']));
     expect(lines(spec, 'cardValues')).toEqual(['Shinshū winter', '6 of 6   Sat 13 Feb']);
   });
 });

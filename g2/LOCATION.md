@@ -10,7 +10,7 @@ traveller who chose Fahrenheit. The glasses show the range only, as text: `-9° 
 |---|---|
 | Header of Home and of a day | the range after the day number, when it fits beside the pips, the sync mark and the clock; decided once for the whole trip, never cut |
 | All days | a column between the date and the title, when any day has a range |
-| Menu | a "Typical" line under the day |
+| Menu | a line under the day, beside a thermometer (the word "Typical" on a page without pictures) |
 
 A day without an estimate shows nothing. The Dashboard card is unchanged.
 
