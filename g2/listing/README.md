@@ -36,7 +36,7 @@ address of the site spells its account name, not "Ty Chua".
 | `5-days.png` | Days of the trip in columns | upload |
 | `6-menu.png` | Menu with the trip card | upload |
 | `description.txt` | the store description | `evenhub update --description-file` |
-| `reference/widget-expected.png` | the sample card and its expanded view (top), the Add widget card (bottom) | to compare with the portal, never to upload |
+| `reference/widget-expected.png` | the sample card and its expanded view (top), the Add widget card (bottom) | to compare with the portal, never to upload. Drawn before 0.3.1: its wordmark still has cell outlines, the real one is plain letters |
 
 The six screenshots are the raw answer of the simulator (`/api/screenshot/glasses`, simulator
 0.9.5): 576 by 288, PNG, transparent background, one lit colour. That is what the portal accepts
