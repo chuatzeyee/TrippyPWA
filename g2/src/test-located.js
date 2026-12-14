@@ -17,15 +17,18 @@ function recorder() {
   return { writes, getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { writes.push([key, value]); items.set(key, value); }, removeItem: (key) => { items.delete(key); } };
 }
 
-/** The plugin over the placed trip. `location` is the stored switch; `reading` what the host answers. */
-export async function located({ location = true, reading = READING, at = MORNING, ...more } = {}) {
+/**
+ * The plugin over the placed trip. `location` and `directions` are the stored switches; `reading`
+ * what the host answers; `stream` whether the host has a stream of readings.
+ */
+export async function located({ location = true, directions = false, stream = false, reading = READING, at = MORNING, ...more } = {}) {
   const trips = [placedTrip({ id: LIVE_ID }), ...threeTrips().slice(1)];
   const stored = linkedStore({
     [KEYS.a]: { v: 1, id: LIVE_ID, syncedAt: at, refs: false, trip: trips[0] },
-    ...(location === null ? {} : { [KEYS.settings]: { ...DEFAULT_SETTINGS, location } }),
+    ...(location === null ? {} : { [KEYS.settings]: { ...DEFAULT_SETTINGS, location, directions } }),
   });
   const backup = recorder();
-  const made = await readyApp({ trips, stored, at, backup, bridgeOptions: { locate: reading }, ...more });
+  const made = await readyApp({ trips, stored, at, backup, bridgeOptions: { locate: reading, stream }, ...more });
   const flush = async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); await made.app.settled(); };
   await flush();
   const asks = () => made.bridge.calls.filter(([name]) => name === 'locate');

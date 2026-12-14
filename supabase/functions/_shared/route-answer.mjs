@@ -1,0 +1,208 @@
+// Walking routes for the glasses plugin, the answer side of the trip-route function: the wire
+// kinds, the headers, the bodies, the cut of a long line, and the order of the checks from a
+// request to its answer.
+// Pure (Deno and Node, tested in route-answer.test.mjs): no clock, no storage and no network of
+// its own. The database lookups, the routing request and the log are handed in by index.ts, so
+// the whole order of the checks is tested without any of them. Nothing given is changed.
+//
+// NEVER LOGGED: the token, the body, a coordinate, the address of the routing request (it holds
+// the key and both positions), an answer of the service, an error message. The log gets a short
+// name and a status or code, and routeAnswer has no other way to write anything.
+import { ROUTE_LIMITS, readRequest, straightMetres } from "./route-request.mjs";
+import { geoapifyUrl, readGeoapify } from "./route-geoapify.mjs";
+
+/** The twelve kinds a step may have on the wire. */
+export const ROUTE_KINDS = Object.freeze([
+  "start", "straight", "slight-left", "left", "sharp-left", "slight-right", "right", "sharp-right",
+  "back", "roundabout", "arrive", "other",
+]);
+
+/** Why a linked request got no route. */
+export const ROUTE_REASONS = Object.freeze(["far", "none", "busy", "setup", "service"]);
+
+/** On every answer: any origin may ask (the plugin's page has no origin that could be listed). */
+export const ROUTE_CORS = Object.freeze({ "Access-Control-Allow-Origin": "*" });
+const BASE_HEADERS = Object.freeze({ ...ROUTE_CORS, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+export const ROUTE_HEADERS = Object.freeze({ ...BASE_HEADERS, "Content-Type": "application/json; charset=utf-8" });
+export const ROUTE_OPTIONS_HEADERS = Object.freeze({
+  ...BASE_HEADERS,
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Max-Age": "86400",
+});
+export const ROUTE_ALLOW = "POST, OPTIONS";
+
+export const NOT_LINKED_BODY = '{"v":1,"linked":false}';
+export const BAD_REQUEST_BODY = '{"v":1,"ok":false,"reason":"request"}';
+
+/** The body of a linked request that got no route. An unknown reason reads as "service". */
+export function refusedBody(reason) {
+  return JSON.stringify({ v: 1, linked: true, ok: false, reason: ROUTE_REASONS.includes(reason) ? reason : "service" });
+}
+
+/** The body of a route: the keys of the contract and no other, whatever the route object holds. */
+export function routeBody(route) {
+  return JSON.stringify({
+    v: 1,
+    linked: true,
+    ok: true,
+    route: {
+      metres: route.metres,
+      seconds: route.seconds,
+      line: route.line.map(([lat, lng]) => [lat, lng]),
+      steps: route.steps.map((step) => ({ kind: step.kind, at: step.at, metres: step.metres, name: step.name })),
+    },
+  });
+}
+
+/**
+ * Cuts a line to at most `max` points: every second point that is no step boundary is dropped,
+ * again and again until it fits, and every `at` is moved to the new index of its point.
+ * ponytail: the cut looks at the count alone, never at the shape, so a bend between two
+ * manoeuvres can lose its corner. 2000 points are more than a 12 km walk needs; a smarter cut
+ * (by distance from the line) is not worth its code until a real route is seen to need it.
+ * @param {number[][]} line
+ * @param {{ at: number }[]} steps
+ * @param {number} [max]
+ * @returns {{ line: number[][], steps: object[] } | null} new arrays, or null when the step
+ *   boundaries alone are more than `max`
+ */
+export function thinLine(line, steps, max = ROUTE_LIMITS.linePoints) {
+  let points = line;
+  let ats = steps.map((step) => step.at);
+  while (points.length > max) {
+    const fixed = new Set([0, points.length - 1, ...ats]);
+    const newIndex = new Map();
+    const kept = [];
+    let loose = 0;
+    points.forEach((point, index) => {
+      const keep = fixed.has(index) || loose++ % 2 === 0;
+      if (!keep) return;
+      newIndex.set(index, kept.length);
+      kept.push(point);
+    });
+    if (kept.length === points.length) return null;
+    ats = ats.map((at) => newIndex.get(at));
+    points = kept;
+  }
+  return { line: points, steps: steps.map((step, i) => ({ ...step, at: ats[i] })) };
+}
+
+/**
+ * Holds a route read from the service to the guarantees of the contract: 2 to 200 steps, 2 to
+ * 2000 points (cut when longer), `at` inside the line and never decreasing.
+ * @returns {{ ok: true, route: object } | { ok: false, reason: 'service' }}
+ */
+export function fitRoute(route) {
+  const broken = { ok: false, reason: "service" };
+  const { line, steps } = route;
+  if (!Array.isArray(line) || !Array.isArray(steps)) return broken;
+  if (steps.length < 2 || steps.length > ROUTE_LIMITS.steps || line.length < 2) return broken;
+  let before = 0;
+  for (const step of steps) {
+    if (!Number.isInteger(step.at) || step.at < before || step.at > line.length - 1) return broken;
+    if (!ROUTE_KINDS.includes(step.kind)) return broken;
+    before = step.at;
+  }
+  const cut = thinLine(line, steps);
+  if (!cut) return broken;
+  return { ok: true, route: { metres: route.metres, seconds: route.seconds, line: cut.line, steps: cut.steps } };
+}
+
+/** What route_ask() said, as 'ok' or the reason to refuse. */
+export function askVerdict(data, errorCode) {
+  if (errorCode !== null && errorCode !== undefined && errorCode !== "") {
+    // The function of migration 030 is not there yet: fail closed, never run without a limit.
+    return errorCode === "PGRST202" || errorCode === "42883" ? "setup" : "service";
+  }
+  if (data === "ok") return "ok";
+  return data === "user" || data === "all" ? "busy" : "service";
+}
+
+const reply = (status, body, headers = ROUTE_HEADERS) => ({ status, headers: { ...headers }, body });
+const refusedReply = (reason) => reply(200, refusedBody(reason));
+const codeOf = (value) => (typeof value === "string" || typeof value === "number" ? value : "");
+const nameOf = (err) => (err instanceof Error ? err.name : "");
+
+/** One request to the routing service, read to a route or a reason. Never throws. */
+async function askService(from, to, key, deps) {
+  let res;
+  try {
+    res = await deps.fetchImpl(geoapifyUrl(from, to, key), { redirect: "error", signal: deps.timeout(ROUTE_LIMITS.upstreamMs) });
+  } catch (err) {
+    deps.log("upstream", nameOf(err));
+    return { ok: false, reason: "service" };
+  }
+  if (res.status !== 200) {
+    await res.body?.cancel?.().catch(() => undefined);
+    deps.log(res.status === 401 || res.status === 403 ? "key refused" : "upstream", res.status);
+    return readGeoapify(res.status, null);
+  }
+  let text;
+  try {
+    text = await res.text();
+  } catch (err) {
+    deps.log("upstream body", nameOf(err));
+    return { ok: false, reason: "service" };
+  }
+  const read = readGeoapify(200, text);
+  const fitted = read.ok ? fitRoute(read.route) : read;
+  if (!fitted.ok) deps.log("upstream answer", fitted.reason);
+  return fitted;
+}
+
+/**
+ * From a request to its answer, each check failing closed, in the order of the contract:
+ * method, body, token, straight line, configuration, link, key, limit, then one routing request.
+ * @param {{ method: string, text: unknown }} request  text: the body read with a cap, null when
+ *   it was too long or could not be read
+ * @param {object} deps
+ * @param {boolean} deps.configured  SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set
+ * @param {string} deps.key          GEOAPIFY_KEY, '' when not set
+ * @param {(token: string) => Promise<{ userId: string | null, code?: unknown }>} deps.lookup
+ *   the owner of the link; code set on a database error
+ * @param {(userId: string) => Promise<{ data: unknown, code?: unknown }>} deps.ask  route_ask()
+ * @param {Function} deps.fetchImpl
+ * @param {(ms: number) => AbortSignal} deps.timeout
+ * @param {(what: string, code: string | number) => void} deps.log
+ * @returns {Promise<{ status: number, headers: Record<string, string>, body: string | null }>}
+ */
+export async function routeAnswer(request, deps) {
+  if (request.method === "OPTIONS") return reply(204, null, ROUTE_OPTIONS_HEADERS);
+  if (request.method !== "POST") return reply(405, BAD_REQUEST_BODY, { ...ROUTE_HEADERS, Allow: ROUTE_ALLOW });
+
+  const asked = readRequest(request.text);
+  if (!asked.ok) return reply(400, BAD_REQUEST_BODY);
+  if (!asked.token) return reply(200, NOT_LINKED_BODY);
+  // Before the database: the function is no general router, whoever asks.
+  if (straightMetres(asked.from, asked.to) > ROUTE_LIMITS.straightM) return refusedReply("far");
+
+  try {
+    if (!deps.configured) {
+      deps.log("not configured", "");
+      return refusedReply("setup");
+    }
+    const link = await deps.lookup(asked.token);
+    if (link.code !== null && link.code !== undefined) {
+      deps.log("link read", codeOf(link.code));
+      return refusedReply("service");
+    }
+    if (!link.userId) return reply(200, NOT_LINKED_BODY);
+    if (!deps.key) {
+      deps.log("no key", "");
+      return refusedReply("setup");
+    }
+    // Counted before the routing request: one that fails there still counts.
+    const count = await deps.ask(link.userId);
+    const verdict = askVerdict(count.data, count.code);
+    if (verdict !== "ok") {
+      if (verdict !== "busy") deps.log("limit", codeOf(count.code));
+      return refusedReply(verdict);
+    }
+    const found = await askService(asked.from, asked.to, deps.key, deps);
+    return found.ok ? reply(200, routeBody(found.route)) : refusedReply(found.reason);
+  } catch (err) {
+    deps.log("failed", nameOf(err));
+    return refusedReply("service");
+  }
+}

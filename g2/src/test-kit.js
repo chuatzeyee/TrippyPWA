@@ -26,8 +26,10 @@ export const shapedMeasure = Object.freeze({
  *   maxBytes: values longer than this are refused, like a store with a size limit
  *   locate: what the host answers when asked where the phone is (a reading, null, or a function
  *   giving either); without it the bridge has no such call at all, like a host that never had one
+ *   stream: whether the host has the stream of readings (watch and unwatch)
  */
-export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0, time = null, locate } = {}) {
+export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0, time = null, locate, stream = false } = {}) {
+  const streamed = { listener: null };
   const items = new Map(Object.entries(stored));
   const listeners = [];
   const calls = [];
@@ -41,6 +43,12 @@ export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0,
     /** Every value ever handed to setItem, kept or refused, as [key, value]. */
     writes,
     ...(locate === undefined ? {} : { async locate(timeoutMs) { calls.push(['locate', timeoutMs]); return typeof locate === 'function' ? locate() : locate; } }),
+    // The stream of readings: `stream.listener` is what the host would call, null while stopped.
+    ...(stream ? {
+      stream: streamed,
+      watch(listener, options) { calls.push(['watch', options]); streamed.listener = listener; },
+      unwatch() { calls.push(['unwatch']); streamed.listener = null; },
+    } : {}),
     /** What a picture send answers, and how long it takes on the fake time (see fakeTime). */
     imageResult: true,
     imageDelayMs: 0,
@@ -115,11 +123,19 @@ const jsonResponse = (body) => ({ status: 200, headers: new Headers({ 'content-t
 /**
  * A feed server. `answer` is a feed body, 'offline' (the request fails), 'down' (503) or
  * 'calendar' (an older function answering with a calendar). Set `server.answer` to change it.
+ * A POST is a request for a walking route: its body is recorded in `server.bodies` and answered
+ * with `server.route` (a body of the route function, or one of the same three words).
  */
 export function fakeFeed(answer) {
-  const server = { answer, urls: [] };
-  server.fetch = async (url) => {
+  const server = { answer, urls: [], bodies: [], route: { v: 1, linked: true, ok: false, reason: 'none' } };
+  server.fetch = async (url, init) => {
     server.urls.push(url);
+    if (init?.method === 'POST') {
+      server.bodies.push(init.body);
+      if (server.route === 'offline') throw new TypeError('Load failed');
+      if (server.route === 'down') return { status: 503, headers: new Headers({ 'content-type': 'text/plain' }), json: async () => { throw new Error('no body'); } };
+      return jsonResponse(server.route);
+    }
     if (server.answer === 'offline') throw new TypeError('Load failed');
     if (server.answer === 'down') return { status: 503, headers: new Headers({ 'content-type': 'text/plain' }), json: async () => { throw new Error('no body'); } };
     if (server.answer === 'calendar') return { status: 200, headers: new Headers({ 'content-type': 'text/calendar; charset=utf-8' }), json: async () => { throw new SyntaxError('not json'); } };

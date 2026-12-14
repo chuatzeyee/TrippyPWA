@@ -9,6 +9,8 @@
 // Location: off until the wearer switches it on. Then the phone is asked where it is only while a
 // screen that shows a distance is up (position.js holds the reading and the rule). The reading goes
 // into the model and comes back as words; it reaches no storage, no address and no status.
+// Directions (off too, and needing Location): the tap on a Stop opens its Route page, and the tap
+// there asks for a walking route, the one request that carries a position (app-route.js).
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { dateLine } from '../../js/lib/hud-rows.js';
 import { tripRows } from '../../js/lib/hud-trips.js';
@@ -24,6 +26,7 @@ import { dayPages } from './day-pages.js';
 import { dayScreen, menuScreen, stopsScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen } from './views.js';
 import { probeStart, probeStep, probeResults, PROBE_PAGES } from './probe.js';
 import { createPosition, QUICK_GAP_MS } from './position.js';
+import { createRouting } from './app-route.js';
 import { imageTrouble } from './images.js';
 import { createRenderer } from './render.js';
 
@@ -56,9 +59,13 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   // A bridge without the call (an older host, a test) has no position: every screen is as without one.
   const position = createPosition({
     locate: (timeoutMs) => (typeof bridge.locate === 'function' ? bridge.locate(timeoutMs) : null), now,
-    wait: guard ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); })),
+    wait: guard ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); })), watch: bridge.watch ?? null, unwatch: bridge.unwatch ?? null,
     // A reading that lands once the page is closed (Location switched on from the phone page) is forgotten.
-    onFix: () => { if (closed) position.drop(); else if (shown) render().catch(() => null); },
+    onFix: (kept) => { if (closed) position.drop(); else if (shown) { routing.fix(kept); render().catch(() => null); } },
+  });
+  const routing = createRouting({
+    position, settings: () => data.state.settings, token: () => data.state.link, fetchImpl, origin, measure, now, deviceZone,
+    redraw: () => { if (shown && !closed) render().catch(() => null); }, onUnlinked: () => { sync().catch(() => null); },
   });
   let stack = startStack();
   let syncing = false;
@@ -89,6 +96,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       if (JSON.stringify(probeResults(probe)) !== before) render().catch(() => null);
       return;
     }
+    if (routing.image(report)) return;
     const before = trouble.verdict;
     trouble = imageTrouble(trouble, report);
     if (trouble.verdict && !before) render().catch(() => null);
@@ -148,6 +156,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       return settle(stack, {
         ready, sameTrip: !ready || lastTripId === null || shownModel.trip.id === lastTripId,
         homeDate: shownModel.day?.homeDate, start: shownModel.trip?.start, end: shownModel.trip?.end, rowKeys: shownModel.rows.map((row) => row.key),
+        routeKeys: ready ? routing.routeKeys(shownModel) : [],
         pages: paged.pages.length, homePage: shownModel.day?.isHome ? paged.home : -1,
       });
     };
@@ -165,9 +174,10 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const view = { syncing, page: shownPage(stack), focus: top.focus };
     const trips = tripsNow(want);
     if (!ready) return { model, trips, synced, spec: fixedScreen(model, view, measure, look()) };
-    if (top.view === 'detail') {
+    if (top.view === 'detail' || top.view === 'route') {
       const facts = stopFacts(model, top.key);
-      const spec = detailScreen(model, { ...view, facts, page: top.page, under: view.page }, measure, look());
+      const stop = { ...view, facts, page: top.page, under: view.page, ...routing.context(top, facts) };
+      const spec = top.view === 'route' ? routing.screen(model, stop, look()) : detailScreen(model, stop, measure, look());
       stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
       return { model, trips, facts, synced, spec };
     }
@@ -203,7 +213,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (closed || !data.state.settings.location) return;
     if (probe) { if (PROBE_PAGES[probe.page] === 'location') position.ask(QUICK_GAP_MS); return; }
     const top = topOf(stack);
-    const target = top.view === 'detail' ? shown.facts?.point : top.view === 'day' && shown.spec.home ? shown.model.rows[shown.model.nextIndex]?.point : null;
+    const target = top.view === 'detail' || top.view === 'route' ? shown.facts?.point : top.view === 'day' && shown.spec.home ? shown.model.rows[shown.model.nextIndex]?.point : null;
     if (target) position.ask();
   }
 
@@ -214,6 +224,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const spec = probe ? probeScreen(probe, measure, look()) : shown.spec;
     onChange(status());
     seek();
+    routing.attend(topOf(stack), closed, shown.model.trip?.id ?? null);
     return closed ? false : renderer.draw(spec);
   }
 
@@ -262,19 +273,20 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       fixed: model.state !== 'ready', picks: spec.picks ?? [], focus: spec.focus ?? 0, pages: spec.pages ?? 1, page: spec.page ?? 0,
       date: model.day?.date ?? '', homeDate: model.day?.homeDate ?? '', nextDate: model.day?.nextDate ?? '', prevDate: model.day?.prevDate ?? '',
       nextKey: model.rows[model.nextIndex]?.key ?? '', followKey: facts?.nextKey ?? '', prevKey: facts?.prevKey ?? '',
-      openable: trips.filter((row) => row.openable).map((row) => row.id),
+      openable: trips.filter((row) => row.openable).map((row) => row.id), ...routing.context(topOf(stack), facts),
     };
   }
 
   async function handle(event) {
     const input = readEvent(event);
     if (!input || !shown) return null;
-    if (input.type === 'closed') { closed = true; renderer.close(); position.drop(); return null; }
+    if (input.type === 'closed') { closed = true; renderer.close(); position.drop(); routing.drop(); return null; }
     if (closed) return null;
     if (input.type === 'enter') {
       // The page may have been replaced while this one slept: draw it whole, not as a difference.
       // This also fires when the system menu opens, so the feed is read only when it has grown old.
       renderer.forget();
+      routing.enter();
       await data.checkPin();
       return !probe && now() - data.state.lastReadAt > STALE_MS ? sync() : render();
     }
@@ -296,6 +308,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     stack = step.stack;
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
     if (step.effect === 'sync') return sync();
+    if (step.effect === 'ask') { await render(); return routing.ask(); }
     if (step.effect === 'refresh') {
       await render();
       return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();
@@ -322,6 +335,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     async tick() {
       if (!shown || closed) return null;
       await data.checkPin();
+      routing.tick();
       return render();
     },
     /** Opened again (the launch signal of the Even app): draw the root, if the page had been closed. */
@@ -343,6 +357,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
         await data.link(parsed.token);
         stack = startStack();
         lastTripId = null;
+        routing.drop();
       }
       await sync();
       return { ok: true };
@@ -350,6 +365,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     unlink: async () => {
       await data.unlink();
       position.drop();
+      routing.drop();
       stack = startStack();
       lastTripId = null;
       return render();
@@ -365,6 +381,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       const changed = await data.setSetting(name, value);
       if (name === 'rail' && data.state.settings.rail === 'drawn') trouble = NO_TROUBLE;
       position.enable(data.state.settings.location);
+      routing.settings(name);
       if (name === 'location' && changed) position.ask(QUICK_GAP_MS);
       return render();
     },

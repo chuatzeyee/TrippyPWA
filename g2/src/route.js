@@ -1,0 +1,143 @@
+// The walking route to a stop: its state, and the one rule about sending a position. Everything it
+// touches comes in (the clock, the reading of the phone, the request), so it runs under fakes.
+// The rule: a request is made by `ask` alone, and `ask` is called by one gesture alone, the tap on
+// the Route page (the effect that nav.js names ask). Never in the background, never again by itself: not when
+// the wearer leaves the route, not when a route grows old, not after a failure. One at a time, and
+// at most one in 15 seconds (`askable` says when a tap would ask, so the page offers it only then). Whether there is a fresh position, the stop is here or too far to
+// walk is decided on the phone first, and then nothing is sent at all.
+// What is held, in memory only: the stop asked for and the route that came back, with how far
+// along it the wearer is. It reaches no storage, no status, no phone page and no log. It is dropped
+// after an hour, by an Ask (for this or another stop), on arrival and by `drop` (the page closed,
+// Unlink, Location or Directions switched off, another trip), and when the stop moved in the plan.
+// Progress along the route is worked out here from each reading (hud-route-progress.js); no
+// reading is sent for it.
+import { ROUTE_LIMITS as L, buildRoute, askCheck } from '../../js/lib/hud-route.js';
+import { progress } from '../../js/lib/hud-route-progress.js';
+import { distanceMetres } from '../../js/lib/hud-geo.js';
+
+// A stop whose place moved more than this in the plan is another stop: its route is dropped.
+const MOVED_M = 25;
+export const STEPS_A_PAGE = 8;
+/** The states in which a tap asks nothing: there is nothing to ask, or an answer is on its way. */
+export const QUIET_STATES = Object.freeze(['asking', 'here', 'far', 'arrived']);
+// What each refusal of the function reads as. A fault of the service is a plain failure.
+const REFUSED = Object.freeze({ far: 'far', none: 'none', busy: 'busy', setup: 'setup', service: 'failed' });
+
+const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.key && (distanceMetres(a.to, b.to) ?? Infinity) <= MOVED_M;
+
+/**
+ * @param {object} given
+ * @param {() => number} given.now   epoch ms
+ * @param {() => ({ lat: number, lng: number, accuracy: number|null, ageMs: number }|null)} given.fix  the reading held, or null
+ * @param {() => Promise<unknown>} given.readOnce  asks the phone for one reading and resolves when that ended
+ * @param {(points: { from: object, to: object }) => Promise<object>} given.fetchRoute  the request (route-fetch.js)
+ * @param {(codePoint: number) => boolean} given.hasGlyph  the glyph test of the glasses font
+ * @param {() => void} [given.onChange]    the state changed: draw again
+ * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
+ */
+export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange = () => {}, onUnlinked = () => {} }) {
+  let held = null;        // { tripId, key, to, askedAt, route, prog, progAt }
+  let view = null;        // the stop of the Route page now up: { tripId, key, to, state }
+  let flying = null;      // the stop an answer is on its way for
+  let lastAskAt = -Infinity;
+  let epoch = 0;          // raised by drop: an answer of an older epoch is thrown away
+
+  function expire() {
+    if (held && now() - held.askedAt > L.ttlMs) held = null;
+  }
+  const stateNow = () => {
+    if (!view) return null;
+    if (held && sameStop(held, view)) return held.prog.state === 'off' ? 'off' : 'up';
+    return flying && sameStop(flying, view) ? 'asking' : view.state;
+  };
+  // A state for the stop asked for, when the Route page still shows that stop.
+  const say = (target, state) => { if (view && sameStop(view, target)) view = { ...view, state }; };
+
+  function take(target, answer, at) {
+    if (answer?.kind === 'route') {
+      const route = buildRoute(answer.route, { hasGlyph });
+      const prog = progress(route, at, null);
+      if (prog.state === 'arrived') { say(target, 'arrived'); return; }
+      say(target, 'ready');
+      held = { ...target, askedAt: now(), route, prog, progAt: now() - at.ageMs };
+      return;
+    }
+    if (answer?.kind === 'unlinked') { say(target, 'failed'); onUnlinked(); return; }
+    say(target, answer?.kind === 'refused' ? REFUSED[answer.reason] ?? 'failed' : answer?.kind === 'offline' ? 'offline' : 'failed');
+  }
+
+  async function ask() {
+    expire();
+    if (!view || flying || QUIET_STATES.includes(stateNow()) || now() - lastAskAt < L.askGapMs) return false;
+    const target = { tripId: view.tripId, key: view.key, to: view.to };
+    const mine = epoch;
+    let sent = false;
+    flying = target;
+    onChange();
+    try {
+      let at = fix();
+      // A reading that has grown old: one single reading is awaited first.
+      if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
+      if (mine !== epoch) return false;
+      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity });
+      // A refusal on the phone shows as itself, also over a route that was held for this stop.
+      if (check !== 'ok') { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
+      held = null;
+      lastAskAt = now();
+      sent = true;
+      const answer = await fetchRoute({ from: { lat: at.lat, lng: at.lng }, to: { lat: target.to.lat, lng: target.to.lng } });
+      if (mine === epoch) take(target, answer, at);
+      return true;
+    } catch {
+      if (mine === epoch) say(target, 'failed');
+      return sent;
+    } finally {
+      if (mine === epoch) { flying = null; onChange(); }
+    }
+  }
+
+  return {
+    /** The Route page of a stop is up: { tripId, key, to }. Sends nothing; a route held for it shows again. */
+    open(target) {
+      expire();
+      if (held && held.tripId === target.tripId && held.key === target.key && !sameStop(held, target)) held = null;
+      if (!sameStop(view, target)) view = { tripId: target.tripId, key: target.key, to: target.to, state: 'ready' };
+    },
+    /** The Route page was left. A route held stays (for an hour); a failure is forgotten. */
+    leave() { view = null; },
+    /** The one way a position is sent: see the top of this file. Resolves to whether a request was made. */
+    ask,
+    /** A new reading while the Route page is up: where the wearer now is along the route. */
+    update() {
+      expire();
+      const at = fix();
+      if (!view || !held || !sameStop(held, view) || !at) return;
+      const prog = progress(held.route, at, held.prog);
+      if (prog.state === 'arrived') { held = null; view = { ...view, state: 'arrived' }; return; }
+      held = { ...held, prog, progAt: now() - at.ageMs };
+    },
+    /** Another trip is shown: a route of the trip before is dropped. */
+    keepTrip(tripId) { if (held && held.tripId !== tripId) held = null; },
+    /** Forget everything (see the top of this file for when). An answer on its way is thrown away. */
+    drop() { held = null; view = null; flying = null; epoch += 1; },
+    /**
+     * What the Route page shows now.
+     * @returns {{ state: string|null, pages: number, route: object|null, prog: object|null, progAt: number|null, stale: boolean }}
+     *   state: ready, asking, up, off, arrived, no-position, here, far, offline, none, busy, setup or
+     *   failed; null when no Route page is up. stale: no reading for 45 seconds. askable: a tap
+     *   would ask now (false while an answer is on its way and for 15 seconds after a request)
+     */
+    current() {
+      expire();
+      const state = stateNow();
+      const shown = state === 'up' || state === 'off' ? held : null;
+      return {
+        state, pages: shown ? 1 + Math.ceil(shown.route.steps.length / STEPS_A_PAGE) : 1, route: shown?.route ?? null, prog: shown?.prog ?? null,
+        progAt: shown?.progAt ?? null, stale: Boolean(shown) && now() - shown.progAt > L.staleShowMs,
+        askable: !flying && now() - lastAskAt >= L.askGapMs,
+      };
+    },
+    /** Whether a route is held at all (for tests and for the stream rule). */
+    holds: () => Boolean(held),
+  };
+}

@@ -1,0 +1,124 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mode": "walk",
+    "waypoints": [
+     {
+      "location": [
+       -20.1,
+       40.2
+      ],
+      "original_index": 0
+     },
+     {
+      "location": [
+       -20.1,
+       40.2035
+      ],
+      "original_index": 1
+     }
+    ],
+    "units": "metric",
+    "details": [
+     "instruction_details"
+    ],
+    "distance": 389.2,
+    "distance_units": "meters",
+    "time": 680,
+    "legs": [
+     {
+      "distance": 389.2,
+      "time": 680,
+      "steps": [
+       {
+        "from_index": 0,
+        "to_index": 1,
+        "distance": 55.6,
+        "time": 40,
+        "instruction": {
+         "text": "Walk north on Quay Steps.",
+         "type": "StartAt",
+         "transition_instruction": "Walk north on Quay Steps.",
+         "streets": [
+          "Quay Steps"
+         ]
+        }
+       },
+       {
+        "from_index": 1,
+        "to_index": 2,
+        "distance": 278,
+        "time": 600,
+        "ferry": true,
+        "instruction": {
+         "text": "Take the Saltmere Ferry.",
+         "type": "FerryEnter",
+         "transition_instruction": "Take the Saltmere Ferry.",
+         "streets": [
+          "Saltmere Ferry"
+         ]
+        }
+       },
+       {
+        "from_index": 2,
+        "to_index": 3,
+        "distance": 55.6,
+        "time": 40,
+        "instruction": {
+         "text": "Leave the ferry.",
+         "type": "FerryExit",
+         "transition_instruction": "Leave the ferry.",
+         "streets": [
+          "Far Quay"
+         ]
+        }
+       },
+       {
+        "from_index": 3,
+        "to_index": 3,
+        "distance": 0,
+        "time": 0,
+        "instruction": {
+         "text": "You have arrived.",
+         "type": "DestinationReached",
+         "transition_instruction": "You have arrived."
+        }
+       }
+      ]
+     }
+    ],
+    "ferry": true
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       -20.1,
+       40.2
+      ],
+      [
+       -20.1,
+       40.2005
+      ],
+      [
+       -20.1,
+       40.203
+      ],
+      [
+       -20.1,
+       40.2035
+      ]
+     ]
+    ]
+   }
+  }
+ ],
+ "properties": {
+  "mode": "walk",
+  "units": "metric"
+ }
+}

@@ -1,0 +1,70 @@
+// The one request through which a position leaves the phone. Invented places and an invented link.
+import { describe, it, expect } from 'vitest';
+import { fetchRoute } from './route-fetch.js';
+import { ORIGIN, TOKEN } from './test-kit.js';
+import { ellRoute, answerOf } from '../../js/lib/hud-route-test-kit.js';
+
+const FROM = { lat: 10.123456789, lng: 20.987654321 };
+const TO = { lat: 10.127, lng: 20.99 };
+const json = (body, status = 200) => ({ status, headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }), json: async () => structuredClone(body) });
+
+function server(answer) {
+  const requests = [];
+  const fetchImpl = async (url, init) => {
+    requests.push({ url, init });
+    if (answer instanceof Error) throw answer;
+    return typeof answer === 'function' ? answer() : answer;
+  };
+  return { requests, ask: () => fetchRoute({ origin: ORIGIN, token: TOKEN, from: FROM, to: TO, fetchImpl }) };
+}
+
+describe('fetchRoute', () => {
+  it('is one POST to the route function, with no header and nothing of the link or a position in the address', async () => {
+    const { requests, ask } = server(json(answerOf(ellRoute())));
+    expect(await ask()).toEqual({ kind: 'route', route: ellRoute() });
+    expect(requests).toHaveLength(1);
+    const [{ url, init }] = requests;
+    expect(url).toBe(`${ORIGIN}/functions/v1/trip-route`);
+    expect(url).not.toContain(TOKEN);
+    expect(url).not.toMatch(/10\.1|20\.9|\?/);
+    expect(init.headers).toBeUndefined();
+    expect({ ...init, body: undefined, signal: undefined }).toEqual({ method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', body: undefined, signal: undefined });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(typeof init.body).toBe('string');
+  });
+
+  it('the body holds exactly v, t, from and to, the coordinates at five decimals', async () => {
+    const { requests, ask } = server(json(answerOf(ellRoute())));
+    await ask();
+    const body = JSON.parse(requests[0].init.body);
+    expect(body).toEqual({ v: 1, t: TOKEN, from: { lat: 10.12346, lng: 20.98765 }, to: { lat: 10.127, lng: 20.99 } });
+    expect(Object.keys(body)).toEqual(['v', 't', 'from', 'to']);
+    expect(new TextEncoder().encode(requests[0].init.body).length).toBeLessThan(1024);
+  });
+
+  it('hands on only the point of a reading: no accuracy, heading or age goes with it', async () => {
+    const requests = [];
+    await fetchRoute({ origin: ORIGIN, token: TOKEN, from: { ...FROM, accuracy: 23.4567, heading: 214.3456, ageMs: 4321 }, to: TO, fetchImpl: async (url, init) => { requests.push(init.body); return json(answerOf(ellRoute())); } });
+    expect(requests[0]).not.toMatch(/23\.4567|214\.3456|4321|accuracy|heading/);
+  });
+
+  it('a link that is no longer one, and each refusal of the function', async () => {
+    expect(await server(json({ v: 1, linked: false })).ask()).toEqual({ kind: 'unlinked' });
+    for (const reason of ['far', 'none', 'busy', 'setup', 'service']) expect(await server(json({ v: 1, linked: true, ok: false, reason })).ask()).toEqual({ kind: 'refused', reason });
+  });
+
+  it('no network is offline; everything else that is no answer is failed', async () => {
+    expect(await server(new TypeError('Load failed')).ask()).toEqual({ kind: 'offline' });
+    expect(await server(json({ v: 1, linked: true, ok: false, reason: 'request' }, 400)).ask()).toEqual({ kind: 'failed' });
+    expect(await server({ status: 503, headers: new Headers({ 'content-type': 'text/plain' }), json: async () => { throw new Error('no body'); } }).ask()).toEqual({ kind: 'failed' });
+    expect(await server({ status: 200, headers: new Headers({ 'content-type': 'text/calendar' }), json: async () => { throw new SyntaxError('not json'); } }).ask()).toEqual({ kind: 'failed' });
+    expect(await server(json({ v: 1, linked: true, ok: true, route: { ...ellRoute(), line: [] } })).ask()).toEqual({ kind: 'failed' });
+    expect(await server(json('nonsense')).ask()).toEqual({ kind: 'failed' });
+    expect(await server(null).ask()).toEqual({ kind: 'failed' });
+  });
+
+  it('never throws, whatever it is handed', async () => {
+    await expect(fetchRoute({ origin: ORIGIN, token: TOKEN, from: null, to: TO, fetchImpl: async () => json({}) })).resolves.toEqual({ kind: 'offline' });
+    await expect(fetchRoute({ origin: ORIGIN, token: TOKEN, from: FROM, to: TO, fetchImpl: null })).resolves.toEqual({ kind: 'offline' });
+  });
+});

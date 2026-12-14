@@ -1,22 +1,40 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_SETTINGS, SETTINGS_KEY, parseSettings, withSetting, lookOf } from './settings.js';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, parseSettings, withSetting, lookOf, directionsOn } from './settings.js';
 
 describe('the settings', () => {
-  it('default to a drawn rail, a 250 ms tap gap, dim passed rows and Location off', () => {
+  it('default to a drawn rail, a 250 ms tap gap, dim passed rows, Location off and Directions off', () => {
     expect(SETTINGS_KEY).toBe('trippy.g2.settings');
-    expect(DEFAULT_SETTINGS).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false });
+    expect(DEFAULT_SETTINGS).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false, directions: false });
+    expect(DEFAULT_SETTINGS.directions).toBe(false);
     expect(DEFAULT_SETTINGS.location).toBe(false);
     for (const text of ['', null, 'nonsense', '[]', '{"v":2,"rail":"dots"}', '{"v":2,"location":true}']) expect(parseSettings(text)).toEqual(DEFAULT_SETTINGS);
   });
 
   it('read each stored value, and any other value as the default', () => {
-    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false,"location":true}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: true });
+    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false,"location":true}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: true, directions: false });
     expect(parseSettings('{"v":1,"rail":"lines","tapGap":300,"dim":"no","more":1}')).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('{"v":1,"tapGap":"400"}')).toEqual(DEFAULT_SETTINGS);
   });
 
   it('a record stored by version 0.3.1 reads as Location off, with its three settings kept', () => {
-    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: false });
+    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: false, directions: false });
+  });
+
+  it('a record stored by version 0.4.1, with Location on, reads as Directions off: nothing new is switched on for it', () => {
+    const old = parseSettings('{"v":1,"rail":"drawn","tapGap":250,"dim":true,"location":true}');
+    expect(old).toEqual({ ...DEFAULT_SETTINGS, location: true });
+    expect(directionsOn(old)).toBe(false);
+  });
+
+  it('Directions is on for the stored true alone, and in force only with Location on too', () => {
+    for (const value of ['"true"', '1', '"on"', 'null', '{}']) expect([value, parseSettings(`{"v":1,"location":true,"directions":${value}}`).directions]).toEqual([value, false]);
+    expect(parseSettings('{"v":1,"directions":true}')).toEqual({ ...DEFAULT_SETTINGS, directions: true });
+    expect(directionsOn({ ...DEFAULT_SETTINGS, directions: true })).toBe(false);
+    expect(directionsOn({ ...DEFAULT_SETTINGS, location: true })).toBe(false);
+    expect(directionsOn({ ...DEFAULT_SETTINGS, location: true, directions: true })).toBe(true);
+    expect(directionsOn(null)).toBe(false);
+    expect(withSetting(DEFAULT_SETTINGS, 'directions', 'true').directions).toBe(true);
+    for (const value of ['on', 1, null]) expect(withSetting(DEFAULT_SETTINGS, 'directions', value)).toBe(DEFAULT_SETTINGS);
   });
 
   it('Location is on for the stored true alone: no other value switches it on', () => {

@@ -1,4 +1,4 @@
-// What the phone page says about the plugin. Pure: the labelled rows, the trip picker, the four
+// What the phone page says about the plugin. Pure: the labelled rows, the trip picker, the five
 // settings, the Display test and the buttons that make sense, and the words for a link or a trip
 // that was not taken. Labelled facts only.
 
@@ -9,7 +9,12 @@ export const PHONE_WORDS = Object.freeze({
   shown: 'Shown', automatic: 'Automatic', chosen: 'Chosen', session: 'Chosen, until closed', byDate: 'By date',
   rail: 'Rail', drawn: 'Drawn', dots: 'Dots', tapGap: 'Tap gap', ms: 'ms', dim: 'Dim passed rows', on: 'On', off: 'Off',
   railFailed: 'Dots, images failed', railSlow: 'Dots, images slow',
-  location: 'Location', locationHelp: 'Distance and direction to a stop, worked out on this phone. Never sent, never stored.',
+  location: 'Location', locationHelp: 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route.',
+  directions: 'Directions', needsLocation: 'Needs Location',
+  directionsHelp: 'Walking route to a stop, when you ask for one on the glasses. Each request sends the position of this phone and of the stop through Trippy to Geoapify. Not stored by Trippy.',
+  // The credit the routing service and the map data ask for, in the words Geoapify asks for. Plain
+  // text with the host names: a link may not open in the Even app, or may open over the plugin page.
+  credit: `Powered by Geoapify (geoapify.com). Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`,
   card: 'Dashboard card', ready: 'Ready', notCleared: 'Not cleared',
   linkSaved: 'Link saved', unlink: 'Unlink', confirmUnlink: 'Confirm unlink', unlinked: 'Unlinked', tripShown: 'Trip shown', testStarted: 'Display test on the glasses', testEnded: 'Display test ended', test: 'Display test', endTest: 'End test',
 });
@@ -37,21 +42,26 @@ export const tripProblem = (reason) => (reason === 'offline' ? P.notStored : P.n
 /** The words of the Unlink button: it acts on the second press only. */
 export const unlinkWords = (armed) => (armed ? P.confirmUnlink : P.unlink);
 
-const option = (value, label, current) => ({ value: String(value), label, checked: value === current });
+const option = (value, label, current, disabled = false) => ({ value: String(value), label, checked: value === current, ...(disabled ? { disabled } : {}) });
 
 // The four settings, each a pair of choices. A rail that fell back to dots this session shows
 // Dots as the choice in force and says why beside its name; a press on Drawn tries pictures again.
 // Location is a consent, not a look: Off stands first and is the default, and the one plain line
-// under its name (`help`) says what switching it on does.
+// under its name (`help`) says what switching it on does. Directions is a second consent, for
+// what a request for a walking route sends: it needs Location, and says so, its choices inert,
+// while Location is off (the stored choice still shows, and is not in force).
 function settingsOf(settings, trouble) {
   if (!settings) return [];
   const note = TROUBLE[trouble] ?? '';
   const rail = note ? 'dots' : settings.rail;
+  const locationOn = settings.location === true;
+  const routesOn = settings.directions === true;
   return [
     { name: 'rail', label: P.rail, note, options: [option('drawn', P.drawn, rail), option('dots', P.dots, rail)] },
     { name: 'tapGap', label: P.tapGap, note: '', options: [option(250, `250 ${P.ms}`, settings.tapGap), option(400, `400 ${P.ms}`, settings.tapGap)] },
     { name: 'dim', label: P.dim, note: '', options: [option(true, P.on, settings.dim), option(false, P.off, settings.dim)] },
-    { name: 'location', label: P.location, note: '', help: P.locationHelp, options: [option(false, P.off, settings.location === true), option(true, P.on, settings.location === true)] },
+    { name: 'location', label: P.location, note: '', help: P.locationHelp, options: [option(false, P.off, locationOn), option(true, P.on, locationOn)] },
+    { name: 'directions', label: P.directions, note: locationOn ? '' : P.needsLocation, help: P.directionsHelp, options: [option(false, P.off, routesOn, !locationOn), option(true, P.on, routesOn, !locationOn)] },
   ];
 }
 
@@ -71,13 +81,14 @@ function pickerOf(status, accepted) {
  * @param {object|null} status  what createApp reports (app.js); null before the plugin has started
  * @returns {{ rows: Array<{ label: string, value: string }>, canRefresh: boolean, canUnlink: boolean,
  *   trips: Array<{ value: string, label: string, detail: string, checked: boolean, disabled: boolean }>,
- *   settings: Array<{ name: string, label: string, note: string, help?: string, options: Array<{ value: string, label: string, checked: boolean }> }>,
+ *   settings: Array<{ name: string, label: string, note: string, help?: string, options: Array<{ value: string, label: string, checked: boolean, disabled?: boolean }> }>,
+ *   credit: string,
  *   probe: { running: boolean, rows: Array<{ label: string, value: string }> } }}
  *   the rows of the Display test stay after it ended, until the next one starts
  */
 export function phoneView(status) {
   if (!status) {
-    return { rows: [{ label: P.glasses, value: P.starting }], canRefresh: false, canUnlink: false, trips: [], settings: [], probe: { running: false, rows: [] } };
+    return { rows: [{ label: P.glasses, value: P.starting }], canRefresh: false, canUnlink: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } };
   }
   const accepted = status.linked && !status.refused;
   const ready = status.state === 'ready';
@@ -98,6 +109,7 @@ export function phoneView(status) {
     canUnlink: status.linked,
     trips: pickerOf(status, accepted),
     settings: settingsOf(status.settings, status.trouble),
+    credit: status.settings ? P.credit : '',
     probe: { running: status.probe?.running === true, rows: status.probe?.rows ?? [] },
   };
 }

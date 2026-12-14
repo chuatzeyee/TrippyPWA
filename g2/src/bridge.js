@@ -6,6 +6,7 @@ import { waitForEvenAppBridge, ImageRawDataUpdateResult, AppLocationAccuracy } f
 /** @returns {Promise<object>} the bridge of the Even app, once its WebView has handed it over */
 export async function connectBridge() {
   const even = await waitForEvenAppBridge();
+  let unsubscribe = null;   // takes the stream listener away again
   return {
     create: (page) => even.createStartUpPageContainer(page),
     rebuild: (page) => even.rebuildPageContainer(page),
@@ -17,15 +18,31 @@ export async function connectBridge() {
     setItem: (key, value) => even.setLocalStorage(key, value),
     onEvent: (listener) => even.onEvenHubEvent(listener),
     onLaunch: (listener) => even.onLaunchSource(listener),
-    // One reading of the phone's position, never a stream: the best fix the host has within the
-    // time given (Here needs better than block level). null when the host has none, was refused
-    // or does not know the call. Asked only by position.js, and only after Location is switched on.
+    // One reading of the phone's position: the best fix the host has within the time given (Here
+    // needs better than block level). null when the host has none, was refused or does not know
+    // the call. Asked only by position.js, and only after Location is switched on.
     locate: async (timeoutMs) => {
       try {
         return await even.getAppLocation({ accuracy: AppLocationAccuracy.High, timeoutMs });
       } catch {
         return null;
       }
+    },
+    // A stream of readings, for following a walking route: started by position.js only while the
+    // Route page is up (Directions and Location both on) and stopped the moment it is left. Both
+    // calls swallow every error: a host without them leaves the route page with single readings.
+    watch: (listener, { intervalMs, distanceFilter }) => {
+      try {
+        unsubscribe = even.onAppLocationChanged(listener);
+        Promise.resolve(even.startAppLocationUpdates({ accuracy: AppLocationAccuracy.High, intervalMs, distanceFilter })).catch(() => null);
+      } catch { /* no stream on this host */ }
+    },
+    unwatch: () => {
+      try {
+        unsubscribe?.();
+        unsubscribe = null;
+        Promise.resolve(even.stopAppLocationUpdates()).catch(() => null);
+      } catch { /* nothing to stop */ }
     },
   };
 }

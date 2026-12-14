@@ -1,0 +1,102 @@
+// Walking routes for the Trippy plugin on Even Realities glasses:
+//   POST /functions/v1/trip-route        (OPTIONS gets 204; any other method gets 405)
+//   body { "v": 1, "t": "<calendar link token>", "from": { "lat", "lng" }, "to": { "lat", "lng" } }
+// and the answer is a walking route between the two points, worked out by Geoapify Routing from
+// OpenStreetMap data, in the trimmed shape the glasses draw (../_shared/route-answer.mjs).
+//
+// Deployed with --no-verify-jwt: the plugin holds no Supabase key and no session. The token of
+// the wearer's calendar link, in the POST body, is the only credential (calendar_feeds.token,
+// migration 029). So the function is no open relay:
+//   - A body that is not the contract gets 400. A malformed or unknown token gets 200 with
+//     {"v":1,"linked":false}, as the calendar feed does.
+//   - Two points more than 6 km apart are refused before anything is looked up.
+//   - Each ask is counted by route_ask() (migration 030): 20 an hour and 60 a day for an account, 2500 a day
+//     for everyone, under the free quota of the service. Without that function, without the
+//     GEOAPIFY_KEY secret or without the database settings the answer is "setup": nothing runs
+//     without its limit or its key.
+//   - Every failure of a linked request is 200 with "ok": false and a reason (far, none, busy,
+//     setup, service), so the glasses can say what happened.
+// The token travels in the body, never in the address: the gateway logs the path only.
+// The position of the phone and of the stop pass through here once and are neither stored nor
+// logged. NEVER LOGGED: the token, the body, a coordinate, the address of the routing request (it
+// holds the key and both positions), an answer of the service, an error message. Only a short
+// name and a status or code. Nothing is written to any table but the count of route_ask(): an
+// account id and a time. The "last fetched" stamp of the calendar link is not touched.
+// All of the logic is in ../_shared/route-answer.mjs (order of the checks),
+// ../_shared/route-request.mjs (the body, the limits) and ../_shared/route-geoapify.mjs (the
+// service). This file only reads the request, the settings and the database.
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { routeAnswer } from "../_shared/route-answer.mjs";
+import { ROUTE_LIMITS } from "../_shared/route-request.mjs";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const GEOAPIFY_KEY = Deno.env.get("GEOAPIFY_KEY") || "";
+
+const CONFIGURED = SUPABASE_URL !== "" && SERVICE_KEY !== "";
+// Made only when configured: createClient throws on an empty address, and the answer must be "setup".
+const admin = CONFIGURED ? createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+
+// A short name and a code, never a message: see the header.
+function logProblem(what: string, code: unknown): void {
+  console.error("trip-route:", what, typeof code === "string" || typeof code === "number" ? code : "");
+}
+
+// The body as text, or null when it is longer than the cap or cannot be read. Reading stops at the cap.
+async function readCapped(req: Request, maxBytes: number): Promise<string | null> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const whole = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    whole.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(whole);
+}
+
+// The owner of the link: the token is the filter, and it goes nowhere else.
+async function lookup(token: string): Promise<{ userId: string | null; code?: unknown }> {
+  if (!admin) return { userId: null, code: "not configured" };
+  const { data, error } = await admin.from("calendar_feeds").select("user_id").eq("token", token).maybeSingle();
+  if (error) return { userId: null, code: error.code || "error" };
+  return { userId: typeof data?.user_id === "string" ? data.user_id : null };
+}
+
+// One ask, counted and recorded in one step by the database.
+async function ask(userId: string): Promise<{ data: unknown; code?: unknown }> {
+  if (!admin) return { data: null, code: "not configured" };
+  const { data, error } = await admin.rpc("route_ask", { p_user_id: userId });
+  return error ? { data: null, code: error.code || "error" } : { data };
+}
+
+serve(async (req: Request) => {
+  const text = req.method === "POST" ? await readCapped(req, ROUTE_LIMITS.bodyBytes) : null;
+  const answer = await routeAnswer({ method: req.method, text }, {
+    configured: CONFIGURED,
+    key: GEOAPIFY_KEY,
+    lookup,
+    ask,
+    fetchImpl: fetch,
+    timeout: (ms: number) => AbortSignal.timeout(ms),
+    log: logProblem,
+  });
+  return new Response(answer.body, { status: answer.status, headers: answer.headers });
+});

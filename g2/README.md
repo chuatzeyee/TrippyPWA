@@ -2,7 +2,7 @@
 
 A read-only plugin for the Even Hub. Home is the rail of today: the passed rows dim, the next stop
 boxed with its countdown. Swipe walks through the days, tap opens a menu, double tap goes home. It
-draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu (beside a thermometer) and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home; the position stays on the phone (`LOCATION.md`).
+draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu (beside a thermometer) and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home. With Directions switched on too (off by default), a tap on such a stop opens Route: on a tap on Ask the glasses show a walking route to the stop, an arrow for the next turn with its distance, the distance and time left, a map outline and the steps. The position leaves the phone only for that request (`LOCATION.md`). Powered by Geoapify, map data (c) OpenStreetMap contributors.
 
 ## Gestures: four rules
 
@@ -100,7 +100,7 @@ The first version drew plain text screens of one trip. The second was a redesign
 day, other days a swipe away, the menu, stop detail, the Trips list, feed version 2, pictures and
 the Display test. 0.2.0 added the Dashboard card (step 8). 0.3.0 is the branding: the Trippy plane
 in every header and the logo on the card, icon hints in the footer, lists in columns, and a sync
-mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words.
+mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words. 0.5.0: Directions, a walking route to a stop of any trip, asked for on the glasses (`LOCATION.md`); it needs the `trip-route` server function, and reads `Not set up` until the owner has given that function a Geoapify key.
 
 ## Update the copy on the Mac and reload by QR
 
@@ -158,7 +158,7 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.4.1 --to beta
+    npx evenhub promote 0.5.0 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then
@@ -205,6 +205,7 @@ on the hardware has a switch on the phone page, kept in storage, applied at once
 | Tap gap | 250 ms, 400 ms | one press moves two screens |
 | Dim passed rows | On, Off | the dim rows cannot be read outdoors |
 | Location | Off, On | you want the distance and direction to a stop (off until you switch it on; `LOCATION.md`) |
+| Directions | Off, On | you want a walking route to a stop when you ask for one (off until you switch it on, and it needs Location; `LOCATION.md`) |
 
 The rail also turns to dots by itself for the session after one failed picture or two slower than a
 second. The Rail setting then shows Dots with "Dots, images failed" or "Dots, images slow" beside
@@ -228,7 +229,7 @@ button and stays there after the test. Tap moves on (pages 1 to 4), double tap g
 
 1. The iPhone runs iOS 16.4 or later (older versions cannot load the page at all).
 2. After the update the page reads Glasses Linked without pasting the link again.
-3. The Display test above, all six pages. Then Location, the seven checks of `LOCATION.md`: when the Even app asks for the permission, first fix, accuracy indoors and in a station, heading at rest, the distance while walking, a refusal, battery, and the header range beside the clock.
+3. The Display test above, all six pages. Then Location, the seven checks of `LOCATION.md`: when the Even app asks for the permission, first fix, accuracy indoors and in a station, heading at rest, the distance while walking, a refusal, battery, and the header range beside the clock. Then Directions, checks 8 to 13 there: the stream of readings on a walk with the phone locked, the send time of the map, the credit and the arrows at a glance, the POST from the Even app, Off route and Arrived on a real street.
 4. Home at a one second glance while walking: the boxed stop and its countdown.
 5. Tap, tap reaches the next stop; double tap is back on Home. Swipe down walks tomorrow and on
    to "Last day" (a long today first shows its later page); swipe up walks back to Home; one
@@ -285,7 +286,7 @@ characters before `.ics` in the calendar link. Keep it out of shell history.
    under Builds at hub.evenrealities.com). It lands under Private builds.
 2. On the phone: Even app, Even Hub tab, Me, Apps, Private builds, Install. An installed Beta
    build of the same app wins over a Private one: if 0.2.0 is installed as Beta, promote 0.3.0 to
-   Beta instead (`npx evenhub promote 0.4.1 --to beta`) and update.
+   Beta instead (`npx evenhub promote 0.5.0 --to beta`) and update.
 3. Open Trippy in the Even app once. The Status reads `Dashboard card   Ready`. If the phone was
    not linked in this install mode, paste the calendar link first (step 4). Close the page: that
    is when the Even app reads the three values.
@@ -360,10 +361,10 @@ With an invented trip and no project:
     npx evenhub-simulator "http://localhost:5174/?link=<64 times the letter a>"
 
 The mock serves three invented trips (one under way, one in 20 days, one ended) in feed version 2;
-64 times the digit 1 gives the function as it answers before its deploy. The mock also answers the
+64 times the digit 1 gives the function as it answers before its deploy. The mock also answers the route request (`POST /functions/v1/trip-route`) with an invented walk, or a refusal picked by the first character of the code (`LOCATION.md`), and the
 Dashboard card: `curl "http://127.0.0.1:8787/functions/v1/trip-calendar/widget.json?t=<64 times the letter a>"`.
 The simulator cannot draw a widget. The page also takes `&rail=dots`, `&tapGap=400`, `&dim=false`,
-`&location=true`, `&fix=<lat>,<lng>,<accuracy>,<heading>` and `&probe` (start the Display test), since the
+`&location=true`, `&directions=true`, `&fix=<lat>,<lng>,<accuracy>,<heading>`, `&walk=<lat>,<lng>;<lat>,<lng>` (readings for the Route page, one every five seconds) and `&probe` (start the Display test), since the
 simulator cannot press the phone page. These work in the dev server only; a built plugin has no
 such door. The dev server may read this folder and `../js/lib`, nothing else of the checkout. `app.json` is written from `app.template.json`
 with the one allowed origin (from `../.env.local`) and is not committed. The same script
@@ -380,7 +381,11 @@ and `public/widget/fixture.json`) after a grid of `src/art-brand-grids.js` or a 
 - `src/app.js` ties it together: which screen is up and what an input does. `src/nav.js` is the
   navigation as a pure stack of frames; `src/choice.js` says which trip is shown; `src/data.js`
   holds the link, the list and the two stored trips and applies one read of the feed
-  (`src/sync.js`); `src/store.js` reads and writes storage; `src/settings.js` the four settings; `src/position.js` asks the phone where it is.
+  (`src/sync.js`); `src/store.js` reads and writes storage; `src/settings.js` the five settings; `src/position.js` asks the phone where it is.
+- Directions: `../js/lib/hud-route.js` reads the answer of the route function and makes the route ready,
+  `../js/lib/hud-route-progress.js` follows the walk along it; `src/route-fetch.js` is the one request,
+  `src/route.js` the state of the Route page, `src/app-route.js` its place in the app (the stream, the
+  map throttle), `src/screen-route.js` and `src/art-route.js` the pages, the arrows and the map.
 - `src/views.js` names the screens (`screen-*.js`), laid out from the model in
   `../js/lib/hud-model.js`; `src/render.js` draws them, text first, then the pictures
   (`src/images.js`). `src/probe.js` and `src/screen-probe.js` are the Display test.

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { originOf, supabaseUrlIn, feedOrigin } from '../scripts/feed-origin.mjs';
 import { WORDS, PROBE_WORDS, ICON, SEP } from './words.js';
 import { HUD_WORDS } from '../../js/lib/hud-rows.js';
+import { ROUTE_WORDS } from '../../js/lib/hud-route.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 // app.json and public/widget/manifest.json are written at build time and name the project address.
@@ -57,7 +58,8 @@ describe('copy rules', () => {
 
 describe('the words on the glasses', () => {
   const CHROME = Object.entries({ ...WORDS, ...Object.fromEntries(Object.entries(PROBE_WORDS).map(([key, value]) => [`probe.${key}`, value])) });
-  const MODEL = Object.entries(HUD_WORDS);
+  // The words of the route pages (js/lib/hud-route.js) are held to the same rule as the model's.
+  const MODEL = [...Object.entries(HUD_WORDS), ...Object.entries(ROUTE_WORDS).map(([key, words]) => [`route.${key}`, words])];
 
   it('are labelled facts and hints, never a sentence: a few words, no full stop, no question, no banned glyph', () => {
     const bad = [...CHROME, ...MODEL].filter(([, words]) => typeof words !== 'string' || !words || hasBanned(withoutIcons(words)) || /[.!?;:]|\s{2,}|^\s|\s$/.test(words) || words.split(' ').length > 5);
@@ -134,15 +136,48 @@ describe('boundaries', () => {
     expect(importsOf(app).filter((spec) => /screen/.test(spec))).toEqual([]);
   });
 
+  it('the store description fits the 2000 characters of the listing and says what Directions sends', () => {
+    const listing = readFileSync(`${ROOT}listing/description.txt`, 'utf8');
+    expect(listing.trimEnd().length).toBeLessThanOrEqual(2000);
+    for (const fact of ['Directions: with Directions on too, a walking route to a stop when you ask', 'Your position stays on the phone unless you switch Directions on and ask for a route', 'Trippy does not store them', 'Powered by Geoapify. Map data', 'OpenStreetMap contributors.']) expect(listing, fact).toContain(fact);
+    expect([...listing].filter((char) => BANNED.includes(char.codePointAt(0)))).toEqual([]);
+  });
+
   it('no source file is longer than 400 lines', () => {
     expect(FILES.filter((file) => /^src\/.*\.js$/.test(file.path) && file.text.split('\n').length > 400).map((file) => file.path)).toEqual([]);
   });
 
-  it('nothing but sync.js reaches the network, and nothing logs', () => {
+  it('two files reach the network, the feed and the route request, and nothing logs', () => {
     const calls = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
     expect(calls(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/)).toEqual(['src/main.js']);
-    expect(calls(/fetchImpl\(/)).toEqual(['src/sync.js']);
+    expect(calls(/fetchImpl\(/)).toEqual(['src/route-fetch.js', 'src/sync.js']);
     expect(calls(/console\./)).toEqual([]);
+    // One call each, and the route request goes to one fixed path of the one origin, as a POST.
+    const fetcher = FILES.find((file) => file.path === 'src/route-fetch.js').text;
+    expect(fetcher.match(/fetchImpl\(/g)).toHaveLength(1);
+    expect(fetcher).toContain("const PATH = '/functions/v1/trip-route';");
+    expect(fetcher).toContain("fetchImpl(`${origin}${PATH}`, { method: 'POST', body, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal })");
+    expect(fetcher).not.toMatch(/headers/);
+    expect(FILES.find((file) => file.path === 'src/sync.js').text.match(/fetchImpl\(/g)).toHaveLength(1);
+  });
+
+  it('a route is fetched by route.js alone, and asked for by the one gesture', () => {
+    const named = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
+    // route-fetch.js is imported by the wiring alone, which hands it to route.js as its request.
+    expect(SOURCES.filter((file) => importsOf(file.text).some((spec) => /\/route-fetch\.js$/.test(spec))).map((file) => file.path)).toEqual(['src/app-route.js']);
+    expect(named(/\bfetchRoute\(/)).toEqual(['src/app-route.js', 'src/route-fetch.js', 'src/route.js']);
+    const route = FILES.find((file) => file.path === 'src/route.js').text;
+    expect(route.match(/await fetchRoute\(/g)).toHaveLength(1);
+    // The request starts in ask(), which only the tap on the Route page reaches: the effect 'ask'.
+    const app = FILES.find((file) => file.path === 'src/app.js').text;
+    expect(app.match(/routing\.ask\(/g)).toHaveLength(1);
+    expect(app).toContain("if (step.effect === 'ask') { await render(); return routing.ask(); }");
+    expect(named(/\.ask\(\)/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app-route.js', 'src/app.js']);
+    expect(named(/'ask'/)).toEqual(['src/app.js', 'src/nav.js']);
+    // Nothing of the route or of a reading is stored: the route files name no storage.
+    for (const name of ['route.js', 'route-fetch.js', 'app-route.js', 'screen-route.js', 'art-route.js']) {
+      expect([name, /setItem|getItem|localStorage|KEYS\.|console\./.test(FILES.find((file) => file.path === `src/${name}`).text)]).toEqual([name, false]);
+    }
   });
 
   it('the code of the link is never logged, shown or sent anywhere but the feed', () => {
@@ -150,7 +185,9 @@ describe('boundaries', () => {
     expect(all.filter((file) => file.path.startsWith('src/') && /console\.|\balert\(|debugger/.test(file.text)).map((file) => file.path)).toEqual([]);
     // Only the files that keep, read or send the link name its code at all.
     const holders = SOURCES.filter((file) => !file.path.startsWith('src/test-') && /\btoken\b/i.test(file.text)).map((file) => file.path).sort();
-    expect(holders).toEqual(['src/app.js', 'src/data.js', 'src/link.js']);
+    expect(holders).toEqual(['src/app-route.js', 'src/app.js', 'src/data.js', 'src/link.js', 'src/route-fetch.js']);
+    // The route request carries it in the body alone: the address is the origin and one fixed path.
+    expect(FILES.find((file) => file.path === 'src/route-fetch.js').text).toContain('JSON.stringify({ v: 1, t: token, from: pointOf(from), to: pointOf(to) })');
   });
 
   it('no committed file names a real project address, and app.json stays out of git', () => {
@@ -159,11 +196,15 @@ describe('boundaries', () => {
     expect(ignored).toEqual(expect.arrayContaining(['node_modules', 'dist', '*.ehpk', 'app.json', 'public/widget/manifest.json']));
     expect(FILES.map((file) => file.path)).toEqual(expect.arrayContaining(['widget.manifest.template.json', 'public/widget/layout.json']));
     const template = JSON.parse(FILES.find((file) => file.path === 'app.template.json').text);
-    // Exactly two permissions: the one origin of the feed, and the position of the phone (asked
-    // only after the wearer switches Location on). The position has no origin to go to.
+    // Exactly two permissions: the one origin (the feed, and the route function on the same
+    // origin: no second host), and the position of the phone (asked only after the wearer switches
+    // Location on; sent only for a walking route asked for with Directions on).
     expect(template.permissions).toEqual([{ name: 'network', desc: expect.any(String), whitelist: ['FEED_ORIGIN'] }, { name: 'location', desc: expect.any(String) }]);
+    expect(template.permissions[0].desc).toMatch(/With Directions on, a walking route you ask for is fetched through the same server/);
     expect(template.permissions[1].desc).toMatch(/only after you switch Location on/);
-    expect(template.permissions[1].desc).toMatch(/never sent or stored/);
+    expect(template.permissions[1].desc).toMatch(/unless you also switch Directions on/);
+    expect(template.permissions[1].desc).toMatch(/Trippy never stores it/);
+    expect(template.permissions[1].desc).not.toMatch(/never sent/);
     expect(template.permissions.every((entry) => entry.desc.length <= 300)).toBe(true);
     // Dashboard widgets need Even app 2.5.0; the CLI would stamp the SDK's lower floor.
     expect([template.min_app_version, template.min_sdk_version]).toEqual(['2.5.0', '0.0.16']);
@@ -172,38 +213,63 @@ describe('boundaries', () => {
     expect(template.package_id).toMatch(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/);
   });
 
-  it('the position of the phone: one call, in bridge.js alone, and never a stream or the browser', () => {
+  it('the position of the phone: one reading and one stream, in bridge.js alone, and never the browser', () => {
     const named = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
     expect(named(/getAppLocation|AppLocationAccuracy/)).toEqual(['src/bridge.js']);
-    expect(named(/geolocation|startAppLocationUpdates|stopAppLocationUpdates|onAppLocationChanged|watchPosition|getCurrentPosition/i)).toEqual([]);
+    expect(named(/startAppLocationUpdates|stopAppLocationUpdates|onAppLocationChanged/)).toEqual(['src/bridge.js']);
+    expect(named(/geolocation|watchPosition|getCurrentPosition/i)).toEqual([]);
     const bridge = FILES.find((file) => file.path === 'src/bridge.js').text;
     expect(bridge.match(/getAppLocation/g)).toHaveLength(1);
     expect(bridge).toContain('even.getAppLocation({ accuracy: AppLocationAccuracy.High, timeoutMs })');
+    // The stream: one start, with exactly these options, one stop and one listener.
+    for (const call of ['startAppLocationUpdates', 'stopAppLocationUpdates', 'onAppLocationChanged']) expect([call, bridge.match(new RegExp(`even\\.${call}\\(`, 'g'))?.length]).toEqual([call, 1]);
+    expect(bridge).toContain('even.startAppLocationUpdates({ accuracy: AppLocationAccuracy.High, intervalMs, distanceFilter })');
     // The reading is asked for by the plugin's own wiring alone (and by the dev door of main.js).
     const callers = named(/\.locate\(|\blocate:/).filter((path) => !path.startsWith('src/test-'));
     expect(callers).toEqual(['src/app.js', 'src/bridge.js', 'src/main.js']);
+    // The stream is started and stopped by position.js alone, when app-route.js says so, in one place.
+    expect(named(/\bwatch\(|\bunwatch\??\.?\(/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/position.js']);
+    expect(named(/\bposition\.stream\(/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app-route.js']);
+    const wiring = FILES.find((file) => file.path === 'src/app-route.js').text;
+    expect(wiring.match(/position\.stream\(/g)).toHaveLength(3);
+    expect(wiring.match(/position\.stream\(false\)/g)).toHaveLength(2);
+    expect(wiring).toContain('position.stream(up && STREAM_STATES.includes(route.current().state), L.stream);');
+    expect(wiring).toContain("export const STREAM_STATES = Object.freeze(['ready', 'asking', 'up', 'off', 'no-position', 'offline', 'failed']);");
+    expect(wiring).toContain('position.stream(false);');
+    expect(wiring).toContain("const up = !closed && top.view === 'route' && inForce();");
   });
 
-  it('the reading is held in position.js, which imports nothing and is used by app.js alone', () => {
+  it('the reading is held in position.js, which imports nothing and is used by app.js and app-route.js alone', () => {
     const position = FILES.find((file) => file.path === 'src/position.js').text;
     expect(importsOf(position)).toEqual([]);
     const code = position.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(code).not.toMatch(/setItem|getItem|fetch|Storage|console|bridge|document|window|globalThis/);
     const users = SOURCES.filter((file) => importsOf(file.text).some((spec) => /\/position\.js$/.test(spec))).map((file) => file.path);
-    expect(users).toEqual(['src/app.js']);
+    expect(users.filter((path) => !['src/app.js', 'src/app-route.js'].includes(path))).toEqual([]);
+    expect(users).toContain('src/app.js');
     // No other file of the plugin reads the reading: storage, the feed, the link and the card cannot.
     const readers = SOURCES.filter((file) => /position\.(current|stats)\(/.test(file.text)).map((file) => file.path);
-    expect(readers).toEqual(['src/app.js']);
-    for (const name of ['store.js', 'data.js', 'sync.js', 'link.js', 'card.js', 'phone.js', 'phone-view.js']) {
+    expect(readers).toEqual(['src/app-route.js', 'src/app.js']);
+    for (const name of ['store.js', 'data.js', 'sync.js', 'link.js', 'card.js', 'phone.js']) {
       expect([name, /position|locate|latitude|longitude/i.test(FILES.find((file) => file.path === `src/${name}`).text)]).toEqual([name, false]);
     }
+    // The phone page says the word in one place only: the line that tells what Directions sends.
+    const view = FILES.find((file) => file.path === 'src/phone-view.js').text;
+    const help = "  directionsHelp: 'Walking route to a stop, when you ask for one on the glasses. Each request sends the position of this phone and of the stop through Trippy to Geoapify. Not stored by Trippy.',\n";
+    expect(view).toContain(help);
+    expect(view.replace(help, '')).not.toMatch(/position|locate|latitude|longitude|\blat\b|\blng\b/i);
+    // Where a reading may go: into the model (app.js), and through route.js into the one request.
+    expect(SOURCES.filter((file) => /\bfix\(\)/.test(file.text)).map((file) => file.path)).toEqual(['src/route.js']);
   });
 
   it('the invented reading for the simulator is a door of the dev server alone', () => {
     const main = FILES.find((file) => file.path === 'src/main.js').text;
     expect(main).toContain('const bridge = import.meta.env.DEV ? withDevFix(host) : host;');
     expect(main.match(/withDevFix\(/g)).toHaveLength(2);
-    expect(SOURCES.filter((file) => /withDevFix|get\('fix'\)/.test(file.text)).map((file) => file.path)).toEqual(['src/main.js']);
+    expect(SOURCES.filter((file) => /withDevFix|get\('fix'\)|get\('walk'\)/.test(file.text)).map((file) => file.path)).toEqual(['src/main.js']);
+    // The invented walk lives in a function used only inside the same DEV test, so a build drops it.
+    expect(main).toContain('const bridge = import.meta.env.DEV ? withDevFix(host) : host;');
+    expect(main.match(/devWalk\(/g)).toHaveLength(2);
   });
 
   it('the dev server stays on this machine and serves only what the plugin imports', () => {

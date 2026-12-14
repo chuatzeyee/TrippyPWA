@@ -9,3 +9,4 @@ export { dayScreen } from './screen-day.js';
 export { menuScreen, stopsScreen, daysScreen, tripsScreen } from './screen-lists.js';
 export { detailScreen, fixedScreen } from './screen-detail.js';
 export { probeScreen } from './screen-probe.js';
+export { routeScreen, stepsPageOf } from './screen-route.js';

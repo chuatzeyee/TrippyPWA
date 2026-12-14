@@ -6,8 +6,9 @@ Days: swipe to tomorrow or back to yesterday, or pick a day from the list
 Stops: the stops of the day in columns, with the time and what is next
 Stop: one stop in large type, with its time and countdown
 Trips: your trips in three columns: name, start date, days to go
-Typical temperatures: the usual range of the season for each day, an estimate and not a reading for the date
-Distance: with Location switched on (it is off until you do), about how far the next stop is and in which compass direction, in a straight line; the position stays on the phone
+Typical temperatures: the usual range of the season for each day, an estimate, not a reading for the date
+Distance: with Location switched on (off until you do), about how far the next stop is and which compass direction, in a straight line
+Directions: with Directions on too, a walking route to a stop when you ask: an arrow for the next turn, its distance, the distance and time left, a map outline and the steps
 Offline: the trips last read stay stored on the phone and open without a network
 
 ON THE DASHBOARD
@@ -25,5 +26,6 @@ SET UP
 2. In the Even app: open Trippy, paste the link, press Link glasses
 
 PRIVACY
-Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone, and nothing else. Booking references show only when you turn them on for the link.
+Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone. Your position stays on the phone unless you switch Directions on and ask for a route, which sends the phone's and the stop's position through Trippy's server to Geoapify, which works out the route. Trippy does not store them. Booking references show only when you turn them on for the link.
+Powered by Geoapify. Map data © OpenStreetMap contributors.
 Privacy policy: https://chuatzeyee.github.io/TrippyPWA/#/privacy

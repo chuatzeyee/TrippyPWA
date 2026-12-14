@@ -141,7 +141,7 @@ describe('privacy policy, English', () => {
     expect(row('withdrawal', 'The iCloud Calendar connection')).toContain('until you remove it at account.apple.com');
     expect(row('retention', 'What it removes')).toContain('Your calendar link, and your iCloud Calendar connection');
     expect(row('retention', 'What it cannot remove')).toContain('The Trippy calendar in your iCloud account');
-    expect(row('consent', 'Optional')).toContain('the calendar link, the iCloud Calendar connection, notifications and Location in the glasses plugin');
+    expect(row('consent', 'Optional')).toContain('the calendar link, the iCloud Calendar connection, notifications, Location in the glasses plugin and Directions in the glasses plugin');
     expect(section('consent')).toContain('you tick a box to agree that Trippy stores your app-specific password');
     expect(section('transfer')).toContain('go to Apple, whose systems can be outside Singapore');
     expect(row('on-device', 'iCloud Calendar marker')).toContain('You disconnect or sign out');

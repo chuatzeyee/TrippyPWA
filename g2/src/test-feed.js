@@ -52,10 +52,17 @@ export function feedBody(trips, url, nowMs, { version = 2, refs = false, tempUni
  * `server.version`, `server.refs`, `server.tempUnit` or `server.trips` between requests.
  */
 export function fakeFeed2({ trips = threeTrips(), now, version = 2 } = {}) {
-  const server = { trips, version, refs: false, tempUnit: 'C', mode: 'ok', urls: [], requests: [] };
+  const server = { trips, version, refs: false, tempUnit: 'C', mode: 'ok', urls: [], requests: [], posts: [], route: { v: 1, linked: true, ok: false, reason: 'none' } };
   server.fetch = async (url, init) => {
     server.urls.push(url);
     server.requests.push({ url, init });
+    // A POST is a request for a walking route: answered with `server.route` (a body of the route
+    // function, 'offline' or 'down'), whatever the mode of the feed.
+    if (init?.method === 'POST') {
+      server.posts.push({ url, body: init.body });
+      if (server.route === 'offline') throw new TypeError('Load failed');
+      return server.route === 'down' ? { status: 503, headers: new Headers({ 'content-type': 'text/plain' }), json: async () => { throw new Error('no body'); } } : json(server.route);
+    }
     if (server.mode === 'offline') throw new TypeError('Load failed');
     if (server.mode === 'down') return { status: 503, headers: new Headers({ 'content-type': 'text/plain' }), json: async () => { throw new Error('no body'); } };
     if (server.mode === 'unlinked') return json({ v: server.version, linked: false });

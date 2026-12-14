@@ -1,0 +1,144 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mode": "walk",
+    "waypoints": [
+     {
+      "location": [
+       34.5,
+       12.5
+      ],
+      "original_index": 0
+     },
+     {
+      "location": [
+       34.502,
+       12.5018
+      ],
+      "original_index": 1
+     }
+    ],
+    "units": "metric",
+    "details": [
+     "instruction_details"
+    ],
+    "distance": 417.3,
+    "distance_units": "meters",
+    "time": 300.5,
+    "legs": [
+     {
+      "distance": 417.3,
+      "time": 300.5,
+      "steps": [
+       {
+        "from_index": 0,
+        "to_index": 4,
+        "distance": 177.9,
+        "time": 128.1,
+        "instruction": {
+         "text": "Walk north on Larch Row.",
+         "type": "StartAt",
+         "transition_instruction": "Walk north on Larch Row.",
+         "streets": [
+          "Larch Row"
+         ]
+        }
+       },
+       {
+        "from_index": 4,
+        "to_index": 8,
+        "distance": 217.2,
+        "time": 156.4,
+        "instruction": {
+         "text": "Turn right onto Tannery Lane.",
+         "type": "Right",
+         "transition_instruction": "Turn right onto Tannery Lane.",
+         "streets": [
+          "Tannery Lane",
+          "Old Tannery Lane"
+         ]
+        }
+       },
+       {
+        "from_index": 8,
+        "to_index": 9,
+        "distance": 22.2,
+        "time": 16,
+        "instruction": {
+         "text": "Bear left onto the walkway.",
+         "type": "SlightLeft",
+         "transition_instruction": "Bear left onto the walkway."
+        }
+       },
+       {
+        "from_index": 9,
+        "to_index": 9,
+        "distance": 0,
+        "time": 0,
+        "instruction": {
+         "text": "Your destination is on the right.",
+         "type": "DestinationReachedRight",
+         "transition_instruction": "Your destination is on the right."
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       34.5,
+       12.5
+      ],
+      [
+       34.5,
+       12.5004
+      ],
+      [
+       34.500004,
+       12.500801
+      ],
+      [
+       34.5,
+       12.5012
+      ],
+      [
+       34.5,
+       12.5016
+      ],
+      [
+       34.5005,
+       12.5016
+      ],
+      [
+       34.501,
+       12.5016
+      ],
+      [
+       34.5015,
+       12.501604
+      ],
+      [
+       34.502,
+       12.5016
+      ],
+      [
+       34.502,
+       12.5018
+      ]
+     ]
+    ]
+   }
+  }
+ ],
+ "properties": {
+  "mode": "walk",
+  "units": "metric"
+ }
+}

@@ -2,9 +2,11 @@
 // Pure: the position is handed in and only words leave; nothing here reads the clock, a sensor,
 // storage or the network. The coordinates of a plan were written by the planner and can be off, so
 // the distance is rounded to coarse steps and always says About.
-// ponytail: a compass word only, never an arrow from where the wearer faces. The phone reports a
+// ponytail: a compass word only, still never an arrow from where the wearer faces. The phone reports a
 // heading "when available" and nothing says it is filled standing still or that it is the way the
 // wearer looks; the heading is carried and shown on the Display test alone until hardware answers.
+// The arrow of the route page (hud-route-progress.js) is another thing: the turn to make at the
+// coming manoeuvre along a route, which needs no heading.
 // ponytail: metric only. The app has no distance unit of its own to follow.
 // HUD_WORDS is read inside the functions, never at the top: hud-rows.js imports this file too.
 import { HUD_WORDS } from './hud-rows.js';

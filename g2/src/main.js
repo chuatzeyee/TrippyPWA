@@ -19,19 +19,49 @@ function ownStorage() {
   }
 }
 
+// Development only (see main): an invented walk in place of the stream of the phone. ?walk= holds
+// points as <lat>,<lng> with a semicolon between them; the listener gets the next one every five
+// seconds and the last one from then on. The timer is never cleared (see TICK_MS below). A single
+// reading asked for during the walk answers the point the walk has reached (walkedTo), as a phone
+// would, and not the fixed point of ?fix=.
+let walkedTo = null;
+function devWalk(host) {
+  const given = new URLSearchParams(window.location.search).get('walk');
+  if (!given) return host;
+  const points = given.split(';').map((pair) => pair.split(',').map(Number));
+  let run = 0;
+  const start = (listener) => {
+    run += 1;
+    const mine = run;
+    let at = 0;
+    const step = () => {
+      if (mine !== run) return;
+      const [latitude, longitude] = points[Math.min(at, points.length - 1)];
+      at += 1;
+      walkedTo = { latitude, longitude, accuracy: 8 };
+      listener(walkedTo);
+      setTimeout(step, 5000);
+    };
+    step();
+  };
+  return { ...host, watch: start, unwatch: () => { run += 1; } };
+}
+
 // Development only (see main): the bridge with an invented reading in place of the phone's.
-function withDevFix(host) {
+function withDevFix(phone) {
+  const host = devWalk(phone);
   const given = new URLSearchParams(window.location.search).get('fix');
   if (!given) return host;
   const [latitude, longitude, accuracy, heading] = given.split(',').map(Number);
-  return { ...host, locate: async () => ({ latitude, longitude, ...(Number.isFinite(accuracy) ? { accuracy } : {}), ...(Number.isFinite(heading) ? { heading } : {}) }) };
+  return { ...host, locate: async () => walkedTo ?? ({ latitude, longitude, ...(Number.isFinite(accuracy) ? { accuracy } : {}), ...(Number.isFinite(heading) ? { heading } : {}) }) };
 }
 
 async function main() {
   mountPhone();
   const host = await connectBridge();
   // Development only: the simulator has no location, so ?fix=<lat>,<lng>,<accuracy>,<heading>
-  // stands in for the reading of the phone (an invented place). A built plugin has no such door.
+  // stands in for the reading of the phone (an invented place) and ?walk=<lat>,<lng>;<lat>,<lng>
+  // for the stream of readings on the Route page. A built plugin has no such door.
   const bridge = import.meta.env.DEV ? withDevFix(host) : host;
   let draw = () => {};
   const app = createApp({
@@ -51,10 +81,10 @@ async function main() {
   setInterval(() => { app.tick(); }, TICK_MS);
   if (import.meta.env.DEV) {
     // Development only, for the simulator's automation, which cannot press the phone page:
-    // ?link=<code> links without typing, ?rail= ?tapGap= ?dim= ?location= set a setting, ?probe starts the
+    // ?link=<code> links without typing, ?rail= ?tapGap= ?dim= ?location= ?directions= set a setting, ?probe starts the
     // Display test, ?show=<id> scrolls the phone page to a part. A built plugin has no such door.
     const seed = new URLSearchParams(window.location.search);
-    for (const name of ['rail', 'tapGap', 'dim', 'location']) if (seed.has(name)) await app.setSetting(name, seed.get(name));
+    for (const name of ['rail', 'tapGap', 'dim', 'location', 'directions']) if (seed.has(name)) await app.setSetting(name, seed.get(name));
     if (seed.get('link')) await app.link(seed.get('link'));
     if (seed.has('probe')) await app.startProbe();
     if (seed.has('show')) document.getElementById(seed.get('show'))?.scrollIntoView();

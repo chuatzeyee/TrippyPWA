@@ -33,6 +33,8 @@ export const WORDS = Object.freeze({
   swipeDays: swipe('Days'), swipeStops: swipe('Stops'), swipeMove: swipe('Move'),
   firstDay: 'First day', lastDay: 'Last day', oneDay: 'One day', firstStop: 'First stop', lastStop: 'Last stop', oneStop: 'One stop',
   tapMenu: tap('Menu'), tapOpen: tap('Open'), tapNext: tap('Next'), tapRetry: tap('Retry'), tapSync: tap('Sync'),
+  // The walking route (screen-route.js): its page words and labels are the model's (ROUTE_WORDS in js/lib/hud-route.js).
+  tapRoute: tap('Route'), tapAsk: tap('Ask'), swipeSteps: swipe('Steps'),
   back: double('Back'), exit: double('Exit'), toHome: double(HUD_WORDS.home),
   syncing: 'Syncing',
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fakeMeasure } from './test-kit.js';
+import { fakeMeasure, shapedMeasure } from './test-kit.js';
 import { specProblems } from './spec-check.js';
 import { detailScreen, fixedScreen } from './views.js';
 import { buildHud } from '../../js/lib/hud-model.js';
@@ -267,3 +267,28 @@ describe('the fixed screens', () => {
     expect(shape(draw(FIXED.noTrip))).toEqual(shape(draw(FIXED.notStored)));
   });
 });
+
+describe('a stop that may be routed to', () => {
+  it('says Route where it said Next, on every page and on the last stop too; nothing else moves', () => {
+    const model = midMorning();
+    const key = model.rows[2].key;
+    const plain = detail(model, key);
+    const routable = detailScreen(model, { ...VIEW, facts: factsOf(model, key), page: 0, routable: true }, fakeMeasure, DRAWN);
+    expect(box(plain, 'foot').content.split(SEP)).toContain(WORDS.tapNext);
+    expect(box(routable, 'foot').content).toBe(box(plain, 'foot').content.replace(WORDS.tapNext, WORDS.tapRoute));
+    expect(routable.containers.filter((entry) => entry.name !== 'foot')).toEqual(plain.containers.filter((entry) => entry.name !== 'foot'));
+    const last = model.rows.at(-1).key;
+    expect(box(detail(model, last), 'foot').content.split(SEP)).not.toContain(WORDS.tapNext);
+    expect(box(detailScreen(model, { ...VIEW, facts: factsOf(model, last), page: 0, routable: true }, fakeMeasure, DRAWN), 'foot').content.split(SEP)).toContain(WORDS.tapRoute);
+    expect(specProblems(routable, fakeMeasure)).toEqual([]);
+  });
+
+  it('the widest footer of a routable stop fits by letting the end mark go first, as before', () => {
+    const model = longDay();
+    const first = model.rows[0].key;
+    const spec = detailScreen(model, { ...VIEW, facts: factsOf(model, first), page: 0, routable: true }, shapedMeasure, DRAWN);
+    expect(shapedMeasure.width(box(spec, 'foot').content)).toBeLessThanOrEqual(560);
+    expect(box(spec, 'foot').content.split(SEP).slice(0, 3)).toEqual([WORDS.swipeStops, WORDS.tapRoute, WORDS.toHome]);
+  });
+});
+

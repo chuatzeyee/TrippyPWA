@@ -1,5 +1,5 @@
 // The page the Even app shows on the phone: what is linked, which trip is shown, the display
-// settings and the Location switch, the Display test, and the link itself. A thin layer over phone-view.js; all text goes
+// settings, the Location and Directions switches with the credit under them, the Display test, and the link itself. A thin layer over phone-view.js; all text goes
 // in as text, never as markup. Each part is drawn again only when it changed, so a choice keeps
 // the focus while the status above it ticks.
 import { phoneView, linkProblem, tripProblem, unlinkWords, PHONE_WORDS as P } from './phone-view.js';
@@ -49,11 +49,12 @@ function draw(status) {
   redraw('status', view.rows, pairs);
   redraw('trips', view.trips, (options) => options.map((entry) => radio('trip', entry)));
   byId('trip-section').hidden = view.trips.length === 0;
-  redraw('settings', view.settings, (groups) => groups.map((group) => make('fieldset', {}, [
+  // The credit of the routing service and of the map data stands under the last two switches, always.
+  redraw('settings', { groups: view.settings, credit: view.credit }, ({ groups, credit }) => [...groups.map((group) => make('fieldset', {}, [
     make('legend', {}, [make('span', { textContent: group.label }), ...(group.note ? [make('small', { textContent: group.note })] : [])]),
     ...(group.help ? [make('p', { className: 'hint', textContent: group.help })] : []),
     make('div', { className: 'pair' }, group.options.map((entry) => radio(group.name, entry))),
-  ])));
+  ])), ...(credit ? [make('p', { className: 'hint', textContent: credit })] : [])]);
   byId('display-section').hidden = view.settings.length === 0;
   redraw('probe-results', view.probe.rows, pairs);
   byId('probe').textContent = view.probe.running ? P.endTest : P.test;

@@ -1,0 +1,129 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mode": "walk",
+    "waypoints": [
+     {
+      "location": [
+       101.2,
+       15.3
+      ],
+      "original_index": 0
+     },
+     {
+      "location": [
+       101.2016,
+       15.2992
+      ],
+      "original_index": 1
+     }
+    ],
+    "units": "metric",
+    "details": [
+     "instruction_details"
+    ],
+    "distance": 260.5,
+    "distance_units": "meters",
+    "time": 187.6,
+    "legs": [
+     {
+      "distance": 260.5,
+      "time": 187.6,
+      "steps": [
+       {
+        "from_index": 0,
+        "to_index": 2,
+        "distance": 85.8,
+        "time": 61.8,
+        "instruction": {
+         "text": "Walk east.",
+         "type": "StartAtLeft",
+         "transition_instruction": "Walk east.",
+         "streets": [
+          "  柳小路通り\u0007 "
+         ]
+        }
+       },
+       {
+        "from_index": 2,
+        "to_index": 4,
+        "distance": 88.9,
+        "time": 64,
+        "instruction": {
+         "text": "Turn sharp right.",
+         "type": "SharpRight",
+         "transition_instruction": "Turn sharp right.",
+         "streets": [
+          "ซอยมะม่วงหวาน 7"
+         ]
+        }
+       },
+       {
+        "from_index": 4,
+        "to_index": 5,
+        "distance": 42.9,
+        "time": 30.9
+       },
+       {
+        "from_index": 5,
+        "to_index": 6,
+        "distance": 42.9,
+        "time": 30.9,
+        "instruction": {
+         "text": "Enter the roundabout.",
+         "type": "Roundabout",
+         "transition_instruction": "Enter the roundabout.",
+         "streets": [
+          "月見橋"
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       101.2,
+       15.3
+      ],
+      [
+       101.2004,
+       15.3
+      ],
+      [
+       101.2008,
+       15.3
+      ],
+      [
+       101.2008,
+       15.2996
+      ],
+      [
+       101.2008,
+       15.2992
+      ],
+      [
+       101.2012,
+       15.2992
+      ],
+      [
+       101.2016,
+       15.2992
+      ]
+     ]
+    ]
+   }
+  }
+ ],
+ "properties": {
+  "mode": "walk",
+  "units": "metric"
+ }
+}

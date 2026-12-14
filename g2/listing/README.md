@@ -9,7 +9,7 @@ hub.evenrealities.com; the commands run in the `g2` folder of the clone on the M
 |---|---|---|---|
 | Name | Trippy (must equal `name` in `app.json`) | `npx evenhub update --name`, or the portal | No |
 | Tagline | The day of your trip | `npx evenhub update --tagline`, or the portal | No |
-| Description | the text of `description.txt` (1601 characters, 2000 allowed) | `npx evenhub update --description-file listing/description.txt`, or the portal, Edit description, About | No |
+| Description | the text of `description.txt` (1997 characters, 2000 allowed) | `npx evenhub update --description-file listing/description.txt`, or the portal, Edit description, About | No |
 | Developer name | Ty Chua | portal only: Settings, Edit profile, "Developer name" (25 characters at most, public) | No |
 | Category | Travel | portal only: the app, Edit description, Category | No |
 | Tags | itinerary, trip planner, day plan, offline, dashboard card | portal only: the same box (5 at most, 20 characters each) | No |
@@ -97,7 +97,7 @@ E. Plugin screenshots (portal)
 16. Pick one cover from the environments, wait until it has loaded (Confirm is grey until then),
     Confirm.
 
-F. Version 0.4.1 (the widget picture and the widget icon come with it)
+F. Version 0.5.0 (the widget picture and the widget icon come with it)
 
 17. `npm run pack` writes `app.json`, `public/widget/manifest.json` and `trippy.ehpk`.
 18. `ls dist/widget` shows `fixture.json`, `icon.png`, `layout.json`, `manifest.json`.
@@ -105,10 +105,10 @@ F. Version 0.4.1 (the widget picture and the widget icon come with it)
     `npm run qr -- http://<address of the Mac>:5174/`; Even app, Even Hub, profile, Developer hub,
     Widget preview, scan (step 8 of `../README.md`). A sample picture the app cannot read makes the
     whole card vanish; if Card and Expanded show the logo and the icons, go on.
-20. `npx evenhub upload trippy.ehpk -m "Typical temperatures of a day, distance to a stop behind the Location switch, icons on the Menu card"`
+20. `npx evenhub upload trippy.ehpk -m "Directions: a walking route to a stop, asked for on the glasses, behind the Directions switch"`
     The portal draws the widget picture at this moment. A version number cannot be used twice; the
-    package is 0.4.1 (`version` in `package.json`).
-21. `npx evenhub promote 0.4.1 --to beta`
+    package is 0.5.0 (`version` in `package.json`).
+21. `npx evenhub promote 0.5.0 --to beta`
 
 G. Check on the phone
 

@@ -86,17 +86,19 @@ function whenParts(t, facts, drawn) {
 }
 
 // The footer: the swipe hint (only the one stop of a day says "One stop" in its place), the tap
-// hint while a tap still leads somewhere, the double tap hint, then the end of the day as a fact
+// hint while a tap still leads somewhere (Route when the wearer has switched Directions on and the
+// stop has a place: the tap then opens its walking route, on every page of the stop, and the swipe
+// is the way on), the double tap hint, then the end of the day as a fact
 // on the page that is one, and the page. On a stop the end mark gives way before the page.
 // The double tap closes the stop to the day page under it, whichever list it was opened from, and
 // the hint says where that is: Home when that page is Home, Back on any other day page.
-function footParts(at, pages, facts, toHome) {
+function footParts(at, pages, facts, toHome, routable) {
   const first = !facts.prevKey && at === 0;
   const last = !facts.nextKey && at === pages - 1;
   const only = !facts.prevKey && !facts.nextKey;
   return [
     [only ? WORDS.oneStop : WORDS.swipeStops, RANK.keep],
-    [last ? '' : WORDS.tapNext, RANK.keep],
+    [routable ? WORDS.tapRoute : last ? '' : WORDS.tapNext, RANK.keep],
     [toHome ? WORDS.toHome : WORDS.back, RANK.keep],
     [only ? '' : first ? WORDS.firstStop : last ? WORDS.lastStop : '', RANK.end],
     [pageWords(at, pages), RANK.page],
@@ -106,9 +108,10 @@ function footParts(at, pages, facts, toHome) {
 /**
  * One row of the day in full.
  * @param {object} model  a HudModel in state 'ready'
- * @param {{ facts: object, page?: number, under?: number|null }} view
+ * @param {{ facts: object, page?: number, under?: number|null, routable?: boolean }} view
  *   facts from stopFacts (js/lib/hud-days.js) for the row on screen; a page below zero is the last;
- *   under: the page of the day view under the stop (null is its opening page)
+ *   under: the page of the day view under the stop (null is its opening page); routable: a tap
+ *   opens the walking route of the stop (app-route.js says when)
  * @returns {object} a page spec; `pages` and `page` say where the pairs stand. The values column
  *   takes the input: four fitted lines a page in a box of four lines, so it never scrolls itself
  */
@@ -130,7 +133,7 @@ export function detailScreen(model, view, measure, look) {
     ...when.boxes,
     text(5, 'body', { x: body.x, y: body.y, w: body.w, h: body.h }, column(words.lines), { color: COLOR.bright }),
     ...pairBoxes(all.slice(at * PAIRS.lines, (at + 1) * PAIRS.lines), PAIRS),
-    foot(t, footParts(at, pages, facts, placeOf(model, view.under).home)),
+    foot(t, footParts(at, pages, facts, placeOf(model, view.under).home, view.routable === true)),
   ];
   return page('detail', containers, [...top.images, ...when.images], { pages, page: at });
 }

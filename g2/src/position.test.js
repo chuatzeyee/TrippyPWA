@@ -210,3 +210,111 @@ describe('the position of the phone', () => {
     expect(JSON.stringify(stats)).not.toMatch(/43\.12|141\.98|lat|lng|long/);
   });
 });
+
+describe('the stream of readings, for the Route page', () => {
+  const OPTIONS = { intervalMs: 5000, distanceFilter: 5 };
+  function streamed({ on = true, answers = [null] } = {}) {
+    const clock = { ms: 1000000 };
+    const host = { listener: null, starts: [], stops: 0 };
+    const done = [];
+    const asks = [];
+    const position = createPosition({
+      locate: async (timeoutMs) => { asks.push(timeoutMs); return answers[0]; }, now: () => clock.ms, wait: never, onFix: (kept) => done.push(kept),
+      watch: (listener, options) => { host.listener = listener; host.starts.push(options); }, unwatch: () => { host.stops += 1; },
+    });
+    position.enable(on);
+    return { position, clock, host, done, asks };
+  }
+
+  it('never starts while Location is off, and a host without a stream changes nothing', () => {
+    const { position, host } = streamed({ on: false });
+    position.stream(true, OPTIONS);
+    expect(host.starts).toEqual([]);
+    const { position: bare } = setup();
+    bare.enable(true);
+    expect(() => { bare.stream(true, OPTIONS); bare.watchdog(20000, 60000); bare.stream(false); }).not.toThrow();
+  });
+
+  it('starts once with the options given, and stops once', () => {
+    const { position, host } = streamed();
+    position.stream(true, OPTIONS);
+    position.stream(true, OPTIONS);
+    expect(host.starts).toEqual([OPTIONS]);
+    position.stream(false);
+    position.stream(false);
+    expect(host.stops).toBe(1);
+  });
+
+  it('a reading of the stream is held by the same rule as a single one, and reported', () => {
+    const { position, host, done, clock } = streamed();
+    position.stream(true, OPTIONS);
+    host.listener(READING);
+    expect(done).toEqual([true]);
+    clock.ms += 2000;
+    expect(position.current()).toEqual({ lat: 43.123456, lng: 141.987654, accuracy: 18.4, heading: 214, ageMs: 2000 });
+    host.listener({ latitude: 0, longitude: 0 });
+    host.listener(null);
+    expect(done).toEqual([true]);
+    expect(position.current().lat).toBe(43.123456);
+  });
+
+  it('after the stop the listener of the old stream is deaf, and so is one after Location went off', () => {
+    const { position, host } = streamed();
+    position.stream(true, OPTIONS);
+    const old = host.listener;
+    position.stream(false);
+    old(READING);
+    expect(position.current()).toBeNull();
+    position.stream(true, OPTIONS);
+    position.enable(false);
+    expect(host.stops).toBe(2);
+    host.listener(READING);
+    position.enable(true);
+    expect(position.current()).toBeNull();
+    expect(position.take(READING)).toBe(false);
+  });
+
+  it('the watchdog asks one single reading after 20 s of silence and starts the stream anew after 60 s', async () => {
+    const { position, host, clock, asks } = streamed();
+    position.watchdog(20000, 60000);
+    expect(asks).toEqual([]);
+    position.stream(true, OPTIONS);
+    clock.ms += 15000;
+    position.watchdog(20000, 60000);
+    expect(asks).toEqual([]);
+    clock.ms += 15000;
+    position.watchdog(20000, 60000);
+    await Promise.resolve();
+    expect(asks).toEqual([LOCATE_TIMEOUT_MS]);
+    clock.ms += 15000;
+    position.watchdog(20000, 60000);
+    await Promise.resolve();
+    expect(asks).toHaveLength(1);
+    clock.ms += 15000;
+    position.watchdog(20000, 60000);
+    expect([host.stops, host.starts.length]).toEqual([1, 2]);
+    // A reading resets the silence.
+    host.listener(READING);
+    clock.ms += 15000;
+    position.watchdog(20000, 60000);
+    expect([host.stops, host.starts.length, asks.length]).toEqual([1, 2, 1]);
+  });
+
+  it('a phone that stands still: the stream gives nothing, the single reading answers, and the stream is never started anew', async () => {
+    const { position, host, clock, asks } = streamed({ answers: [READING] });
+    position.stream(true, OPTIONS);
+    let oldest = 0;
+    for (let tick = 0; tick < 20; tick += 1) {
+      clock.ms += 15000;
+      oldest = Math.max(oldest, position.current()?.ageMs ?? 0);
+      position.watchdog(20000, 60000);
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+    }
+    expect([host.stops, host.starts.length]).toEqual([0, 1]);
+    // One single reading about every 30 s, so the reading held never grows as old as the 45 s of a stale view.
+    expect(asks).toHaveLength(10);
+    expect(position.current()).not.toBeNull();
+    expect(oldest).toBeLessThanOrEqual(30000);
+    expect(oldest).toBeGreaterThan(0);
+  });
+});
