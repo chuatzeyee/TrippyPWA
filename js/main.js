@@ -35,6 +35,12 @@ const isOAuthReturn = /(?:^|[#&?])(?:access_token|code)=/.test(location.hash + l
 
 // The calendar prompt above the page (js/components/calendar-prompt.js): loaded apart from this file, and quiet when it cannot load.
 const renderCalendarPrompt = () => import('./components/calendar-prompt.js').then((m) => m.renderCalendarPrompt()).catch(() => {});
+// The glasses guide (js/glasses/intro-gate.js says when it opens): asked for a signed-in account only, or to
+// close a guide that is open. Loaded apart from this file, and quiet when it cannot load.
+const offerGlassesIntro = () => {
+  if (!getUser() && !document.querySelector('[data-gi-dialog]')) return;
+  import('./glasses/intro-gate.js').then((m) => m.offerGlassesIntro()).catch(() => {});
+};
 
 // The route in the address bar, without its query.
 function currentPath() {
@@ -76,6 +82,7 @@ onSquareModeChange(() => {
   renderNav();
   renderFooter(); // Atlas is not a page in square layout
   renderCalendarPrompt(); // not drawn in square layout
+  offerGlassesIntro(); // an open guide closes in square layout
   // The square control itself may have caused the flip: keep the focus on it.
   if (focusedId) document.getElementById(focusedId)?.focus();
   reloadCurrentRoute();
@@ -269,6 +276,7 @@ async function onUserChanged(userId, { fromSignIn }) {
   renderFooter(); // its links follow who is signed in
   if (!userId) {
     renderCalendarPrompt(); // signed out: the card goes at once
+    offerGlassesIntro(); // and so does an open glasses guide
     clearProfileSummary();
     setIcloudFlag(null, false);
     const { clearOfflineTripCache } = await import('./data/trip-repository.js');
@@ -286,6 +294,7 @@ async function onUserChanged(userId, { fromSignIn }) {
   }
   renderCalendarPrompt(); // after the onboarding check, so a new account does not see it flash on the way to its profile
   reloadCurrentRoute();
+  offerGlassesIntro(); // a session restored late: the trip page was drawn before the account was known
   prefetchTripView();
 }
 
@@ -442,6 +451,7 @@ addRoute('/', async () => {
   }
   dashboardTitle = auth.isAuthenticated() ? 'Your trips' : '';
   await renderDashboard();
+  offerGlassesIntro(); // here only for an account that has just been set up
 }, { title: () => dashboardTitle });
 
 addRoute('/profile', async () => {
@@ -523,6 +533,7 @@ addRoute('/trip/:id', async (params, { reload }) => {
   // reload: a rebuild in place (square mode switched, prefs arrived from another
   // device), which must not jump to today or to a section again.
   await renderTripDetail(params.id, { reload });
+  if (!reload) offerGlassesIntro(); // the first trip page of an account opens the glasses guide, once
 }, { title: 'Trip', titleFromHeading: true });
 
 addRoute('/admin', async () => {

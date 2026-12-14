@@ -5,7 +5,7 @@ import { getUser } from '../lib/supabase.js';
 import { logger } from '../lib/logger.js';
 import { scrollBehavior } from '../lib/motion.js';
 import { setLocaleFromFlag } from '../lib/locale.js';
-import { setSquareOverride } from '../lib/square-mode.js';
+import { isSquareMode, setSquareOverride } from '../lib/square-mode.js';
 import { setPref } from '../data/prefs-store.js';
 import { setHomeCurrency } from '../data/user-prefs.js';
 import { saveProfileSummary } from '../data/profile-cache.js';
@@ -20,6 +20,7 @@ import { clearDeviceData } from '../data/device-data.js';
 import { confirmDialog } from '../views/shared/confirm-dialog.js';
 import { navigate } from '../router.js';
 import { showToast } from '../components/toast.js';
+import { markIntroSeen } from '../glasses/intro-model.js';
 import { saveStatusText } from './controls.js';
 import { sendTestNotification } from './notify.js';
 import { NOT_YET, canConnect, connectErrorText } from './calendar.js';
@@ -554,6 +555,25 @@ function done() {
   else navigate('/');
 }
 
+/**
+ * The Glasses row: opens the guide again. Fetched at the press, as the guide is not part of the
+ * Settings download, so offline it may not be there: then a line says so. A guide opened here counts
+ * as seen, so the next trip page does not open it a second time.
+ */
+async function openGlassesGuide(page) {
+  if (isSquareMode()) return; // the row is not drawn there; a flip between the draw and the press
+  let dialog;
+  try {
+    dialog = await import('../glasses/intro-dialog.js');
+  } catch (e) {
+    logger.warn('ui', 'The glasses guide could not be loaded', { error: e?.message });
+    showToast('The glasses guide needs a connection.', 'error');
+    return;
+  }
+  if (!alive(page)) return;
+  if (dialog.openGlassesIntro({ returnFocus: page.root.querySelector('#st-glasses-intro') })) markIntroSeen(getUser()?.id);
+}
+
 const ACTIONS = {
   'retry-profile': (page) => page.reloadProfile(),
   'clear-offline': clearOffline,
@@ -572,6 +592,7 @@ const ACTIONS = {
   'icloud-connect': icloudConnect,
   'icloud-sync': icloudSync,
   'icloud-disconnect': icloudDisconnect,
+  'glasses-intro': openGlassesGuide,
 };
 const failed = (e) => logger.error('ui', 'A Settings action failed', { error: e?.message });
 

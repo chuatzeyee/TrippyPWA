@@ -90,10 +90,10 @@ const NEW_LIB = [
   'travel-stats', 'dashboard-model', 'trip-overview-model',
 ].map((name) => `js/lib/${name}.js`);
 const SOURCES = [
-  ...filesUnder('js/views'), ...filesUnder('js/settings'),
+  ...filesUnder('js/views'), ...filesUnder('js/settings'), ...filesUnder('js/glasses'),
   'js/components/dashboard-views.js', 'js/components/trip-landing.js', 'js/components/trip-landing-mount.js', 'js/components/calendar-prompt.js', ...NEW_LIB,
 ].filter(isSource);
-const STYLES = [...filesUnder('css/views'), 'css/components/settings.css', 'css/components/calendar-prompt.css', ...filesUnder('js/views').filter((file) => file.endsWith('.css'))]
+const STYLES = [...filesUnder('css/views'), 'css/components/settings.css', 'css/components/calendar-prompt.css', 'css/components/glasses-intro.css', 'css/components/glasses-intro-scenes.css', ...filesUnder('js/views').filter((file) => file.endsWith('.css'))]
   .filter((file) => file.endsWith('.css'));
 
 const VIEWS = { stub, departures, concierge, atlas };

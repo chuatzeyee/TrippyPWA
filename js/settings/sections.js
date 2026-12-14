@@ -408,7 +408,14 @@ export function calendarSectionHtml(state) {
   // Each half says how its own actions went right under itself: the link's line is not below iCloud Calendar.
   const linkHalf = `${part('calendar-link', feedPartHtml(cal, online))}${statusPart('feed-status', 'st-feed-status', cal.feedMessage)}`;
   const icloudHalf = `${part('calendar-icloud', icloudPartHtml(cal, online))}${statusPart('calendar-status', 'st-calendar-status', cal.message)}`;
-  return section('calendar', card(`${linkHalf}${icloudHalf}`));
+  // The way back to the glasses guide (js/glasses/intro-dialog.js), which reads the same calendar link.
+  // Not in square layout: the guide never opens there (js/glasses/intro-gate.js), and has no room to.
+  const glasses = state.square?.active ? '' : part('calendar-glasses', `<div class="st-row st-row--action">
+      <h3 class="st-label">Glasses</h3>
+      ${helpLine('st-glasses-help', ['See your trip on Even G2 glasses.'])}
+      ${actionButtonHtml('Open the glasses guide', { action: 'glasses-intro', describedBy: 'st-glasses-help' })}
+    </div>`);
+  return section('calendar', card(`${linkHalf}${icloudHalf}${glasses}`));
 }
 
 // ---- Data (6.6) ----

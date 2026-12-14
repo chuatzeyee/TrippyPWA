@@ -161,10 +161,24 @@ It needs `GEMINI_API_KEY` and `SERPER_API_KEY` (or `TAVILY_API_KEY`), and no new
 
 Settings has a Calendar section with two ways to get your trips into a calendar app. Both show the trips you own that are current or coming: days, timed stops, stays, flights and ground legs, luggage forwarding and book-by dates, with alerts.
 
-- **Calendar link.** A private link that Apple Calendar, Google Calendar or any other calendar app subscribes to, and the app keeps itself up to date. Anyone who has the link can read the trips, so it can be reset or turned off, and booking references are left out unless you switch them on. The `trip-calendar` edge function answers the link. A link that was reset or turned off gets an empty calendar, not an error. The same link, ending in `.json`, gives the Trippy plugin for Even Realities glasses one trimmed trip (the one going on, else the next) as JSON, under the same references switch. Resetting or turning off the link ends both.
+- **Calendar link.** A private link that Apple Calendar, Google Calendar or any other calendar app subscribes to, and the app keeps itself up to date. Anyone who has the link can read the trips, so it can be reset or turned off, and booking references are left out unless you switch them on. The `trip-calendar` edge function answers the link. A link that was reset or turned off gets an empty calendar, not an error. The same link also feeds the glasses plugin below. Resetting or turning off the link ends all of it.
 - **iCloud Calendar.** Connect with your Apple ID email and an app-specific password, and the `icloud-calendar` edge function writes a calendar named Trippy into your iCloud account and keeps it up to date. Only what changed is sent, and it waits when Apple asks it to. The password is stored encrypted and is deleted when you disconnect or delete your account.
 
 Tables and functions are in `supabase/migrations/029_calendar.sql`. Deploy steps and the `ICLOUD_KEY` secret are in `DEVELOPMENT.md`.
+
+### Glasses
+
+Trippy has a plugin for Even Realities G2 smart glasses. It lives in `g2/`, is built and packed on its own, and is not part of this site's build or deploy. It only reads: nothing on the glasses changes a trip.
+
+- **Home.** The day as a drawn rail: a time column, a mark per row (ride, stay, luggage, food, place), passed rows dimmed, and the next stop boxed with its countdown. Before a trip it opens on day 1.
+- **Getting around.** Swipe moves through a long day and on to the next or previous day. Tap opens the menu: Next stop or Home, Stops, All days, Trips. Double tap goes back, and exits from Home. Every header starts with the Trippy mark and the page name, with a sync mark beside the clock.
+- **Stops, Days and Trips.** Lists in aligned columns. A stop opens with a large time, its countdown and its facts. Trips lets you choose which trip the glasses show.
+- **Dashboard card.** A widget for the glasses' main screen. Before a trip: the countdown, how much is left to book and the next book-by date. During a trip: the day, the next stop and what is left. It never shows booking references or addresses. It needs Even app 2.5.0.
+- **Offline.** The plugin keeps a copy of the trip on the phone and opens from it with no connection.
+- **Linking.** No sign-in on the glasses. You paste your calendar link (Settings, Calendar, Copy link) into Trippy's page in the Even app. The `trip-calendar` edge function answers that link with the trip as JSON for the plugin (`<link>.json`) and with the card's lines (`widget.json`). Booking references follow the same switch as the calendar link.
+- **Settings on the phone page.** Rail drawn or as dots, tap gap, dim passed rows, and a display test for checking a pair of glasses.
+
+It is a Beta build on Even Hub today, not a public listing. Building, loading it by QR code, the Beta upload, the hardware checks and the store listing files are in `g2/README.md` and `g2/listing/`. The pure model the screens are drawn from is `js/lib/hud-*.js`.
 
 ### Site pages
 
@@ -301,6 +315,7 @@ Fonts: DM Serif Display for headings, Figtree for body, JetBrains Mono for price
 ## More docs
 
 - `DEVELOPMENT.md`: project layout, deploying, edge functions, database, Android app
+- `g2/README.md`: the Even Realities G2 glasses plugin
 - `docs/history/`: how Trippy looked over time
 - `docs/trip-import-format.md`: the JSON import format
 - `ARCHITECTURE.md`: older design notes from the early version

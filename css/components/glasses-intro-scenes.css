@@ -1,0 +1,222 @@
+/* The glasses guide, the six scenes on its stage (js/glasses/intro-view.js draws them): the lens, the
+   screens that draw themselves in, and what each slide stages. The shell of the dialog, the words, the
+   buttons, the sizes and the motion-reduced rules are in glasses-intro.css, loaded with this file.
+   The same rules of movement hold: transform, opacity and clip-path only, each piece resting in its
+   final state. Every delay is counted from the moment its slide becomes [data-state="current"]. */
+
+/* The lens: lit green on black in both themes, never on a white box. */
+.gi-lens {
+  position: relative;
+  overflow: hidden;
+  padding: 3.5% 4%;
+  background: radial-gradient(120% 140% at 50% 40%, #071207 0%, #030503 62%, #000 100%);
+  border: 1px solid rgba(120, 255, 120, 0.18);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+}
+
+/* The box of a picture: it has the shape of the file before the file is there. */
+.gi-pic { position: relative; display: block; width: 100%; border-radius: inherit; }
+.gi-pic > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+.gi-hud {
+  filter: drop-shadow(0 0 5px rgba(0, 255, 0, 0.5));
+}
+
+/* A screen draws itself in behind a scan line: from the top (the day rail grows downward) or from the left. */
+.gi-slide[data-state="current"] .gi-hud--down { animation: giDrawDown 1100ms var(--gi-travel) 260ms both; }
+.gi-slide[data-state="current"] .gi-hud--right { animation: giDrawRight 900ms var(--gi-travel) 260ms both; }
+@keyframes giDrawDown { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes giDrawRight { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.gi-scan { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.gi-scan--down { border-top: 2px solid var(--gi-lit); }
+.gi-scan--right { border-left: 2px solid var(--gi-lit); }
+.gi-slide[data-state="current"] .gi-scan--down { animation: giScanDown 1100ms var(--gi-travel) 260ms both; }
+.gi-slide[data-state="current"] .gi-scan--right { animation: giScanRight 900ms var(--gi-travel) 260ms both; }
+/* Unseen at 0%: a scan line that waits for its turn holds this first frame. */
+@keyframes giScanDown { 0% { opacity: 0; transform: translateY(0); } 4%, 92% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(100%); } }
+@keyframes giScanRight { 0% { opacity: 0; transform: translateX(0); } 4%, 92% { opacity: 0.9; } 100% { opacity: 0; transform: translateX(100%); } }
+
+/* 1. The hook: one lens that floats, with a slow glint across it. */
+.gi-slide[data-state="current"] .gi-float { animation: giFloat 6s ease-in-out 1400ms infinite; }
+@keyframes giFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+
+.gi-glint {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(190, 255, 190, 0.1) 50%, transparent);
+  transform: translateX(-130%) skewX(-12deg);
+  pointer-events: none;
+}
+
+.gi-slide[data-state="current"] .gi-glint { animation: giGlint 7s var(--gi-travel) 1800ms infinite; }
+@keyframes giGlint { 0% { transform: translateX(-130%) skewX(-12deg); } 34%, 100% { transform: translateX(330%) skewX(-12deg); } }
+
+/* 2. Two screens: the stops behind, one stop in front. */
+.gi-scene--see { aspect-ratio: 16 / 9.3; }
+.gi-lens--back { position: absolute; top: 0; left: 0; width: 80%; }
+/* Dimmed by its light, not by the lens: the lens stays black on a pale stage. */
+.gi-lens--back .gi-pic { opacity: 0.5; }
+.gi-lens--front { position: absolute; right: 0; bottom: 0; width: 86%; }
+.gi-slide[data-state="current"] .gi-lens--back { animation: giBack 720ms var(--gi-arrive) 120ms both; }
+.gi-slide[data-state="current"] .gi-lens--front { animation: giRise 720ms var(--gi-arrive) 420ms both; }
+.gi-slide[data-state="current"] .gi-lens--front .gi-hud,
+.gi-slide[data-state="current"] .gi-lens--front .gi-scan { animation-delay: 620ms; }
+@keyframes giBack { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+@keyframes giRise { from { opacity: 0; transform: translateY(16px); } }
+
+/* 3. Install: the menu on the glasses, and the app as the Even app lists it. */
+/* The tile tucks under the lens by less than the lens's own bottom padding: no row of the screen is covered. */
+.gi-scene--install { display: grid; justify-items: start; }
+.gi-lens--top { justify-self: end; width: 90%; }
+
+.gi-app {
+  position: relative;
+  margin-top: -2.5%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: min(86%, 320px);
+  padding: var(--sp-3);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.gi-slide[data-state="current"] .gi-app { animation: giPop 600ms var(--ease-spring) 900ms both; }
+@keyframes giPop { from { opacity: 0; transform: translateY(18px) scale(0.86); } }
+
+.gi-app-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; background: #050805; border-radius: var(--r-md); }
+.gi-app-icon svg { width: 26px; height: 26px; fill: var(--gi-lit); transform: rotate(45deg); }
+.gi-app-text { display: grid; min-width: 0; flex: 1; }
+.gi-app-name { font: var(--text-body); font-weight: 600; color: var(--ink); }
+.gi-app-line { font: var(--text-caption); color: var(--ink-secondary); }
+.gi-app-badge { flex: none; padding: 2px var(--sp-2); font: var(--text-caption); font-weight: 600; color: var(--ink); border: 1px solid var(--border-strong); border-radius: var(--r-pill); }
+
+/* 4. Copy: where it is in Settings, the real row, a tap on Copy link. */
+.gi-scene--copy { display: grid; gap: var(--sp-3); }
+.gi-crumbs { display: flex; gap: var(--sp-2); }
+.gi-crumb { padding: var(--sp-1) var(--sp-3); font: var(--text-small); color: var(--ink-secondary); background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: var(--r-pill); }
+.gi-crumb:last-child { color: var(--ink); }
+.gi-slide[data-state="current"] .gi-crumb { animation: giRise 420ms var(--gi-arrive) calc(100ms + var(--i, 0) * var(--gi-step)) both; }
+
+.gi-shot { position: relative; background: var(--surface-solid); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-md); }
+.gi-shot-img { border-radius: inherit; }
+.gi-slide[data-state="current"] .gi-shot { animation: giRise 720ms var(--gi-arrive) 280ms both; }
+
+/* A tap: a ring that opens out once and is gone. What the tap does comes after it. */
+.gi-tap {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-pill);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gi-tap--copy { left: 83%; top: 74%; }
+.gi-tap--link { left: 50%; top: 84.5%; }
+.gi-slide[data-state="current"] .gi-tap { animation: giTap 700ms var(--gi-arrive) both; }
+.gi-slide[data-state="current"] .gi-tap--copy { animation-delay: 1000ms; }
+.gi-slide[data-state="current"] .gi-tap--link { animation-delay: 1500ms; }
+/* Unseen at 0%: while it waits for its turn it holds this first frame. */
+@keyframes giTap { 0% { opacity: 0; transform: scale(0.35); } 15% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1.5); } }
+
+.gi-chip {
+  position: absolute;
+  left: 83%;
+  top: 0;
+  padding: 2px var(--sp-3);
+  font: var(--text-small);
+  font-weight: 600;
+  color: var(--parchment);
+  background: var(--ink);
+  border-radius: var(--r-pill);
+  transform: translate(-50%, -50%);
+}
+
+.gi-slide[data-state="current"] .gi-chip { animation: giChip 600ms var(--ease-spring) 1850ms both; }
+@keyframes giChip { from { opacity: 0; transform: translate(-50%, 40%) scale(0.7); } }
+
+/* 5. Link: the plugin's page in the Even app, the link flying into its field, a tap on Link glasses.
+   Then the page steps back into the corner and the glasses light up, as wide as the stage. */
+.gi-scene--link { aspect-ratio: 16 / 11.5; }
+.gi-scene--link .gi-crumbs { position: absolute; top: 0; right: 0; }
+
+.gi-phone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 72%;
+  padding: 5px;
+  background: #0c0b0a;
+  border: 1px solid rgba(229, 225, 216, 0.22);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+  opacity: 0.8;
+  transform: scale(0.42);
+  transform-origin: 0 0;
+}
+
+.gi-phone-img { border-radius: 13px; }
+.gi-slide[data-state="current"] .gi-phone { animation: giPhone 3000ms linear both; }
+/* In the middle of the stage, under the path, until the tap has landed (2200 ms). */
+@keyframes giPhone {
+  0% { opacity: 0; transform: translate(19.4%, 40%) scale(1); animation-timing-function: var(--gi-arrive); }
+  14%, 80% { opacity: 1; transform: translate(19.4%, 34%) scale(1); animation-timing-function: var(--gi-travel); }
+  100% { opacity: 0.8; transform: scale(0.42); }
+}
+
+.gi-pill {
+  position: absolute;
+  left: 9%;
+  top: 59.5%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px var(--sp-3) 3px var(--sp-2);
+  font: var(--text-caption);
+  font-weight: 600;
+  color: #0c0b0a;
+  white-space: nowrap;
+  background: #e5e1d8;
+  border-radius: var(--r-pill);
+  transform: translateY(-50%);
+}
+
+.gi-pill svg { width: 14px; height: 14px; }
+.gi-slide[data-state="current"] .gi-pill { animation: giFly 900ms var(--gi-travel) 600ms both; }
+@keyframes giFly {
+  0% { opacity: 0; transform: translate(70%, -420%) scale(1.15) rotate(-6deg); }
+  25% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(-50%); }
+}
+
+.gi-lens--lit { position: absolute; right: 0; bottom: 0; width: 100%; }
+.gi-slide[data-state="current"] .gi-lens--lit { animation: giPop 600ms var(--ease-spring) 2500ms both; }
+.gi-slide[data-state="current"] .gi-lens--lit .gi-hud,
+.gi-slide[data-state="current"] .gi-lens--lit .gi-scan { animation-delay: 2700ms; }
+
+/* 6. The way to it in the Even app, then the Dashboard card turns in like a card on the table and fills in. */
+.gi-scene--card { display: grid; justify-items: center; gap: var(--sp-3); }
+.gi-scene--card .gi-crumbs { flex-wrap: wrap; justify-content: center; }
+.gi-turn { width: min(72%, 384px); perspective: 900px; }
+.gi-lens--card { padding: 4% 4.5%; }
+.gi-slide[data-state="current"] .gi-lens--card { animation: giFlip 900ms var(--gi-arrive) 380ms both; }
+.gi-slide[data-state="current"] .gi-lens--card .gi-hud,
+.gi-slide[data-state="current"] .gi-lens--card .gi-scan { animation-delay: 900ms; }
+@keyframes giFlip { from { opacity: 0; transform: rotateY(-82deg) translateY(10px); } }
+
+/* Narrow phones: the tile keeps to one line, the path to one row. */
+@media (max-width: 359px) {
+  .gi-app-line { display: none; }
+  .gi-crumb { padding: 2px var(--sp-2); font: var(--text-caption); }
+  .gi-turn { width: 62%; }
+}

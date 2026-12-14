@@ -5,6 +5,7 @@ import { searchCities } from './city-search.js';
 import { navigate } from '../router.js';
 import { setHomeCurrency } from '../data/user-prefs.js';
 import { saveProfileSummary } from '../data/profile-cache.js';
+import { markJustOnboarded } from '../glasses/intro-model.js';
 import { setLocaleFromFlag } from '../lib/locale.js';
 import { logger } from '../lib/logger.js';
 import { showToast } from '../components/toast.js';
@@ -341,6 +342,8 @@ async function saveProfile() {
   // The summary saved at the start of the session is of the row before this write: without this the
   // views have no home, home currency or passport until the next page load.
   saveProfileSummary(getCurrentUser()?.id, fields);
+  // A new account: the glasses guide may open on the trips page it lands on (js/glasses/intro-gate.js).
+  markJustOnboarded(getCurrentUser()?.id);
   renderSuccess(document.getElementById('app'));
 }
 

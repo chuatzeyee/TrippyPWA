@@ -72,14 +72,26 @@ describe('calendar', () => {
   const connected = (row = {}, more = {}) => calendar({ icloud: { row: { ...ICLOUD_ROW, ...row }, ...more } });
   const FORM = calendar({ icloud: { form: true } });
 
-  it('has the same four parts in every state: the link and its live region, iCloud Calendar and its live region', () => {
+  it('has the same five parts in every state: the link and its live region, iCloud Calendar and its live region, the glasses guide', () => {
     const states = [calendar(), calendarOn(), calendarOn({ apple: true }), FORM, connected(), connected({ status: 'waiting' }), LOADING().calendar, ERROR().calendar,
       calendar({ feed: { load: 'unavailable' }, icloud: { load: 'unavailable' } })];
     for (const cal of states) {
       const parts = walk(draw(cal)).filter((el) => el.attrs['data-st-part']).map((el) => el.attrs['data-st-part']);
-      expect(parts).toEqual(['calendar-link', 'feed-status', 'calendar-icloud', 'calendar-status']);
+      expect(parts).toEqual(['calendar-link', 'feed-status', 'calendar-icloud', 'calendar-status', 'calendar-glasses']);
     }
-    expect(walk(calendarSectionHtml({ ...state(), calendar: undefined })).filter((el) => el.attrs['data-st-part'])).toHaveLength(4);
+    expect(walk(calendarSectionHtml({ ...state(), calendar: undefined })).filter((el) => el.attrs['data-st-part'])).toHaveLength(5);
+  });
+  it('ends with one quiet row that opens the glasses guide again', () => {
+    const row = partHtml(draw(calendar()), 'calendar-glasses');
+    expect(textOf(row)).toContain('Glasses');
+    expect(textOf(row)).toContain('See your trip on Even G2 glasses.');
+    expect(walk(row).filter((el) => el.tag === 'button').map((el) => [el.attrs['data-st-action'], el.attrs.id, el.text.trim()])).toEqual([['glasses-intro', 'st-glasses-intro', 'Open the glasses guide']]);
+    expect(primaries(row)).toEqual([]);
+  });
+  it('leaves the glasses row out in square layout, where the guide never opens', () => {
+    const square = draw(calendar(), { square: { override: 'on', active: true } });
+    expect(walk(square).filter((el) => el.attrs['data-st-part']).map((el) => el.attrs['data-st-part'])).toEqual(['calendar-link', 'feed-status', 'calendar-icloud', 'calendar-status']);
+    expect(actionsOf(square)).not.toContain('glasses-intro');
   });
   it('off: the two labels, what each does, one primary button and a quiet second one', () => {
     const html = draw(calendar());
@@ -88,7 +100,7 @@ describe('calendar', () => {
     expect(text).toContain('Your calendar app keeps itself up to date from a private link. Anyone who has the link can read your trips.');
     expect(text).toContain('Write my trips into iCloud Calendar');
     expect(text).toContain('Trippy adds a calendar named Trippy to your iCloud and keeps it up to date. It carries alerts for trains, flights and bookings. Use this or the link above, not both. With both on, each trip shows twice.');
-    expect(actionsOf(html)).toEqual(['feed-start', 'icloud-open']);
+    expect(actionsOf(html)).toEqual(['feed-start', 'icloud-open', 'glasses-intro']);
     expect(primaries(html).map((el) => el.text.trim())).toEqual(['Set up my calendar']);
     expect(walk(html).find((el) => el.attrs['data-st-action'] === 'icloud-open').text.trim()).toBe('Connect iCloud Calendar');
   });
@@ -160,13 +172,13 @@ describe('calendar', () => {
   });
   it('loading, offline, not there yet and a failed read each say so, with Try again only after a failure', () => {
     expect(textOf(draw(LOADING().calendar))).toContain('Loading');
-    expect(actionsOf(draw(LOADING().calendar))).toEqual([]);
+    expect(actionsOf(draw(LOADING().calendar))).toEqual(['glasses-intro']); // the guide needs nothing that is read
     const offline = calendarSectionHtml(OFFLINE());
     expect(textOf(offline).match(/This needs a connection\./g)).toHaveLength(2);
-    expect(actionsOf(offline)).toEqual([]);
+    expect(actionsOf(offline)).toEqual(['glasses-intro']);
     const missing = draw(calendar({ feed: { load: 'unavailable' }, icloud: { load: 'unavailable' } }));
     expect(textOf(missing).match(/This is not available yet\./g)).toHaveLength(2);
-    expect(actionsOf(missing)).toEqual([]);
+    expect(actionsOf(missing)).toEqual(['glasses-intro']);
     const failed = calendarSectionHtml(ERROR());
     expect(textOf(failed)).toContain('Your calendar link could not be loaded.');
     expect(textOf(failed)).toContain('Your iCloud Calendar details could not be loaded.');

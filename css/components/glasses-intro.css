@@ -1,0 +1,283 @@
+/* The glasses guide (js/glasses/intro-dialog.js): a popup over a dimmed Trippy, six slides.
+   Loaded with the dialog and never from index.html, so it is not in the first paint.
+   It is mounted on <body>, outside every view root: global tokens and the global .btn only.
+
+   Movement. Only transform, opacity and clip-path move. Every piece rests in its final state and its
+   keyframes say where it comes from, so with motion reduced (the block at the end) each slide is
+   simply there, whole. A slide plays when it becomes [data-state="current"]; pieces are staged with
+   --i steps of 56 ms, the curves and times of the intro reel (public/intro/intro.css).
+   The soft glow on the lit pixels is the one exception to "no glow", asked for by the owner, and it
+   is a still filter: it is never animated. */
+
+.gi-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal-backdrop);
+  background: rgba(12, 11, 10, 0.66);
+  backdrop-filter: blur(6px);
+  animation: fadeIn var(--duration-slow) ease both;
+}
+
+.gi-wrap {
+  --gi-arrive: var(--ease-out);
+  --gi-leave: cubic-bezier(0.7, 0, 0.84, 0);
+  --gi-travel: cubic-bezier(0.65, 0, 0.35, 1);
+  --gi-step: 56ms;
+  --gi-lit: #00ff00;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  pointer-events: none; /* clicks around the dialog reach the backdrop */
+}
+
+/* The page behind does not scroll while the guide is open. */
+html.gi-open { overflow: hidden; }
+
+.gi {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1080px, 100%);
+  height: min(640px, 100%);
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  overscroll-behavior: contain;
+  animation: giOpen 420ms var(--gi-arrive) both;
+}
+
+@keyframes giOpen { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
+@keyframes giClose { to { opacity: 0; transform: translateY(10px) scale(0.985); } }
+@keyframes giFadeOut { to { opacity: 0; } }
+
+.gi--closing { animation: giClose 180ms var(--gi-leave) both; pointer-events: none; }
+.gi-backdrop--closing { animation: giFadeOut 180ms ease both; pointer-events: none; }
+
+/* ----- Head ----- */
+.gi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-3) 0 var(--sp-6);
+}
+
+.gi-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  font: var(--text-small);
+  color: var(--ink-secondary);
+}
+
+.gi-name-icon { display: grid; flex: none; color: var(--ink); }
+.gi-name-icon svg { width: 22px; height: 22px; }
+
+.gi-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+
+.gi-close:hover { background: var(--border); color: var(--ink); }
+.gi-close svg { width: 20px; height: 20px; fill: currentColor; }
+
+/* ----- Slides: all in one cell, so the dialog keeps the height of the tallest ----- */
+.gi-track {
+  display: grid;
+  min-height: 0;
+  touch-action: pan-y; /* a sideways drag is ours, the page of the sheet still scrolls up and down */
+  transform: translateX(var(--gi-drag, 0));
+  transition: transform 420ms var(--gi-arrive);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gi-track[data-dragging] { transition: none; }
+
+.gi-slide {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 0;
+  padding: var(--sp-3) var(--sp-8) var(--sp-4) var(--sp-6);
+}
+
+.gi-slide[data-state="idle"] { visibility: hidden; opacity: 0; }
+.gi-slide[data-state="leaving"] { pointer-events: none; animation: giLeaveNext 180ms var(--gi-leave) both; }
+.gi[data-dir="back"] .gi-slide[data-state="leaving"] { animation-name: giLeaveBack; }
+
+@keyframes giLeaveNext { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes giLeaveBack { to { opacity: 0; transform: translateX(28px); } }
+
+/* ----- Stage ----- */
+.gi-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: 0;
+  padding: var(--sp-6);
+  overflow: hidden;
+  background: radial-gradient(70% 60% at 50% 50%, rgba(0, 255, 0, 0.055), transparent 70%) var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.gi-slide[data-state="current"] .gi-stage { animation: giStage 420ms var(--gi-arrive) both; }
+@keyframes giStage { from { opacity: 0; transform: scale(0.97); } }
+
+.gi-scene { position: relative; width: 100%; max-width: 460px; }
+
+/* ----- Words ----- */
+.gi-text { min-width: 0; }
+
+.gi-in { animation-fill-mode: both; }
+.gi-slide[data-state="current"] .gi-in { animation: giWords 420ms var(--gi-arrive) calc(160ms + var(--i, 0) * var(--gi-step)) both; }
+@keyframes giWords { from { opacity: 0; transform: translateX(22px); } }
+.gi[data-dir="back"] .gi-slide[data-state="current"] .gi-in { animation-name: giWordsBack; }
+@keyframes giWordsBack { from { opacity: 0; transform: translateX(-22px); } }
+
+.gi-kicker { margin: 0 0 var(--sp-2); font: var(--text-small); font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-secondary); }
+
+.gi-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 400;
+  font-size: clamp(1.7rem, 6.6vw, 2.35rem);
+  line-height: 1.1;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.gi-title:focus { outline: none; }
+.gi-line { margin: var(--sp-3) 0 0; max-width: 36ch; font: var(--text-body); color: var(--ink-secondary); text-wrap: pretty; }
+.gi-action { margin-top: var(--sp-4); }
+.gi-btn { min-height: 44px; padding-inline: var(--sp-5); }
+
+/* ----- Foot: the two buttons keep their places, the dots sit between them ----- */
+.gi-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-6) var(--sp-5);
+  border-top: 1px solid var(--border);
+}
+
+.gi-secondary { justify-self: start; }
+.gi-primary { justify-self: end; }
+.gi-dots { display: flex; justify-content: center; }
+
+.gi-dot { position: relative; flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+
+/* Idle: a round dot. Current: a pill that grows out of it. Two layers, so neither is ever a squashed shape at rest. */
+.gi-dot::before,
+.gi-dot::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: var(--r-pill);
+  transition: transform var(--duration-slow) var(--ease-spring), opacity var(--duration-normal) ease, background var(--duration-fast) ease;
+}
+
+.gi-dot::before { width: 8px; margin-left: -4px; background: var(--ink-ghost); }
+.gi-dot::after { width: 20px; margin-left: -10px; background: var(--terracotta); opacity: 0; transform: scaleX(0.4); }
+.gi-dot:hover::before { background: var(--ink); }
+.gi-dot[aria-current="step"]::before { opacity: 0; }
+.gi-dot[aria-current="step"]::after { opacity: 1; transform: scaleX(1); }
+
+.gi-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ----- Wide: the words carry more weight beside the stage ----- */
+@media (min-width: 701px) {
+  /* The stage has the room for a glasses screen at its own size, 576 px. */
+  .gi-slide { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .gi-stage { padding: var(--sp-4); }
+  .gi-scene { max-width: 576px; }
+  /* The words start at one height on every slide, so the title does not jump while stepping through. */
+  .gi-text { align-self: start; padding-top: var(--sp-12); }
+  .gi-title { font-size: 2.6rem; }
+  .gi-line { font-size: 1.0625rem; }
+  .gi-kicker { margin-bottom: var(--sp-3); }
+}
+
+/* ----- Phone: a sheet from the bottom edge, the page still seen above it ----- */
+@media (max-width: 700px) {
+  .gi-wrap { place-items: end center; padding: 0; }
+
+  .gi {
+    /* Rows as high as what is in them: on a short screen the sheet scrolls, and the picture is not squeezed away. */
+    grid-template-rows: auto auto auto;
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - var(--sp-6));
+    overflow-y: auto;
+    border-width: 1px 0 0;
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    animation-name: giSheet;
+  }
+
+  .gi-head { padding: var(--sp-2) var(--sp-2) 0 var(--sp-4); }
+  .gi-slide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4) var(--sp-4); }
+  .gi-stage { aspect-ratio: 4 / 3; min-height: 150px; max-height: 40dvh; width: 100%; padding: var(--sp-3); }
+  .gi-scene { max-width: min(100%, calc((40dvh - 2 * var(--sp-3)) * 1.5)); }
+  /* Room for a title and two lines, so the sheet keeps one height from slide to slide. */
+  .gi-text { min-height: 7.8rem; }
+  .gi-line { max-width: none; }
+
+  .gi-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--surface-solid);
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: var(--sp-1) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    border-top: 0;
+  }
+
+  .gi-dots { grid-column: 1 / -1; grid-row: 1; }
+  .gi-primary { justify-self: stretch; }
+}
+
+@keyframes giSheet { from { opacity: 0; transform: translateY(56px); } }
+
+@media (max-width: 359px) {
+  .gi-btn { padding-inline: var(--sp-3); }
+  .gi-text { min-height: 9.4rem; }
+}
+
+/* ----- Motion reduced: nothing moves, every slide is whole at once ----- */
+@media (prefers-reduced-motion: reduce) {
+  .gi-backdrop, .gi, .gi *, .gi *::before, .gi *::after { animation: none !important; transition: none !important; }
+  .gi-track { transform: none; }
+}
+
+html[data-motion="reduce"] .gi-backdrop,
+html[data-motion="reduce"] .gi,
+html[data-motion="reduce"] .gi *,
+html[data-motion="reduce"] .gi *::before,
+html[data-motion="reduce"] .gi *::after { animation: none !important; transition: none !important; }
+html[data-motion="reduce"] .gi-track { transform: none; }
