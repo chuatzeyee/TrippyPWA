@@ -1,0 +1,52 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mode": "walk",
+    "waypoints": [{"location":[141.3508,43.0687],"original_index":0},{"location":[141.3536,43.0626],"original_index":1}],
+    "units": "metric",
+    "distance": 762,
+    "distance_units": "meters",
+    "time": 759.787,
+    "legs": [
+     {
+      "distance": 762,
+      "time": 759.787,
+      "steps": [
+      {"from_index":0,"to_index":12,"distance":187,"time":187.841,"instruction":{"type":"StartAtRight","text":"Walk south on the walkway."}},
+      {"from_index":12,"to_index":16,"distance":43,"time":53.155,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":16,"to_index":20,"distance":11,"time":10.624,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":20,"to_index":22,"distance":101,"time":95.777,"instruction":{"type":"Right","text":"Turn right onto the walkway."}},
+      {"from_index":22,"to_index":23,"distance":8,"time":7.024,"instruction":{"type":"Left","text":"Turn left onto the crosswalk."}},
+      {"from_index":23,"to_index":29,"distance":168,"time":167.029,"instruction":{"type":"Right","text":"Turn right."}},
+      {"from_index":29,"to_index":30,"distance":8,"time":7.024,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":30,"to_index":35,"distance":112,"time":107.824,"instruction":{"type":"Right","text":"Turn right onto the walkway."}},
+      {"from_index":35,"to_index":37,"distance":16,"time":16.048,"instruction":{"type":"StayRight","text":"Keep right to take the crosswalk."}},
+      {"from_index":37,"to_index":40,"distance":5,"time":4.39,"instruction":{"type":"Right","text":"Turn right onto the walkway."}},
+      {"from_index":40,"to_index":41,"distance":89,"time":93.775,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":41,"to_index":43,"distance":12,"time":9.272,"instruction":{"type":"Left","text":"Turn left."}},
+      {"from_index":43,"to_index":43,"distance":0,"time":0,"instruction":{"type":"DestinationReached","text":"You have arrived at your destination."}}
+      ]
+     }
+    ]
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+     [141.351272,43.068757],[141.351478,43.067854],[141.351503,43.067766],[141.351482,43.067729],[141.351491,43.067696],[141.351493,43.067685],
+     [141.351495,43.067679],[141.351498,43.067668],[141.351504,43.067646],[141.351548,43.06756],[141.351585,43.06742],[141.351606,43.067344],
+     [141.351674,43.067093],[141.351826,43.067115],[141.351839,43.067064],[141.351869,43.066945],[141.351898,43.066838],[141.351968,43.066845],
+     [141.351981,43.066841],[141.351994,43.066834],[141.352009,43.066813],[141.352128,43.066367],[141.352239,43.065918],[141.352337,43.065931],
+     [141.352375,43.065785],[141.352405,43.065668],[141.35253,43.065174],[141.352647,43.064705],[141.352677,43.064581],[141.352713,43.064444],
+     [141.352804,43.064458],[141.352804,43.06442],[141.353051,43.063507],[141.353052,43.063505],[141.353074,43.063488],[141.35309,43.063486],
+     [141.353108,43.063413],[141.353125,43.063346],[141.353099,43.063339],[141.353087,43.063328],[141.353082,43.06332],[141.353279,43.062529],
+     [141.353404,43.06254],[141.353424,43.062544]
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -23,8 +23,9 @@
 // name and a status or code. Nothing is written to any table but the count of route_ask(): an
 // account id and a time. The "last fetched" stamp of the calendar link is not touched.
 // All of the logic is in ../_shared/route-answer.mjs (order of the checks),
-// ../_shared/route-request.mjs (the body, the limits) and ../_shared/route-geoapify.mjs (the
-// service). This file only reads the request, the settings and the database.
+// ../_shared/route-request.mjs (the body, the limits), ../_shared/route-geoapify.mjs (the
+// service) and ../_shared/route-merge.mjs (steps shorter than 20 m merged into the turns that
+// matter). This file only reads the request, the settings and the database.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { routeAnswer } from "../_shared/route-answer.mjs";

@@ -1,0 +1,61 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mode": "walk",
+    "waypoints": [{"location":[100.4927,13.7465],"original_index":0},{"location":[100.4913,13.75],"original_index":1}],
+    "units": "metric",
+    "distance": 1093,
+    "distance_units": "meters",
+    "time": 1001.592,
+    "legs": [
+     {
+      "distance": 1093,
+      "time": 1001.592,
+      "steps": [
+      {"from_index":0,"to_index":2,"distance":30,"time":26.494,"instruction":{"type":"StartAt","text":"Walk north on the walkway."}},
+      {"from_index":2,"to_index":5,"distance":55,"time":42.497,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":5,"to_index":8,"distance":29,"time":23.004,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":8,"to_index":14,"distance":85,"time":75.898,"instruction":{"type":"Right","text":"Turn right onto the walkway."}},
+      {"from_index":14,"to_index":17,"distance":30,"time":27.834,"instruction":{"type":"StayLeft","text":"Keep left to take the walkway."}},
+      {"from_index":17,"to_index":21,"distance":50,"time":43.902,"instruction":{"type":"Left","text":"Turn left onto ถนนสนามไชย.","streets":["ถนนสนามไชย"]}},
+      {"from_index":21,"to_index":23,"distance":15,"time":15.17,"instruction":{"type":"SlightRight","text":"Bear right onto the crosswalk."}},
+      {"from_index":23,"to_index":25,"distance":22,"time":17.771,"instruction":{"type":"Right","text":"Turn right onto the walkway."}},
+      {"from_index":25,"to_index":27,"distance":8,"time":7.024,"instruction":{"type":"SlightLeft","text":"Bear left onto ถนนสนามไชย.","streets":["ถนนสนามไชย"]}},
+      {"from_index":27,"to_index":28,"distance":11,"time":10.624,"instruction":{"type":"Right","text":"Turn right onto the crosswalk."}},
+      {"from_index":28,"to_index":30,"distance":220,"time":218.282,"instruction":{"type":"Left","text":"Turn left onto ถนนสนามไชย.","streets":["ถนนสนามไชย"]}},
+      {"from_index":30,"to_index":33,"distance":35,"time":28.835,"instruction":{"type":"Left","text":"Turn left onto ประตูเทวาพิทักษ์.","streets":["ประตูเทวาพิทักษ์"]}},
+      {"from_index":33,"to_index":35,"distance":79,"time":76.039,"instruction":{"type":"Left","text":"Turn left onto ถนนเขื่อนขันธ์นิเวศ.","streets":["ถนนเขื่อนขันธ์นิเวศ"]}},
+      {"from_index":35,"to_index":37,"distance":148,"time":125.718,"instruction":{"type":"Right","text":"Turn right onto ถนนราชสำราญ.","streets":["ถนนราชสำราญ"]}},
+      {"from_index":37,"to_index":38,"distance":61,"time":53.56,"instruction":{"type":"Right","text":"Turn right onto the walkway."}},
+      {"from_index":38,"to_index":39,"distance":65,"time":75.907,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":39,"to_index":40,"distance":89,"time":78.146,"instruction":{"type":"Right","text":"Turn right onto สนามราชกิจ.","streets":["สนามราชกิจ"]}},
+      {"from_index":40,"to_index":42,"distance":37,"time":32.487,"instruction":{"type":"Left","text":"Turn left."}},
+      {"from_index":42,"to_index":43,"distance":3,"time":2.634,"instruction":{"type":"Left","text":"Turn left."}},
+      {"from_index":43,"to_index":44,"distance":6,"time":5.268,"instruction":{"type":"Left","text":"Turn left onto the walkway."}},
+      {"from_index":44,"to_index":46,"distance":15,"time":14.487,"instruction":{"type":"Unknown","text":"Take the stairs."}},
+      {"from_index":46,"to_index":46,"distance":0,"time":0,"instruction":{"type":"DestinationReached","text":"You have arrived at your destination."}}
+      ]
+     }
+    ]
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+     [100.492684,13.746495],[100.49265,13.746607],[100.4928,13.746652],[100.492776,13.74673],[100.492861,13.746756],[100.493185,13.746851],
+     [100.49314,13.74699],[100.493111,13.747082],[100.493103,13.747097],[100.493314,13.747136],[100.493453,13.747164],[100.493511,13.747175],
+     [100.493604,13.747136],[100.493636,13.747122],[100.493845,13.747026],[100.493964,13.747053],[100.494071,13.747072],[100.494117,13.747072],
+     [100.494037,13.747426],[100.494028,13.747453],[100.494008,13.747478],[100.493983,13.74749],[100.493968,13.747563],[100.493951,13.74762],
+     [100.494048,13.747649],[100.494131,13.747707],[100.494157,13.747745],[100.494158,13.747774],[100.494261,13.74779],[100.494068,13.74906],
+     [100.493964,13.749745],[100.493862,13.749726],[100.493785,13.749713],[100.493643,13.749693],[100.493739,13.749019],[100.493743,13.748994],
+     [100.492737,13.748897],[100.492375,13.748866],[100.492349,13.74941],[100.49175,13.749391],[100.491714,13.750188],[100.491472,13.75018],
+     [100.491421,13.750259],[100.491399,13.750248],[100.491405,13.750198],[100.491409,13.750145],[100.491327,13.75014]
+     ]
+    ]
+   }
+  }
+ ]
+}

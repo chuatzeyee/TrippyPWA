@@ -10,6 +10,7 @@
 // name and a status or code, and routeAnswer has no other way to write anything.
 import { ROUTE_LIMITS, readRequest, straightMetres } from "./route-request.mjs";
 import { geoapifyUrl, readGeoapify } from "./route-geoapify.mjs";
+import { mergeTinySteps } from "./route-merge.mjs";
 
 /** The twelve kinds a step may have on the wire. */
 export const ROUTE_KINDS = Object.freeze([
@@ -146,7 +147,8 @@ async function askService(from, to, key, deps) {
     return { ok: false, reason: "service" };
   }
   const read = readGeoapify(200, text);
-  const fitted = read.ok ? fitRoute(read.route) : read;
+  // The one place tiny steps are merged: on the whole line, before a long one is cut.
+  const fitted = read.ok ? fitRoute(mergeTinySteps(read.route)) : read;
   if (!fitted.ok) deps.log("upstream answer", fitted.reason);
   return fitted;
 }
