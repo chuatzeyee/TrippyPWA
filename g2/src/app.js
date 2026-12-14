@@ -6,6 +6,9 @@
 // stops, a stop in detail, the days and the trips (nav.js says what each gesture does on each, and
 // gate.js which gestures count). A launch draws from storage before any read of the feed. Once the
 // system has closed the page nothing is drawn until someone opens the plugin again. The Display test (probe.js) is entered and left from the phone page.
+// Location: off until the wearer switches it on. Then the phone is asked where it is only while a
+// screen that shows a distance is up (position.js holds the reading and the rule). The reading goes
+// into the model and comes back as words; it reaches no storage, no address and no status.
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { dateLine } from '../../js/lib/hud-rows.js';
 import { tripRows } from '../../js/lib/hud-trips.js';
@@ -19,7 +22,8 @@ import { startStack, topOf, shownDate, shownPage, isListView, navStep, settle } 
 import { startGate, gate } from './gate.js';
 import { dayPages } from './day-pages.js';
 import { dayScreen, menuScreen, stopsScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen } from './views.js';
-import { probeStart, probeStep, probeResults } from './probe.js';
+import { probeStart, probeStep, probeResults, PROBE_PAGES } from './probe.js';
+import { createPosition, QUICK_GAP_MS } from './position.js';
 import { imageTrouble } from './images.js';
 import { createRenderer } from './render.js';
 
@@ -45,9 +49,17 @@ const fixedRows = (label, value) => [{ label, value }];
  * @param {object|null} [given.backup] the WebView's own storage, a second copy of what is stored
  * @param {{ wait: Function, clock: Function }} [given.pace]  the timer that paces and times the pictures (tests)
  * @param {(status: object) => void} [given.onChange] called after every draw, for the phone page
+ * @param {(ms: number) => Promise<void>} [given.guard]  the wait that ends a reading of the position the host never answers (tests)
  */
-export function createApp({ bridge, measure, painter = null, fetchImpl, origin, now, deviceZone, backup = null, pace = null, onChange = () => {} }) {
+export function createApp({ bridge, measure, painter = null, fetchImpl, origin, now, deviceZone, backup = null, pace = null, onChange = () => {}, guard = null }) {
   const data = createData({ bridge, backup, fetchImpl, origin, now, deviceZone });
+  // A bridge without the call (an older host, a test) has no position: every screen is as without one.
+  const position = createPosition({
+    locate: (timeoutMs) => (typeof bridge.locate === 'function' ? bridge.locate(timeoutMs) : null), now,
+    wait: guard ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); })),
+    // A reading that lands once the page is closed (Location switched on from the phone page) is forgotten.
+    onFix: () => { if (closed) position.drop(); else if (shown) render().catch(() => null); },
+  });
   let stack = startStack();
   let syncing = false;
   let running = null;          // the read of the feed under way
@@ -86,7 +98,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   // The model of the trip wanted, and when what it shows was read.
   function modelOf(want) {
     const st = data.state;
-    const base = { now: now(), deviceZone, syncFailed: st.syncFailed };
+    const base = { now: now(), deviceZone, syncFailed: st.syncFailed, tempUnit: st.list?.tempUnit, position: st.settings.location ? position.current() : null };
     if (!st.link) return { model: buildHud({ ...base, feed: null, syncFailed: false }), syncedAt: null };
     if (st.refused) return { model: buildHud({ ...base, feed: { linked: false } }), syncedAt: null };
     if (!st.list) {
@@ -184,10 +196,24 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     };
   }
 
+  // Ask the phone where it is, when the screen now up shows a distance to a place the plan has:
+  // a stop in detail, or Home with a next stop. The Location page of the Display test asks too.
+  // Nothing is asked on any other screen, with Location off or once the page is closed.
+  function seek() {
+    if (closed || !data.state.settings.location) return;
+    if (probe) { if (PROBE_PAGES[probe.page] === 'location') position.ask(QUICK_GAP_MS); return; }
+    const top = topOf(stack);
+    const target = top.view === 'detail' ? shown.facts?.point : top.view === 'day' && shown.spec.home ? shown.model.rows[shown.model.nextIndex]?.point : null;
+    if (target) position.ask();
+  }
+
   async function render() {
     shown = compose();
+    // The Location page shows how the reading stands (never the reading itself).
+    if (probe && PROBE_PAGES[probe.page] === 'location') probe = probeStep(probe, { location: position.stats() }, now());
     const spec = probe ? probeScreen(probe, measure, look()) : shown.spec;
     onChange(status());
+    seek();
     return closed ? false : renderer.draw(spec);
   }
 
@@ -243,7 +269,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   async function handle(event) {
     const input = readEvent(event);
     if (!input || !shown) return null;
-    if (input.type === 'closed') { closed = true; renderer.close(); return null; }
+    if (input.type === 'closed') { closed = true; renderer.close(); position.drop(); return null; }
     if (closed) return null;
     if (input.type === 'enter') {
       // The page may have been replaced while this one slept: draw it whole, not as a difference.
@@ -286,6 +312,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     async start() {
       bridge.onEvent((event) => handle(event).catch(() => null));
       await data.load();
+      position.enable(data.state.settings.location);
       await data.checkPin();
       await render();
       return sync();
@@ -301,6 +328,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     reopen() {
       if (!closed || !shown) return null;
       closed = false;
+      position.drop();
       stack = startStack();
       return render();
     },
@@ -321,16 +349,23 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     },
     unlink: async () => {
       await data.unlink();
+      position.drop();
       stack = startStack();
       lastTripId = null;
       return render();
     },
     /** The trip picker of the phone page; null is automatic. */
     chooseTrip: opened((id) => chooseTrip(id)),
-    /** One of the three settings; choosing the drawn rail again forgets this session's picture trouble. */
+    /**
+     * One of the settings; choosing the drawn rail again forgets this session's picture trouble.
+     * Switching Location on asks the phone once at that moment (when its permission prompt may
+     * show, while the wearer looks at the phone); switching it off forgets the reading.
+     */
     setSetting: async (name, value) => {
-      await data.setSetting(name, value);
+      const changed = await data.setSetting(name, value);
       if (name === 'rail' && data.state.settings.rail === 'drawn') trouble = NO_TROUBLE;
+      position.enable(data.state.settings.location);
+      if (name === 'location' && changed) position.ask(QUICK_GAP_MS);
       return render();
     },
     startProbe: opened(() => { probe = probeStart(); return render(); }),

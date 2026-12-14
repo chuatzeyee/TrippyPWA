@@ -1,5 +1,5 @@
-// The page the Even app shows on the phone: what is linked, which trip is shown, the three display
-// settings, the Display test, and the link itself. A thin layer over phone-view.js; all text goes
+// The page the Even app shows on the phone: what is linked, which trip is shown, the display
+// settings and the Location switch, the Display test, and the link itself. A thin layer over phone-view.js; all text goes
 // in as text, never as markup. Each part is drawn again only when it changed, so a choice keeps
 // the focus while the status above it ticks.
 import { phoneView, linkProblem, tripProblem, unlinkWords, PHONE_WORDS as P } from './phone-view.js';
@@ -51,6 +51,7 @@ function draw(status) {
   byId('trip-section').hidden = view.trips.length === 0;
   redraw('settings', view.settings, (groups) => groups.map((group) => make('fieldset', {}, [
     make('legend', {}, [make('span', { textContent: group.label }), ...(group.note ? [make('small', { textContent: group.note })] : [])]),
+    ...(group.help ? [make('p', { className: 'hint', textContent: group.help })] : []),
     make('div', { className: 'pair' }, group.options.map((entry) => radio(group.name, entry))),
   ])));
   byId('display-section').hidden = view.settings.length === 0;

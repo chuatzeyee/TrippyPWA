@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { zonedInstant } from './trip-calendar.mjs';
 import { sampleTrip, REFS, TRIP_ID } from './trip-calendar.test-kit.mjs';
-import { GLASSES_VERSION_2, NOT_LINKED_BODY_2, glassesAnswer2, glassesChoice, glassesList, glassesTrip, trimTrip } from './trip-glasses.mjs';
+import { GLASSES_VERSION_2, NOT_LINKED_BODY_2, glassesAnswer, glassesAnswer2, glassesChoice, glassesList, glassesTrip, trimTrip } from './trip-glasses.mjs';
 
 const DAY = 86_400_000;
 const at = (date, time, zone = 'Asia/Tokyo') => zonedInstant(date, time, zone);
@@ -229,8 +229,11 @@ describe('glassesAnswer2', () => {
     expect(glassesAnswer2(inside, { nowMs }).tagged).not.toBe(glassesAnswer2(rows(), { nowMs }).tagged);
   });
 
-  it('never tells version 1 from the way it is built: the two share the trimmed trip', () => {
-    expect(read({}).trip).toEqual(trimTrip(glassesTrip(rows(), nowMs), { refs: false }));
+  it('is built from the version 2 trim, which equals the trim of version 1 when the rows hold no weather and no stay coordinates', () => {
+    const chosen = glassesTrip(rows(), nowMs);
+    expect(read({}).trip).toEqual(trimTrip(chosen, { refs: false, version: 2 }));
+    expect(JSON.stringify(read({}).trip)).toBe(JSON.stringify(trimTrip(chosen, { refs: false })));
+    expect(JSON.stringify(read({ refs: true }).trip)).toBe(JSON.stringify(JSON.parse(glassesAnswer(rows(), { nowMs, refs: true }).body).trip));
   });
 
   it('has one fixed body for a link that is not there, and refuses something that is not an instant', () => {

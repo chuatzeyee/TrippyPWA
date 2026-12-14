@@ -1,7 +1,7 @@
 // Models of the invented winter trip at the moments the screen tests look at, and every look a
 // screen can be asked for. A test helper only.
 import { buildHud, stopFacts } from '../../js/lib/hud-model.js';
-import { winterFeed, tokyo, TOKYO } from './test-winter.js';
+import { winterFeed, winterSeason, winterFortnight, WINTER_PLACES, tokyo, TOKYO } from './test-winter.js';
 import { ICON, SEP } from './words.js';
 
 export const LOOKS = Object.freeze([
@@ -24,6 +24,18 @@ export const longDay = () => winterAt('2027-02-11', '13:40');
 export const otherDay = () => winterAt('2027-02-09', '10:05', { date: '2027-02-11' });
 /** A month before the trip. */
 export const beforeTrip = () => winterAt('2027-01-08', '10:05');
+
+/** The winter trip with its weather and places at a Tokyo wall clock; `more` may carry position, tempUnit, date or `fortnight`. */
+export function seasonAt(date, time, { fortnight = false, trip = {}, ...more } = {}) {
+  const feed = { linked: true, refs: false, trip: fortnight ? winterFortnight(trip) : winterSeason(trip) };
+  return buildHud({ feed, now: tokyo(date, time), deviceZone: TOKYO, syncedAt: tokyo(date, '10:02'), ...more });
+}
+const M_PER_DEG = 111195;
+/** An invented fix `north` and `east` metres from a place of the winter trip (a stop id of WINTER_PLACES). */
+export function fixNear(id, north = 0, east = 0, more = {}) {
+  const { latitude, longitude } = WINTER_PLACES[id];
+  return { lat: latitude + north / M_PER_DEG, lng: longitude + east / (M_PER_DEG * Math.cos((latitude * Math.PI) / 180)), accuracy: 20, heading: null, ageMs: 2000, ...more };
+}
 
 export const factsOf = (model, key) => stopFacts(model, key);
 export const box = (spec, name) => spec.containers.find((entry) => entry.name === name);

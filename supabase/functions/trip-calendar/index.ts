@@ -37,6 +37,11 @@
 //     of another account, of no trip or of a trip outside the list gets the automatic answer. A
 //     link that is not there gets {"v":2,"linked":false}. Any request without v=2 is version 1
 //     and is answered exactly as before, for the plugins already installed.
+//   - Version 2 alone also sends the typical weather of each day (the seasonal estimate stored
+//     with the plan, in Celsius), the coordinates of a stay, and "tempUnit":"F" when the owner's
+//     profile asks for Fahrenheit. For that it makes one more read, profiles.prefs of the link's
+//     owner; when that read fails the answer says Celsius and is never a 503. Version 1, the
+//     calendar and the card make no such read.
 //
 // The same link also answers the Dashboard card of the glasses (the widget the Even app draws):
 //   GET /functions/v1/trip-calendar/widget.json?t=<token>&trip=<id>&z=<zone>     (HEAD too)
@@ -59,7 +64,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { calendarIcs } from "../_shared/trip-calendar.mjs";
-import { NOT_LINKED_BODY, NOT_LINKED_BODY_2, glassesAnswer, glassesAnswer2 } from "../_shared/trip-glasses.mjs";
+import { NOT_LINKED_BODY, NOT_LINKED_BODY_2, glassesAnswer, glassesAnswer2, tempUnitOf } from "../_shared/trip-glasses.mjs";
 import { widgetAnswer, widgetNotLinked } from "../_shared/trip-widget.mjs";
 import { widgetPictures } from "../_shared/trip-widget-art.mjs";
 import { etagMatches, etagOf, feedEvents, stampDue, utcDate } from "./feed.mjs";
@@ -144,6 +149,20 @@ async function stampFetched(feed: FeedRow, nowMs: number): Promise<void> {
   if (error) logProblem("stamp", error.code);
 }
 
+// Celsius or Fahrenheit, from the profile of the link's owner; asked for version 2 of the glasses
+// answer alone. A failed read must not cost the glasses their trip: it is logged and reads as Celsius.
+async function tempUnitFor(userId: string): Promise<string> {
+  try {
+    const { data, error } = await admin.from("profiles").select("prefs").eq("id", userId).maybeSingle();
+    if (!error) return tempUnitOf(data?.prefs);
+    logProblem("prefs read", error.code);
+    return "C";
+  } catch (err: unknown) {
+    logProblem("prefs read", err instanceof Error ? err.name : "");
+    return "C";
+  }
+}
+
 // What a link that is not there gets: an empty calendar, "not linked" for the glasses (in the
 // version asked), or the "Not linked" card.
 function noLinkReply(req: Request, kind: Kind, nowMs: number): Promise<Response> {
@@ -180,7 +199,7 @@ async function feedReply(req: Request, kind: Kind, token: string, nowMs: number)
     // Version 2 only for v=2; the trip id it may carry is matched inside glassesAnswer2, never in a query.
     const query = glassesQuery(req.url);
     const answer = query.version === 2
-      ? glassesAnswer2(trips.data ?? [], { nowMs, refs: row.show_refs === true, tripId: query.tripId })
+      ? glassesAnswer2(trips.data ?? [], { nowMs, refs: row.show_refs === true, tripId: query.tripId, tempUnit: await tempUnitFor(row.user_id) })
       : glassesAnswer(trips.data ?? [], { nowMs, refs: row.show_refs === true });
     await stampFetched(row, nowMs);
     return glassesReply(req, answer.body, answer.tagged);

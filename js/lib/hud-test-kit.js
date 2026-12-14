@@ -86,3 +86,31 @@ export function sampleFeed2(over = {}, tripOver = {}) {
     trips: sampleTripList(), trip: sampleTrip({ id: LIVE_ID, ...tripOver }), ...over,
   };
 }
+
+// The sample trip with what the glasses feed of version 2 adds, all invented: a typical weather on
+// days 1 and 2 (day 3 has none), a place on three stops of day 2 (the train, b2, has none, and b5
+// holds the 0,0 that stands for "unset") and on the second stay.
+export const PLACES = Object.freeze({
+  b1: { latitude: 33.5930, longitude: 130.4107 },
+  b3: { latitude: 32.8031, longitude: 130.7079 },
+  b4: { latitude: 32.7906, longitude: 130.7335 },
+  b5: { latitude: 0, longitude: 0 },
+  stay: { lat: 32.80612, lng: 130.70583 },
+});
+const WEATHER = Object.freeze({ d1: { lowC: 6, highC: 14, condition: 'partly cloudy' }, d2: { lowC: -1, highC: 9, condition: 'snow' } });
+
+export function placedTrip(over = {}) {
+  const base = sampleTrip();
+  return {
+    ...base,
+    extras: { ...base.extras, accommodation: base.extras.accommodation.map((stay, n) => (n === 1 ? { ...stay, ...PLACES.stay } : stay)) },
+    itinerary_days: base.itinerary_days.map((day) => ({
+      ...day, ...(WEATHER[day.id] ? { weather: WEATHER[day.id] } : {}),
+      activities: day.activities.map((entry) => ({ ...entry, ...(PLACES[entry.id] ?? {}) })),
+    })),
+    ...over,
+  };
+}
+
+/** The placed trip as a feed; `over` and `tripOver` as sampleFeed takes them. */
+export const placedFeed = (over = {}, tripOver = {}) => ({ v: 2, linked: true, generatedAt: '2027-03-01T00:00:00.000Z', refs: false, trip: placedTrip(tripOver), ...over });

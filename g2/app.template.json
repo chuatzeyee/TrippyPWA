@@ -2,7 +2,7 @@
   "package_id": "io.github.chuatzeyee.trippyglasses",
   "edition": "202601",
   "name": "Trippy",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "min_app_version": "2.5.0",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
@@ -11,6 +11,10 @@
       "name": "network",
       "desc": "Reads your own trips from your private Trippy calendar link. Nothing is sent but that link, the trip chosen and the time zone of the phone. The Dashboard card asks the same address every 5 minutes.",
       "whitelist": ["FEED_ORIGIN"]
+    },
+    {
+      "name": "location",
+      "desc": "Shows the distance and direction to a stop of your trip while Trippy is open, only after you switch Location on. Your position is used on this phone and is never sent or stored."
     }
   ],
   "supported_languages": ["en"]

@@ -19,9 +19,20 @@ function ownStorage() {
   }
 }
 
+// Development only (see main): the bridge with an invented reading in place of the phone's.
+function withDevFix(host) {
+  const given = new URLSearchParams(window.location.search).get('fix');
+  if (!given) return host;
+  const [latitude, longitude, accuracy, heading] = given.split(',').map(Number);
+  return { ...host, locate: async () => ({ latitude, longitude, ...(Number.isFinite(accuracy) ? { accuracy } : {}), ...(Number.isFinite(heading) ? { heading } : {}) }) };
+}
+
 async function main() {
   mountPhone();
-  const bridge = await connectBridge();
+  const host = await connectBridge();
+  // Development only: the simulator has no location, so ?fix=<lat>,<lng>,<accuracy>,<heading>
+  // stands in for the reading of the phone (an invented place). A built plugin has no such door.
+  const bridge = import.meta.env.DEV ? withDevFix(host) : host;
   let draw = () => {};
   const app = createApp({
     bridge, measure, painter,
@@ -40,10 +51,10 @@ async function main() {
   setInterval(() => { app.tick(); }, TICK_MS);
   if (import.meta.env.DEV) {
     // Development only, for the simulator's automation, which cannot press the phone page:
-    // ?link=<code> links without typing, ?rail= ?tapGap= ?dim= set a setting, ?probe starts the
+    // ?link=<code> links without typing, ?rail= ?tapGap= ?dim= ?location= set a setting, ?probe starts the
     // Display test, ?show=<id> scrolls the phone page to a part. A built plugin has no such door.
     const seed = new URLSearchParams(window.location.search);
-    for (const name of ['rail', 'tapGap', 'dim']) if (seed.has(name)) await app.setSetting(name, seed.get(name));
+    for (const name of ['rail', 'tapGap', 'dim', 'location']) if (seed.has(name)) await app.setSetting(name, seed.get(name));
     if (seed.get('link')) await app.link(seed.get('link'));
     if (seed.has('probe')) await app.startProbe();
     if (seed.has('show')) document.getElementById(seed.get('show'))?.scrollIntoView();

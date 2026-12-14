@@ -22,7 +22,7 @@ describe('today', () => {
     expect(model.v).toBe(2);
     expect(model.day).toEqual({
       date: '2027-03-11', dateLine: 'Thu 11 Mar', dayNumber: 2, dayCount: 5, dayOf: 'Day 2 of 5', title: 'South to Kumamoto',
-      offset: 0, stateWord: 'Today', isToday: true, isHome: true, homeDate: '2027-03-11', nextDate: '2027-03-12', prevDate: '2027-03-10',
+      offset: 0, stateWord: 'Today', isToday: true, isHome: true, homeDate: '2027-03-11', nextDate: '2027-03-12', prevDate: '2027-03-10', weather: null,
     });
     expect(model.trip).toMatchObject({ phase: 'live', dayLine: 'Day 2 of 5', date: '2027-03-11', start: '2027-03-10', end: '2027-03-14', zone: TOKYO });
   });
@@ -88,7 +88,7 @@ describe('a chosen day of a live trip', () => {
     const model = hud(DAY2_NOON, { date: '2027-03-14' });
     expect(model.day).toEqual({
       date: '2027-03-14', dateLine: 'Sun 14 Mar', dayNumber: 5, dayCount: 5, dayOf: 'Day 5 of 5', title: '',
-      offset: 3, stateWord: 'In 3 days', isToday: false, isHome: false, homeDate: '2027-03-11', nextDate: '', prevDate: '2027-03-13',
+      offset: 3, stateWord: 'In 3 days', isToday: false, isHome: false, homeDate: '2027-03-11', nextDate: '', prevDate: '2027-03-13', weather: null,
     });
     expect(keys(model)).toEqual(['checkout:1', 'checkin:2']);
     expect(model).toMatchObject({ state: 'ready', nextIndex: -1, countdown: '', nowMinutes: null, ahead: 2, earlier: 0, clock: '12:00' });
@@ -141,7 +141,7 @@ describe('before the trip starts', () => {
     const model = atHome(now);
     expect(model.day).toEqual({
       date: '2027-03-10', dateLine: 'Wed 10 Mar', dayNumber: 1, dayCount: 5, dayOf: 'Day 1 of 5', title: 'Arrive in Fukuoka',
-      offset: 31, stateWord: 'In 31 days', isToday: false, isHome: true, homeDate: '2027-03-10', nextDate: '2027-03-11', prevDate: '',
+      offset: 31, stateWord: 'In 31 days', isToday: false, isHome: true, homeDate: '2027-03-10', nextDate: '2027-03-11', prevDate: '', weather: null,
     });
     expect(model).toMatchObject({ nextIndex: -1, countdown: '', nowMinutes: null, pips: { count: 5, shown: 0, today: -1 } });
     expect(menuOf(model)).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
@@ -207,11 +207,11 @@ describe('the pips and the list of days', () => {
   it('lists the days in plain order from day 1, the row of today leading with Today', () => {
     const model = hud(tokyo('2027-03-12', '09:00'), { date: '2027-03-14' });
     expect(model.days).toEqual([
-      { date: '2027-03-10', dayNumber: 1, lead: 'Day 1', dateLine: 'Wed 10 Mar', title: 'Arrive in Fukuoka', isToday: false, isShown: false, offset: -2 },
-      { date: '2027-03-11', dayNumber: 2, lead: 'Day 2', dateLine: 'Thu 11 Mar', title: 'South to Kumamoto', isToday: false, isShown: false, offset: -1 },
-      { date: '2027-03-12', dayNumber: 3, lead: 'Today', dateLine: 'Fri 12 Mar', title: 'Mount Aso', isToday: true, isShown: false, offset: 0 },
-      { date: '2027-03-13', dayNumber: 4, lead: 'Day 4', dateLine: 'Sat 13 Mar', title: '', isToday: false, isShown: false, offset: 1 },
-      { date: '2027-03-14', dayNumber: 5, lead: 'Day 5', dateLine: 'Sun 14 Mar', title: '', isToday: false, isShown: true, offset: 2 },
+      { date: '2027-03-10', dayNumber: 1, lead: 'Day 1', dateLine: 'Wed 10 Mar', title: 'Arrive in Fukuoka', weather: '', isToday: false, isShown: false, offset: -2 },
+      { date: '2027-03-11', dayNumber: 2, lead: 'Day 2', dateLine: 'Thu 11 Mar', title: 'South to Kumamoto', weather: '', isToday: false, isShown: false, offset: -1 },
+      { date: '2027-03-12', dayNumber: 3, lead: 'Today', dateLine: 'Fri 12 Mar', title: 'Mount Aso', weather: '', isToday: true, isShown: false, offset: 0 },
+      { date: '2027-03-13', dayNumber: 4, lead: 'Day 4', dateLine: 'Sat 13 Mar', title: '', weather: '', isToday: false, isShown: false, offset: 1 },
+      { date: '2027-03-14', dayNumber: 5, lead: 'Day 5', dateLine: 'Sun 14 Mar', title: '', weather: '', isToday: false, isShown: true, offset: 2 },
     ]);
   });
 
@@ -266,7 +266,7 @@ describe('stopFacts', () => {
     const facts = stopFacts(model, 'stop:b3');
     expect(facts).toEqual({
       key: 'stop:b3', rowIndex: 5, mark: 'food', big: '12:30', pill: 'In 30 min', title: 'Ramen lunch', facts: ['Booked 12:30 for 2'],
-      pairs: model.rows[5].detail, position: { n: 6, of: 9 }, nextKey: 'stop:b4', prevKey: 'train:b2',
+      where: '', point: null, pairs: model.rows[5].detail, position: { n: 6, of: 9 }, nextKey: 'stop:b4', prevKey: 'train:b2',
     });
     expect(facts.pairs[0]).toEqual({ label: 'Time', value: '12:30, About 1h 30m' });
   });

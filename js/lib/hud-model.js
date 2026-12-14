@@ -9,6 +9,8 @@ import { isoToUtc } from './trip-extras.js';
 import { clock, HUD_LIMITS } from './hud-text.js';
 import { HUD_WORDS, clean, dateLine, dateOnly, dayRows, isObject, listOf } from './hud-rows.js';
 
+import { tempRange, skyWord } from './hud-weather.js';
+import { usablePosition, whereText } from './hud-geo.js';
 import { countdownWords, stateWord, stopFacts, menuFor, dayFrame, dayInfo, pipsOf, daysList, menuOf, summaryOf, daysBetween } from './hud-days.js';
 
 export { HUD_WORDS, countdownWords, stateWord, stopFacts, menuFor };
@@ -83,7 +85,14 @@ function dayRowOf(days, date, dayNumber) {
     ?? null;
 }
 
-function readyParts(feed, now, deviceZone, wanted, showEnded) {
+// The typical weather of an itinerary row: its range in the unit asked for and the word for its
+// sky; null when the row stores no temperature (a condition alone says nothing).
+function weatherOf(dayRow, unit) {
+  const range = tempRange(dayRow?.weather, unit);
+  return range ? { range, sky: skyWord(dayRow.weather.condition) } : null;
+}
+
+function readyParts(feed, now, deviceZone, wanted, showEnded, { tempUnit, position }) {
   const trip = feed.trip;
   const days = listOf(trip.itinerary_days).filter(isObject).sort(byDayNumber);
   const status = tripStatus(trip, days, now, deviceZone);
@@ -99,7 +108,8 @@ function readyParts(feed, now, deviceZone, wanted, showEnded) {
   const { date } = frame;
   const rowFor = (day, dayNumber) => dayRowOf(days, day, dayNumber);
   const dayRow = rowFor(date, daysBetween(start, date) + 1);
-  const day = dayInfo(frame, clean(dayRow?.title));
+  // The estimate is read from the same itinerary row as the title.
+  const day = { ...dayInfo(frame, clean(dayRow?.title)), weather: weatherOf(dayRow, tempUnit) };
   // The day of the plan is read in the zone of the trip, the time of day on the phone: the stops of
   // the day someone leaves home are in home time, and in the trip's own zone the two agree. A phone
   // still on the date before marks nothing as passed, one already on the next date marks it all.
@@ -109,7 +119,9 @@ function readyParts(feed, now, deviceZone, wanted, showEnded) {
   const nowMinutes = day.isToday ? zonedMinutes(now, deviceZone) + DAY_MINUTES * daysBetween(date, deviceToday) : null;
   const plain = dayRows({ trip, day: dayRow, date, deviceToday, nowMinutes, refs: feed.refs === true, bookBy: day.isHome });
   const nextIndex = nextRowIndex(plain, nowMinutes);
-  const rows = plain.map((row, i) => ({ ...row, next: i === nextIndex }));
+  // Only the words leave: the position itself is in no part of the model.
+  const from = usablePosition(position);
+  const rows = plain.map((row, i) => ({ ...row, next: i === nextIndex, where: whereText(from, row.point) }));
   const next = nextIndex >= 0 ? rows[nextIndex] : null;
   const countdown = next ? countdownWords(next.minutes - nowMinutes) : '';
   const earlier = rows.filter((row) => row.passed).length;
@@ -122,7 +134,7 @@ function readyParts(feed, now, deviceZone, wanted, showEnded) {
     },
     rows, nextIndex, list: todayList(rows), day, nowMinutes, countdown, ahead, earlier,
     pips: pipsOf(frame),
-    days: daysList(frame, (other, dayNumber) => clean(rowFor(other, dayNumber)?.title)),
+    days: daysList(frame, (other, dayNumber) => clean(rowFor(other, dayNumber)?.title), (other, dayNumber) => tempRange(rowFor(other, dayNumber)?.weather, tempUnit)),
     menu: menuOf(day, rows, nextIndex),
     summary: summaryOf({ title, day, next, countdown, ahead }),
   };
@@ -138,7 +150,7 @@ function fixedModel(state, base, pairs) {
   };
 }
 
-function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = false, date = null, showEnded = false } = {}) {
+function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = false, date = null, showEnded = false, tempUnit = 'C', position = null } = {}) {
   const device = validZone(deviceZone);
   const at = toDate(now);
   const synced = toDate(syncedAt);
@@ -152,7 +164,7 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
   if (!at || (feed !== null && !isObject(feed))) return syncFailedModel();
   if (feed === null) return failed ? syncFailedModel() : fixedModel('not-linked', base, NOT_LINKED);
   if (feed.linked !== true) return fixedModel('not-linked', base, NOT_LINKED);
-  const parts = isObject(feed.trip) ? readyParts(feed, at, device, date, showEnded === true) : null;
+  const parts = isObject(feed.trip) ? readyParts(feed, at, device, date, showEnded === true, { tempUnit, position }) : null;
   if (!parts) return fixedModel('no-trip', base, [[W.trip, W.noneUpcoming]]);
   return { ...base, state: 'ready', fixed: [], ...parts };
 }
@@ -170,6 +182,9 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
  *   no day of the trip, is the home date: today for a live trip, the first day of an upcoming one,
  *   the last day of an ended one
  * @param {boolean} [given.showEnded]        true shows a trip that has ended (else it is no trip)
+ * @param {string} [given.tempUnit]          'F' shows the typical weather in Fahrenheit; anything else in Celsius
+ * @param {object|null} [given.position]     { lat, lng, accuracy, heading, ageMs } of the phone, or
+ *   null. It is used to word `where` on each row and is never part of what is returned
  * @returns {{ v: 2, state: 'ready'|'not-linked'|'no-trip'|'sync-failed', zone: string, clock: string,
  *   synced: string, syncFailed: boolean, refs: boolean, fixed: Array<{ label: string, value: string }>,
  *   trip: { id: unknown, title: string, phase: 'live'|'upcoming'|'past', dayLine: string, date: string, dateLine: string,
@@ -178,6 +193,8 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
  *   earlier: number, list: Array<{ label: string, rowIndex: number }>, pips: { count: number, shown: number, today: number }|null,
  *   days: object[], menu: Array<{ id: string, label: string }>, summary: Array<[string, string]> }}
  *   trip.date, dateLine and dayTitle describe the day on screen, dayLine where the trip stands.
+ *   day.weather is { range, sky } or null and days[i].weather the range or ''; each row has `point`
+ *   ({ lat, lng } or null, from the plan) and `where` ("Here", "About 400 m NE" or '').
  *   passed, nextIndex, nowMinutes and countdown are worked out only when the day on screen is today.
  *   Never throws: a feed it cannot read gives the sync-failed model.
  */

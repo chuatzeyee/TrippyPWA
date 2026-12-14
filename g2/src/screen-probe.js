@@ -2,15 +2,16 @@
 // 1 Brightness: the five text levels and two border greys. 2 Glyphs: what the names of a trip need,
 // and the icons of the footer, the focus and the sync mark of text mode.
 // 3 Rail: the drawn day view, to judge the pictures against the text rows, with what each send took.
-// 4 List: where the focus starts and what a tap reports. 5 Taps: the raw gestures and their gaps.
+// 4 Location: whether a reading of the phone's position came, how fast and how good (never the
+// position itself). 5 List: where the focus starts and what a tap reports. 6 Taps: the raw gestures and their gaps.
 import { fitter } from './text-fit.js';
 import { WORDS, PROBE_WORDS as P, MARKS, ICON } from './words.js';
-import { PROBE_PAGES, PROBE_LIST_ROWS, imageRows, eventRows } from './probe.js';
+import { PROBE_PAGES, PROBE_LIST_ROWS, imageRows, eventRows, locationRows } from './probe.js';
 import { GAP, LINE, COLOR, RANK, column, text, list, page, header, foot, listHeight } from './layout.js';
-// Every page is headed "Test n of 5" and its name, the page word first as on every screen.
+// Every page is headed "Test n of 6" and its name, the page word first as on every screen.
 import { dayScreen } from './screen-day.js';
 
-const NAMES = Object.freeze({ brightness: P.brightness, glyphs: P.glyphs, rail: P.rail, list: P.list, taps: P.taps });
+const NAMES = Object.freeze({ brightness: P.brightness, glyphs: P.glyphs, rail: P.rail, location: P.location, list: P.list, taps: P.taps });
 const LEVELS = [0, 1, 2, 3, 4];
 const BORDERS = [6, 15];
 const SHAPES = ['\u25a1', '\u25b3', '\u25cb', '\u2605', '\u2606'].join(' ');
@@ -103,6 +104,10 @@ export function probeScreen(state, measure, look) {
   const name = PROBE_PAGES[state.page] ?? PROBE_PAGES[0];
   if (name === 'glyphs') return pairsPage(t, state, look, GLYPHS, [WORDS.tapNext]);
   if (name === 'rail') return railPage(t, state, measure, look);
+  if (name === 'location') {
+    const rows = locationRows(state).map((entry) => [entry.label, entry.value]);
+    return pairsPage(t, state, look, rows.length ? rows : [[P.location, P.waiting]], [WORDS.tapNext]);
+  }
   if (name === 'list') return listPage(t, state, look);
   if (name === 'taps') {
     const rows = eventRows(state).map((entry) => [entry.label, entry.value]);

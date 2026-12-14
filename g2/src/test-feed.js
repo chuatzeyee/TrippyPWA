@@ -36,38 +36,42 @@ const json = (body) => ({ status: 200, headers: new Headers({ 'content-type': 'a
  * ponytail: every trip handed in is listed (the real function caps the list and drops trips that
  * ended more than 14 days ago); its own tests cover those rules.
  */
-export function feedBody(trips, url, nowMs, { version = 2, refs = false } = {}) {
+export function feedBody(trips, url, nowMs, { version = 2, refs = false, tempUnit = 'C' } = {}) {
   const asked = new URL(url).searchParams.get('trip') ?? '';
   const list = trips.map(entryOf);
   const auto = autoTripId(list, nowMs, TOKYO);
   const byId = (id) => trips.find((trip) => trip.id === id) ?? null;
   if (version === 1) return { v: 1, linked: true, generatedAt: new Date(nowMs).toISOString(), refs, trip: byId(auto) };
   const picked = byId(asked);
-  return { v: 2, linked: true, generatedAt: new Date(nowMs).toISOString(), refs, auto, pick: picked ? 'id' : 'auto', trips: list, trip: picked ?? byId(auto) };
+  // As the function writes it: the unit is there for Fahrenheit alone.
+  return { v: 2, linked: true, generatedAt: new Date(nowMs).toISOString(), refs, auto, pick: picked ? 'id' : 'auto', trips: list, trip: picked ?? byId(auto), ...(tempUnit === 'F' ? { tempUnit: 'F' } : {}) };
 }
 
 /**
  * A feed server over `trips`. Change `server.mode` ('ok', 'offline', 'down', 'unlinked'),
- * `server.version`, `server.refs` or `server.trips` between requests.
+ * `server.version`, `server.refs`, `server.tempUnit` or `server.trips` between requests.
  */
 export function fakeFeed2({ trips = threeTrips(), now, version = 2 } = {}) {
-  const server = { trips, version, refs: false, mode: 'ok', urls: [] };
-  server.fetch = async (url) => {
+  const server = { trips, version, refs: false, tempUnit: 'C', mode: 'ok', urls: [], requests: [] };
+  server.fetch = async (url, init) => {
     server.urls.push(url);
+    server.requests.push({ url, init });
     if (server.mode === 'offline') throw new TypeError('Load failed');
     if (server.mode === 'down') return { status: 503, headers: new Headers({ 'content-type': 'text/plain' }), json: async () => { throw new Error('no body'); } };
     if (server.mode === 'unlinked') return json({ v: server.version, linked: false });
-    return json(feedBody(server.trips, url, now(), { version: server.version, refs: server.refs }));
+    return json(feedBody(server.trips, url, now(), { version: server.version, refs: server.refs, tempUnit: server.tempUnit }));
   };
   return server;
 }
 
 /**
  * The plugin on a fake bridge, a fake feed and a clock that moves only when told.
+ * `guard` is the wait that ends a reading of the position the host never answers: by default it
+ * never ends, so no test waits on a real timer.
  * `press` sends one glasses event a second after the one before (a real second tap comes later
  * than the gap that folds two reports of one tap together); for a rowTap it swipes to the row first.
  */
-export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {} } = {}) {
+export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}) } = {}) {
   const clock = { ms: at };
   const time = fakeTime(0);
   const bridge = fakeBridge({ stored, time, ...bridgeOptions });
@@ -77,7 +81,7 @@ export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok
   const seen = [];
   const app = createApp({
     bridge, measure: fakeMeasure, painter, fetchImpl: (...args) => server.fetch.call(server, ...args), origin: ORIGIN, now: () => clock.ms, deviceZone, backup,
-    pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status),
+    pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status), guard,
   });
   const send = async (event) => { clock.ms += 1000; await bridge.emit(event); await app.settled(); };
   // A rowTap walks the focus to its row with swipes, as a wearer does, then taps.

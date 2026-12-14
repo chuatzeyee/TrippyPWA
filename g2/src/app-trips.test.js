@@ -209,7 +209,7 @@ describe('the three settings', () => {
     for (const index of [0]) { await press(TAP); await press(rowTap(index)); }
     expect(bridge.page.imageObject).toBeUndefined();
     expect(bridge.words().when).toBe('12:30\nIn 1h 30m');
-    expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 250, dim: true });
+    expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 250, dim: true, location: false });
     const again = setupApp({ stored: Object.fromEntries(bridge.items), mode: 'offline' });
     await again.app.start();
     await again.app.settled();
@@ -223,14 +223,14 @@ describe('the three settings', () => {
     expect(colour()).toBe(1);
     await app.setSetting('dim', 'false');
     expect(colour()).toBe(4);
-    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: false });
+    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: false, location: false });
   });
 
   it('an unknown setting or value changes nothing', async () => {
     const { app, bridge } = await readyApp();
     await app.setSetting('rail', 'neon');
     await app.setSetting('colour', 'red');
-    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true });
+    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false });
     expect(bridge.items.has(KEYS.settings)).toBe(false);
   });
 
@@ -270,25 +270,29 @@ describe('the three settings', () => {
 });
 
 describe('the Display test', () => {
-  it('is entered from the phone page, walks its five pages on the glasses and ends on a swipe down', async () => {
+  it('is entered from the phone page, walks its six pages on the glasses and ends on a swipe down', async () => {
     const { app, bridge, press } = await readyApp();
     await app.startProbe();
     await app.settled();
-    expect(headOf(bridge)).toBe('Test 1 of 5   Brightness   \u25cf Next');
-    expect(app.status().probe).toEqual({ running: true, rows: [{ label: 'Display test', value: '1 of 5' }] });
+    expect(headOf(bridge)).toBe('Test 1 of 6   Brightness   \u25cf Next');
+    expect(app.status().probe).toEqual({ running: true, rows: [{ label: 'Display test', value: '1 of 6' }] });
     await press(TAP);
-    expect(headOf(bridge)).toBe('Test 2 of 5   Glyphs');
+    expect(headOf(bridge)).toBe('Test 2 of 6   Glyphs');
     await press(TAP);
-    expect(headOf(bridge)).toBe('Test 3 of 5   Rail');
+    expect(headOf(bridge)).toBe('Test 3 of 6   Rail');
     expect([...bridge.pictures.keys()]).toEqual(['logo', 'railA', 'railB']);
     expect(bridge.words().foot).toMatch(/^\u25cf Next \u2502 Images {3}\d+ ms {3}\d+ ms {3}\d+ ms$/);
     expect(app.status().probe.rows.map((row) => row.label)).toEqual(['Display test', 'Image 1', 'Image 2', 'Image 3']);
+    await press(TAP);
+    // Location is off: the page says so in one row, and the phone was asked nothing.
+    expect(headOf(bridge)).toBe('Test 4 of 6   Location');
+    expect([bridge.words().labels, bridge.words().values]).toEqual(['Location', 'Off']);
     await press(TAP);
     expect(bridge.words().list).toEqual(['Next page', 'Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6']);
     await press(listTap(3));
     expect(bridge.words().foot).toContain('Tapped   Row 3');
     await press(listTap(0));
-    expect(headOf(bridge)).toBe('Test 5 of 5   Taps');
+    expect(headOf(bridge)).toBe('Test 6 of 6   Taps');
     await press(TAP);
     await press(DOUBLE_TAP);
     expect(bridge.words().values).toBe('First\n1000 ms');
@@ -308,7 +312,7 @@ describe('the Display test', () => {
     await bridge.emit(TAP);
     clock.ms += 100;
     await bridge.emit(TAP);
-    expect(headOf(bridge)).toBe('Test 3 of 5   Rail');
+    expect(headOf(bridge)).toBe('Test 3 of 6   Rail');
     await app.endProbe();
     expect(screenOf(bridge)).toBe('fixed');
     expect(app.status().probe.running).toBe(false);

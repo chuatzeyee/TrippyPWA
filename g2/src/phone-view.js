@@ -1,4 +1,4 @@
-// What the phone page says about the plugin. Pure: the labelled rows, the trip picker, the three
+// What the phone page says about the plugin. Pure: the labelled rows, the trip picker, the four
 // settings, the Display test and the buttons that make sense, and the words for a link or a trip
 // that was not taken. Labelled facts only.
 
@@ -9,6 +9,7 @@ export const PHONE_WORDS = Object.freeze({
   shown: 'Shown', automatic: 'Automatic', chosen: 'Chosen', session: 'Chosen, until closed', byDate: 'By date',
   rail: 'Rail', drawn: 'Drawn', dots: 'Dots', tapGap: 'Tap gap', ms: 'ms', dim: 'Dim passed rows', on: 'On', off: 'Off',
   railFailed: 'Dots, images failed', railSlow: 'Dots, images slow',
+  location: 'Location', locationHelp: 'Distance and direction to a stop, worked out on this phone. Never sent, never stored.',
   card: 'Dashboard card', ready: 'Ready', notCleared: 'Not cleared',
   linkSaved: 'Link saved', unlink: 'Unlink', confirmUnlink: 'Confirm unlink', unlinked: 'Unlinked', tripShown: 'Trip shown', testStarted: 'Display test on the glasses', testEnded: 'Display test ended', test: 'Display test', endTest: 'End test',
 });
@@ -38,8 +39,10 @@ export const unlinkWords = (armed) => (armed ? P.confirmUnlink : P.unlink);
 
 const option = (value, label, current) => ({ value: String(value), label, checked: value === current });
 
-// The three settings, each a pair of choices. A rail that fell back to dots this session shows
+// The four settings, each a pair of choices. A rail that fell back to dots this session shows
 // Dots as the choice in force and says why beside its name; a press on Drawn tries pictures again.
+// Location is a consent, not a look: Off stands first and is the default, and the one plain line
+// under its name (`help`) says what switching it on does.
 function settingsOf(settings, trouble) {
   if (!settings) return [];
   const note = TROUBLE[trouble] ?? '';
@@ -48,6 +51,7 @@ function settingsOf(settings, trouble) {
     { name: 'rail', label: P.rail, note, options: [option('drawn', P.drawn, rail), option('dots', P.dots, rail)] },
     { name: 'tapGap', label: P.tapGap, note: '', options: [option(250, `250 ${P.ms}`, settings.tapGap), option(400, `400 ${P.ms}`, settings.tapGap)] },
     { name: 'dim', label: P.dim, note: '', options: [option(true, P.on, settings.dim), option(false, P.off, settings.dim)] },
+    { name: 'location', label: P.location, note: '', help: P.locationHelp, options: [option(false, P.off, settings.location === true), option(true, P.on, settings.location === true)] },
   ];
 }
 
@@ -67,7 +71,7 @@ function pickerOf(status, accepted) {
  * @param {object|null} status  what createApp reports (app.js); null before the plugin has started
  * @returns {{ rows: Array<{ label: string, value: string }>, canRefresh: boolean, canUnlink: boolean,
  *   trips: Array<{ value: string, label: string, detail: string, checked: boolean, disabled: boolean }>,
- *   settings: Array<{ name: string, label: string, note: string, options: Array<{ value: string, label: string, checked: boolean }> }>,
+ *   settings: Array<{ name: string, label: string, note: string, help?: string, options: Array<{ value: string, label: string, checked: boolean }> }>,
  *   probe: { running: boolean, rows: Array<{ label: string, value: string }> } }}
  *   the rows of the Display test stay after it ended, until the next one starts
  */

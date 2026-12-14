@@ -62,14 +62,15 @@ export function item(t, parts) {
 export const listHeight = (count) => Math.min(Math.max(count, 1), ITEM.rows) * ITEM.rowHeight + 4;
 
 // The parts of a header in their columns. A column is reached by spaces counted in pixels (the
-// font is proportional), two at least, so each part starts within half a space of its place.
+// font is proportional), two at least, so each part starts within half a space of its place. A
+// part past the last column (the typical range of a day) follows two spaces on.
 // ponytail: if the glasses close a run of spaces, the order still reads right.
 function inColumns(t, parts, columns) {
   const space = t.width(' ');
   return parts.reduce((line, part, i) => {
     if (!part) return line;
     if (!line) return part;
-    const gap = i < columns.length ? Math.max(2, Math.round((columns[i] - t.width(line)) / space)) : GAP.length;
+    const gap = i < columns.length ? Math.max(2, Math.round((columns[i] - t.width(line)) / space)) : 2;
     return `${line}${' '.repeat(gap)}${part}`;
   }, '');
 }
@@ -103,6 +104,20 @@ function statusImage(t, model, withPips) {
   const pips = wanted && STATUS_AT.end - statusWidth(wanted) - dayEnd >= HEAD.clear ? wanted : null;
   const w = statusWidth(pips);
   return image(10, 'status', { x: STATUS_AT.end - w, y: STATUS_AT.y, w, h: STATUS.h }, statusOps({ pips, failed: model.syncFailed === true }));
+}
+
+/**
+ * Whether a head line stands whole in the room the header of this page has for it, so that its
+ * last part would not be cut. A screen asks before it adds a part that must never be cut (a
+ * temperature range cut short would be another, wrong, fact).
+ */
+export function headFits(t, model, look, parts, { withPips = true } = {}) {
+  const drawn = isDrawn(look);
+  const linked = model.state !== 'not-linked';
+  const place = drawn ? HEAD : HEAD_TEXT;
+  const before = drawn ? (linked ? statusImage(t, model, withPips).x : CLOCK.x) : (linked ? CLOCK_TEXT : CLOCK).x;
+  const line = inColumns(t, (drawn ? parts : [WORDS.app, ...parts]).map(t.one), place.columns);
+  return t.width(line) <= before - HEAD.clear - place.x;
 }
 
 /**

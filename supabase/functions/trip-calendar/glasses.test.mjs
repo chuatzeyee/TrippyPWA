@@ -63,7 +63,9 @@ describe('the columns the .json answer reads', () => {
   it('names each column, with no star and no user id', () => {
     expect(GLASSES_TRIP_COLUMNS).not.toContain('*');
     expect(GLASSES_TRIP_COLUMNS).not.toMatch(/user_id|cover_image|budget|travelers|photo|description|place_id|booking_url|subtitle|emoji/);
-    expect(GLASSES_TRIP_COLUMNS).toMatch(/^id, title, status, start_date, end_date, timezone, wizard_state, extras, updated_at, itinerary_days\(id, day_number, date, title, activities\(.+\)\)$/);
+    expect(GLASSES_TRIP_COLUMNS).toMatch(/^id, title, status, start_date, end_date, timezone, wizard_state, extras, updated_at, itinerary_days\(id, day_number, date, title, weather, activities\(.+\)\)$/);
+    expect(GLASSES_TRIP_COLUMNS.match(/weather/g)).toHaveLength(1);
+    expect(GLASSES_TRIP_COLUMNS).not.toMatch(/prefs|profiles/);
   });
 });
 
@@ -152,13 +154,34 @@ describe('version 2 in index.ts, read as text', () => {
 
   it('answers version 1 with the same call as before', () => {
     expect(source).toContain('glassesAnswer(trips.data ?? [], { nowMs, refs: row.show_refs === true })');
-    expect(source).toContain('glassesAnswer2(trips.data ?? [], { nowMs, refs: row.show_refs === true, tripId: query.tripId })');
+    expect(source).toContain('glassesAnswer2(trips.data ?? [], { nowMs, refs: row.show_refs === true, tripId: query.tripId, tempUnit: await tempUnitFor(row.user_id) })');
     expect(source).toContain('glassesQuery(req.url)');
   });
 
   it('reads the trips of the link owner alone: the id asked for never enters a database filter', () => {
     const filters = source.match(/\.(eq|in|or|match|filter|neq|contains)\([^)]*\)/g) ?? [];
-    expect(filters).toEqual(['.eq("user_id", feed.user_id)', '.eq("token", token)', '.eq("user_id", row.user_id)']);
+    expect(filters).toEqual(['.eq("user_id", feed.user_id)', '.eq("id", userId)', '.eq("token", token)', '.eq("user_id", row.user_id)']);
     expect(source.match(/\.from\("trips"\)/g)).toHaveLength(1);
+  });
+
+  it('reads the temperature unit of the link owner for version 2 alone, and only the prefs column', () => {
+    expect(source.match(/\.from\("profiles"\)/g)).toHaveLength(1);
+    expect(source).toContain('admin.from("profiles").select("prefs").eq("id", userId).maybeSingle()');
+    // One caller, on the version 2 side of the choice: version 1, the calendar and the card never reach it.
+    expect(source.match(/tempUnitFor\(/g)).toHaveLength(2);
+    const choice = source.slice(source.indexOf('query.version === 2'), source.indexOf(': glassesAnswer(trips.data'));
+    expect(choice).toContain('await tempUnitFor(row.user_id)');
+    const before = source.slice(0, source.indexOf('if (kind === "json") {\n    // Version 2 only'));
+    expect(before.match(/tempUnitFor\(/g)).toHaveLength(1);
+    expect(source.slice(source.indexOf(': glassesAnswer(trips.data'))).not.toContain('tempUnitFor(');
+  });
+
+  it('answers Celsius, never a 503, when the unit cannot be read, and logs a name and a code alone', () => {
+    const reader = source.slice(source.indexOf('async function tempUnitFor'), source.indexOf('// What a link that is not there gets'));
+    expect(reader).toContain('logProblem("prefs read", ');
+    expect(reader).toContain('tempUnitOf(');
+    expect(reader).toContain('catch');
+    expect(reader).not.toMatch(/unavailable\(|throw |console\.|\.message\b|req\.|token/);
+    expect(reader.match(/return "C";/g)).toHaveLength(2);
   });
 });

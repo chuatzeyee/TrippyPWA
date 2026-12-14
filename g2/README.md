@@ -2,7 +2,7 @@
 
 A read-only plugin for the Even Hub. Home is the rail of today: the passed rows dim, the next stop
 boxed with its countdown. Swipe walks through the days, tap opens a menu, double tap goes home. It
-draws from the stored trips when there is no network.
+draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu ("Typical") and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home; the position stays on the phone (`LOCATION.md`).
 
 ## Gestures: four rules
 
@@ -52,7 +52,7 @@ Every screen says where you are, first word of the header:
 | Stop | "Stop 4 of 8" in the order of the day, then the day; one form for every stop of a day ("Stop 4" on a day of 20 rows or more) |
 | All days, Trips | "Days 6" or "Trips 4", then the title of the trip |
 | Not linked, no trip, sync failed | Home |
-| Display test | "Test 3 of 5", then the name of the page |
+| Display test | "Test 3 of 6", then the name of the page |
 
 Every header starts with the Trippy plane (a 24 px picture), then the page word. The date always
 starts at the same place, the day number too. At the right stand the day pips, the sync mark and
@@ -99,7 +99,7 @@ The first version drew plain text screens of one trip. The second was a redesign
 day, other days a swipe away, the menu, stop detail, the Trips list, feed version 2, pictures and
 the Display test. 0.2.0 added the Dashboard card (step 8). 0.3.0 is the branding: the Trippy plane
 in every header and the logo on the card, icon hints in the footer, lists in columns, and a sync
-mark in place of the word.
+mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`).
 
 ## Update the copy on the Mac and reload by QR
 
@@ -116,7 +116,7 @@ what lets the link carry over without pasting. Deploy the function (step 1) in t
 The glasses read `<calendar link>.json?v=2`: a short list of trips (up to nine under way, the next
 five, the last three that ended within 14 days: titles and dates only) and one whole trip; `&trip=<id>` asks for another listed
 trip. A request without `v=2` is answered exactly as before, so a build already installed keeps
-working. No migration and no new secret. From the folder above:
+working. For 0.4.0, version 2 also carries the typical weather of each day, `lat` and `lng` of a stay and `tempUnit: "F"` (one read of the account's unit); 0.3.1 ignores them, so either order of deploy and upload works. No migration and no new secret. From the folder above:
 
     cd /home/dmgadmin/travel/dev && supabase functions deploy trip-calendar --no-verify-jwt
 
@@ -157,7 +157,7 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.3.0 --to beta
+    npx evenhub promote 0.4.0 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then
@@ -203,29 +203,31 @@ on the hardware has a switch on the phone page, kept in storage, applied at once
 | Rail | Drawn, Dots | the rail pictures are slow, missing or out of line with the rows |
 | Tap gap | 250 ms, 400 ms | one press moves two screens |
 | Dim passed rows | On, Off | the dim rows cannot be read outdoors |
+| Location | Off, On | you want the distance and direction to a stop (off until you switch it on; `LOCATION.md`) |
 
 The rail also turns to dots by itself for the session after one failed picture or two slower than a
 second. The Rail setting then shows Dots with "Dots, images failed" or "Dots, images slow" beside
 its name (the Status says the same); the stored setting is still Drawn. Press Drawn to try pictures
 again at once; otherwise the next launch tries them again.
 
-"Display test" on the phone page puts five pages on the glasses; what it finds is listed under the
-button and stays there after the test. Tap moves on (pages 1 to 3), double tap goes back a page
-(pages 2 to 4); a swipe down on the last page, or "End test", ends it.
+"Display test" on the phone page puts six pages on the glasses; what it finds is listed under the
+button and stays there after the test. Tap moves on (pages 1 to 4), double tap goes back a page
+(pages 2 to 5); a swipe down on the last page, or "End test", ends it.
 
 | Page | It answers | If the answer is no |
 |---|---|---|
 | 1 Brightness | Are "Level 0" to "Level 4" five different greys, and can level 1 be read outdoors (dim rows use 1, labels 2, another day 3, the rest 4)? Do the two boxes show two border greys? | Dim passed rows: Off |
 | 2 Glyphs | Do macron vowels, kana, kanji, the three rail marks and the digits all draw? Does the Icons row show seven marks: a dot, two dots, a pair of triangles (up and down), a bar, a triangle, a double arrow and a cross? | note which row or mark is blank: names would lose those letters, and a footer or list its icon |
 | 3 Rail | Do the pictures arrive (the footer reads "Images" and three times, each well under 1000 ms, never "Failed"), do the rail marks sit on their rows, and does the box edge cross the rail cleanly? | Rail: Dots |
-| 4 List | A list of the firmware (the plugin no longer uses one). Does the focus start on "Next page", the first row (a tap there moves on)? After one focus move, does a tap read "Tapped" with "Row 1"? | note it only |
-| 5 Taps | Press once, then double press. Is one press one "Tap" row? | two "Tap" rows a few hundred ms apart for one press: Tap gap 400 ms |
+| 4 Location | With Location on: does "Fix" read Yes, how long did the first fix take, and what are the accuracy and the heading (`LOCATION.md`)? | leave Location off: every screen is then as before |
+| 5 List | A list of the firmware (the plugin no longer uses one). Does the focus start on "Next page", the first row (a tap there moves on)? After one focus move, does a tap read "Tapped" with "Row 1"? | note it only |
+| 6 Taps | Press once, then double press. Is one press one "Tap" row? | two "Tap" rows a few hundred ms apart for one press: Tap gap 400 ms |
 
 ### 7. Checks only the glasses and the phone can answer, most important first
 
 1. The iPhone runs iOS 16.4 or later (older versions cannot load the page at all).
 2. After the update the page reads Glasses Linked without pasting the link again.
-3. The Display test above, all five pages.
+3. The Display test above, all six pages. Then Location, the seven checks of `LOCATION.md`: when the Even app asks for the permission, first fix, accuracy indoors and in a station, heading at rest, the distance while walking, a refusal, battery, and the header range beside the clock.
 4. Home at a one second glance while walking: the boxed stop and its countdown.
 5. Tap, tap reaches the next stop; double tap is back on Home. Swipe down walks tomorrow and on
    to "Last day" (a long today first shows its later page); swipe up walks back to Home; one
@@ -282,7 +284,7 @@ characters before `.ics` in the calendar link. Keep it out of shell history.
    under Builds at hub.evenrealities.com). It lands under Private builds.
 2. On the phone: Even app, Even Hub tab, Me, Apps, Private builds, Install. An installed Beta
    build of the same app wins over a Private one: if 0.2.0 is installed as Beta, promote 0.3.0 to
-   Beta instead (`npx evenhub promote 0.3.0 --to beta`) and update.
+   Beta instead (`npx evenhub promote 0.4.0 --to beta`) and update.
 3. Open Trippy in the Even app once. The Status reads `Dashboard card   Ready`. If the phone was
    not linked in this install mode, paste the calendar link first (step 4). Close the page: that
    is when the Even app reads the three values.
@@ -359,11 +361,10 @@ With an invented trip and no project:
 The mock serves three invented trips (one under way, one in 20 days, one ended) in feed version 2;
 64 times the digit 1 gives the function as it answers before its deploy. The mock also answers the
 Dashboard card: `curl "http://127.0.0.1:8787/functions/v1/trip-calendar/widget.json?t=<64 times the letter a>"`.
-The simulator cannot draw a widget. The page also takes
-`&rail=dots`, `&tapGap=400`, `&dim=false` and `&probe` (start the Display test), since the
+The simulator cannot draw a widget. The page also takes `&rail=dots`, `&tapGap=400`, `&dim=false`,
+`&location=true`, `&fix=<lat>,<lng>,<accuracy>,<heading>` and `&probe` (start the Display test), since the
 simulator cannot press the phone page. These work in the dev server only; a built plugin has no
-such door. The dev server may read this
-folder and `../js/lib`, nothing else of the checkout. `app.json` is written from `app.template.json`
+such door. The dev server may read this folder and `../js/lib`, nothing else of the checkout. `app.json` is written from `app.template.json`
 with the one allowed origin (from `../.env.local`) and is not committed. The same script
 (`scripts/manifest.mjs`) writes `public/widget/manifest.json` from `widget.manifest.template.json`
 with the card's endpoint on that origin; it is not committed either. `public/widget/layout.json`
@@ -378,7 +379,7 @@ and `public/widget/fixture.json`) after a grid of `src/art-brand-grids.js` or a 
 - `src/app.js` ties it together: which screen is up and what an input does. `src/nav.js` is the
   navigation as a pure stack of frames; `src/choice.js` says which trip is shown; `src/data.js`
   holds the link, the list and the two stored trips and applies one read of the feed
-  (`src/sync.js`); `src/store.js` reads and writes storage; `src/settings.js` the three settings.
+  (`src/sync.js`); `src/store.js` reads and writes storage; `src/settings.js` the four settings; `src/position.js` asks the phone where it is.
 - `src/views.js` names the screens (`screen-*.js`), laid out from the model in
   `../js/lib/hud-model.js`; `src/render.js` draws them, text first, then the pictures
   (`src/images.js`). `src/probe.js` and `src/screen-probe.js` are the Display test.

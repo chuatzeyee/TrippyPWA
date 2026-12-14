@@ -2,12 +2,17 @@
 // server with G2_FEED_ORIGIN=http://127.0.0.1:8787. It serves three invented trips through the same
 // code as the real function (version 2, or version 1 when asked without v=2): a winter trip moved
 // so that today is its second day, a spring trip starting in 20 days and one that ended 3 days ago.
+// The winter trip carries what version 2 adds, all invented: a typical weather for its days, a
+// place for some stops and for one stay (test-winter.js), so the simulator shows the new lines.
 // The first character of the code picks the answer:
 //   a  the three trips              e  the same with booking references
 //   d  one trip starting in 31 days f  linked, no trip
 //   b  not linked                   c  the database is down (503)
 //   1  the function before its deploy: it ignores v=2 and answers version 1
 //   4  the three trips, today the fourth day of the winter trip (its long day)
+//   2  the winter trip drawn out to a fortnight (no pips in its header, so the typical range of
+//      the day has room there), today its second day
+//   9  the three trips, the account set to Fahrenheit
 //   7  seventeen trips, a long title and a Japanese one among them; the feed lists nine of them
 //      (one under way, five ahead, three ended), so the Trips list has a second page
 //   8  the same seventeen trips, today the fourth day of the winter trip (for the store screenshots)
@@ -17,7 +22,7 @@
 // (the same letters; a missing or malformed code gets the Not linked card).
 import { createServer } from 'node:http';
 import { sampleTrip, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
-import { winterTrip, TOKYO } from '../src/test-winter.js';
+import { winterSeason, winterFortnight, TOKYO } from '../src/test-winter.js';
 import { glassesAnswer, glassesAnswer2, NOT_LINKED_BODY, NOT_LINKED_BODY_2 } from '../../supabase/functions/_shared/trip-glasses.mjs';
 import { widgetAnswer, widgetNotLinked } from '../../supabase/functions/_shared/trip-widget.mjs';
 import { feedRequest, glassesQuery, widgetQuery, GLASSES_CORS, GLASSES_HEADERS, WIDGET_HEADERS } from '../../supabase/functions/trip-calendar/glasses.mjs';
@@ -50,7 +55,7 @@ function tripsFor(letter, nowMs) {
   if (letter === 'f') return [];
   const spring = sampleTrip({ id: SEOUL_ID, title: 'Kyushu in spring' });
   if (letter === 'd') return [placed(spring, spring.start_date, 31, nowMs)];
-  const winter = letter === '8' ? withFacts(winterTrip()) : winterTrip();
+  const winter = letter === '8' ? withFacts(winterSeason()) : letter === '2' ? winterFortnight() : winterSeason();
   const ended = sampleTrip({ id: TAIPEI_ID, title: 'Taipei food run', timezone: 'Asia/Taipei' });
   const three = [placed(winter, winter.start_date, letter === '4' || letter === '8' ? -3 : -1, nowMs), placed(spring, spring.start_date, 20, nowMs), placed(ended, ended.end_date, -3, nowMs)];
   return letter === '7' || letter === '8' ? [...three, ...MORE.map((title, i) => (i < 11 ? placed(sampleTrip({ id: moreId(i), title }), spring.start_date, 40 + 23 * i, nowMs) : placed(sampleTrip({ id: moreId(i), title }), spring.end_date, 7 - i, nowMs)))] : three;
@@ -67,7 +72,7 @@ function answerFor(token, url, nowMs) {
   if (!token || token[0] === 'b') { const body = version === 2 ? NOT_LINKED_BODY_2 : NOT_LINKED_BODY; return { body, tagged: body }; }
   const given = { nowMs, refs: token[0] === 'e' };
   const trips = tripsFor(token[0], nowMs);
-  return version === 2 ? glassesAnswer2(trips, { ...given, tripId: query.tripId }) : glassesAnswer(trips, given);
+  return version === 2 ? glassesAnswer2(trips, { ...given, tripId: query.tripId, tempUnit: token[0] === '9' ? 'F' : 'C' }) : glassesAnswer(trips, given);
 }
 
 // The card, as index.ts answers it: GET and HEAD alone, 200 for any link, 503 when the database is down.

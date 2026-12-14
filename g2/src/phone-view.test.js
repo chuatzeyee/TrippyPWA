@@ -27,7 +27,7 @@ describe('phoneView', () => {
     const view = phoneView(status({ linked: false, state: 'not-linked', synced: '', trips: [] }));
     expect(view.rows).toEqual([{ label: 'Glasses', value: 'Not linked' }]);
     expect([view.canRefresh, view.canUnlink, view.trips]).toEqual([false, false, []]);
-    expect(view.settings.map((group) => group.name)).toEqual(['rail', 'tapGap', 'dim']);
+    expect(view.settings.map((group) => group.name)).toEqual(['rail', 'tapGap', 'dim', 'location']);
   });
 
   it('a link the server no longer knows, no trip, a trip not stored, a failed sync and a trimmed copy', () => {
@@ -61,14 +61,22 @@ describe('phoneView', () => {
     expect(facts(phoneView(status({ choice: 'session' }))).Shown).toBe('Chosen, until closed');
   });
 
-  it('the three settings, each a pair with the stored value checked', () => {
+  it('the four settings, each a pair with the stored value checked; Location has Off first and one plain line', () => {
     expect(phoneView(status()).settings).toEqual([
       { name: 'rail', label: 'Rail', note: '', options: [{ value: 'drawn', label: 'Drawn', checked: true }, { value: 'dots', label: 'Dots', checked: false }] },
       { name: 'tapGap', label: 'Tap gap', note: '', options: [{ value: '250', label: '250 ms', checked: true }, { value: '400', label: '400 ms', checked: false }] },
       { name: 'dim', label: 'Dim passed rows', note: '', options: [{ value: 'true', label: 'On', checked: true }, { value: 'false', label: 'Off', checked: false }] },
+      {
+        name: 'location', label: 'Location', note: '', help: 'Distance and direction to a stop, worked out on this phone. Never sent, never stored.',
+        options: [{ value: 'false', label: 'Off', checked: true }, { value: 'true', label: 'On', checked: false }],
+      },
     ]);
-    const changed = phoneView(status({ settings: { v: 1, rail: 'dots', tapGap: 400, dim: false } })).settings;
-    expect(changed.map((group) => group.options.find((entry) => entry.checked).label)).toEqual(['Dots', '400 ms', 'Off']);
+    const changed = phoneView(status({ settings: { v: 1, rail: 'dots', tapGap: 400, dim: false, location: true } })).settings;
+    expect(changed.map((group) => group.options.find((entry) => entry.checked).label)).toEqual(['Dots', '400 ms', 'Off', 'On']);
+    // A record of 0.3.1 has no such key: Off is the checked one.
+    const old = phoneView(status({ settings: { v: 1, rail: 'dots', tapGap: 400, dim: false } })).settings;
+    expect(old[3].options.map((entry) => entry.checked)).toEqual([true, false]);
+    expect(changed.filter((group) => group.help).map((group) => group.name)).toEqual(['location']);
   });
 
   it('a rail that fell back for the session says why, while the stored setting stays Drawn', () => {

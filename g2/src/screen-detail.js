@@ -41,10 +41,11 @@ function pairBoxes(lines, frames) {
 }
 
 // The title on one or two lines, then the facts, three lines in all. `said` holds the facts that
-// stand there whole.
+// stand there whole. How far off the stop lies (with Location on and a fix) is the first fact; a
+// fact of the row it leaves no room for still shows as a pair below.
 function bodyLines(t, facts, room) {
   const title = t.wrap(t.one(facts.title) || WORDS.stop, room).slice(0, 2).map((line) => t.fit(line, room));
-  const rest = facts.facts.map(t.one).filter(Boolean).reduce((lines, fact) => {
+  const rest = [facts.where, ...facts.facts].map(t.one).filter(Boolean).reduce((lines, fact) => {
     const joined = lines.length ? [...lines.at(-1), fact] : [];
     return joined.length && t.width(joined.join(GAP)) <= room ? [...lines.slice(0, -1), joined] : [...lines, [fact]];
   }, []).slice(0, BODY.lines - title.length);

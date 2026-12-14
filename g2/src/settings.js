@@ -1,10 +1,12 @@
-// The three settings of the plugin, each a fallback for something only the real glasses can
-// answer: the rail as pictures or as text marks, how close two taps may be, and whether rows that
-// have passed are dimmed. Pure. Changed on the phone page, kept in storage, read on every draw.
+// The settings of the plugin. Three are fallbacks for something only the real glasses can answer:
+// the rail as pictures or as text marks, how close two taps may be, and whether rows that have
+// passed are dimmed. The fourth, Location, is a consent: off until the wearer switches it on, and
+// only then is the phone asked where it is (position.js). A record stored before Location existed
+// has no such key and reads as off. Pure. Changed on the phone page, kept in storage, read on every draw.
 export const SETTINGS_KEY = 'trippy.g2.settings';
 
-const CHOICES = Object.freeze({ rail: ['drawn', 'dots'], tapGap: [250, 400], dim: [true, false] });
-export const DEFAULT_SETTINGS = Object.freeze({ v: 1, rail: 'drawn', tapGap: 250, dim: true });
+const CHOICES = Object.freeze({ rail: ['drawn', 'dots'], tapGap: [250, 400], dim: [true, false], location: [false, true] });
+export const DEFAULT_SETTINGS = Object.freeze({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false });
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const known = (name, value) => (CHOICES[name].includes(value) ? value : DEFAULT_SETTINGS[name]);
@@ -14,7 +16,7 @@ export function parseSettings(text) {
   try {
     const value = JSON.parse(typeof text === 'string' ? text : '');
     if (!isObject(value) || value.v !== 1) return DEFAULT_SETTINGS;
-    return { v: 1, rail: known('rail', value.rail), tapGap: known('tapGap', value.tapGap), dim: known('dim', value.dim) };
+    return { v: 1, rail: known('rail', value.rail), tapGap: known('tapGap', value.tapGap), dim: known('dim', value.dim), location: known('location', value.location) };
   } catch {
     return DEFAULT_SETTINGS;
   }

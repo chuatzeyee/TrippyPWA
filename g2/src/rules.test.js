@@ -159,12 +159,51 @@ describe('boundaries', () => {
     expect(ignored).toEqual(expect.arrayContaining(['node_modules', 'dist', '*.ehpk', 'app.json', 'public/widget/manifest.json']));
     expect(FILES.map((file) => file.path)).toEqual(expect.arrayContaining(['widget.manifest.template.json', 'public/widget/layout.json']));
     const template = JSON.parse(FILES.find((file) => file.path === 'app.template.json').text);
-    expect(template.permissions).toEqual([expect.objectContaining({ name: 'network', whitelist: ['FEED_ORIGIN'] })]);
+    // Exactly two permissions: the one origin of the feed, and the position of the phone (asked
+    // only after the wearer switches Location on). The position has no origin to go to.
+    expect(template.permissions).toEqual([{ name: 'network', desc: expect.any(String), whitelist: ['FEED_ORIGIN'] }, { name: 'location', desc: expect.any(String) }]);
+    expect(template.permissions[1].desc).toMatch(/only after you switch Location on/);
+    expect(template.permissions[1].desc).toMatch(/never sent or stored/);
+    expect(template.permissions.every((entry) => entry.desc.length <= 300)).toBe(true);
     // Dashboard widgets need Even app 2.5.0; the CLI would stamp the SDK's lower floor.
     expect([template.min_app_version, template.min_sdk_version]).toEqual(['2.5.0', '0.0.16']);
     expect(template.version).toBe(JSON.parse(FILES.find((file) => file.path === 'package.json').text).version);
     expect(template.name.length).toBeLessThanOrEqual(20);
     expect(template.package_id).toMatch(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/);
+  });
+
+  it('the position of the phone: one call, in bridge.js alone, and never a stream or the browser', () => {
+    const named = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
+    expect(named(/getAppLocation|AppLocationAccuracy/)).toEqual(['src/bridge.js']);
+    expect(named(/geolocation|startAppLocationUpdates|stopAppLocationUpdates|onAppLocationChanged|watchPosition|getCurrentPosition/i)).toEqual([]);
+    const bridge = FILES.find((file) => file.path === 'src/bridge.js').text;
+    expect(bridge.match(/getAppLocation/g)).toHaveLength(1);
+    expect(bridge).toContain('even.getAppLocation({ accuracy: AppLocationAccuracy.High, timeoutMs })');
+    // The reading is asked for by the plugin's own wiring alone (and by the dev door of main.js).
+    const callers = named(/\.locate\(|\blocate:/).filter((path) => !path.startsWith('src/test-'));
+    expect(callers).toEqual(['src/app.js', 'src/bridge.js', 'src/main.js']);
+  });
+
+  it('the reading is held in position.js, which imports nothing and is used by app.js alone', () => {
+    const position = FILES.find((file) => file.path === 'src/position.js').text;
+    expect(importsOf(position)).toEqual([]);
+    const code = position.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(code).not.toMatch(/setItem|getItem|fetch|Storage|console|bridge|document|window|globalThis/);
+    const users = SOURCES.filter((file) => importsOf(file.text).some((spec) => /\/position\.js$/.test(spec))).map((file) => file.path);
+    expect(users).toEqual(['src/app.js']);
+    // No other file of the plugin reads the reading: storage, the feed, the link and the card cannot.
+    const readers = SOURCES.filter((file) => /position\.(current|stats)\(/.test(file.text)).map((file) => file.path);
+    expect(readers).toEqual(['src/app.js']);
+    for (const name of ['store.js', 'data.js', 'sync.js', 'link.js', 'card.js', 'phone.js', 'phone-view.js']) {
+      expect([name, /position|locate|latitude|longitude/i.test(FILES.find((file) => file.path === `src/${name}`).text)]).toEqual([name, false]);
+    }
+  });
+
+  it('the invented reading for the simulator is a door of the dev server alone', () => {
+    const main = FILES.find((file) => file.path === 'src/main.js').text;
+    expect(main).toContain('const bridge = import.meta.env.DEV ? withDevFix(host) : host;');
+    expect(main.match(/withDevFix\(/g)).toHaveLength(2);
+    expect(SOURCES.filter((file) => /withDevFix|get\('fix'\)/.test(file.text)).map((file) => file.path)).toEqual(['src/main.js']);
   });
 
   it('the dev server stays on this machine and serves only what the plugin imports', () => {

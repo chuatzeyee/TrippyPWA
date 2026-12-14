@@ -18,6 +18,9 @@
 //
 // Two versions are answered. Version 1 (glassesAnswer) is read by plugins already installed and
 // must not change by one byte: trip-glasses.v1-pin.test.mjs holds its hashes.
+// Version 2 alone also carries three facts (trip-glasses.v2-facts.test.mjs): the typical weather
+// of a day (a seasonal estimate stored with the plan, in Celsius), the coordinates of a stay, and
+// the temperature unit of the account when it is Fahrenheit.
 import { calendarTrips, zonedInstant } from './trip-calendar.mjs';
 import { DAY_MS, addDays, dateOnly, isObject, rows, tripZoneOf } from './trip-calendar-text.mjs';
 
@@ -73,7 +76,49 @@ function trimLegs(pair, refs) {
   return filled(Object.fromEntries(DIRECTIONS.map((way) => [way, isObject(pair[way]) ? trimLeg(pair[way], refs) : {}])));
 }
 
-const trimStay = (stay, refs) => withRef(booked(pick(stay, STAY_KEYS), stayIsBooked(stay)), 'bookingRef', stay.bookingRef, refs);
+// ----- Facts of version 2 alone -----
+
+const TEMP_RANGE = Object.freeze({ min: -90, max: 60 });
+const CONDITION_MAX = 40;
+
+/**
+ * A Celsius value as the number stored, from a number or text holding one; undefined when it is
+ * neither or out of range. Not rounded: the glasses round to a whole degree as the app does, and
+ * a rounding here first could move that by one (2.45 would become 2.5, then 3).
+ */
+function degrees(value) {
+  const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isFinite(number) || number < TEMP_RANGE.min || number > TEMP_RANGE.max) return undefined;
+  return number + 0; // + 0: never a negative zero
+}
+
+/**
+ * itinerary_days.weather as the three facts sent: lowC, highC, condition, in that order.
+ * Empty when no temperature stands: a sky alone says nothing (as js/lib/weather.js reads it).
+ */
+function trimWeather(weather) {
+  if (!isObject(weather)) return {};
+  const lowC = degrees(weather.lowC);
+  const highC = degrees(weather.highC);
+  if (lowC === undefined && highC === undefined) return {};
+  const condition = typeof weather.condition === 'string' ? Array.from(weather.condition.trim()).slice(0, CONDITION_MAX).join('').trim() : '';
+  return { ...(lowC === undefined ? {} : { lowC }), ...(highC === undefined ? {} : { highC }), ...(condition ? { condition } : {}) };
+}
+
+/** Five decimals, about one metre. */
+const roundPoint = (value) => Math.round(value * 1e5) / 1e5 + 0;
+
+/** The point of a stay as { lat, lng }: both numbers, on the globe and not 0,0; else empty. */
+function stayPoint(stay) {
+  const { lat, lng } = stay;
+  const onGlobe = typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  return onGlobe && !(lat === 0 && lng === 0) ? { lat: roundPoint(lat), lng: roundPoint(lng) } : {};
+}
+
+// ----- The parts of a trip, continued -----
+// `facts` is true for version 2 alone: only then are the weather and the point of a stay written.
+
+const trimStay = (stay, refs, facts) => withRef({ ...booked(pick(stay, STAY_KEYS), stayIsBooked(stay)), ...(facts ? stayPoint(stay) : {}) }, 'bookingRef', stay.bookingRef, refs);
 const trimHop = (hop, refs) => withRef(pick(hop, HOP_KEYS), 'ref', hop.ref, refs);
 const trimGroup = (group) => filled({ ...pick(group, ['group']), items: rows(group.items).map((item) => pick(item, CHECK_KEYS)).filter((item) => !isEmpty(item)) });
 
@@ -85,9 +130,9 @@ function trimPrep(prep) {
   return isEmpty(ticks) ? {} : { ticks: { checklist: ticks } };
 }
 
-function trimExtras(extras, refs) {
+function trimExtras(extras, refs, facts) {
   if (!isObject(extras)) return {};
-  const list = (value, trim) => rows(value).map((row) => trim(row, refs)).filter((row) => !isEmpty(row));
+  const list = (value, trim) => rows(value).map((row) => trim(row, refs, facts)).filter((row) => !isEmpty(row));
   return filled({
     flights: trimLegs(extras.flights, refs),
     transport: trimLegs(extras.transport, refs),
@@ -113,21 +158,27 @@ function trimStop(stop, refs) {
   return filled({ ...pick(stop, STOP_KEYS), sort_order: Number(stop.sort_order) || 0, booking });
 }
 
-const trimDay = (day, refs) => ({ ...pick(day, DAY_KEYS), activities: rows(day.activities).map((stop) => trimStop(stop, refs)) });
+const trimDay = (day, refs, facts) => ({
+  ...pick(day, DAY_KEYS),
+  ...(facts ? filled({ weather: trimWeather(day.weather) }) : {}),
+  activities: rows(day.activities).map((stop) => trimStop(stop, refs)),
+});
 
 /**
  * The trimmed copy of one trips row.
  * @param {object} trip  a trips row with itinerary_days and their activities
- * @param {{ refs?: boolean }} [options]  refs: booking references are copied only for `true`
+ * @param {{ refs?: boolean, version?: number }} [options]  refs: booking references are copied only
+ *   for `true`; version: only the number 2 adds the weather of a day and the point of a stay
  * @returns {object|null} a new object; null when `trip` is not an object
  */
 export function trimTrip(trip, options) {
   if (!isObject(trip)) return null;
   const refs = options?.refs === true;
+  const facts = options?.version === 2;
   return {
     ...pick(trip, TRIP_KEYS),
-    ...filled({ wizard_state: trimWizard(trip.wizard_state), extras: trimExtras(trip.extras, refs) }),
-    itinerary_days: rows(trip.itinerary_days).map((day) => trimDay(day, refs)),
+    ...filled({ wizard_state: trimWizard(trip.wizard_state), extras: trimExtras(trip.extras, refs, facts) }),
+    itinerary_days: rows(trip.itinerary_days).map((day) => trimDay(day, refs, facts)),
   };
 }
 
@@ -253,23 +304,35 @@ export function glassesChoice(trips, nowMs, tripId = '') {
 }
 
 /**
+ * The temperature unit of an account, read from profiles.prefs ({ v, values: { temperatureUnit }, at }).
+ * @param {unknown} prefs  the stored envelope, or anything else
+ * @returns {'C'|'F'} 'F' only for that exact envelope with the exact string 'F'; never throws
+ */
+export function tempUnitOf(prefs) {
+  return isObject(prefs) && isObject(prefs.values) && prefs.values.temperatureUnit === 'F' ? 'F' : 'C';
+}
+
+/**
  * The version 2 answer for a link that was found: the list, and one whole trip.
  * The whole trip is the listed one whose id is `tripId`; in every other case (no id, an id of
  * another account, of no trip, of a trip outside the list) it is the automatic trip. The id is
  * matched here, against rows already read for the owner of the link, and is never written back:
  * an id that is not listed gets the very answer a request without an id gets.
+ * The temperatures are always Celsius. `tempUnit` is written last and only as 'F' (absent means
+ * Celsius), in the body and in the tagged text, so the tag moves when the unit does.
  * @param {object[]} trips  the full trips rows of the link's owner
- * @param {{ nowMs: number, refs?: boolean, tripId?: string }} options  refs: calendar_feeds.show_refs
+ * @param {{ nowMs: number, refs?: boolean, tripId?: string, tempUnit?: string }} options  refs: calendar_feeds.show_refs; tempUnit: tempUnitOf(profiles.prefs)
  * @returns {{ body: string, tagged: string }} body: the JSON to send; tagged: the same without generatedAt
  */
 export function glassesAnswer2(trips, options) {
-  const { nowMs, refs = false, tripId = '' } = options ?? {};
+  const { nowMs, refs = false, tripId = '', tempUnit = 'C' } = options ?? {};
   const { auto, listed, asked, chosen } = glassesChoice(trips, nowMs, tripId);
   const shown = refs === true;
   const head = { v: GLASSES_VERSION_2, linked: true };
   const rest = {
     refs: shown, auto: auto ? String(auto.id) : null, pick: asked ? 'id' : 'auto',
-    trips: listed.map(listEntry), trip: chosen ? trimTrip(chosen, { refs: shown }) : null,
+    trips: listed.map(listEntry), trip: chosen ? trimTrip(chosen, { refs: shown, version: GLASSES_VERSION_2 }) : null,
+    ...(tempUnit === 'F' ? { tempUnit: 'F' } : {}),
   };
   return {
     body: JSON.stringify({ ...head, generatedAt: new Date(nowMs).toISOString(), ...rest }),

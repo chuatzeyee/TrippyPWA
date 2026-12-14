@@ -8,6 +8,7 @@ import { trainLegs } from './trains.js';
 import { isBookedStay, stayInfo, bookByDate, isoToUtc } from './trip-extras.js';
 import { checklistKey, legacyChecklistKey } from './tick-keys.js';
 import { clock } from './hud-text.js';
+import { validPoint } from './hud-geo.js';
 
 /** Every fixed English word the glasses show, in one place. */
 export const HUD_WORDS = Object.freeze({
@@ -33,6 +34,8 @@ export const HUD_WORDS = Object.freeze({
   // Home is the opening page of the home day: a menu label and the page word of the header.
   home: 'Home', nextStop: 'Next stop', stops: 'Stops', allDays: 'All days', trips: 'Trips',
   ended: 'Ended', notStored: 'Not stored', syncing: 'Syncing',
+  // The typical weather of a day (a seasonal estimate) and where a stop lies from the phone.
+  typical: 'Typical', here: 'Here',
 });
 const W = HUD_WORDS;
 
@@ -77,8 +80,9 @@ export function shortDate(iso) {
 const details = (pairs) => pairs.map(([label, value]) => ({ label, value: clean(value) })).filter((row) => row.value);
 const facts = (values) => values.map(clean).filter(Boolean);
 // `mark` is the picture of the row on the rail: ride, stay, luggage, food, bookby or place.
-const row = (key, kind, mark, minutes, title, factList, passed, pairs) => ({
-  key, kind, time: clock(minutes), minutes: clock(minutes) ? minutes : null, title: clean(title), facts: facts(factList), passed, detail: details(pairs), mark,
+// `point` is where the row is, { lat, lng }, for a stop or a stay that stores one; null for the rest.
+const row = (key, kind, mark, minutes, title, factList, passed, pairs, point = null) => ({
+  key, kind, time: clock(minutes), minutes: clock(minutes) ? minutes : null, title: clean(title), facts: facts(factList), passed, detail: details(pairs), mark, point,
 });
 
 const FOOD = new Set(['food', 'restaurant', 'cafe']);
@@ -134,7 +138,7 @@ function stopRow(stop, id, minutes, passed, refs) {
     [W.gettingThere, stop.getting_there],
     [W.tips, stop.tips],
     [W.notes, stop.notes],
-  ]);
+  ], validPoint(stop.latitude, stop.longitude));
 }
 
 function trainRow(stop, id, leg, minutes, passed, refs) {
@@ -152,7 +156,7 @@ function trainRow(stop, id, leg, minutes, passed, refs) {
     [W.seats, seatWords(leg)],
     [W.fare, fare],
     [W.reference, refs ? leg.ref : ''],
-  ]);
+  ], validPoint(stop.latitude, stop.longitude));   // for a ride: where it is boarded
 }
 
 // A stop without a time has passed when it is listed before the last timed stop that has passed,
@@ -183,7 +187,7 @@ function stayRow(stay, n, checkingIn, nowMinutes, refs) {
     [W.nights, info ? info.nights : ''],
     [W.booking, isBookedStay(stay) ? W.booked : ''],
     [W.reference, refs ? stay.bookingRef : ''],
-  ]);
+  ], validPoint(stay.lat, stay.lng));
 }
 
 function luggageRow(hop, n, sending, nowMinutes, refs) {

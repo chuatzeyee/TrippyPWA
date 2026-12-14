@@ -92,8 +92,9 @@ export function pipsOf(frame) {
  * with "Today".
  * @param {object} frame  from dayFrame
  * @param {(date: string, dayNumber: number) => string} titleOf
+ * @param {(date: string, dayNumber: number) => string} [weatherOf]  the typical range of a day, '' without one
  */
-export function daysList(frame, titleOf) {
+export function daysList(frame, titleOf, weatherOf = () => '') {
   const { dayCount, start, today } = frame;
   const room = HUD_LIMITS.listItems;
   const todayNumber = today ? daysBetween(start, today) + 1 : 1;
@@ -106,7 +107,7 @@ export function daysList(frame, titleOf) {
     const date = addDays(start, dayNumber - 1);
     return {
       date, dayNumber, lead: date === today ? W.today : `${W.day} ${dayNumber}`, dateLine: dateLine(date), title: titleOf(date, dayNumber),
-      isToday: date === today, isShown: date === frame.date, offset: offsetOf(frame, date),
+      weather: weatherOf(date, dayNumber), isToday: date === today, isShown: date === frame.date, offset: offsetOf(frame, date),
     };
   });
 }
@@ -132,11 +133,15 @@ export function menuOf(day, rows, nextIndex, home = day.isHome) {
   ];
 }
 
-/** The pairs of the menu card, as [label, value]; a pair with no value is left out. */
+/**
+ * The pairs of the menu card, as [label, value]; a pair with no value is left out. The typical
+ * range of the day (a seasonal estimate, so it is labelled Typical) stands right after the day.
+ */
 export function summaryOf({ title, day, next, countdown, ahead }) {
   return [
     [W.trip, title],
     [W.day, `${day.dayNumber} ${W.of} ${day.dayCount}${GAP}${day.dateLine}`],
+    [W.typical, day.weather?.range ?? ''],
     ...(next ? [[W.next, [next.time, countdown].filter(Boolean).join(GAP)], ['', next.title]] : []),
     ...(day.isToday ? [[W.ahead, String(ahead)]] : []),
   ].filter((pair) => pair[1]);
@@ -153,10 +158,12 @@ function pillOf(model, row) {
  * @param {object} model   from buildHud
  * @param {string} rowKey  the key of a row of the day on screen
  * @returns {{ key: string, rowIndex: number, mark: string, big: string, pill: string, title: string, facts: string[],
+ *   where: string, point: { lat: number, lng: number }|null,
  *   pairs: Array<{ label: string, value: string }>, position: { n: number, of: number }, nextKey: string, prevKey: string }|null}
  *   big is the time ('' when the row has none); position is the 1-based place among the rows of the
  *   day, in the order of the day; nextKey and prevKey are the rows after and before it in that
- *   order, '' at the ends. null when the key is not a row of the model. Never throws.
+ *   order, '' at the ends; where is how far off and which way the row lies from the phone ('' when
+ *   that is not known). null when the key is not a row of the model. Never throws.
  */
 export function stopFacts(model, rowKey) {
   if (!isObject(model) || typeof rowKey !== 'string') return null;
@@ -167,6 +174,7 @@ export function stopFacts(model, rowKey) {
   const keyAt = (index) => (isObject(rows[index]) && typeof rows[index].key === 'string' ? rows[index].key : '');
   return {
     key: row.key, rowIndex, mark: row.mark, big: row.time || '', pill: pillOf(model, row), title: row.title, facts: listOf(row.facts),
+    where: typeof row.where === 'string' ? row.where : '', point: isObject(row.point) ? row.point : null,
     pairs: listOf(row.detail), position: { n: rowIndex + 1, of: rows.length }, nextKey: keyAt(rowIndex + 1), prevKey: keyAt(rowIndex - 1),
   };
 }

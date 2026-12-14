@@ -8,14 +8,23 @@ const url = `${ORIGIN}/functions/v1/trip-calendar/${TOKEN}.json?v=2`;
 describe('readAnswer', () => {
   it('reads a version 2 body: the list, the automatic id, the pick and the one whole trip', () => {
     expect(readAnswer(sampleFeed2())).toEqual({
-      version: 2, linked: true, refs: false, auto: LIVE_ID, pick: 'auto', trips: sampleTripList(), trip: sampleTrip({ id: LIVE_ID }),
+      version: 2, linked: true, refs: false, auto: LIVE_ID, pick: 'auto', trips: sampleTripList(), trip: sampleTrip({ id: LIVE_ID }), tempUnit: 'C',
     });
     expect(readAnswer(sampleFeed2({ refs: true, pick: 'id', auto: null, trip: null }))).toMatchObject({ refs: true, pick: 'id', auto: null, trip: null });
   });
 
   it('reads a version 1 body (the function before its deploy) as one trip with no list', () => {
-    expect(readAnswer(sampleFeed())).toEqual({ version: 1, linked: true, refs: false, auto: 'trip-1', pick: 'auto', trips: [], trip: sampleTrip() });
+    expect(readAnswer(sampleFeed())).toEqual({ version: 1, linked: true, refs: false, auto: 'trip-1', pick: 'auto', trips: [], trip: sampleTrip(), tempUnit: 'C' });
     expect(readAnswer(sampleFeed({ trip: null }))).toMatchObject({ version: 1, auto: null, trips: [], trip: null });
+  });
+
+  it('reads the temperature unit: Fahrenheit for the exact letter in a version 2 body, Celsius for all else', () => {
+    expect(readAnswer(sampleFeed2({ tempUnit: 'F' })).tempUnit).toBe('F');
+    for (const tempUnit of ['C', 'f', 'K', '', null, undefined, 1, true, ['F'], { unit: 'F' }]) expect([tempUnit, readAnswer(sampleFeed2({ tempUnit })).tempUnit]).toEqual([tempUnit, 'C']);
+    expect(readAnswer(sampleFeed2()).tempUnit).toBe('C');
+    // Version 1 never says it: a function before its deploy reads as Celsius whatever it holds.
+    expect(readAnswer(sampleFeed({ tempUnit: 'F' })).tempUnit).toBe('C');
+    expect(readAnswer({ v: 2, linked: false, tempUnit: 'F' })).toEqual({ version: 2, linked: false });
   });
 
   it('reads not linked in both versions', () => {

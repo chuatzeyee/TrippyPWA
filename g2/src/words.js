@@ -44,6 +44,9 @@ export const PROBE_WORDS = Object.freeze({
   row: 'Row', nextPage: 'Next page', tapped: 'Tapped', tapRow: tap('Row'), endTest: swipe('End test'), icons: 'Icons',
   macron: 'Macron', kana: 'Kana', kanji: 'Kanji', marks: 'Marks', shapes: 'Shapes', digits: 'Digits',
   tap: 'Tap', double: 'Double tap', up: 'Swipe up', down: 'Swipe down', first: 'First', events: 'Events',
+  // The Location page: how the reading of the phone's position stands. Never the position itself.
+  location: 'Location', on: 'On', off: 'Off', fix: 'Fix', yes: 'Yes', firstFix: 'First fix', accuracy: 'Accuracy', heading: 'Heading',
+  age: 'Age', seconds: 's', metres: 'm',
 });
 
 /** The text marks of the rail in dots mode, by row state. All three are in the font and 20 px wide. */

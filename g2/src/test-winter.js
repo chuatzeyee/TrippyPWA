@@ -62,6 +62,48 @@ export function winterTrip(over = {}) {
   };
 }
 
+// What feed version 2 adds, all invented: a typical weather for five of the six days (day 6 has
+// none), a place for most stops of days 2 and 4 (the soba lunch, b3, has none) and for the hotel
+// in Matsumoto.
+export const WINTER_WEATHER = Object.freeze({
+  w1: { lowC: -6, highC: 1, condition: 'snow' }, w2: { lowC: -9, highC: -3, condition: 'snow' }, w3: { lowC: -8, highC: -4, condition: 'cloudy' },
+  w4: { lowC: -7, highC: -2, condition: 'snow' }, w5: { lowC: -5, highC: -5, condition: 'fog' },
+});
+export const WINTER_PLACES = Object.freeze({
+  b1: { latitude: 36.6617, longitude: 138.1877 }, b2: { latitude: 36.6431, longitude: 138.1887 }, b4: { latitude: 36.2386, longitude: 137.9689 },
+  b5: { latitude: 36.2349, longitude: 137.9716 }, d1: { latitude: 36.2308, longitude: 137.9644 }, d3: { latitude: 36.7327, longitude: 138.4622 },
+});
+export const WINTER_STAY = Object.freeze({ lat: 36.23701, lng: 137.96912 });
+
+/** The winter trip with its weather and its places; `over` as winterTrip takes it. */
+export function winterSeason(over = {}) {
+  const base = winterTrip();
+  return {
+    ...base,
+    extras: { ...base.extras, accommodation: base.extras.accommodation.map((stay, n) => (n === 1 ? { ...stay, ...WINTER_STAY } : stay)) },
+    itinerary_days: base.itinerary_days.map((day) => ({
+      ...day, ...(WINTER_WEATHER[day.id] ? { weather: WINTER_WEATHER[day.id] } : {}),
+      activities: day.activities.map((entry) => ({ ...entry, ...(WINTER_PLACES[entry.id] ?? {}) })),
+    })),
+    ...over,
+  };
+}
+
+/**
+ * The same trip drawn out to a fortnight, 8 to 21 February: a trip of fourteen days has no pips in
+ * its header, which is where the typical range of a day has room. Days 7 to 14 hold one stop each;
+ * day 14 has no estimate.
+ */
+export function winterFortnight(over = {}) {
+  const base = winterSeason();
+  const more = Array.from({ length: 8 }, (unused, i) => ({
+    id: `w${7 + i}`, day_number: 7 + i, date: `2027-02-${14 + i}`, title: `Hakuba valley day ${i + 1}`,
+    ...(i < 7 ? { weather: { lowC: -9 + i, highC: -2 + i, condition: 'snow' } } : {}),
+    activities: [stop(`g${i}`, 0, '10:00', 'morning', `Happo ridge walk ${i + 1}`)],
+  }));
+  return { ...base, title: 'Shinshū fortnight', end_date: '2027-02-21', itinerary_days: [...base.itinerary_days, ...more], ...over };
+}
+
 /** The feed the model takes, with the winter trip as its one trip. */
 export const winterFeed = (over = {}) => ({ linked: true, refs: false, trip: winterTrip(over) });
 

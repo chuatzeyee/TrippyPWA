@@ -21,6 +21,18 @@ const COLUMNS = Object.freeze({
   stops: [{ x: LIST.first, w: 75 }, { x: 110, w: 380 }, { x: 496, w: 76 }],
   menu: [{ x: LIST.first, w: 205 }],
 });
+// Days with the typical range of a day in a column of its own, between the date and the title.
+// The column is as wide as the widest range of the list, so no range is ever cut; the title has
+// what is left. A range wider than `max` (none is: the widest Fahrenheit one is 130 px) gets no column.
+const DAYS_RANGE = Object.freeze({ lead: { x: LIST.first, w: 70 }, date: { x: 103, w: 120 }, x: 226, gap: 4, max: 140, end: 572 });
+function daysColumns(t, ranges) {
+  const widest = Math.max(0, ...ranges.map((range) => t.width(range)));
+  const w = Math.ceil(widest) + SLACK;
+  if (!widest || w > DAYS_RANGE.max) return null;
+  const x = DAYS_RANGE.x + w + DAYS_RANGE.gap;
+  return [DAYS_RANGE.lead, DAYS_RANGE.date, { x: DAYS_RANGE.x, w }, { x, w: DAYS_RANGE.end - x }];
+}
+
 const CARD = Object.freeze({
   frame: { x: 244, y: 34, w: 330, h: 200 }, labels: { x: 258, y: 46, w: 84, h: 162 }, values: { x: 346, y: 46, w: 220, h: 162 }, lines: 6,
 });
@@ -101,13 +113,17 @@ export function stopsScreen(model, view, measure, look) {
 
 /**
  * The days of the trip in plain order, in three columns: "Day 3" (or "Today"), the date and the
- * title of the day. It opens on the day on screen. picks: the dates.
+ * title of the day; four when a listed day has a typical range ("-9° to -3°"), which stands
+ * before the title. A day with no estimate leaves its cell empty. It opens on the day on screen.
+ * picks: the dates.
  */
 export function daysScreen(model, view, measure, look) {
   const t = fitter(measure);
+  const ranges = model.days.map((day) => t.one(day.weather));
+  const four = daysColumns(t, ranges);
   return listPage(t, 'days', model, look, {
-    title: [`${WORDS.days} ${model.day.dayCount}`, model.trip.title], columns: COLUMNS.days, withPips: false,
-    rows: model.days.map((day) => [t.one(day.lead), t.one(day.dateLine), t.one(day.title)]),
+    title: [`${WORDS.days} ${model.day.dayCount}`, model.trip.title], columns: four ?? COLUMNS.days, withPips: false,
+    rows: model.days.map((day, i) => [t.one(day.lead), t.one(day.dateLine), ...(four ? [ranges[i]] : []), t.one(day.title)]),
     picks: model.days.map((day) => day.date), focus: startFocus(view.focus, model.days.findIndex((day) => day.date === model.day.date)),
   });
 }

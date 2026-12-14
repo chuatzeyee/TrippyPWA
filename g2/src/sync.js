@@ -3,6 +3,7 @@
 // with the ETag by itself and hands back the body either way, so no header is sent from here.
 // The plugin asks for version 2 (a short list of trips and one whole trip). A function that has
 // not been deployed yet ignores the question and answers version 1 (one trip, no list): both are read.
+// A version 2 answer may say the temperature unit chosen in Trippy: the exact letter F, else Celsius.
 const TIMEOUT_MS = 15000;
 const LIST_MAX = 20;
 const ENTRY_KEYS = Object.freeze(['id', 'title', 'start_date', 'end_date', 'timezone']);
@@ -27,14 +28,15 @@ const idOf = (trip) => (isObject(trip) && trip.id !== null && trip.id !== undefi
 /**
  * A feed body of either version as one shape; null for anything else.
  * @returns {{ version: 1|2, linked: false } | { version: 1|2, linked: true, refs: boolean, auto: string|null,
- *   pick: 'auto'|'id', trips: object[], trip: object|null } | null}
- *   A version 1 body has no list: trips is empty and auto is the id of its one trip.
+ *   pick: 'auto'|'id', trips: object[], trip: object|null, tempUnit: 'C'|'F' } | null}
+ *   A version 1 body has no list: trips is empty and auto is the id of its one trip. tempUnit is
+ *   'F' only when a version 2 body says exactly that.
  */
 export function readAnswer(body) {
   if (!isObject(body) || (body.v !== 1 && body.v !== 2) || typeof body.linked !== 'boolean') return null;
   if (body.linked === false) return { version: body.v, linked: false };
   if (!tripOrNull(body.trip)) return null;
-  const base = { version: body.v, linked: true, refs: body.refs === true, trip: body.trip };
+  const base = { version: body.v, linked: true, refs: body.refs === true, trip: body.trip, tempUnit: body.v === 2 && body.tempUnit === 'F' ? 'F' : 'C' };
   if (body.v === 1) return { ...base, auto: idOf(body.trip), pick: 'auto', trips: [] };
   if (!Array.isArray(body.trips)) return null;
   return {

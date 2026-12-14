@@ -1,10 +1,10 @@
 // What the plugin keeps on the phone, in the Even app's storage with a second copy in the WebView's
-// own: the link, the three settings, the chosen trip, the short list of trips and the last two
+// own: the link, the settings, the chosen trip, the short list of trips and the last two
 // trips fetched (one key each, so one large trip cannot push the other out).
 //   trippy.g2.link      { v: 2, link, refused }       the code of the link (card.js keeps a bare copy for the Dashboard card)
 //   trippy.g2.settings  see settings.js
 //   trippy.g2.choice    { v: 1, tripId }              null is automatic
-//   trippy.g2.list      { v: 1, syncedAt, refs, auto, trips }
+//   trippy.g2.list      { v: 1, syncedAt, refs, auto, trips, tempUnit }   tempUnit 'F' or 'C'; a list stored before it existed reads as 'C'
 //   trippy.g2.trip.a/b  { v: 1, id, syncedAt, refs, trip }
 // The size the Even app accepts is not documented, so every write is read back; when a whole trip
 // does not stick, a copy holding only the days from today on is tried.
@@ -47,6 +47,7 @@ export const parseChoice = (text) => parsed(text, (value) => (value.v === 1 && t
 export const parseList = (text) => parsed(text, (value) => (value.v !== 1 || !Array.isArray(value.trips) ? null : {
   v: 1, syncedAt: stamp(value.syncedAt), refs: value.refs === true, auto: typeof value.auto === 'string' && value.auto ? value.auto : null,
   trips: value.trips.filter((entry) => isObject(entry) && typeof entry.id === 'string' && entry.id).slice(0, LIST_MAX),
+  tempUnit: value.tempUnit === 'F' ? 'F' : 'C',
 }));
 
 export const parseTripRecord = (text) => parsed(text, (value) => (value.v !== 1 || typeof value.id !== 'string' || !value.id || !isObject(value.trip) ? null
@@ -133,7 +134,7 @@ async function migrate(bridge, backup, today) {
   const id = trip && trip.id !== null && trip.id !== undefined && trip.id !== '' ? String(trip.id) : null;
   const refs = linked && feed.refs === true;
   const link = { v: 2, link: old.link, refused: feed?.linked === false };
-  const list = linked ? { v: 1, syncedAt: old.syncedAt, refs, auto: id, trips: [] } : null;
+  const list = linked ? { v: 1, syncedAt: old.syncedAt, refs, auto: id, trips: [], tempUnit: 'C' } : null;
   const record = id ? { v: 1, id, syncedAt: old.syncedAt, refs, trip } : null;
   const wrote = [
     await saveItem(bridge, backup, KEYS.link, link),

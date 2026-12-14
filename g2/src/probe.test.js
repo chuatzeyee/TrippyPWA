@@ -1,18 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { probeStart, probeStep, probeResults, imageRows, eventRows, PROBE_PAGES, PROBE_LIST_ROWS } from './probe.js';
+import { probeStart, probeStep, probeResults, imageRows, eventRows, locationRows, PROBE_PAGES, PROBE_LIST_ROWS } from './probe.js';
 
 const tap = { type: 'tap', source: 'sys', index: 0 };
 const listTap = (index) => ({ type: 'tap', source: 'list', index });
 const walk = (inputs, from = probeStart()) => inputs.reduce((state, [input, at]) => probeStep(state, input, at), from);
-const onTaps = () => walk([[tap, 0], [tap, 1000], [tap, 2000], [listTap(0), 3000]]);
+const onTaps = () => walk([[tap, 0], [tap, 1000], [tap, 2000], [tap, 2500], [listTap(0), 3000]]);
+const onLocation = () => walk([[tap, 0], [tap, 1000], [tap, 2000]]);
+const located = (stats, from = onLocation()) => probeStep(from, { location: stats }, 5000);
 
 describe('the Display test', () => {
-  it('has five pages and starts on the first', () => {
-    expect(PROBE_PAGES).toEqual(['brightness', 'glyphs', 'rail', 'list', 'taps']);
-    expect(probeStart()).toEqual({ page: 0, images: [], tapped: '', events: [], lastAt: null, done: false });
+  it('has six pages, Location after the rail, and starts on the first', () => {
+    expect(PROBE_PAGES).toEqual(['brightness', 'glyphs', 'rail', 'location', 'list', 'taps']);
+    expect(probeStart()).toEqual({ page: 0, images: [], tapped: '', events: [], lastAt: null, done: false, location: null });
   });
 
-  it('a tap moves on from pages 1 to 3, a double tap goes back a page', () => {
+  it('a tap moves on from pages 1 to 4, a double tap goes back a page', () => {
+    expect(PROBE_PAGES[walk([[tap, 0], [tap, 500], [tap, 900], [tap, 1300]]).page]).toBe('list');
+    expect(PROBE_PAGES[onLocation().page]).toBe('location');
     expect(walk([[tap, 0]]).page).toBe(1);
     expect(walk([[tap, 0], [tap, 500], [tap, 900]]).page).toBe(3);
     expect(walk([[tap, 0], [tap, 500], [{ type: 'double', source: 'sys', index: 0 }, 900]]).page).toBe(1);
@@ -21,12 +25,12 @@ describe('the Display test', () => {
   });
 
   it('on the list page only the list counts: the first item, Next page, moves on, and a row is noted', () => {
-    const list = walk([[tap, 0], [tap, 1], [tap, 2]]);
-    expect(probeStep(list, tap, 10).page).toBe(3);
-    expect(probeStep(list, listTap(0), 10).page).toBe(4);
-    expect(probeStep(list, listTap(1), 10)).toMatchObject({ page: 3, tapped: 'Row 1' });
+    const list = walk([[tap, 0], [tap, 1], [tap, 2], [tap, 3]]);
+    expect(probeStep(list, tap, 10).page).toBe(4);
+    expect(probeStep(list, listTap(0), 10).page).toBe(5);
+    expect(probeStep(list, listTap(1), 10)).toMatchObject({ page: 4, tapped: 'Row 1' });
     expect(probeStep(list, listTap(3), 10).tapped).toBe('Row 3');
-    expect(probeStep(list, listTap(PROBE_LIST_ROWS), 10)).toMatchObject({ page: 3, tapped: 'Row 6' });
+    expect(probeStep(list, listTap(PROBE_LIST_ROWS), 10)).toMatchObject({ page: 4, tapped: 'Row 6' });
   });
 
   it('times the pictures of the rail page, afresh on each visit', () => {
@@ -40,7 +44,7 @@ describe('the Display test', () => {
   it('on the taps page keeps the last six gestures with the gap since the one before, unfiltered', () => {
     const state = walk([[tap, 5000], [tap, 5352], [{ type: 'double', source: 'sys', index: 0 }, 5352], [{ type: 'up', source: 'text', index: 0 }, 7000]], onTaps());
     expect(eventRows(state)).toEqual([{ label: 'Tap', value: 'First' }, { label: 'Tap', value: '352 ms' }, { label: 'Double tap', value: '0 ms' }, { label: 'Swipe up', value: '1648 ms' }]);
-    expect(state).toMatchObject({ page: 4, done: false });
+    expect(state).toMatchObject({ page: 5, done: false });
     const many = walk(Array.from({ length: 9 }, (unused, n) => [tap, 8000 + n * 100]), state);
     expect(eventRows(many)).toHaveLength(6);
   });
@@ -60,10 +64,58 @@ describe('the Display test', () => {
   });
 
   it('gives the phone page labelled rows of what was found', () => {
-    const state = walk([[{ image: { id: 10, ok: true, ms: 120 } }, 0], [tap, 1], [tap, 2], [tap, 3], [listTap(2), 4], [listTap(0), 5], [tap, 6]]);
+    const state = walk([[{ image: { id: 10, ok: true, ms: 120 } }, 0], [tap, 1], [tap, 2], [tap, 3], [tap, 3], [listTap(2), 4], [listTap(0), 5], [tap, 6]]);
     expect(probeResults(state)).toEqual([
-      { label: 'Display test', value: '5 of 5' }, { label: 'List', value: 'Row 2' }, { label: 'Tap', value: 'First' },
+      { label: 'Display test', value: '6 of 6' }, { label: 'List', value: 'Row 2' }, { label: 'Tap', value: 'First' },
     ]);
-    expect(probeResults(walk([[tap, 1], [tap, 2], [{ image: { id: 10, ok: true, ms: 120 } }, 3]]))).toEqual([{ label: 'Display test', value: '3 of 5' }, { label: 'Image 1', value: '120 ms' }]);
+    expect(probeResults(walk([[tap, 1], [tap, 2], [{ image: { id: 10, ok: true, ms: 120 } }, 3]]))).toEqual([{ label: 'Display test', value: '3 of 6' }, { label: 'Image 1', value: '120 ms' }]);
+  });
+});
+
+describe('the Location page of the Display test', () => {
+  const OFF = { state: 'off', firstFixMs: null, accuracy: null, heading: null, ageMs: null };
+  const FIX = { state: 'fix', firstFixMs: 3240, accuracy: 18.4, heading: 214.4, ageMs: 12300 };
+  const rows = (state) => locationRows(state).map((row) => `${row.label} ${row.value}`);
+
+  it('has no row before the page was visited', () => {
+    expect(locationRows(probeStart())).toEqual([]);
+    expect(locationRows(onLocation())).toEqual([]);
+  });
+
+  it('Location off: one row, and nothing else', () => {
+    expect(locationRows(located(OFF))).toEqual([{ label: 'Location', value: 'Off' }]);
+  });
+
+  it('on and waiting, then a fix with its first fix time, accuracy, heading and age', () => {
+    expect(rows(located({ ...OFF, state: 'waiting' }))).toEqual(['Location On', 'Fix Waiting']);
+    expect(rows(located(FIX))).toEqual(['Location On', 'Fix Yes', 'First fix 3.2 s', 'Accuracy 18 m', 'Heading 214°', 'Age 12 s']);
+  });
+
+  it('a fix with no heading says None, and one with no accuracy leaves that row out', () => {
+    expect(rows(located({ ...FIX, heading: null, accuracy: null }))).toEqual(['Location On', 'Fix Yes', 'First fix 3.2 s', 'Heading None', 'Age 12 s']);
+  });
+
+  it('no reading (refused, switched off in the phone, or no fix): Fix None', () => {
+    expect(rows(located({ ...OFF, state: 'none' }))).toEqual(['Location On', 'Fix None']);
+  });
+
+  it('keeps five facts and never a coordinate, whatever it is handed', () => {
+    const state = located({ ...FIX, lat: 43.123456, lng: 141.987654, latitude: 43.123456, longitude: 141.987654 });
+    expect(Object.keys(state.location).sort()).toEqual(['accuracy', 'ageMs', 'firstFixMs', 'heading', 'state']);
+    expect(JSON.stringify([state, probeResults(state)])).not.toMatch(/43\.12|141\.98/);
+    for (const bad of [{ state: 'somewhere' }, {}, 'fix']) expect(located(bad).location).toBeNull();
+  });
+
+  it('the same stats again are no news, and the state handed in is never changed', () => {
+    const first = located(FIX);
+    expect(probeStep(first, { location: { ...FIX } }, 6000)).toBe(first);
+    expect(probeStep(first, { location: { ...FIX, ageMs: 27000 } }, 6000)).not.toBe(first);
+    const frozen = Object.freeze({ ...onLocation(), location: Object.freeze({ ...OFF }) });
+    expect(() => probeStep(frozen, { location: FIX }, 0)).not.toThrow();
+  });
+
+  it('its rows stand in what the phone page is given, after the pictures and before the list', () => {
+    const state = walk([[tap, 9000], [listTap(2), 9500]], located(FIX));
+    expect(probeResults(state).map((row) => row.label)).toEqual(['Display test', 'Location', 'Fix', 'First fix', 'Accuracy', 'Heading', 'Age', 'List']);
   });
 });

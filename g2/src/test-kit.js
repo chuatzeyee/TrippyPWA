@@ -22,19 +22,25 @@ export const shapedMeasure = Object.freeze({
 });
 
 /**
- * @param {{ stored?: Record<string, string>, maxBytes?: number, createResult?: number }} [given]
+ * @param {{ stored?: Record<string, string>, maxBytes?: number, createResult?: number, locate?: unknown }} [given]
  *   maxBytes: values longer than this are refused, like a store with a size limit
+ *   locate: what the host answers when asked where the phone is (a reading, null, or a function
+ *   giving either); without it the bridge has no such call at all, like a host that never had one
  */
-export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0, time = null } = {}) {
+export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0, time = null, locate } = {}) {
   const items = new Map(Object.entries(stored));
   const listeners = [];
   const calls = [];
+  const writes = [];
   const pictures = new Map();
   let page = null;
   const put = (next) => { page = structuredClone(next); pictures.clear(); return true; };
   return {
     calls,
     items,
+    /** Every value ever handed to setItem, kept or refused, as [key, value]. */
+    writes,
+    ...(locate === undefined ? {} : { async locate(timeoutMs) { calls.push(['locate', timeoutMs]); return typeof locate === 'function' ? locate() : locate; } }),
     /** What a picture send answers, and how long it takes on the fake time (see fakeTime). */
     imageResult: true,
     imageDelayMs: 0,
@@ -69,6 +75,7 @@ export function fakeBridge({ stored = {}, maxBytes = Infinity, createResult = 0,
     async exit(mode) { calls.push(['exit', mode]); return true; },
     async getItem(key) { return items.get(key) ?? ''; },
     async setItem(key, value) {
+      writes.push([key, value]);
       if (byteLength(value) > maxBytes) return false;
       items.set(key, value);
       return true;

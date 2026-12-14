@@ -65,7 +65,7 @@ export function createData({ bridge, backup = null, fetchImpl, origin, now, devi
     }
     const syncedAt = now();
     if (s.refused) await saveItem(bridge, backup, KEYS.link, { v: 2, link: s.link, refused: false });
-    set({ refused: false, syncFailed: false, list: { v: 1, syncedAt, refs: answer.refs, auto: answer.auto, trips: answer.trips } });
+    set({ refused: false, syncFailed: false, list: { v: 1, syncedAt, refs: answer.refs, auto: answer.auto, trips: answer.trips, tempUnit: answer.tempUnit === 'F' ? 'F' : 'C' } });
     await saveItem(bridge, backup, KEYS.list, s.list);
     // A version 2 list is the whole truth: a stored trip it no longer names (deleted, or ended
     // long ago) is forgotten. A version 1 answer has no list and says nothing about the others.

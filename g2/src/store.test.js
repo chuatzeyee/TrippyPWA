@@ -7,7 +7,7 @@ import { fakeBridge, TOKEN, OTHER_TOKEN } from './test-kit.js';
 const TODAY = '2027-03-11';
 const record = (id = LIVE_ID, syncedAt = 1000, over = {}) => ({ v: 1, id, syncedAt, refs: false, trip: sampleTrip({ id, ...over }) });
 const linkRecord = (over = {}) => ({ v: 2, link: TOKEN, refused: false, ...over });
-const listRecord = (over = {}) => ({ v: 1, syncedAt: 1000, refs: false, auto: LIVE_ID, trips: sampleTripList(), ...over });
+const listRecord = (over = {}) => ({ v: 1, syncedAt: 1000, refs: false, auto: LIVE_ID, trips: sampleTripList(), tempUnit: 'C', ...over });
 const memory = (stored = {}) => {
   const items = new Map(Object.entries(stored));
   return { items, getItem: (key) => items.get(key) ?? null, setItem: (key, value) => { items.set(key, value); }, removeItem: (key) => { items.delete(key); } };
@@ -31,7 +31,7 @@ describe('the stored state', () => {
     expect(await saveTrip(bridge, null, 'a', record(), TODAY)).toBe('full');
     expect(await saveTrip(bridge, null, 'b', record(SEOUL_ID, 2000), TODAY)).toBe('full');
     expect(await loadState(bridge, null, TODAY)).toEqual({
-      link: TOKEN, refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: false }, choice: { v: 1, tripId: SEOUL_ID },
+      link: TOKEN, refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: false, location: false }, choice: { v: 1, tripId: SEOUL_ID },
       list: listRecord(), slots: { a: record(), b: record(SEOUL_ID, 2000) }, migrated: false,
     });
   });
@@ -40,7 +40,13 @@ describe('the stored state', () => {
     for (const text of ['', '{', 'null', '[]', 42, JSON.stringify({ v: 1, link: TOKEN }), JSON.stringify({ v: 2, link: 'short' })]) expect(parseLinkRecord(text)).toBe(null);
     for (const text of ['', '{', JSON.stringify({ v: 1, tripId: 7 }), JSON.stringify({ v: 2, tripId: SEOUL_ID })]) expect(parseChoice(text)).toEqual({ v: 1, tripId: null });
     expect(parseList(JSON.stringify({ v: 1, trips: 'x' }))).toBe(null);
-    expect(parseList(JSON.stringify({ v: 1, syncedAt: 'x', auto: 7, trips: [{ id: LIVE_ID }, { title: 'no id' }, null] }))).toEqual({ v: 1, syncedAt: null, refs: false, auto: null, trips: [{ id: LIVE_ID }] });
+    expect(parseList(JSON.stringify({ v: 1, syncedAt: 'x', auto: 7, trips: [{ id: LIVE_ID }, { title: 'no id' }, null] }))).toEqual({ v: 1, syncedAt: null, refs: false, auto: null, trips: [{ id: LIVE_ID }], tempUnit: 'C' });
+    // The temperature unit: kept for the exact letter F; a list stored before it existed reads as Celsius.
+    expect(parseList(JSON.stringify(listRecord({ tempUnit: 'F' }))).tempUnit).toBe('F');
+    const { tempUnit, ...old } = listRecord();
+    expect(tempUnit).toBe('C');
+    expect(parseList(JSON.stringify(old))).toEqual(listRecord());
+    for (const unit of ['f', 'K', 1, null, true]) expect(parseList(JSON.stringify(listRecord({ tempUnit: unit }))).tempUnit).toBe('C');
     for (const text of ['', JSON.stringify({ v: 1, id: LIVE_ID, trip: [] }), JSON.stringify({ v: 1, id: '', trip: {} })]) expect(parseTripRecord(text)).toBe(null);
     expect(parseEnvelope(JSON.stringify({ v: 1, link: TOKEN, syncedAt: 'x', feed: 'text' }))).toEqual({ v: 1, link: TOKEN, syncedAt: null, feed: null });
   });
@@ -87,7 +93,7 @@ describe('the stored state', () => {
     const backup = memory(stored);
     await clearState(bridge, backup);
     expect(await loadState(bridge, backup, TODAY)).toEqual({
-      link: '', refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: true }, choice: { v: 1, tripId: null }, list: null, slots: { a: null, b: null }, migrated: false,
+      link: '', refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: true, location: false }, choice: { v: 1, tripId: null }, list: null, slots: { a: null, b: null }, migrated: false,
     });
     expect([...bridge.items.values()].join('') + [...backup.items.values()].join('')).not.toContain(TOKEN);
   });
