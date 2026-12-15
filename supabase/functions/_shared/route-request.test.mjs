@@ -12,7 +12,7 @@ const BAD = { ok: false, reason: 'request' };
 
 describe('ROUTE_LIMITS', () => {
   it('holds the numbers of the contract and cannot be changed', () => {
-    expect(ROUTE_LIMITS).toEqual({ bodyBytes: 1024, straightM: 6000, routeM: 12000, linePoints: 2000, steps: 200, nameChars: 80, upstreamMs: 8000, userHour: 20, userDay: 60, allDay: 2500 });
+    expect(ROUTE_LIMITS).toEqual({ bodyBytes: 1024, straightM: 100000, routeM: 200000, linePoints: 2000, steps: 200, nameChars: 80, upstreamMs: 8000, userHour: 20, userDay: 60, allDay: 2500 });
     expect(Object.isFrozen(ROUTE_LIMITS)).toBe(true);
   });
 
@@ -126,9 +126,9 @@ describe('straightMetres', () => {
     expect(straightMetres({ lat: 5, lng: 179.999 }, { lat: 5, lng: -179.999 })).toBeLessThan(250);
   });
 
-  it('puts 5999 m under the limit and 6001 m over it', () => {
-    expect(straightMetres(FROM, north(5999))).toBeCloseTo(5999, 3);
-    expect(straightMetres(FROM, north(5999)) > ROUTE_LIMITS.straightM).toBe(false);
-    expect(straightMetres(FROM, north(6001)) > ROUTE_LIMITS.straightM).toBe(true);
+  it('puts 99999 m under the limit and 100001 m over it', () => {
+    expect(straightMetres(FROM, north(99999))).toBeCloseTo(99999, 0);
+    expect(straightMetres(FROM, north(99999)) > ROUTE_LIMITS.straightM).toBe(false);
+    expect(straightMetres(FROM, north(100001)) > ROUTE_LIMITS.straightM).toBe(true);
   });
 });

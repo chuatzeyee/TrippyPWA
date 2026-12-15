@@ -11,8 +11,8 @@
  */
 export const ROUTE_LIMITS = Object.freeze({
   bodyBytes: 1024,
-  straightM: 6000,
-  routeM: 12000,
+  straightM: 100000,
+  routeM: 200000,
   linePoints: 2000,
   steps: 200,
   nameChars: 80,

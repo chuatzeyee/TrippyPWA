@@ -13,7 +13,7 @@ const KEY = 'invented-key-9f31';
 const USER = '6f1b7a52-0d3e-4c7a-9a55-2b1d8e4f0a11';
 const FROM = { lat: 12.50007, lng: 34.50003 };
 const TO = { lat: 12.50183, lng: 34.50204 };
-const FAR = { lat: 12.56, lng: 34.5 };
+const FAR = { lat: 13.5, lng: 34.5 };
 const bodyOf = (over = {}) => JSON.stringify({ v: 1, t: TOKEN, from: FROM, to: TO, ...over });
 const refusedWith = (reason) => ({ v: 1, linked: true, ok: false, reason });
 
@@ -69,7 +69,7 @@ describe('routeAnswer: before anything is looked up', () => {
     expect(w.calls.order).toEqual([]);
   });
 
-  it('refuses two points more than 6 km apart before the database, the count and the service', async () => {
+  it('refuses two points more than 100 km apart before the database, the count and the service', async () => {
     const w = world();
     const answer = await post(bodyOf({ to: FAR }), w);
     expect(answer.status).toBe(200);
@@ -205,13 +205,13 @@ describe('routeAnswer: the routing request', () => {
     expect(broken.calls.log).toEqual([['upstream answer', 'service']]);
   });
 
-  it('says none for a ferry and for an empty answer, far for a route over 12 km', async () => {
+  it('says none for a ferry and for an empty answer, far for a route over 200 km', async () => {
     const ferry = world({ upstream: () => ({ status: 200, text: async () => fixtureText('ferry') }) });
     expect(json(await post(bodyOf(), ferry))).toEqual(refusedWith('none'));
     const empty = world({ upstream: () => ({ status: 200, text: async () => '{"features":[]}' }) });
     expect(json(await post(bodyOf(), empty))).toEqual(refusedWith('none'));
     const long = JSON.parse(fixtureText('plain'));
-    long.features[0].properties.distance = 12001;
+    long.features[0].properties.distance = 200001;
     const far = world({ upstream: () => ({ status: 200, text: async () => JSON.stringify(long) }) });
     expect(json(await post(bodyOf(), far))).toEqual(refusedWith('far'));
   });

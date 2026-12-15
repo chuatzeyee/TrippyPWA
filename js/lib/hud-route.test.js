@@ -12,7 +12,7 @@ describe('the limits and the words', () => {
     expect(Object.isFrozen(ROUTE_LIMITS)).toBe(true);
     expect(Object.isFrozen(ROUTE_WORDS)).toBe(true);
     expect(ROUTE_LIMITS).toMatchObject({
-      walkMaxM: 5000, arriveM: 25, arriveMaxM: 40, offM: 40, offAccuracyCapM: 100, offCount: 3, mergeM: 15, ttlMs: 3600000, askGapMs: 15000,
+      walkMaxM: 100000, arriveM: 25, arriveMaxM: 40, offM: 40, offAccuracyCapM: 100, offCount: 3, mergeM: 15, ttlMs: 3600000, askGapMs: 15000,
       fixFreshMs: 30000, fixRoughM: 150, staleShowMs: 45000, stream: { intervalMs: 5000, distanceFilter: 5 }, watchdogAskMs: 20000,
       watchdogRestartMs: 60000, mapMinMs: 10000, mapMovePx: 4, fetchMs: 12000,
     });
@@ -23,7 +23,7 @@ describe('the limits and the words', () => {
     expect(ROUTE_KINDS.map((kind) => ROUTE_WORDS[kind])).toEqual(['Start', 'Straight', 'Slight left', 'Left', 'Sharp left', 'Slight right', 'Right', 'Sharp right', 'Turn back', 'Roundabout', 'Arrive', 'Continue']);
     expect(ROUTE_WORDS.toGo).toBe('To go');
     expect(Object.entries(ROUTE_WORDS).filter(([key, words]) => words === 'Left' && key !== 'left')).toEqual([]);
-    expect([ROUTE_WORDS.sendsValue, ROUTE_WORDS.toValue, ROUTE_WORDS.mapValue, ROUTE_WORDS.limitValue]).toEqual(['Position and stop', 'Trippy, then Geoapify', 'OpenStreetMap', '5 km']);
+    expect([ROUTE_WORDS.sendsValue, ROUTE_WORDS.toValue, ROUTE_WORDS.mapValue, ROUTE_WORDS.limitValue]).toEqual(['Position and stop', 'Trippy, then Geoapify', 'OpenStreetMap', '100 km']);
     expect([ROUTE_WORDS.off, ROUTE_WORDS.setup, ROUTE_WORDS.far, ROUTE_WORDS.none]).toEqual(['Off route', 'Not set up', 'Too far', 'No route']);
   });
 });
@@ -174,8 +174,8 @@ describe('askCheck', () => {
     expect(askCheck({ fix: at(255, 200, 120), to, nowAge: 0 })).toBe('ok');
   });
 
-  it('is far beyond 5 km in a straight line', () => {
+  it('is far beyond 100 km in a straight line', () => {
     expect(askCheck({ fix: at(300 - 4990, 200), to, nowAge: 0 })).toBe('ok');
-    expect(askCheck({ fix: at(300 - 5010, 200), to, nowAge: 0 })).toBe('far');
+    expect(askCheck({ fix: at(300 - 100010, 200), to, nowAge: 0 })).toBe('far');
   });
 });

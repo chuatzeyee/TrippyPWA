@@ -174,11 +174,11 @@ describe('Directions on', () => {
     const here = await routed({ reading: reading(STOP.lat + 0.0001, STOP.lng) });
     await askRoute(here);
     expect([stateOf(here), here.server.posts.length]).toEqual(['Here', 0]);
-    const far = await routed({ reading: reading(STOP.lat - 0.06, STOP.lng) });
+    const far = await routed({ reading: reading(STOP.lat - 1, STOP.lng) });
     await askRoute(far);
     expect([stateOf(far), far.server.posts.length]).toEqual(['Too far', 0]);
-    expect(far.bridge.words().values).toBe('5 km\n \n \n ');
-    expect(far.bridge.words().what).toBe(' \nRamen lunch\nAbout 7 km N');
+    expect(far.bridge.words().values).toBe('100 km\n \n \n ');
+    expect(far.bridge.words().what).toBe(' \nRamen lunch\nAbout 110 km N');
   });
 
   it('off route says so after three readings and asks nothing; the tap there is one new request', async () => {

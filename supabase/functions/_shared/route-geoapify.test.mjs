@@ -245,11 +245,11 @@ describe('readGeoapify: no walking route', () => {
     expect(readGeoapify(200, '{"type":"FeatureCollection","features":[]}')).toEqual({ ok: false, reason: 'none' });
   });
 
-  it('says far for a route over 12000 m and takes one of exactly 12000 m', () => {
-    const over = changed('plain', (feature) => { feature.properties.distance = 12000.6; });
+  it('says far for a route over 200000 m and takes one of exactly 200000 m', () => {
+    const over = changed('plain', (feature) => { feature.properties.distance = 200000.6; });
     expect(readGeoapify(200, over)).toEqual({ ok: false, reason: 'far' });
     const at = changed('plain', (feature) => { feature.properties.distance = ROUTE_LIMITS.routeM + 0.4; });
-    expect(readGeoapify(200, at).route.metres).toBe(12000);
+    expect(readGeoapify(200, at).route.metres).toBe(200000);
   });
 });
 

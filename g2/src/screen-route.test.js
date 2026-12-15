@@ -150,7 +150,7 @@ describe('the state page', () => {
       }
     }
     expect(lines(screen({ state: 'far' }), 'labels')).toEqual(['Limit', ' ', ' ', ' ']);
-    expect(lines(screen({ state: 'far' }), 'values')).toEqual(['5 km', ' ', ' ', ' ']);
+    expect(lines(screen({ state: 'far' }), 'values')).toEqual(['100 km', ' ', ' ', ' ']);
     for (const state of STATES.filter((entry) => !['ready', 'asking', 'far'].includes(entry))) expect([state, lines(screen({ state }), 'values')]).toEqual([state, [' ', ' ', ' ', ' ']]);
   });
 

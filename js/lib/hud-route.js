@@ -9,7 +9,7 @@ import { plainDashes } from './plain-text.js';
 import { validPoint, distanceMetres, bearing, compassWord } from './hud-geo.js';
 
 export const ROUTE_LIMITS = Object.freeze({
-  walkMaxM: 5000,            // farther than this in a straight line is not asked for
+  walkMaxM: 100000,          // ponytail: the owner had the 5 km limit removed; 100 km stays as a guard against a wrong point
   arriveM: 25, arriveMaxM: 40,
   offM: 40, offAccuracyCapM: 100, offCount: 3,
   mergeM: 15,
@@ -40,7 +40,7 @@ export const ROUTE_WORDS = Object.freeze({
   route: 'Route', steps: 'Steps',
   // Labels and fixed values.
   onto: 'Onto', toGo: 'To go', then: 'Then', head: 'Head', asOf: 'As of', stop: 'Stop', sends: 'Sends', to: 'To', mapData: 'Map data', limit: 'Limit',
-  sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '5 km',
+  sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '100 km',
   // States.
   ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', noPosition: 'No position', offline: 'Offline',
   none: 'No route', unfound: 'Not found', busy: 'Busy', setup: 'Not set up', failed: 'Failed', off: 'Off route',

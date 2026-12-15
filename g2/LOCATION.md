@@ -56,7 +56,7 @@ OpenStreetMap knows. A stop without coordinates gets no Route.
 | Ready | what a tap on Ask sends (`Sends  Position and stop`), to whom (`To  Trippy, then Geoapify`) and whose map data (`Map data  OpenStreetMap`); nothing has been sent yet |
 | Route, page 1 | an arrow for the next turn, its word and the distance to it, a map outline (north up: the route, the stop as a square, the phone as a ring, a scale bar, the OpenStreetMap credit), then `Head`, `Onto`, `To go` (distance and time left) and `Then` |
 | Steps | every step of the walk, eight a page, a mark at the one under way |
-| States | `Asking`, `Arrived`, `Here`, `Off route` (tap asks again), `Too far` (more than 5 km in a straight line), `No route`, `No position`, `Busy`, `Not set up`, `Offline`, `Failed` |
+| States | `Asking`, `Arrived`, `Here`, `Off route` (tap asks again), `Too far` (more than 100 km in a straight line), `No route`, `No position`, `Busy`, `Not set up`, `Offline`, `Failed` |
 
 What the plugin does, and never does:
 

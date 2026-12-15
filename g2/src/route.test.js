@@ -106,7 +106,7 @@ describe('the Route page of a stop', () => {
     near.route.open(STOP);
     expect(await near.route.ask()).toBe(false);
     expect([stateOf(near.route), near.world.sent.length]).toEqual(['here', 0]);
-    const far = setup({ at: reading(-6000, 0) });
+    const far = setup({ at: reading(-100500, 0) });
     far.route.open(STOP);
     await far.route.ask();
     expect([stateOf(far.route), far.world.sent.length]).toEqual(['far', 0]);
@@ -177,7 +177,7 @@ describe('following the route', () => {
   });
 
   it.each([
-    ['no-position', () => null], ['far', () => reading(9000, 0, 0)], ['no-position', () => reading(150, 80, 0, 400)],
+    ['no-position', () => null], ['far', () => reading(109000, 0, 0)], ['no-position', () => reading(150, 80, 0, 400)],
   ])('off route, an Ask the phone refuses shows %s and sends nothing: the old route does not hide it', async (state, at) => {
     const { route, world } = await up();
     for (const east of [60, 70, 80]) { world.fix = reading(150, east, 0); route.update(); }
