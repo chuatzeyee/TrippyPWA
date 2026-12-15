@@ -11,7 +11,7 @@
 import { ROUTE_LIMITS, readRequest, straightMetres } from "./route-request.mjs";
 import { geoapifyUrl, readGeoapify } from "./route-geoapify.mjs";
 import { mergeTinySteps } from "./route-merge.mjs";
-import { placesUrl, readPlaces, BOARD_LIMITS } from "./route-board.mjs";
+import { placesUrl, readPlaces, BOARD_LIMITS, namesPlace } from "./route-board.mjs";
 
 /** The twelve kinds a step may have on the wire. */
 export const ROUTE_KINDS = Object.freeze([
@@ -163,6 +163,7 @@ async function askService(from, to, key, deps, mode = "walk") {
 
 /** One request to Places for a boarding point, read to its place or a reason. Never throws. */
 async function askPlaces(from, board, key, deps, radiusM = BOARD_LIMITS.radiusM) {
+  if (!namesPlace(board.name)) return { ok: false, reason: "unfound" };
   const named = await askPlacesOnce(from, board, key, deps, true, radiusM);
   return !named.ok && named.reason === "unfound" ? askPlacesOnce(from, board, key, deps, false, radiusM) : named;
 }

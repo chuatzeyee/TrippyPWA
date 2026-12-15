@@ -45,9 +45,14 @@ export function startWays(metres) {
  * @param {object} option  one of stopOptions (hud-options.js)
  * @returns {{ name: string, mode: string }|null}
  */
+// A ride from where the traveller already is ("Taxi from home", "from the hotel") comes to them:
+// there is no start to find, and the name is no place a map knows.
+const SELF_PLACE = /^(?:(?:my|your|our|the)\s+)?(?:home|house|hotel|hostel|ryokan|apartment|accommodation|residence|airbnb|stay|villa|lobby)$/i;
+
 export function startOf(option) {
   if (!isObject(option) || option.kind === 'walk') return null;
   const name = option.kind === 'public' ? option.board : option.pickup;
+  if (option.kind === 'private' && SELF_PLACE.test(String(name ?? '').trim())) return null;
   return name ? { name, mode: option.mode || (option.kind === 'private' ? 'taxi' : '') } : null;
 }
 

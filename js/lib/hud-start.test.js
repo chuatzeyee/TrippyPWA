@@ -56,3 +56,11 @@ describe('readStartAnswer and startAway', () => {
     expect(startAway({ lat: 43.05, lng: 141.3508 }, to).words).toBe('2.1 km N');
   });
 });
+
+describe('a ride from where the traveller is', () => {
+  it('has no start to find', () => {
+    expect(startOf({ kind: 'private', mode: 'taxi', pickup: 'home' })).toBeNull();
+    expect(startOf({ kind: 'private', mode: 'taxi', pickup: 'the hotel' })).toBeNull();
+    expect(startOf({ kind: 'private', mode: 'taxi', pickup: 'New Chitose Airport' })).toEqual({ name: 'New Chitose Airport', mode: 'taxi' });
+  });
+});

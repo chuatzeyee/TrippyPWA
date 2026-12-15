@@ -83,7 +83,7 @@ describe('routeAnswer, version 2', () => {
   it('a find of no such place answers unfound, a ride looks among places a ride picks up at, and a drive is routed by car', async () => {
     const none = setup([{ features: [] }, { features: [place('Minami Station', 43.06, 141.35)] }]);
     expect(JSON.parse((await routeAnswer({ method: 'POST', text: body({ find: { name: 'Kita Station', mode: 'train' }, near: FROM }) }, none.deps)).body).reason).toBe('unfound');
-    expect(categoriesOf('taxi')).toBe('accommodation,airport,service.taxi,public_transport');
+    expect(categoriesOf('taxi')).toBe('airport,public_transport');
     const drive = setup([DRIVE]);
     const answer = JSON.parse((await routeAnswer({ method: 'POST', text: body({ from: FROM, to: TO, mode: 'drive' }) }, drive.deps)).body);
     expect(drive.urls[0]).toContain('mode=drive');

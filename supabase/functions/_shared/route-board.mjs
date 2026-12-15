@@ -46,7 +46,7 @@ const CATEGORIES = Object.freeze([
 const GENERIC = new Set(["station", "stop", "bus", "tram", "mrt", "metro", "subway", "terminal", "pier", "ferry", "interchange", "platform", "railway", "train", "rail", "lrt", "coach", "the", "at", "of"]);
 // Words that stand in real names ("City Hall", "Airport West") but name no place alone ("the
 // city", "your hotel"): they take part in the match and never carry it.
-const VAGUE = new Set(["hotel", "hostel", "ryokan", "apartment", "accommodation", "your", "my", "our", "here", "nearest", "city", "town", "centre", "center", "downtown", "airport", "street", "road", "avenue"]);
+const VAGUE = new Set(["home", "house", "residence", "hotel", "hostel", "ryokan", "apartment", "accommodation", "your", "my", "our", "here", "nearest", "city", "town", "centre", "center", "downtown", "airport", "street", "road", "avenue"]);
 const FOLDS = Object.freeze({ st: "street", rd: "road", ave: "avenue", av: "avenue", stn: "station", sta: "station" });
 const CJK = /[぀-ヿ㐀-鿿가-힯]/u;
 
@@ -56,7 +56,9 @@ const refused = (reason) => ({ ok: false, reason });
 
 // Where a ride (taxi, car, ride hail) may pick up: a stay, an airport, a taxi rank, a station.
 // ASSUMED A8: these four category names are the service's own; a wrong one answers 400 ("service").
-const PICKUP = "accommodation,airport,service.taxi,public_transport";
+// ponytail: stays and taxi ranks are left out: asking for every hotel of a city centre by name timed
+// out live (8 s). A pick-up at a stay is where the traveller already is.
+const PICKUP = "airport,public_transport";
 const RIDE = /\b(taxi|cab|car|grab|uber|lyft|ride|private|transfer|shuttle|drive)\b/;
 
 /** The Places categories searched for a mode of transport; any other word searches every kind. */
@@ -88,6 +90,9 @@ export function placesUrl(from, board, key, named = true, radiusM = BOARD_LIMITS
   ];
   return `${ENDPOINT}?${query.join("&")}`;
 }
+
+/** Whether a name asked for names a place at all ("home" and "the hotel" name none): asked before any request. */
+export const namesPlace = (asked) => nameTokens(asked).some((token) => names(token));
 
 /** The words of a name that say which place it is: lower case, folded, the generic ones dropped. */
 export function nameTokens(name) {
