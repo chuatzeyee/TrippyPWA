@@ -1,6 +1,6 @@
 {
   "name": "trippy-g2",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "private": true,
   "description": "Trippy for Even Realities G2: a read-only day rail on the glasses",
   "type": "module",
