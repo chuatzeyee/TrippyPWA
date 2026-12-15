@@ -11,7 +11,7 @@
 import { ROUTE_LIMITS, readRequest, straightMetres } from "./route-request.mjs";
 import { geoapifyUrl, readGeoapify } from "./route-geoapify.mjs";
 import { mergeTinySteps } from "./route-merge.mjs";
-import { placesUrl, readPlaces, BOARD_LIMITS, namesPlace } from "./route-board.mjs";
+import { placesUrl, readPlaces, BOARD_LIMITS, namesPlace, rideMode, asksByName, preferredOf } from "./route-board.mjs";
 
 /** The twelve kinds a step may have on the wire. */
 export const ROUTE_KINDS = Object.freeze([
@@ -37,9 +37,24 @@ export const ROUTE_ALLOW = "POST, OPTIONS";
 export const NOT_LINKED_BODY = '{"v":1,"linked":false}';
 export const BAD_REQUEST_BODY = '{"v":1,"ok":false,"reason":"request"}';
 
-/** The body of a linked request that got no route. An unknown reason reads as "service". */
-export function refusedBody(reason) {
-  return JSON.stringify({ v: 1, linked: true, ok: false, reason: ROUTE_REASONS.includes(reason) ? reason : "service" });
+/**
+ * The body of a linked request that got no route. An unknown reason reads as "service". A busy
+ * answer may say which limit was reached and in how many seconds an ask goes through again
+ * (`wait` from readAgain): two more keys, which a plugin before 0.10.0 does not read.
+ */
+export function refusedBody(reason, wait = null) {
+  const more = reason === "busy" && wait ? { again: wait.again, limit: wait.limit } : {};
+  return JSON.stringify({ v: 1, linked: true, ok: false, reason: ROUTE_REASONS.includes(reason) ? reason : "service", ...more });
+}
+
+/**
+ * What route_again() of migration 031 said ("hour:840", "day:7200", "all:60"), as
+ * { limit, again }; null for anything else ("none", a function that is not there).
+ */
+export function readAgain(data) {
+  const said = typeof data === "string" ? data.match(/^(hour|day|all):(\d{1,5})$/) : null;
+  const again = said ? Number(said[2]) : 0;
+  return said && again >= 1 && again <= 86400 ? { limit: said[1], again } : null;
 }
 
 /** The body of a find: where a journey starts, and no route. */
@@ -161,28 +176,39 @@ async function askService(from, to, key, deps, mode = "walk") {
   return fitted;
 }
 
-/** One request to Places for a boarding point, read to its place or a reason. Never throws. */
+/**
+ * Places for a boarding point, read to its place or a reason. Never throws. Up to two requests:
+ * by name (3 s at most: the service filters name= on the local name, and a narrow ask answers in
+ * about a second), then, when that found nothing or did not answer, the nearest places of the
+ * kind without the name (4 s). So a find ends inside the 12 s the plugin waits. A broad search
+ * (a mode that says nothing) skips the ask by name, which the service does not answer in time.
+ */
 async function askPlaces(from, board, key, deps, radiusM = BOARD_LIMITS.radiusM) {
-  if (!namesPlace(board.name)) return { ok: false, reason: "unfound" };
-  const named = await askPlacesOnce(from, board, key, deps, true, radiusM);
-  return !named.ok && named.reason === "unfound" ? askPlacesOnce(from, board, key, deps, false, radiusM) : named;
+  const named = asksByName(board.mode, board.name) ? await askPlacesOnce(from, board, key, deps, true, radiusM, ROUTE_LIMITS.placesNamedMs) : null;
+  if (named && (named.ok || (named.reason !== "unfound" && named.reason !== "service"))) return named;
+  return askPlacesOnce(from, board, key, deps, false, radiusM, ROUTE_LIMITS.placesMs);
 }
 
-async function askPlacesOnce(from, board, key, deps, named, radiusM) {
+async function askPlacesOnce(from, board, key, deps, named, radiusM, ms) {
   let res;
+  const prefer = preferredOf(board.mode);
   try {
-    res = await deps.fetchImpl(placesUrl(from, board, key, named, radiusM), { redirect: "error", signal: deps.timeout(ROUTE_LIMITS.upstreamMs) });
+    res = await deps.fetchImpl(placesUrl(from, board, key, named, radiusM), { redirect: "error", signal: deps.timeout(ms) });
     if (res.status !== 200) {
       await res.body?.cancel?.().catch(() => undefined);
       deps.log(res.status === 401 || res.status === 403 ? "key refused" : "places", res.status);
-      return readPlaces(res.status, null, board.name, from, radiusM);
+      return readPlaces(res.status, null, board.name, from, radiusM, prefer);
     }
-    return readPlaces(200, await res.text(), board.name, from, radiusM);
+    return readPlaces(200, await res.text(), board.name, from, radiusM, prefer);
   } catch (err) {
-    deps.log("places", nameOf(err));
+    deps.log(named ? "places by name" : "places", nameOf(err));
     return { ok: false, reason: "service" };
   }
 }
+
+// A name that names no place ("the hotel") and a ride (a taxi comes to the traveller) have no
+// boarding point to look for: answered at once, before the count and with no request.
+const noBoarding = (board) => !namesPlace(board.name) || rideMode(board.mode);
 
 // One ask counted by route_ask(): 'ok' or the reason to refuse, logged unless it is the limit.
 async function counted(userId, deps) {
@@ -192,9 +218,25 @@ async function counted(userId, deps) {
   return verdict;
 }
 
+// The reply to an ask the count refused. At the limit the database is asked once more, read only,
+// which limit it is and when an ask goes through again; without that answer (migration 031 not
+// applied, a fault) the reply is the plain Busy of before.
+async function countRefused(verdict, userId, deps) {
+  if (verdict !== "busy" || typeof deps.again !== "function") return refusedReply(verdict);
+  try {
+    const said = await deps.again(userId);
+    if (said?.code !== null && said?.code !== undefined) deps.log("again", codeOf(said.code));
+    return reply(200, refusedBody("busy", readAgain(said?.data)));
+  } catch (err) {
+    deps.log("again", nameOf(err));
+    return refusedReply("busy");
+  }
+}
+
 /**
  * From a request to its answer, each check failing closed, in the order of the contract:
- * method, body, token, straight line, configuration, link, key, limit, then one routing request.
+ * method, body, token, straight line, configuration, link, key, a boarding point that can be
+ * one, limit, then one routing request.
  * A board ask (a boarding point by name in place of "to") has no straight line to check: the
  * circle of the Places request bounds it. It makes two requests to the service and is counted
  * twice: limit, Places, the match, limit, routing. No match answers "unfound" and routes nowhere.
@@ -208,6 +250,8 @@ async function counted(userId, deps) {
  * @param {(token: string) => Promise<{ userId: string | null, code?: unknown }>} deps.lookup
  *   the owner of the link; code set on a database error
  * @param {(userId: string) => Promise<{ data: unknown, code?: unknown }>} deps.ask  route_ask()
+ * @param {(userId: string) => Promise<{ data: unknown, code?: unknown }>} [deps.again]  route_again(),
+ *   asked only after route_ask() refused at a limit
  * @param {Function} deps.fetchImpl
  * @param {(ms: number) => AbortSignal} deps.timeout
  * @param {(what: string, code: string | number) => void} deps.log
@@ -238,9 +282,11 @@ export async function routeAnswer(request, deps) {
       deps.log("no key", "");
       return refusedReply("setup");
     }
+    // A boarding point that cannot be one is refused before the count: it costs the account nothing.
+    if ((asked.find && noBoarding(asked.find)) || (asked.board && noBoarding(asked.board))) return refusedReply("unfound");
     // Counted before the routing request: one that fails there still counts.
     const verdict = await counted(link.userId, deps);
-    if (verdict !== "ok") return refusedReply(verdict);
+    if (verdict !== "ok") return countRefused(verdict, link.userId, deps);
     // Version 2, a find: where a journey starts, by name, near a place of the plan (or the wearer
     // when the plan has none). One count, Places alone, and the answer is the place: no route.
     if (asked.find) {
@@ -252,7 +298,7 @@ export async function routeAnswer(request, deps) {
       const place = await askPlaces(asked.from, asked.board, deps.key, deps);
       if (!place.ok) return refusedReply(place.reason);
       const second = await counted(link.userId, deps);
-      if (second !== "ok") return refusedReply(second);
+      if (second !== "ok") return countRefused(second, link.userId, deps);
       to = place.to;
     }
     const found = await askService(asked.from, to ?? asked.to, deps.key, deps, asked.mode);

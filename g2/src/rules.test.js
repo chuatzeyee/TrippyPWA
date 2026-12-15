@@ -172,7 +172,7 @@ describe('boundaries', () => {
     const app = FILES.find((file) => file.path === 'src/app.js').text;
     expect(app.match(/routing\.(ask|find)\(/g)).toBeNull();
     expect(app.match(/routing\[step\.effect\]\(/g)).toHaveLength(1);
-    expect(app).toContain("if (step.effect === 'ask' || step.effect === 'find') { await render(); return routing[step.effect](); }");
+    expect(app).toContain("if (step.effect === 'ask' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }");
     expect(named(/\.ask\(\)/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app-route.js', 'src/app.js']);
     expect(named(/'ask'/)).toEqual(['src/app.js', 'src/nav.js']);
     // Nothing of the route or of a reading is stored: the route files name no storage.

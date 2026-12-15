@@ -2,7 +2,10 @@
 //   The state page: the look of a Stop page (stop-look.js) with the state in large words where the
 //     time of the stop stands (Ready, Asking, Too far, Offline and so on), the stop and how far off
 //     it lies in a straight line, and before every request what it would send and to whom. Those
-//     rows keep their label words in both modes: no mark can say Sends or Map data.
+//     rows keep their label words in both modes: no mark can say Sends or Map data. A refusal says
+//     what it was under its word: Busy with the limit reached and the time to ask again (when the
+//     function says them), Failed with Service, No answer, and in the seconds after a request,
+//     when no tap asks, Retry, After 15 s where the footer would say Retry.
 //   Route: the arrow of the coming manoeuvre with its word and distance, the map outline, and how
 //     far and how long is left. At the limit of four pictures: logo, status, arrow, map.
 //   Steps: every step as a row in columns, eight a page, the row being walked marked.
@@ -37,6 +40,8 @@ const STATE_WORDS = Object.freeze({
 // Before a request: what it sends, to whom, and whose map data the route comes from.
 const SENDS = Object.freeze([{ label: R.sends, value: R.sendsValue }, { label: R.to, value: R.toValue }, { label: R.mapData, value: R.mapValue }]);
 const QUIET = new Set(['asking', 'here', 'far', 'arrived']);
+// The states a tap asks again in: the footer says Retry, or the page says how long to wait for it.
+const RETRY = new Set(['busy', 'failed', 'offline', 'no-position', 'none', 'setup', 'unfound']);
 
 const padded = (lines, count) => column(Array.from({ length: count }, (unused, i) => lines[i] ?? ''));
 
@@ -47,6 +52,20 @@ function pairBoxes(t, pairs, frames) {
     text(6, 'labels', frames.labels, padded(rows.map((pair) => t.fit(pair.label, frames.labels.w - 4)), frames.lines), { color: COLOR.label }),
     text(7, 'values', frames.values, padded(rows.map((pair) => t.fit(spaced(t, pair.value), frames.values.w - SLACK)), frames.lines), { color: COLOR.bright, capture: true }),
   ];
+}
+
+// The facts under the state word, four at most. Before a request: how far off a planned way lies
+// (so a walk of minutes that is hours from here is seen before it is asked for) and what the
+// request sends. After a refusal: what it was and what the wearer can do about it.
+function stateRows(view, sends) {
+  const { route, way } = view;
+  const away = way?.away ? [{ label: R.away, value: way.away }] : [];
+  const wait = RETRY.has(route.state) && route.askable === false ? [{ label: R.retry, value: R.retryAfter }] : [];
+  if (route.state === 'ready' || route.state === 'asking') return [...away, ...sends];
+  if (route.state === 'far') return [...away, { label: R.limit, value: way ? way.limit ?? R.limitValue : R.limitPlain }];
+  if (route.state === 'busy') return [{ label: R.limit, value: route.busy?.limit ?? '' }, { label: R.again, value: route.busy?.again ?? '' }, ...wait].filter((pair) => pair.value);
+  if (route.state === 'failed') return [{ label: R.service, value: R.noAnswer }, ...wait];
+  return wait;
 }
 
 const stopTitle = (t, view) => t.one(view.way?.title ?? view.facts.title) || WORDS.stop;
@@ -63,8 +82,7 @@ function stateScreen(t, model, view, look) {
   const title = titleLines(t, stopTitle(t, view), room).lines;
   const where = t.fit(view.way ? spaced(t, view.way.where) : t.one(facts.where), room);
   const sends = view.way?.byName ? [{ label: R.sends, value: R.sendsBoard }, ...SENDS.slice(1)] : SENDS;
-  const pairs = route.state === 'ready' || route.state === 'asking' ? sends : route.state === 'far' ? [{ label: R.limit, value: view.way ? R.limitValue : R.limitPlain }] : [];
-  const rows = pairs.map((pair) => ({ label: pair.label, words: t.fit(spaced(t, pair.value), VALUE_ROOM) }));
+  const rows = stateRows(view, sends).map((pair) => ({ label: pair.label, words: t.fit(spaced(t, pair.value), VALUE_ROOM) }));
   const top = header(t, model, look, [R.route, model.day.dateLine, model.day.dayOf]);
   const bottom = foot(t, [[QUIET.has(route.state) || route.askable === false ? '' : route.state === 'ready' ? WORDS.tapAsk : WORDS.tapRetry, RANK.keep], [backWords(model, view), RANK.keep]]);
   if (!drawn) {
@@ -136,7 +154,9 @@ export const stepsPageOf = (prog) => 1 + Math.floor((prog?.step ?? 0) / STEPS_A_
  * @param {{ facts: object, page?: number, under?: number|null, route: object, way?: { title: string, where: string, byName: boolean } }} view
  *   facts from stopFacts for the stop; page: the page of the route frame; under: the page of the
  *   day view under it; route: { state, pages, route, prog, stale, asOf, map: { prog, fix }|null, mapOff }
- *   as app-route.js hands it (route and prog are those of js/lib/hud-route.js, null without a route)
+ *   as app-route.js hands it (route and prog are those of js/lib/hud-route.js, null without a route);
+ *   route.busy: { limit, again }|null, what a busy function said; way.away: how far off the way lies
+ *   in words, way.limit: the longest straight line it is asked for
  * @returns {object} a page spec; `pages` and `page` say where the frame stands
  */
 export function routeScreen(model, view, measure, look) {

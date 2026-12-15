@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fillTransport, needsTransport, missingCount } from './transport-fill.js';
 
 const replies = (...list) => { const invoke = vi.fn(); list.forEach((reply) => invoke.mockResolvedValueOnce(reply)); return invoke; };
-const ok = (filled, left, next, more = left > 0, skipped = 0) => ({ data: { ok: true, filled, left, skipped, next, more }, error: null });
+const ok = (filled, left, next, more = left > 0, skipped = 0, none = 0) => ({ data: { ok: true, filled, left, skipped, none, next, more }, error: null });
 const store = new Map();
 vi.stubGlobal('localStorage', { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) });
 const trip = (id, ...options) => ({ id, itinerary_days: [{ activities: options.map((list) => ({ transport_options: list })) }] });
@@ -23,6 +23,16 @@ describe('fillTransport', () => {
     // Only stops with no known start: nothing to try again, the count is remembered.
     expect((await fillTransport('t7', { invoke: replies(ok(0, 2, 1, false, 2)) })).state).toBe('done');
     expect(needsTransport(trip('t7', [], []))).toBe(false);
+  });
+  it('a run where every stop left was rightly given no way is done, and the button does not come back for them', async () => {
+    // Four errands (a desk, a room, an airport the traveller is already in): the planner answers each with no options.
+    expect(await fillTransport('t9', { invoke: replies(ok(0, 4, 70, false, 0, 4)), total: 4 })).toEqual({ state: 'done', filled: 0, left: 4 });
+    expect(needsTransport(trip('t9', [], [], [], []))).toBe(false);
+    // Counted over the calls of a run, with the stops that had no known start.
+    expect((await fillTransport('t10', { invoke: replies(ok(0, 5, 20, true, 1, 1), ok(0, 5, 40, false, 0, 3)) })).state).toBe('done');
+    // One stop the planner said nothing of at all: that is still a failure.
+    expect(await fillTransport('t11', { invoke: replies(ok(0, 4, 70, false, 0, 3)) })).toEqual({ state: 'failed', filled: 0, left: 4 });
+    expect(needsTransport(trip('t11', [], [], [], []))).toBe(true);
   });
   it('a cursor that does not move ends the run', async () => {
     const invoke = replies(ok(5, 3, 4), ok(1, 2, 4), ok(2, 0, 9));

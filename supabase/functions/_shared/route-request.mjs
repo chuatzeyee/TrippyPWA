@@ -7,7 +7,7 @@
 
 /**
  * Every limit of the function in one place. userHour, userDay and allDay are also constants inside
- * route_ask() of migration 030 (its text test holds them equal).
+ * route_ask() and route_again() of migration 031 (its text test holds them equal).
  */
 export const ROUTE_LIMITS = Object.freeze({
   bodyBytes: 1024,
@@ -21,7 +21,11 @@ export const ROUTE_LIMITS = Object.freeze({
   steps: 200,
   nameChars: 80,
   upstreamMs: 8000,
-  userHour: 20,
+  // A find is one or two Places requests and must end inside the 12 s the plugin waits: the ask
+  // by name gets 3 s (a narrow one answers in about 1.3 s), the ask without it 4 s.
+  placesNamedMs: 3000,
+  placesMs: 4000,
+  userHour: 30,
   userDay: 60,
   allDay: 2500,
 });

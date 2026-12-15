@@ -61,7 +61,8 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
     return flying && sameStop(flying, view) ? 'asking' : view.state;
   };
   // A state for the stop asked for, when the Route page still shows that stop.
-  const say = (target, state) => { if (view && sameStop(view, target)) view = { ...view, state }; };
+  // `againAt`: when a busy function said it may be asked again and which limit it reached ({ at: epoch ms, limit }), else null.
+  const say = (target, state, againAt = null) => { if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
 
   function take(target, answer, at) {
     if (answer?.kind === 'route') {
@@ -73,7 +74,8 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       return;
     }
     if (answer?.kind === 'unlinked') { say(target, 'failed'); onUnlinked(); return; }
-    say(target, answer?.kind === 'refused' ? REFUSED[answer.reason] ?? 'failed' : answer?.kind === 'offline' ? 'offline' : 'failed');
+    const state = answer?.kind === 'refused' ? REFUSED[answer.reason] ?? 'failed' : answer?.kind === 'offline' ? 'offline' : 'failed';
+    say(target, state, state === 'busy' && answer.again ? { at: now() + answer.again * 1000, limit: answer.limit } : null);
   }
 
   async function ask() {
@@ -136,7 +138,8 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
      * @returns {{ state: string|null, pages: number, route: object|null, prog: object|null, progAt: number|null, stale: boolean, found: object|null }}
      *   state: ready, asking, up, off, arrived, no-position, here, far, offline, none, busy, setup or
      *   failed, or unfound (no boarding point of that name); null when no Route page is up. found: the boarding point the route leads to ({ lat, lng, name }). stale: no reading for 45 seconds. askable: a tap
-     *   would ask now (false while an answer is on its way and for 15 seconds after a request)
+     *   would ask now (false while an answer is on its way and for 15 seconds after a request);
+     *   againAt: when a busy function said it may be asked again and which limit was reached ({ at: epoch ms, limit }), else null
      */
     current() {
       expire();
@@ -146,6 +149,7 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
         state, pages: shown ? 1 + Math.ceil(shown.route.steps.length / STEPS_A_PAGE) : 1, route: shown?.route ?? null, prog: shown?.prog ?? null,
         progAt: shown?.progAt ?? null, stale: Boolean(shown) && now() - shown.progAt > L.staleShowMs,
         askable: !flying && now() - lastAskAt >= L.askGapMs, found: shown?.found ?? null,
+        againAt: state === 'busy' ? view?.againAt ?? null : null,
       };
     },
     /** Whether a route is held at all (for tests and for the stream rule). */

@@ -16,10 +16,12 @@ What it does:
 
 - `POST { "tripId": "<uuid>", "after": <position, optional> }` from the owner or an editor. One call plans one batch of about
   20 stops (to the end of a day, 26 at most) with one call of the shared Gemini chain, and answers
-  `{ ok, filled, left, skipped, next, more }`. The app calls again with `after` set to `next`
+  `{ ok, filled, left, skipped, none, next, more }`. The app calls again with `after` set to `next`
   while `more` is true, so every call asks for stops past the last one asked and a stop the model
   leaves without a way is not asked twice in a run. A trip of 77 stops is about four calls. A run
-  that wrote nothing (and was not only stops with no known start) leaves the button as Try again.
+  that wrote nothing leaves the button as Try again, unless every stop left had no known start
+  (`skipped`) or was answered by the model with no usable way (`none`: a desk, a room, an airport
+  the traveller is already in); then the run is done and the button does not come back for them.
 - Where a stop starts: the stop before it that day, else the stay of the night before, else the
   last stop of the day before, else home at city level (the departure city of the plan, else
   `profiles.home_city`). No known start: the stop is skipped, nothing is invented.
@@ -37,3 +39,36 @@ What it does:
 When it runs: once after an import saves (in the background), and from the Plan transport
 button above the day cards of a trip whose stops lack ways. Then deploy the PWA. The glasses
 need no server change: version 2 of the feed already carries the options.
+
+## Held to what the glasses can use (plugin 0.10.0)
+
+An audit of a trip of 77 stops planned by the first version found whole classes of fault in what
+the model wrote. The planner now holds to these rules (`_shared/transport-fill.mjs`, tested in
+`transport-fill-plan.test.mjs`):
+
+- A flight is never asked for or written: the way to the airport is the stop before it. The app
+  counts a flight as needing no way, so the Plan transport button does not come back for one.
+- `mode` is the vehicle, one of a fixed list in the schema (walk, bus, tram, train, subway, metro,
+  mrt, lrt, monorail, ferry, cable car, taxi, grab, uber, didi, gojek, bolt, car), never the name
+  of a line. The cleaner reads any other mode from the label, so a line name can no longer be
+  stored as a mode (it read as a private ride on the glasses).
+- The boarding point is where the traveller gets on first, within a short walk of where they
+  are, not the main leg of the journey; the rest of a journey of several legs follows in the
+  label. A station is written one way throughout.
+- No walk to a gate, a desk, a lobby or a room, no walk on a stop that is itself a journey, and no
+  walk to a stop that stores no place: the model is told, and the cleaner drops them.
+- A stop is told to be the journey only when its title names a vehicle and where to. An errand
+  filed under transport ("Store a case at the desk") is a place, and so is a place that was
+  reached by a ride: the stop after it starts there.
+
+Deploy as before, JWT check ON (no `--no-verify-jwt`):
+
+```bash
+npx supabase functions deploy fill-transport --project-ref <project-ref> --yes
+```
+
+No migration and no new secret. Stops already planned are not touched by a deploy: only a stop
+with no options is ever written. A repair for stops planned badly by the first version is a
+separate, reviewed step (a dry run and guarded SQL were prepared outside the repo for the trip
+that was audited). The model's answers under the new prompt have not been seen yet: check the
+first run on a real trip by eye.

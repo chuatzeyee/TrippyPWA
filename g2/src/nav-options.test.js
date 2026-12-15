@@ -38,7 +38,8 @@ describe('a way that names where it starts', () => {
     const tapOn = (focus, picks = ['walk', 'transit', 'drive']) => navStep(opened.stack, TAP, { picks, focus });
     expect([topOf(tapOn(2).stack), tapOn(2).effect]).toEqual([{ view: 'route', key: 'stop:x', opt: 0, way: 'drive', page: 0 }, 'ask']);
     expect([topOf(tapOn(1).stack), tapOn(1).effect]).toEqual([{ view: 'option', key: 'stop:x', opt: 0, transit: true }, null]);
-    expect(tapOn(0, ['find']).effect).toBe('find');
+    // The tap on the page itself is another effect: it alone may look round the wearer (start.js).
+    expect(tapOn(0, ['find']).effect).toBe('seek');
     expect(tapOn(0, []).stack).toBe(opened.stack);
     // A switch that goes off closes the route to the start, and the Start page stays.
     const on = { ...SETTLED, optionCounts: { 'stop:x': 1 }, routeOpts: { 'stop:x': [] }, startOpts: { 'stop:x': [0] }, wayOn: true };

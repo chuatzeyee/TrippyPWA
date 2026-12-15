@@ -4,13 +4,22 @@
 // The function (fill-transport/index.ts) loads the rows, calls the model and writes.
 // Rules held here:
 //   Only a stop whose transport_options is empty is ever named to the model or written.
+//   A flight is never named or written: the way to the airport is the stop before it.
+//   A mode is the plain word of a vehicle from MODES, never the name of a line: the answer's
+//   schema says so, and the cleaner reads any other mode from the label (transport-kind.mjs).
+//   A walk is kept only when it leads to a real place: never on a stop that is itself a journey,
+//   never on a stop that stores no place, never to a gate, a desk, a lobby or a room.
 //   The start of a stop is the stop before it that day, else the stay of the night before, else
 //   the last stop of the day before, else home at city level. No start: the stop is skipped.
 //   The model's answer is untrusted text: short, plain, capped, at most three ways a stop.
-import { optionKind, isRideStop } from './transport-kind.mjs';
+//   A stop the model answered with no usable way is counted (noneOf), so a run that rightly
+//   fills nothing is not read as a failure.
+import { optionKind, modeWord, isJourneyStop, isFlightStop } from './transport-kind.mjs';
 
 export const BATCH = Object.freeze({ size: 20, max: 26 });
 export const OPTION_CAPS = Object.freeze({ mode: 16, label: 120, duration: 16, cost: 16 });
+/** The words a mode may be: the vehicle, in the words the glasses and the route function know. */
+export const MODES = Object.freeze(['walk', 'bus', 'tram', 'train', 'subway', 'metro', 'mrt', 'lrt', 'monorail', 'ferry', 'cable car', 'taxi', 'grab', 'uber', 'didi', 'gojek', 'bolt', 'car']);
 const OPTION_MAX = 3;
 const WALK_MAX_MIN = 25;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,8 +59,8 @@ export function flatStops(days) {
 // Empty means null or []: any other value (a string, an object) is something stored, and is left alone.
 const isEmpty = (stop) => stop.transport_options === null || stop.transport_options === undefined || (Array.isArray(stop.transport_options) && stop.transport_options.length === 0);
 
-/** The positions in `flat` of the stops that have no planned way. */
-export const needsOf = (flat) => flat.flatMap((entry, i) => (isEmpty(entry.stop) ? [i] : []));
+/** The positions in `flat` of the stops that have no planned way. Never a flight. */
+export const needsOf = (flat) => flat.flatMap((entry, i) => (isEmpty(entry.stop) && !isFlightStop(entry.stop) ? [i] : []));
 
 /**
  * The next stops in need past position `after`: BATCH.size of them, on to the end of that day,
@@ -67,9 +76,18 @@ export function batchOf(flat, needs, after = -1) {
   return [...first, ...(until < 0 ? rest : rest.slice(0, until))];
 }
 
+// A stop that is a journey the traveller makes (isJourneyStop of transport-kind.mjs, the reading the
+// glasses share): a flight, or a stop filed as transport whose title names a vehicle and where to or
+// from, in words or with an arrow or a dash ("Airport bus back to North Station", "JR North > South").
+// A train leg of the Trains tab (js/lib/trains.js) is always such a title. An errand filed under
+// transport ("Store a case at the desk", "Land at Terminal 1") is a place like any other.
+export const isJourney = isJourneyStop;
+// Whether a stop stores where it is: coordinates or an address. A title alone is no place.
+const hasPlace = (stop) => pointOf(stop.latitude, stop.longitude).lat !== undefined || Boolean(clip(stop.venue_address, 120));
+
 // After a journey (a flight, a train, a taxi) the traveller stands where it arrives, which the row does
 // not say: only its title is given, never the place it was boarded.
-const afterOf = (stop) => (isRideStop(stop) ? { kind: 'ride', name: `where the journey "${clip(stop.title, 80)}" ends` } : placeOf(stop));
+const afterOf = (stop) => (isJourney(stop) ? { kind: 'ride', name: `where the journey "${clip(stop.title, 80)}" ends` } : placeOf(stop));
 const placeOf = (stop) => ({ kind: 'stop', name: clip(stop.venue_name, 80) || clip(stop.title, 80), address: clip(stop.venue_address, 120), ...pointOf(stop.latitude, stop.longitude) });
 
 /**
@@ -119,7 +137,7 @@ export const SCHEMA = Object.freeze({
             type: 'array',
             items: {
               type: 'object',
-              properties: { mode: { type: 'string' }, label: { type: 'string' }, duration: { type: 'string' }, cost: { type: 'string' } },
+              properties: { mode: { type: 'string', enum: [...MODES] }, label: { type: 'string' }, duration: { type: 'string' }, cost: { type: 'string' } },
               required: ['mode', 'label', 'duration', 'cost'],
             },
           },
@@ -155,20 +173,24 @@ export function buildPrompt({ flat, batch, stays, home, destination, currency, e
       `i=${i}`, date ? `date ${date}` : '', clip(stop.start_time, 12) ? `at ${clip(stop.start_time, 12)}` : '',
       `stop "${clip(stop.title, 100)}"`, spot(placeOf(stop)) ? `place: ${spot(placeOf(stop))}` : '', `category ${clip(stop.category, 30) || 'none'}`,
       `FROM: ${spot(origin)}`,
-      isRideStop(stop) ? 'THIS STOP IS THE JOURNEY: give the ways to make this journey from FROM to the place the stop names (for a flight, to the departure airport or terminal); the mode the stop names is the recommended way' : '',
+      isJourney(stop) ? 'THIS STOP IS THE JOURNEY: give the ways to make this journey from FROM to the place the stop names, never a walk; the mode the stop names is the recommended way' : '',
+      !isJourney(stop) && !hasPlace(stop) ? 'NO PLACE KNOWN: no walk option; a public or private way only if the stop names a district or a venue you know, else no options' : '',
       own ? `planned mode: ${own}` : '', said ? `the plan says: ${said}` : '',
     ].filter(Boolean).join(' | ')];
   });
   const prompt = `TRIP: ${clip(destination, 120) || 'unknown destination'}. Prices in ${clip(currency, 8) || 'the local currency'}; for a journey that starts at home, in the currency of the home city.
 For each stop below give "options": UP TO 3 realistic ways to get from FROM to the stop:
    a) "walk": walking (omit if the walk is longer than 25 min)
-   b) "public": public transit (tram, metro, mrt, bus, train, ferry) with route number or name and line name
+   b) "public": public transit (tram, metro, subway, mrt, bus, train, ferry) with route number or name and line name
    c) "private": ride-share or taxi (Uber globally, Grab for Southeast Asia, DiDi for Australia/China, Gojek for Indonesia, Bolt for Europe/Africa), with a fare range as cost
-Each option needs: mode (e.g. "walk", "tram", "mrt", "bus", "taxi", "grab"), label (human-readable), duration (e.g. "8 min"), cost (e.g. "A$5", "S$22-30", "Free").
-For transit use the format "MRT Downtown Line from Fort Canning to Stevens" or "Bus 96 from Bourke St to Flinders": ALWAYS "from [boarding] to [alighting]" with real station or stop names. For a ride use "Taxi from [pick-up] to [drop-off]". For a walk use "Walk to [place]".
-For multi-leg transit give the main leg only. When FROM is a home city without an address, name the usual line or the nearest main station as boarding only if the stop is served by it, and give fare ranges that cover the city.
+Each option needs: mode, label (human-readable), duration (e.g. "8 min"), cost (e.g. "A$5", "S$22-30", "Free").
+"mode" is the VEHICLE and one of: ${MODES.join(', ')}. NEVER the name of a line, a route or an operator: a subway line is mode "subway" and its name goes in the label ("Subway Namboku Line from Odori to Susukino").
+For transit use the format "MRT Downtown Line from Fort Canning to Stevens" or "Bus 96 from Bourke St to Flinders": ALWAYS "from [boarding] to [alighting]" with real station or stop names. For a ride use "Taxi from [pick-up] to [drop-off]" with FROM as the pick-up. For a walk use "Walk to [place]" with the real name of the stop's venue.
+The boarding point is where the traveller gets on FIRST: a station or stop within a short walk of FROM, never one further along the route. For a journey of several legs write the first leg in that format and the rest after it ("Bus 18 from Park Gate to North Station, then Subway Red Line from North Station to Central"); when no stop is within a walk of FROM give no public option.
+Write a station or stop as its operator writes it in English, and write the same station the same way every time ("Nakajima-Koen Station", never also "Nakajimakoen"). A bus or tram stop has its own name: use it, not the name of the station beside it, unless they are the same.
+NEVER a walk to a gate, a desk, a counter, a lobby, a room, a platform or a terminal, and never a walk when the traveller is already in the building or the airport of the stop: give no options for such a stop ("options": []).
+When FROM is a home city without an address, name the usual line or the nearest main station as boarding only if the stop is served by it, and give fare ranges that cover the city.
 When FROM is where a journey ends, start where that journey arrives; give no options for the stop if that is not clear.
-When FROM and the stop are the same building, give one walk option with duration "1 min" and cost "Free".
 Set "recommended" to the kind (walk, public or private) a sensible traveller would take; when the plan already says a mode, that kind.${elders ? '\nTRAVELLING WITH ELDERS: prefer taxi, ride-share or a direct ride over any walk longer than 10 minutes.' : ''}
 Answer for every i listed, with the same i. Nothing else.
 
@@ -191,34 +213,67 @@ function minutesOf(duration) {
   return hours || mins ? Math.round(Number(hours?.[1] ?? 0) * 60) + Number(mins?.[1] ?? 0) : null;
 }
 
+// A walk that leads to no place of its own: its whole target is a word for a kind of place ("Walk
+// to restaurant", "Walk to departure gate"), or it ends inside a building ("Walk to Harbour Inn
+// front desk"). A named place that ends in such a word stays ("Walk to North Ferry Terminal").
+// ponytail: two small lists of words; extend them with what is seen.
+const GENERIC_TARGET = /^(?:(?:the|your|my|hotel|departure|boarding|front|check-?in)\s+)*(?:gate|desk|reception|lobby|counter|room|platform|terminal|restaurant|venue|destination|stop|there)(?:\s+(?:[a-z]?\d{1,3}[a-z]?|[a-z]))?$/i;
+const INSIDE = /\b(?:front\s+desk|reception\s+desk|lobby|(?:departure|boarding)\s+gate|gate\s+[a-z]?\d{1,3}[a-z]?|(?:hotel|your|my)\s+room)$/i;
+export function leadsNowhere(label) {
+  const target = label.replace(/^walk(?:\s+\d+\s*(?:m|km|min))?\s*(?:to\s+)?/i, '').replace(/[.\s]+$/, '');
+  return /^walk\b/i.test(label) && (GENERIC_TARGET.test(target) || INSIDE.test(target));
+}
+
 /**
  * The model's answer, cleaned: for each asked stop that got at least one usable way, its options
  * (the recommended first). At most three ways, one of each kind but two public legs, no walk over
- * 25 minutes, every text capped.
+ * 25 minutes, every text capped. The mode of each way is the plain word of its vehicle: a mode that
+ * is none (the name of a line) is read from the label, and a ride that names no vehicle is a taxi.
+ * A walk is dropped on a stop that is itself a journey, on a stop that stores no place, and when
+ * its label leads to no place of its own (a gate, a desk, a room).
  * @param {unknown} data   the parsed answer
  * @param {number[]} asked the positions the prompt named
+ * @param {ReturnType<typeof flatStops>} [flat]  the stops, by position: what a walk is held against
  * @returns {Map<number, Array<{ mode: string, label: string, duration: string, cost: string }>>}
  */
-export function cleanOptions(data, asked) {
+export function cleanOptions(data, asked, flat = []) {
   const allowed = new Set(asked);
   const out = new Map();
   for (const entry of listOf(data?.stops).filter(isObject)) {
     if (!Number.isInteger(entry.i) || !allowed.has(entry.i) || out.has(entry.i)) continue;
+    const stop = flat[entry.i]?.stop;
+    const noWalk = isObject(stop) && (isJourney(stop) || !hasPlace(stop));
     const seen = { walk: 0, public: 0, private: 0 };
+    const kindOf = (option) => optionKind(option.mode, option.label);
     const options = listOf(entry.options).filter(isObject).map((option) => Object.fromEntries(Object.entries(OPTION_CAPS).map(([key, max]) => [key, tidy(option[key], max)])))
-      .map((option) => ({ ...option, mode: option.mode.toLowerCase() }))
       .filter((option) => option.mode || option.label)
+      .map((option) => ({ ...option, mode: (modeWord(option.mode, option.label) || 'taxi').slice(0, OPTION_CAPS.mode) }))
       .filter((option) => {
-        const kind = optionKind(option.mode);
-        if (kind === 'walk' && (minutesOf(option.duration) ?? 0) > WALK_MAX_MIN) return false;
+        const kind = kindOf(option);
+        if (kind === 'walk' && (noWalk || leadsNowhere(option.label) || (minutesOf(option.duration) ?? 0) > WALK_MAX_MIN)) return false;
         seen[kind] += 1;
         return seen[kind] <= (kind === 'public' ? 2 : 1);
       });
-    const best = options.findIndex((option) => optionKind(option.mode) === entry.recommended);
+    const best = options.findIndex((option) => kindOf(option) === entry.recommended);
     const ordered = best > 0 ? [options[best], ...options.filter((unused, n) => n !== best)] : options;
     if (ordered.length) out.set(entry.i, ordered.slice(0, OPTION_MAX));
   }
   return out;
+}
+
+/**
+ * How many of the asked stops the model answered and was rightly or wrongly left without a usable
+ * way: an entry with that `i` in the answer, and nothing for it after cleaning. Such a stop was
+ * planned and has no way (a desk, a room, the airport the traveller is already in); a stop the
+ * answer does not name at all is not counted, since the model said nothing of it.
+ * @param {unknown} data  the parsed answer
+ * @param {number[]} asked
+ * @param {Map<number, unknown>} cleaned  cleanOptions of the same answer
+ * @returns {number}
+ */
+export function noneOf(data, asked, cleaned) {
+  const allowed = new Set(asked);
+  return new Set(listOf(data?.stops).filter(isObject).map((entry) => entry.i).filter((i) => Number.isInteger(i) && allowed.has(i) && !cleaned.has(i))).size;
 }
 
 const blank = (value) => value === null || value === undefined || value === '';

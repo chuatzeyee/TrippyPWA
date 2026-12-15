@@ -23,9 +23,9 @@ describe('the plan on the glasses', () => {
     expect(made.server.posts).toEqual([]);
   });
 
-  it('a ride stop with no plan is not routable and says so', async () => {
-    const made = await routed({ edit: onStop({ transport_mode: 'taxi', transport_options: [], getting_there: '' }) });
-    await made.openStop('Ramen lunch');
+  it('a stop that is itself a journey, with no plan, is not routable and says so', async () => {
+    const made = await routed({ edit: onStop({ category: 'transport', title: 'Taxi to the ramen street', transport_options: [], getting_there: '' }) });
+    await made.openStop('Taxi to the ramen street');
     expect(footOf(made.bridge)).not.toContain(WORDS.tapRoute);
     expect(JSON.stringify(made.bridge.words())).toContain(H.notPlanned);
     await made.press(TAP);

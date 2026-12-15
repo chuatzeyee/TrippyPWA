@@ -20,7 +20,7 @@ const AT = Object.freeze({
 const SLIDES = Object.freeze([
   { title: WORDS.app, rows: [[ICON.swipe, 'Swipe to move'], [ICON.tap, 'Press to open'], [ICON.double, 'Double press to go back'], [ICON.hold, 'Long press for Menu']] },
   { title: H.today, rows: [[H.stops, 'The day in order, with times'], [H.next, 'Countdown to the next stop'], ['Weather', 'Typical range of the day'], ['Bookings', 'Booked times on each stop']] },
-  { title: H.gettingThere, rows: [[WORDS.options, 'Bus, train or walk, as planned'], ['Pick', 'One press on the way you take'], ['Walk', 'Arrows and distance left'], ['Map', 'You and the boarding point']] },
+  { title: H.gettingThere, rows: [[WORDS.options, 'Bus, train, taxi or walk, as planned'], ['Pick', 'One press on the way you take'], ['Start', 'Where a ride is boarded, how far'], ['Walk', 'Arrows, map and distance left']] },
   { title: WORDS.menu, rows: [[H.home, 'Back to today'], [H.allDays, 'Any day of the trip'], [H.trips, 'Your other trips'], [WORDS.tutorial, 'These pages again'], ['Phone', 'Location and Directions switches']] },
 ]);
 

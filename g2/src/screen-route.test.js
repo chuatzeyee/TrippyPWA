@@ -23,12 +23,12 @@ const manySteps = (count) => built(wireRoute(Array.from({ length: count }, (unus
 
 const model = () => seasonAt('2027-02-09', '13:20', { position: fixNear('b4', -300, -400) });
 const KEY = 'stop:b4';
-function screen({ state = 'up', route = built(ellRoute()), fix = fixAt(0, 0), prev = null, page = 0, look = DRAWN, measure = fakeMeasure, more = {}, under = null } = {}) {
+function screen({ state = 'up', route = built(ellRoute()), fix = fixAt(0, 0), prev = null, page = 0, look = DRAWN, measure = fakeMeasure, more = {}, under = null, way = null } = {}) {
   const hud = model();
   const up = state === 'up' || state === 'off';
   const prog = up ? { ...progress(route, fix, prev), ...(state === 'off' ? { state: 'off' } : {}) } : null;
   const now = { state, pages: 1, route: up ? route : null, prog, stale: false, asOf: '', map: up ? { prog, fix } : null, mapOff: false, ...more };
-  return routeScreen(hud, { ...VIEW, facts: factsOf(hud, KEY), page, under, route: now }, measure, look);
+  return routeScreen(hud, { ...VIEW, facts: factsOf(hud, KEY), page, under, route: now, ...(way ? { way } : {}) }, measure, look);
 }
 
 describe('the limits of the display', () => {
@@ -138,7 +138,7 @@ describe('the state page', () => {
 
   it('draws the rule only over rows', () => {
     for (const state of STATES) for (const look of [DRAWN, DOTS]) {
-      expect([state, look.rail, box(screen({ state, look }), 'rule').content]).toEqual([state, look.rail, ['ready', 'asking', 'far'].includes(state) ? ICON.rule.repeat(28) : ' ']);
+      expect([state, look.rail, box(screen({ state, look }), 'rule').content]).toEqual([state, look.rail, ['ready', 'asking', 'far', 'failed'].includes(state) ? ICON.rule.repeat(28) : ' ']);
     }
   });
 
@@ -152,7 +152,26 @@ describe('the state page', () => {
     expect(lines(screen({ state: 'far' }), 'labels')).toEqual(['Limit', ' ', ' ', ' ']);
     // A stop with no planned way has the short limit of a sane walk.
     expect(lines(screen({ state: 'far' }), 'values')).toEqual(['3 km', ' ', ' ', ' ']);
-    for (const state of STATES.filter((entry) => !['ready', 'asking', 'far'].includes(entry))) expect([state, lines(screen({ state }), 'values')]).toEqual([state, [' ', ' ', ' ', ' ']]);
+    for (const state of STATES.filter((entry) => !['ready', 'asking', 'far', 'failed'].includes(entry))) expect([state, lines(screen({ state }), 'values')]).toEqual([state, [' ', ' ', ' ', ' ']]);
+  });
+
+  it('a refusal says what it was: Failed the service, Busy the limit and the time to ask again, and the wait where no tap asks', () => {
+    expect([lines(screen({ state: 'failed' }), 'labels'), lines(screen({ state: 'failed' }), 'values')]).toEqual([['Service', ' ', ' ', ' '], ['No answer', ' ', ' ', ' ']]);
+    const busy = screen({ state: 'busy', more: { busy: { limit: '30 an hour', again: '14:32' }, askable: false } });
+    expect([lines(busy, 'labels'), lines(busy, 'values')]).toEqual([['Limit', 'Again', 'Retry', ' '], ['30 an hour', '14:32', 'After 15 s', ' ']]);
+    expect(box(busy, 'foot').content).not.toContain(WORDS.tapRetry);
+    // A function that says no time (migration 031 not applied): the word alone, and Retry in the footer.
+    const plain = screen({ state: 'busy' });
+    expect(lines(plain, 'values')).toEqual([' ', ' ', ' ', ' ']);
+    expect(box(plain, 'foot').content).toContain(WORDS.tapRetry);
+  });
+
+  it('a planned way says how far off it lies before it is asked for, and the limit of its own kind when too far', () => {
+    const way = { title: 'Ski school', where: 'Walk   2 min', byName: false, away: '17 km NE', limit: '100 km' };
+    const ready = screen({ state: 'ready', way });
+    expect([lines(ready, 'labels'), lines(ready, 'values')]).toEqual([['Away', 'Sends', 'To', 'Map data'], ['17 km NE', 'Position and stop', 'Trippy, then Geoapify', 'OpenStreetMap']]);
+    const drive = screen({ state: 'far', way: { ...way, away: '1851 km N', limit: '300 km' } });
+    expect([lines(drive, 'labels'), lines(drive, 'values')]).toEqual([['Away', 'Limit', ' ', ' '], ['1851 km N', '300 km', ' ', ' ']]);
   });
 
   it('the footer: Ask in Ready, Retry after a failure, and the double tap alone where a tap does nothing', () => {

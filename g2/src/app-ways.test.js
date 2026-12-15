@@ -1,0 +1,206 @@
+// What each planned way to a stop leads to in the running plugin, under the fake bridge, in the
+// shapes a planner really stored (an audit of a filled trip, 0.10.0): a ride with a named pick-up,
+// a way whose mode is the name of a line, a walk on a flight and on another journey, a walk to a
+// place that was reached by a ride, a walk far from the wearer, a start asked for twice, and a
+// function at its limit. Invented stops, invented names.
+import { describe, it, expect } from 'vitest';
+import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP } from './test-kit.js';
+import { screenOf, footOf, headOf, rowsOf, heroOf } from './test-feed.js';
+import { routed, WALK } from './test-routed.js';
+import { WORDS } from './words.js';
+import { PLACES } from '../../js/lib/hud-test-kit.js';
+
+const onStop = (title, change) => (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => (stop.title === title ? { ...stop, ...change } : stop)) })) });
+const both = (...edits) => (trip) => edits.reduce((made, edit) => edit(made), trip);
+const TAXI = { mode: 'taxi', label: 'Taxi from Elm Park Station to Suizenji Garden', duration: '8 min', cost: '¥1,200-1,500' };
+const LINE = { mode: 'wren', label: 'Wren Line from Elm Park Station to Pine Court Station', duration: '2 min', cost: '¥210' };
+const BUS = { mode: 'bus', label: 'Bus 96 from Mill Lane to Harbour St', duration: '12 min', cost: '$3' };
+const GATE = { mode: 'walk', label: 'Walk to departure gate', duration: '5 min', cost: 'Free' };
+const STROLL = { mode: 'walk', label: 'Walk to Suizenji Garden', duration: '12 min', cost: 'Free' };
+const FOUND = { v: 1, linked: true, ok: true, to: { lat: 32.8171, lng: 130.7035, name: 'Elm Park' } };
+const bodies = (made) => made.server.posts.map((post) => JSON.parse(post.body));
+const table = (made) => { const words = made.bridge.words(); return [words.labels ?? '', words.values ?? ''].map((column) => column.split('\n').map((line) => line.trim()).filter(Boolean)); };
+async function taps(made, ...events) { for (const event of events) { await made.press(event); await made.flush(); } }
+
+describe('a ride', () => {
+  it('with a named pick-up opens its facts with Pick up: no Start page, no find, nothing sent, however it is pressed', async () => {
+    const made = await routed({ edit: onStop('Suizenji Garden', { transport_mode: 'taxi', transport_options: [TAXI] }) });
+    await made.openStop('Suizenji Garden');
+    expect(footOf(made.bridge)).toContain(WORDS.tapOpen);
+    await taps(made, TAP);
+    expect(screenOf(made.bridge)).toBe('option');
+    expect(heroOf(made)).toBe('Taxi');
+    expect(table(made)).toEqual([[WORDS.pickUp, 'To'], ['Elm Park Station', 'Suizenji Garden']]);
+    await taps(made, TAP, SWIPE_DOWN, TAP);
+    expect(screenOf(made.bridge)).toBe('option');
+    expect(made.server.posts).toEqual([]);
+  });
+});
+
+describe('a way whose mode is the name of a line', () => {
+  it('lists as Train with the line beside it, and its Start page looks for the station as a train', async () => {
+    const made = await routed({ edit: onStop('Suizenji Garden', { transport_mode: 'wren', transport_options: [LINE, TAXI] }) });
+    made.server.route = FOUND;
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP);
+    expect(rowsOf(made.bridge)[0]).toBe('Train  Wren Line  2 min');
+    expect(footOf(made.bridge)).toContain(WORDS.tapStart);
+    await taps(made, TAP);
+    expect(headOf(made.bridge)).toBe('Start   Suizenji Garden');
+    expect(bodies(made)).toEqual([{ v: 2, t: expect.any(String), find: { name: 'Elm Park Station', mode: 'train' }, near: { lat: PLACES.b3.latitude, lng: PLACES.b3.longitude } }]);
+  });
+});
+
+describe('a walk', () => {
+  it('stored on a flight is no way at all: the stop offers neither Options nor Route, and the tap goes on', async () => {
+    const made = await routed({ edit: onStop('Suizenji Garden', { category: 'flight', title: 'KX12 to Northfield', transport_mode: 'walk', transport_options: [GATE] }) });
+    await made.openStop('KX12 to Northfield');
+    const foot = footOf(made.bridge);
+    for (const word of [WORDS.tapOptions, WORDS.tapRoute, WORDS.tapOpen, WORDS.tapStart]) expect(foot).not.toContain(word);
+    expect(JSON.stringify(made.bridge.words())).not.toContain('Not planned');
+    await taps(made, TAP);
+    expect(['option', 'options', 'route', 'start']).not.toContain(screenOf(made.bridge));
+    expect(made.server.posts).toEqual([]);
+  });
+
+  it('planned for a stop that is itself a journey is facts with no reason given: never Directions off while it is on', async () => {
+    const made = await routed({ edit: onStop('Suizenji Garden', { category: 'transport', title: 'Airport bus to Harbour Terminal', transport_mode: 'walk', transport_options: [{ ...STROLL, label: 'Walk to the bus bay' }] }) });
+    await made.openStop('Airport bus to Harbour Terminal');
+    expect(footOf(made.bridge)).toContain(WORDS.tapOpen);
+    await taps(made, TAP);
+    expect(screenOf(made.bridge)).toBe('option');
+    expect(heroOf(made)).toBe('Walk');
+    const [labels, values] = table(made);
+    expect([labels, values]).toEqual([['To'], ['the bus bay']]);
+    expect(JSON.stringify(made.bridge.words())).not.toContain(WORDS.directionsOff);
+    expect(made.server.posts).toEqual([]);
+  });
+
+  it('planned for an errand filed under transport is routed like a walk to any place', async () => {
+    const made = await routed({ edit: onStop('Suizenji Garden', { category: 'transport', title: 'Leave bags at the inn', transport_mode: 'walk', transport_options: [{ ...STROLL, label: 'Walk to the inn' }] }) });
+    await made.openStop('Leave bags at the inn');
+    expect(made.bridge.words().what).toContain('Leave bags at the inn');
+    expect(JSON.stringify(made.bridge.words())).not.toContain('Not planned');
+    expect(footOf(made.bridge)).toContain(WORDS.tapRoute);
+    await taps(made, TAP);
+    expect(headOf(made.bridge).startsWith('Route')).toBe(true);
+    expect(heroOf(made)).toBe('Ready');
+    expect(made.server.posts).toEqual([]);
+  });
+
+  it('to a place that was reached by a ride is routed, and so is the walk to the stop after it', async () => {
+    // Both stops store how they are reached, as a filled plan does: neither is a journey.
+    const made = await routed({ edit: both(onStop('Ramen lunch', { transport_mode: 'train' }), onStop('Suizenji Garden', { transport_mode: 'metro', transport_options: [STROLL, BUS] })) });
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP);
+    expect(footOf(made.bridge)).toContain(WORDS.tapRoute);
+    await taps(made, TAP);
+    expect(headOf(made.bridge).startsWith('Route')).toBe(true);
+    expect(heroOf(made)).toBe('Ready');
+    // How far off it lies stands on the page before anything is asked.
+    const [labels, values] = table(made);
+    expect(labels).toEqual(['Away', 'Sends', 'To', 'Map data']);
+    expect(values[0]).toMatch(/^\d+(\.\d)? km [NESW]{1,2}$/);
+    expect(made.server.posts).toEqual([]);
+    made.server.route = WALK;
+    await taps(made, TAP);
+    expect(bodies(made)).toHaveLength(1);
+    expect(bodies(made)[0].to).toEqual({ lat: PLACES.b4.latitude, lng: PLACES.b4.longitude });
+  });
+
+  it('far from where the wearer stands says how far before it is asked for', async () => {
+    // The wearer is in another city: the walk of 12 minutes is hours away, and the page says so.
+    const made = await routed({ reading: { latitude: 33.59, longitude: 130.41, accuracy: 9 }, edit: onStop('Suizenji Garden', { transport_mode: 'walk', transport_options: [STROLL] }) });
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP);
+    expect(heroOf(made)).toBe('Ready');
+    const [labels, values] = table(made);
+    expect(labels[0]).toBe('Away');
+    expect(Number(values[0].split(' ')[0])).toBeGreaterThan(80);
+    expect(made.server.posts).toEqual([]);
+  });
+});
+
+describe('a start', () => {
+  const edit = onStop('Suizenji Garden', { transport_mode: 'bus', transport_options: [BUS, { ...BUS, mode: 'tram', label: 'Tram 4 from Old Market to Harbour St' }, TAXI] });
+
+  it('is asked for once in a sitting: going back and forth between two ways sends two finds, not three', async () => {
+    const made = await routed({ edit });
+    made.server.route = FOUND;
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP, TAP);
+    expect(heroOf(made)).toBe('2.0 km');
+    made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
+    await taps(made, DOUBLE_TAP, SWIPE_DOWN, TAP);
+    expect(heroOf(made)).toBe('Not found');
+    // Back to the first way, and to the second again: both remembered, found and not found alike.
+    await taps(made, DOUBLE_TAP, SWIPE_UP, TAP);
+    expect(heroOf(made)).toBe('2.0 km');
+    await taps(made, DOUBLE_TAP, SWIPE_DOWN, TAP);
+    expect(heroOf(made)).toBe('Not found');
+    expect(bodies(made).map((body) => body.find.name)).toEqual(['Mill Lane', 'Old Market']);
+  });
+
+  it('that is not on the map keeps the facts of the way on the page: the line, the time, the cost, where it leads', async () => {
+    const made = await routed({ edit });
+    made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP, TAP);
+    expect(heroOf(made)).toBe('Not found');
+    expect(made.bridge.words().what).toContain('Mill Lane');
+    expect(made.bridge.words().what).toContain('Bus   96   12 min   $3');
+    expect(table(made)).toEqual([['To', 'Retry'], ['Harbour St', 'After 15 s']]);
+    expect(footOf(made.bridge)).toEqual([WORDS.back]);
+  });
+
+  it('for a stop that follows a flight is not looked for from another country: the page says how far off the stop lies and offers no tap', async () => {
+    const flight = onStop('Ramen lunch', { category: 'flight', title: 'KX12 to Brook' });
+    const far = (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => (stop.title === 'Suizenji Garden' ? { ...stop, latitude: stop.latitude + 9 } : stop)) })) });
+    const made = await routed({ edit: both(edit, flight, far) });
+    made.server.route = FOUND;
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP, TAP);
+    expect(headOf(made.bridge).startsWith('Start')).toBe(true);
+    expect(heroOf(made)).toBe('1000 km');
+    expect(table(made)[0]).toEqual(['Away', 'To']);
+    expect(footOf(made.bridge)).toEqual([WORDS.back]);
+    await taps(made, TAP, TAP);
+    expect(made.server.posts).toEqual([]);
+  });
+
+  it('at the limit says which limit and when to ask again, and offers Retry', async () => {
+    const made = await routed({ edit });
+    made.server.route = { v: 1, linked: true, ok: false, reason: 'busy', again: 840, limit: 'hour' };
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP, TAP);
+    expect(heroOf(made)).toBe('Busy');
+    const [labels, values] = table(made);
+    expect(labels).toEqual(['Limit', 'Again', 'To']);
+    // 11:00 on the phone and 840 seconds to wait.
+    expect(values).toEqual(['30 an hour', '11:14', 'Harbour St']);
+    // Until that time nothing is asked: no Retry, and a tap sends nothing, here or on another way.
+    expect(footOf(made.bridge)).toEqual([WORDS.back]);
+    made.clock.ms += 60000;
+    await taps(made, TAP, DOUBLE_TAP, SWIPE_DOWN, TAP);
+    expect(heroOf(made)).toBe('Busy');
+    expect(made.server.posts).toHaveLength(1);
+    // After it, the tap asks again.
+    made.clock.ms += 840000;
+    made.server.route = FOUND;
+    await taps(made, TAP);
+    expect(heroOf(made)).toBe('2.0 km');
+    expect(made.server.posts).toHaveLength(2);
+  });
+});
+
+describe('a route at the limit', () => {
+  it('says which limit and when to ask again under Busy', async () => {
+    const made = await routed({});
+    made.server.route = { v: 1, linked: true, ok: false, reason: 'busy', again: 7200, limit: 'day' };
+    await made.openStop('Ramen lunch');
+    await taps(made, TAP, TAP);
+    expect(heroOf(made)).toBe('Busy');
+    const [labels, values] = table(made);
+    expect([labels.slice(0, 2), values.slice(0, 2)]).toEqual([['Limit', 'Again'], ['60 a day', '13:00']]);
+  });
+});

@@ -20,8 +20,10 @@
 //   - A body that is not the contract gets 400. A malformed or unknown token gets 200 with
 //     {"v":1,"linked":false}, as the calendar feed does.
 //   - Two points more than 100 km apart (300 km for a drive) are refused before anything is looked up.
-//   - Each ask is counted by route_ask() (migration 030): 20 an hour and 60 a day for an account, 2500 a day
-//     for everyone, under the free quota of the service. Without that function, without the
+//   - Each ask is counted by route_ask() (migrations 030 and 031): 30 an hour and 60 a day for an account, 2500 a day
+//     for everyone, under the free quota of the service. At a limit route_again() (031) says which
+//     limit and for how long, and the Busy answer carries it. A ride (a taxi comes to the traveller)
+//     and a name that names no place are answered "unfound" before the count, with no request. Without that function, without the
 //     GEOAPIFY_KEY secret or without the database settings the answer is "setup": nothing runs
 //     without its limit or its key.
 //   - Every failure of a linked request is 200 with "ok": false and a reason (far, none, busy,
@@ -98,6 +100,13 @@ async function ask(userId: string): Promise<{ data: unknown; code?: unknown }> {
   return error ? { data: null, code: error.code || "error" } : { data };
 }
 
+// At a limit: which one, and in how many seconds an ask goes through again. Read only.
+async function again(userId: string): Promise<{ data: unknown; code?: unknown }> {
+  if (!admin) return { data: null, code: "not configured" };
+  const { data, error } = await admin.rpc("route_again", { p_user_id: userId });
+  return error ? { data: null, code: error.code || "error" } : { data };
+}
+
 serve(async (req: Request) => {
   const text = req.method === "POST" ? await readCapped(req, ROUTE_LIMITS.bodyBytes) : null;
   const answer = await routeAnswer({ method: req.method, text }, {
@@ -105,6 +114,7 @@ serve(async (req: Request) => {
     key: GEOAPIFY_KEY,
     lookup,
     ask,
+    again,
     fetchImpl: fetch,
     timeout: (ms: number) => AbortSignal.timeout(ms),
     log: logProblem,

@@ -12,7 +12,7 @@ const BAD = { ok: false, reason: 'request' };
 
 describe('ROUTE_LIMITS', () => {
   it('holds the numbers of the contract and cannot be changed', () => {
-    expect(ROUTE_LIMITS).toEqual({ bodyBytes: 1024, straightM: 100000, routeM: 200000, driveStraightM: 300000, driveRouteM: 500000, linePoints: 2000, steps: 200, nameChars: 80, upstreamMs: 8000, userHour: 20, userDay: 60, allDay: 2500 });
+    expect(ROUTE_LIMITS).toEqual({ bodyBytes: 1024, straightM: 100000, routeM: 200000, driveStraightM: 300000, driveRouteM: 500000, linePoints: 2000, steps: 200, nameChars: 80, upstreamMs: 8000, placesNamedMs: 3000, placesMs: 4000, userHour: 30, userDay: 60, allDay: 2500 });
     expect(Object.isFrozen(ROUTE_LIMITS)).toBe(true);
   });
 

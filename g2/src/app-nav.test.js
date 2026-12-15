@@ -54,7 +54,7 @@ describe('Home and the menu', () => {
     expect(bridge.words().box).toBeUndefined();
     expect(bridge.words().pnames).toBeUndefined();
     await hold();
-    expect([headOf(bridge), bridge.words().date]).toEqual(['Menu', 'Fri 12 Mar']);
+    expect([headOf(bridge), bridge.words().date]).toEqual(['Menu', 'Thu 11 Mar']);
     expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
     await press(rowTap(0));
     expect(headOf(bridge)).toBe(HOME);

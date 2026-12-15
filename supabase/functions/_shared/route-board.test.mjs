@@ -21,7 +21,8 @@ describe('the boarding point by name', () => {
     const url = placesUrl(FROM, BOARD, KEY);
     expect(url).toContain('categories=public_transport.bus&filter=circle:34.50003,12.50007,1500&bias=proximity:34.50003,12.50007&name=Harbour%20St&limit=20');
     expect(categoriesOf('MRT')).toContain('public_transport.subway');
-    expect(categoriesOf('transit')).toBe('public_transport');
+    // A mode that says nothing never searches the whole of public transport: rail, bus and tram.
+    expect(categoriesOf('transit')).toBe('public_transport.subway,public_transport.train,public_transport.light_rail,public_transport.bus,public_transport.tram');
   });
 
   it('takes the place of the same name, a number more allowed, never a nearer place of a longer name', () => {

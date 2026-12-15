@@ -18,7 +18,15 @@ import { GAP, SLACK, RANK, page, header, foot, isDrawn } from './layout.js';
 import { GRID, DOTS_GRID, VALUE_ROOM, whatRoom, whatStack, topWords, ruleBox, tableBoxes, heroImage } from './stop-look.js';
 import { titleLines } from './stop-rows.js';
 
-const COLUMNS = Object.freeze([{ x: LIST.first, w: 80 }, { x: 113, w: 249 }, { x: 366, w: 84 }, { x: 454, w: 118 }]);
+const COLUMNS = Object.freeze([{ x: LIST.first, w: 80 }, { x: 113, w: 225 }, { x: 342, w: 84 }, { x: 430, w: 142 }]);
+// A cost is shown whole or as its first figure whole ("¥13,000+" for "¥13,000-16,000"), never cut
+// in the middle of a number; a cost with no range that does not fit is fitted as any text.
+function costOf(t, cost, room) {
+  const whole = t.one(cost);
+  if (t.width(whole) <= room) return whole;
+  const first = whole.match(/^(\D{0,4}\d[\d.,]*)\s*(?:-|to\b)/i)?.[1];
+  return first && t.width(`${first}+`) <= room ? `${first}+` : t.fit(whole, room);
+}
 // The line of a row: the service and where it is boarded ("12 from Mill Lane"), or what there is.
 // Where the two do not fit the column together the service stands alone, never half a place name.
 function lineOf(t, option, room) {
@@ -43,7 +51,7 @@ export function optionsScreen(model, view, measure, look) {
   const cell = (words, col) => t.fit(t.one(words), COLUMNS[col].w - SLACK);
   return listPage(t, 'options', model, look, {
     title: [`${WORDS.options} ${options.length}`, view.facts?.title ?? ''], columns: COLUMNS, withPips: false,
-    rows: options.map((option) => [cell(option.word, 0), lineOf(t, option, COLUMNS[1].w - SLACK), cell(option.duration, 2), cell(option.cost, 3)]),
+    rows: options.map((option) => [cell(option.word, 0), lineOf(t, option, COLUMNS[1].w - SLACK), cell(option.duration, 2), costOf(t, option.cost, COLUMNS[3].w - SLACK)]),
     picks: options.map((unused, i) => i), focus: startFocus(view.focus),
     tapOf: (pick) => (view.startOpts?.includes(pick) ? WORDS.tapStart : view.routeOpts?.includes(pick) ? WORDS.tapRoute : WORDS.tapOpen),
   });

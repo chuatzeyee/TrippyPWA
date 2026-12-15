@@ -105,6 +105,25 @@ describe('the image sender', () => {
     expect(reports).toEqual([{ id: 12, name: 'p12', ok: true, ms: 0 }]);
   });
 
+  it('a picture that landed is sent again when another is on its way to its container (Busy, Finding, Busy)', async () => {
+    const { bridge, sender } = await setup();
+    const a = picture(10, [{ op: 'rect', x: 1, y: 0, w: 2, h: 2, fill: 255 }]);
+    const b = picture(10, [{ op: 'rect', x: 2, y: 0, w: 2, h: 2, fill: 255 }]);
+    await sender.send([a], { all: true });
+    const real = bridge.image.bind(bridge);
+    let release;
+    let held = 0;
+    bridge.image = (data) => { held += 1; return held === 1 ? new Promise((resolve) => { release = () => resolve(real(data)); }) : real(data); };
+    const second = sender.send([b]);
+    for (let turn = 0; turn < 20 && !release; turn += 1) await Promise.resolve();
+    // The answer came while B was on its way: the page wants A again.
+    const third = sender.send([a]);
+    release();
+    await Promise.all([second, third]);
+    expect(held).toBe(2);
+    expect(bridge.pictures.get('p10')).toEqual(await (async () => { const fresh = await setup(); await fresh.sender.send([a], { all: true }); return fresh.bridge.pictures.get('p10'); })());
+  });
+
   it('a picture painted in the fallback face is not taken for the same words in the display face', async () => {
     const { sender, painter, bridge } = await setup();
     const hero = (font) => picture(10, [{ op: 'text', ...font, text: '10:40', x: 28, y: 50, anchor: 'ls', size: 60, fit: 176, fill: 255 }]);

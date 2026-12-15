@@ -12,13 +12,20 @@
 // The planned ways to a stop (hud-options.js) are trip data and show without any switch; this file
 // says which of them may be routed to: with both switches on, a walk to a stop that has a place.
 // Opening that way sends nothing: Ask does.
-// A way that names where its journey starts (a boarding point, the named pick-up of a ride) opens
+// A walk planned for a stop that is itself a journey (row.journey: a taxi, a transfer) is a fact and
+// never a route: the place of such a row is an airport or a station, not what the walk names.
+// A public way that names where it is boarded opens
 // its Start page instead (screen-start.js), with or without the switches. With both on, the tap
 // that opens it finds the start by name round the place of the plan (start.js), so no position is
-// sent; when the plan has no such place the page opens idle and its own tap finds round the wearer, the page lists the ways to reach it by how far it lies from the
-// wearer (startWays), and the tap on Walk or Drive asks for that route at once: that tap is the
-// one that sends the position. Transit opens facts: no steps of a ride are asked for or made up.
-// A ride with no named pick-up is never routed to: its page shows its facts and nothing is sent.
+// sent; when the plan has no such place the page opens idle and its own tap finds round the wearer
+// (so does the Retry after a start was not found round the place of the plan). A wearer more than
+// 50 km from the stop is offered no find: the page says how far off the stop lies. The page lists
+// the ways to reach the start by how far it lies from the wearer (startWays), and the tap on Walk
+// or Drive asks for that route at once: that tap is the one that sends the position. Transit opens facts: no steps of a ride are asked for or made up.
+// A ride (taxi, car, ride hail) is never routed to and has no start to find: it comes to the
+// traveller. Its page shows its facts, with Pick up when the plan names it, and nothing is sent.
+// Before a route to a planned way is asked for, the page says how far off it lies in a straight
+// line (Away), so a walk of minutes that is hours from where the wearer stands is seen as that.
 // A stop with no planned way is routed to only when it is a sane walk (row.walkable).
 // ponytail: a drive is followed as a walk is (off the route at 40 m, a reading every 5 s); at
 // speed the arrow may lag a turn. Tune hud-route-progress.js for a drive once one is seen on glasses.
@@ -26,17 +33,19 @@
 // seconds of the last map: it is the largest picture the plugin sends. Two map sends slower than a
 // second switch the map alone off for the session; the arrow and the words stay.
 import { createRoute } from './route.js';
-import { createStart, RETRY_STATES } from './start.js';
+import { createStart, mayRetry } from './start.js';
 import { fetchRoute, fetchStart } from './route-fetch.js';
 import { directionsOn } from './settings.js';
 import { routeScreen, startScreen, stepsPageOf } from './views.js';
 import { startOf, startWays, startAway, START_RULE, START_WORDS as S } from '../../js/lib/hud-start.js';
 import { wayFacts } from './screen-options.js';
 import { WORDS } from './words.js';
-import { routeName } from '../../js/lib/hud-route.js';
+import { routeName, ROUTE_WORDS as R } from '../../js/lib/hud-route.js';
 import { mapMark } from './art-route.js';
 import { SLOW_MS } from './images.js';
 import { ROUTE_LIMITS as L } from '../../js/lib/hud-route.js';
+import { WALK_SANE_M } from '../../js/lib/hud-options.js';
+import { distanceMetres } from '../../js/lib/hud-geo.js';
 
 // The states of the Route page in which the stream runs: a reading there feeds the next Ask or the
 // route being walked. Not where no tap asks and nothing follows the wearer (Here, Too far,
@@ -74,7 +83,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     fetchRoute: ({ from, to, board, mode }) => fetchRoute({ origin, token: token(), from, to, board, mode, fetchImpl }),
   });
   const starts = createStart({
-    onChange: redraw, onUnlinked, fix: () => (inForce() ? position.current() : null), readOnce: () => position.ask(0),
+    onChange: redraw, onUnlinked, now, fix: () => (inForce() ? position.current() : null), readOnce: () => position.ask(0),
     fetchStart: ({ find, near }) => fetchStart({ origin, token: token(), find, near, fetchImpl }),
   });
   let map = null;        // the map last drawn: { route, mark, at, prog, fix }
@@ -92,8 +101,10 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     return { prog: map.prog, fix: map.fix };
   }
 
-  // The ways of a stop that may be routed to, as their numbers.
-  const waysOf = (row) => (inForce() ? (row?.options ?? []).flatMap((option, i) => (option.kind === 'walk' && row.point ? [i] : [])) : []);
+  // The ways of a stop that may be routed to, as their numbers: a walk to a stop that has a place.
+  // ponytail: not on a stop that is itself a journey (row.journey), whatever the walk names. A real
+  // walk to a place far from the stop before is still routed: the phone says Too far by itself.
+  const waysOf = (row) => (inForce() ? (row?.options ?? []).flatMap((option, i) => (option.kind === 'walk' && row.point && row.journey !== true ? [i] : [])) : []);
   // The ways of a stop that name where they start, as their numbers: these open a Start page.
   const startsOf = (row) => (row?.options ?? []).flatMap((option, i) => (startOf(option) ? [i] : []));
   // Of those, the ways whose start is found on the tap that opens the page: the plan says where to
@@ -101,20 +112,36 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   // its own tap, under the footer that says so, sends the position.
   const findsOf = (row) => (inForce() && row?.before ? startsOf(row) : []);
   // Which switch is off, and where it is switched on.
+  // What a busy function said: which limit, and the clock time it may be asked again.
+  const LIMIT_WORDS = { hour: R.limitHour, day: R.limitDay, all: R.limitAll };
+  const busyOf = (againAt) => (againAt ? { limit: LIMIT_WORDS[againAt.limit] ?? '', again: clockOf(againAt.at, deviceZone) } : null);
+  // How far off a place lies from the reading held, in words; '' without both.
+  const awayOf = (point) => (inForce() && point ? startAway(position.current(), point)?.words ?? '' : '');
+  // A stop with no planned way that the reading held puts past a sane walk: its tap is Next, not a
+  // Route page that could only read Too far. Without a reading the page is offered and judges.
+  const tooFar = (facts) => { const metres = facts?.point ? distanceMetres(position.current(), facts.point) : null; return metres !== null && metres > WALK_SANE_M; };
   const offWhy = () => (settings()?.location === true ? { route: WORDS.directionsOff, how: WORDS.switchDirections } : { route: WORDS.locationOff, how: WORDS.switchLocation });
 
   // The Start page of a way: what is looked for, what was found and the ways there from the wearer.
   function startOfWay(model, facts, opt) {
     const named = startOf(facts.options?.[opt]) ?? { name: '', mode: '' };
-    const target = { tripId: model.trip.id, key: facts.key, opt, name: named.name, mode: named.mode, near: facts.before ?? null };
+    // `place`: the stop the way leads to, by which a wearer far from the trip is told (start.js).
+    const target = { tripId: model.trip.id, key: facts.key, opt, name: named.name, mode: named.mode, near: facts.before ?? null, place: facts.point ?? null };
     const shown = inForce() ? starts.current(target) : { state: 'off', to: null };
     const fix = inForce() ? position.current() : null;
-    const away = shown.to && fix ? startAway(fix, shown.to) : null;
+    // How far off the start lies; for a wearer too far to look round, how far off the stop lies.
+    const away = fix && shown.to ? startAway(fix, shown.to) : fix && shown.state === 'far' ? startAway(fix, target.place ?? target.near) : null;
+    const again = mayRetry(shown.state) || shown.state === 'idle';
     return {
       target, state: shown.state, to: shown.to, away, name: (shown.to && routeName(shown.to.name, measure.hasGlyph)) || named.name,
-      ways: shown.state === 'found' ? startWays(away?.metres ?? null) : [], why: shown.state === 'off' ? offWhy() : null, retry: RETRY_STATES.includes(shown.state) || shown.state === 'idle',
-      // A find with no place of the plan to look round goes by where the phone is.
-      sends: inForce() && !target.near,
+      ways: shown.state === 'found' ? startWays(away?.metres ?? null) : [], why: shown.state === 'off' ? offWhy() : null, retry: again && shown.askable === true,
+      // `again`: the tap of the page is the find, now or once a wait is over (the page is not drawn
+      // again when it ends). `wait`: not yet, and the page says how long (never under Busy, which says its own time).
+      again: again && shown.far !== true,
+      wait: again && shown.askable !== true && shown.far !== true && shown.state !== 'busy' && shown.state !== 'idle',
+      busy: busyOf(shown.againAt),
+      // A find round the wearer goes by where the phone is: the footer of the page says so.
+      sends: inForce() && shown.wide === true,
     };
   }
 
@@ -124,12 +151,12 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     const option = Number.isInteger(opt) ? facts.options?.[opt] : null;
     const base = { tripId: model.trip.id, key: facts.key };
     if (!option) return { target: { ...base, to: facts.point }, way: null };
-    if (!by) return { target: { ...base, opt, to: facts.point }, way: { title: facts.title, where: [option.word, option.line, wayFacts(option)].filter(Boolean).join('   '), byName: false } };
+    if (!by) return { target: { ...base, opt, to: facts.point }, way: { title: facts.title, where: [option.word, option.line, wayFacts(option)].filter(Boolean).join('   '), byName: false, away: awayOf(facts.point), limit: R.limitValue } };
     const start = startOfWay(model, facts, opt);
     return {
       // The list may be up before the phone has a reading, with Walk on it: the walk is held to the rule at the ask.
       target: { ...base, opt, mode: by, maxM: by === 'walk' ? START_RULE.walkMaxM : undefined, to: start.to ? { lat: start.to.lat, lng: start.to.lng } : null },
-      way: { title: start.name, head: S[by], where: [S[by], option.word, option.line].filter(Boolean).join('   '), byName: false },
+      way: { title: start.name, head: S[by], where: [S[by], option.word, option.line].filter(Boolean).join('   '), byName: false, away: start.away?.words ?? '', limit: by === 'walk' ? R.limitPlain : R.limitDrive },
     };
   }
 
@@ -138,6 +165,8 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     const option = facts?.options?.[opt];
     // A ride (taxi, car, ride hail) has no route by design: its facts are the page.
     if (option?.kind === 'private') return { route: '', how: '' };
+    // So has a walk planned for a stop that is itself a journey (waysOf): no switch would route it.
+    if (option?.kind === 'walk' && facts.point && facts.journey === true) return { route: '', how: '' };
     if (!option || !(option.kind === 'walk' ? facts.point : option.board)) return { route: option?.kind === 'walk' ? WORDS.noPlace : WORDS.noBoarding, how: '' };
     return offWhy();
   }
@@ -152,7 +181,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   return {
     /** What the navigation needs to know of the stop or route on screen (nav.js, ctx.routable and ctx.route). */
     context(top, facts) {
-      if (top.view === 'detail') return { routable: inForce() && Boolean(facts?.point) && facts?.walkable !== false, options: facts?.options?.length ?? 0, routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts) };
+      if (top.view === 'detail') return { routable: inForce() && Boolean(facts?.point) && facts?.walkable !== false && !tooFar(facts), options: facts?.options?.length ?? 0, routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts) };
       if (top.view === 'options') return { routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts) };
       if (top.view === 'option') return { why: whyOf(facts, top.opt) };
       if (top.view !== 'route') return {};
@@ -187,7 +216,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
       const up = Boolean(shown.route);
       // The name the service found heads the route, when the font can draw it whole.
       return routeScreen(model, { ...view, way: way ?? undefined, route: {
-        ...shown, asOf: shown.stale ? clockOf(shown.progAt, deviceZone) : '', map: up && !mapOff ? mapFor(shown) : null, mapOff,
+        ...shown, busy: busyOf(shown.againAt), asOf: shown.stale ? clockOf(shown.progAt, deviceZone) : '', map: up && !mapOff ? mapFor(shown) : null, mapOff,
       } }, measure, look);
     },
     /**
@@ -208,8 +237,10 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     enter() { position.stream(false); },
     /** The tap on the Route page, or on Walk or Drive of a Start page: the one place a route request starts. */
     ask: () => (inForce() ? route.ask() : Promise.resolve(false)),
-    /** The tap that opens a Start page, or tries again there: the one place a find starts. */
+    /** The tap that opens a Start page whose place the plan knows: a find that sends no position. */
     find: () => (inForce() ? starts.find() : Promise.resolve(false)),
+    /** The tap on a Start page (Find, Retry): a find that may look round the wearer. */
+    seek: () => (inForce() ? starts.find({ wide: true }) : Promise.resolve(false)),
     /** A request for a reading ended, or the stream gave one. */
     fix(kept) { if (kept) route.update(); },
     /** The tick of the plugin: a stream that fell silent is asked once, then started anew. */

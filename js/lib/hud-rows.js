@@ -9,7 +9,7 @@ import { isBookedStay, stayInfo, bookByDate, isoToUtc } from './trip-extras.js';
 import { checklistKey, legacyChecklistKey } from './tick-keys.js';
 import { clock } from './hud-text.js';
 import { validPoint, distanceMetres } from './hud-geo.js';
-import { stopOptions, isRideStop, WALK_SANE_M } from './hud-options.js';
+import { stopOptions, isJourneyStop, isFlightStop, WALK_SANE_M } from './hud-options.js';
 
 /** Every fixed English word the glasses show, in one place. */
 export const HUD_WORDS = Object.freeze({
@@ -150,8 +150,9 @@ function stopRow(stop, id, minutes, passed, refs) {
   const booked = bookingWords(stop.booking);
   const lasts = length >= 5 && length <= DAY_MINUTES ? rideWords(length) : '';
   // `options`: the planned ways to the stop (hud-options.js), on a stop alone.
-  // `ride`: the stop is itself a journey (a taxi, a train), so never a straight walk.
-  return { options: stopOptions(stop), ride: isRideStop(stop), said: Boolean(clean(stop.getting_there)), ...row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
+  // `ride`: the stop is itself a journey (a flight, a taxi), so never a straight walk (withWalkable).
+  // An errand filed under transport (a case stored, a check-out) is a place: isJourneyStop.
+  return { options: stopOptions(stop), ride: isJourneyStop(stop), flight: isFlightStop(stop), said: Boolean(clean(stop.getting_there)) || isFlightStop(stop), ...row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
     ['time', [clock(minutes), lasts]],
     ['booking', booked],
     ['reference', refs && booked ? stop.booking.ref : ''],
@@ -163,6 +164,8 @@ function stopRow(stop, id, minutes, passed, refs) {
   ], validPoint(stop.latitude, stop.longitude), lasts) };
 }
 
+// ponytail: a train row shows none of the ways stored on its stop. Its tap is the walk to where
+// the train is boarded (the point of the row), which is the press a traveller needs there.
 function trainRow(stop, id, leg, minutes, passed, refs) {
   const from = clean(leg.from);
   const to = clean(leg.to);
@@ -264,27 +267,42 @@ function mergeTimed(stops, timed) {
 }
 
 // `walkable` on every row that has a place: false when a straight walking route to it must not be
-// offered, because the stop is a ride or lies more than WALK_SANE_M from the place before it (the
-// row before, else the stay of the night; not a ride). With nothing to measure from it stays true, and the
-// phone judges by its own position (askCheck of hud-route.js). A stop with no planned way and no
-// words on getting there that is not walkable says so: Transport, Not planned.
+// offered, because the stop is itself a journey or lies more than WALK_SANE_M from the place before
+// it (the row just before, else the stay of the night). With nothing to measure from it stays true,
+// and the phone judges by its own position (askCheck of hud-route.js). A stop with no planned way
+// and no words on getting there that is not walkable says so: Transport, Not planned. A flight
+// never says it: the way to the airport belongs to the stop before it.
+// `journey` on a stop that is itself a journey (a flight, a taxi, a transfer; isJourneyStop): a walk
+// planned for it is a fact and never a route (app-route.js). An errand filed under transport is a
+// place: it is walked to and the stop after it is looked for round it.
+// `before` on a stop with planned ways: where the plan has the traveller before it, the place round
+// which the start of such a way is looked for (hud-start.js). Not set when not known.
+// A stop that was reached by a ride (a museum by train) is a place like any other: the traveller
+// stands there afterwards. After a journey the place is not known as a rule: a train row holds
+// where it is boarded, and a taxi stop stores either end.
+// ponytail: the stored place of a journey that is no flight counts as where it ends when the next
+// stop lies within a sane walk of it (a taxi to the hotel, then dinner round the corner). Either
+// end of the ride is then a fair place to look round. No distance is judged from it.
+// ponytail: after a stop that stores no place the last known place stays the place to look round
+// (`before`: the same district, as a rule), and no distance is judged from it (`exact` false).
 function withWalkable(list, start) {
   let from = start;
+  let exact = Boolean(start);
+  let ended = null;
   return list.map((entry) => {
-    const { ride = false, said = false, ...rest } = entry;
-    const metres = from && entry.point ? distanceMetres(from, entry.point) : null;
-    // `before` on a stop with planned ways: where the plan has the traveller before it, the place
-    // round which the start of such a way is looked for (hud-start.js). Not set when not known.
-    const before = from && entry.options?.length ? { before: from } : {};
-    // After a ride (a train row holds where it is boarded) where the traveller is is not known.
-    if (ride || entry.kind === 'train') from = null;
-    else if (entry.point) from = entry.point;
+    const { ride = false, flight = false, said = false, ...rest } = entry;
+    const metres = exact && from && entry.point ? distanceMetres(from, entry.point) : null;
+    const near = !from && ended && entry.point && distanceMetres(ended, entry.point) <= WALK_SANE_M ? ended : null;
+    const place = from ?? near;
+    const before = place && entry.options?.length ? { before: place } : {};
+    const journey = ride ? { journey: true } : {};
+    if (ride || entry.kind === 'train') { from = null; exact = false; ended = ride && !flight ? entry.point : null; } else if (entry.point) { from = entry.point; exact = true; ended = null; } else if (entry.kind === 'stop') exact = false;
     if (!entry.point && !ride) return { ...rest, ...before };
     const walkable = !ride && (metres === null || metres <= WALK_SANE_M);
-    if (walkable || entry.kind !== 'stop' || entry.options.length || said) return { ...rest, ...before, walkable };
+    if (walkable || entry.kind !== 'stop' || entry.options.length || said) return { ...rest, ...before, ...journey, walkable };
     const at = rest.detail.findIndex((pair) => pair.key === 'tips' || pair.key === 'notes');
     const pair = { key: 'transport', label: W.transport, value: W.notPlanned };
-    return { ...rest, walkable, detail: at < 0 ? [...rest.detail, pair] : [...rest.detail.slice(0, at), pair, ...rest.detail.slice(at)] };
+    return { ...rest, ...journey, walkable, detail: at < 0 ? [...rest.detail, pair] : [...rest.detail.slice(0, at), pair, ...rest.detail.slice(at)] };
   });
 }
 

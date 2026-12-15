@@ -87,13 +87,16 @@ export function createImageSender(bridge, { painter, wait, clock, onImage = () =
     /**
      * Sends what the page needs. `all` after a rebuild (the glasses hold no picture any more);
      * without it only a picture whose content changed, or that never landed, is sent, and one
-     * already on its way with the same content is left to land.
+     * already on its way with the same content is left to land. A picture that landed and is being
+     * replaced by one on its way is sent again when it is wanted again.
      */
     send(images, { all = false } = {}) {
       if (all) renew();
       else run += 1;
       const mine = run;
-      const todo = images.filter((image) => shown.get(image.id) !== keyOf(image) && !(flying?.id === image.id && flying.key === keyOf(image)));
+      // A picture on its way to a container is what that container will hold: the one that landed
+      // there before counts as shown only while nothing else is on its way to it.
+      const todo = images.filter((image) => (flying?.id === image.id ? flying.key !== keyOf(image) : shown.get(image.id) !== keyOf(image)));
       busy = busy.then(async () => {
         for (const image of todo) {
           if (mine !== run) return;

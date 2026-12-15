@@ -113,7 +113,7 @@ export function menuScreen(model, view, measure, look) {
   const menu = [...menuFor(model, placeOf(model, view.page).home && view.launch !== true), { id: 'tutorial', label: WORDS.tutorial }];
   const items = itemBoxes(t, menu, view.focus);
   const hints = hintBox(t, items.frame.x + items.frame.w);
-  const date = t.one(model.day.dateLine);
+  const date = t.one(model.today || model.day.dateLine);
   const dateX = centred(t, date);
   const { line, pips } = standing(model);
   const more = { picks: menu.map((entry) => entry.id), focus: items.focus };

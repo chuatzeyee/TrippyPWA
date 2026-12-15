@@ -1,19 +1,22 @@
 // Planned ways to the stops of a trip that has none: asks the fill-transport function batch after
 // batch, each call past the last stop the call before asked for, to the end of the trip. A run
-// that fills nothing (and was not only stops with no known start) is a failure, never "done".
+// that fills nothing is a failure, never "done", unless every stop left was one with no known
+// start (`skipped`) or one the planner answered with no way to plan (`none`: a desk, a room).
 // The function writes; this only calls, counts and remembers
 // which trips are being worked on, so a reopened trip shows the working state.
 // ponytail: the stops a finished run could not fill (no known start, or the model named no way)
 // are remembered as a count in local storage, so the button does not come back for them alone.
 import { logger } from '../lib/logger.js';
+import { isFlightStop } from '../lib/transport-kind.js';
 
 const MAX_CALLS = 12;
 const running = new Map();   // tripId: { filled, total, promise }
 const SETTLED_KEY = 'trippy_transport_fill_v1';
 
 const stopsOf = (trip) => (Array.isArray(trip?.itinerary_days) ? trip.itinerary_days : []).flatMap((day) => (Array.isArray(day?.activities) ? day.activities : []));
-// Empty is null or []: the same reading as the function (needsOf).
-const lacks = (stop) => stop?.transport_options === null || stop?.transport_options === undefined || (Array.isArray(stop.transport_options) && stop.transport_options.length === 0);
+// Empty is null or []: the same reading as the function (needsOf). A flight is never planned a
+// way (the way to the airport is the stop before it), so it never counts as lacking one.
+const lacks = (stop) => !isFlightStop(stop) && (stop?.transport_options === null || stop?.transport_options === undefined || (Array.isArray(stop.transport_options) && stop.transport_options.length === 0));
 
 function settled() {
   try {
@@ -49,6 +52,7 @@ async function run(tripId, { invoke, onProgress }, state) {
   let left = state.total;
   let after = null;
   let skipped = 0;
+  let none = 0;
   let more = true;
   for (let i = 0; i < MAX_CALLS && more; i++) {
     let reply;
@@ -65,6 +69,7 @@ async function run(tripId, { invoke, onProgress }, state) {
     }
     left = Number(data.left) || 0;
     skipped += Number(data.skipped) || 0;
+    none += Number(data.none) || 0;
     state.filled += Number(data.filled) || 0;
     state.total = Math.max(state.total, state.filled + left);
     onProgress?.({ filled: state.filled, total: state.total });
@@ -74,8 +79,8 @@ async function run(tripId, { invoke, onProgress }, state) {
     after = next;
   }
   // Nothing written though stops could have been asked for: the button stays, as Try again.
-  if (state.filled === 0 && left > skipped) {
-    logger.warn('data', 'Transport fill wrote nothing', { left, skipped });
+  if (state.filled === 0 && left > skipped + none) {
+    logger.warn('data', 'Transport fill wrote nothing', { left, skipped, none });
     return { state: 'failed', filled: 0, left };
   }
   // The whole trip was walked: what is left is what this run could not plan. A run cut short

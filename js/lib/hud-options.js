@@ -4,15 +4,17 @@
 // A plan names the boarding point in words only ("Bus 96 from Bourke St to Flinders"): the words
 // after "from" of the first leg that is not a walk. That reading is a port of parseTransportLeg in
 // js/components/trip-detail.js, so the glasses and the app read a label alike.
+// A flight has no walk: the way to the airport is the stop before it, so a walk stored on a flight
+// ("Walk to departure gate") is left out.
 // An imported trip has no options but may say one way in four fields; that is one option when it
 // names where to board, and no option otherwise.
 // ponytail: only the first ride of a label is read. A chain in one label ("Bus 4 from A to B, then
 // Tram 2 from B to C") shows its first leg; the app writes chains as separate options.
 import { plainDashes } from './plain-text.js';
-import { optionKind, isRideStop, WALK_SANE_M } from './transport-kind.js';
+import { optionKind, modeWord, isRideStop, isJourneyStop, isFlightStop, WALK_SANE_M } from './transport-kind.js';
 
 // The one reading of a kind and of a ride stop, shared with the app and the server.
-export { optionKind, isRideStop, WALK_SANE_M };
+export { optionKind, isRideStop, isJourneyStop, isFlightStop, WALK_SANE_M };
 
 export const OPTION_MAX = 3;
 const CAPS = Object.freeze({ word: 16, line: 60, place: 80, fact: 16 });
@@ -54,17 +56,19 @@ function withoutWord(line, word) {
 function optionOf(source) {
   const label = cut(source.label, 200);
   const legs = legsOf(label);
-  // A way with no mode of its own takes the one its words open with ("Tram to the quay").
-  const said = legs[0]?.walk ? 'walk' : label.match(MODE_LEAD)?.[1].toLowerCase() ?? '';
-  const mode = cut(source.mode, CAPS.word) || (/^(line|route)$/.test(said) ? '' : said);
-  if (!mode && !label) return null;
-  const kind = optionKind(mode);
+  const stored = cut(source.mode, CAPS.word);
+  if (!stored && !label) return null;
+  // The kind and the word of the vehicle are read from the mode when it is a known word, else from
+  // the label: a mode that is the name of a line ("namboku") is public and reads Train, and a way
+  // with no mode of its own takes the one its words open with ("Tram to the quay").
+  const kind = optionKind(stored, label);
+  const mode = modeWord(stored, label);
   const leg = (kind === 'walk' ? legs[0] : legs.find((entry) => !entry.walk)) ?? { service: '', from: '', to: '', rest: '' };
   const word = kind === 'walk' ? 'Walk' : !mode ? 'Ride' : INITIALS.has(mode.toLowerCase()) ? mode.toUpperCase() : `${mode[0].toUpperCase()}${mode.slice(1)}`;
   const line = cut(withoutWord(leg.service || leg.rest, word), CAPS.line);
   const from = cut(leg.from, CAPS.place);
   return {
-    kind, word, mode: mode.toLowerCase(), line: line.toLowerCase() === word.toLowerCase() ? '' : line, from, to: cut(leg.to, CAPS.place),
+    kind, word, mode, line: line.toLowerCase() === word.toLowerCase() ? '' : line, from, to: cut(leg.to, CAPS.place),
     duration: cut(source.duration, CAPS.fact), cost: cut(source.cost, CAPS.fact), board: kind === 'public' ? from : '',
     // Where a ride picks the traveller up, when the plan names it.
     pickup: kind === 'private' ? from : '',
@@ -92,5 +96,6 @@ export function stopOptions(stop) {
   const sources = stored;
   const same = sources.map((source, i) => (cut(source.mode, CAPS.word).toLowerCase() === mode && mode ? i : -1)).filter((i) => i >= 0);
   const best = same.find((i) => cut(sources[i].duration, CAPS.fact) === cut(stop.transport_duration, CAPS.fact)) ?? same[0] ?? 0;
-  return [sources[best], ...sources.filter((unused, i) => i !== best)].filter(Boolean).map(optionOf).filter(Boolean);
+  return [sources[best], ...sources.filter((unused, i) => i !== best)].filter(Boolean).map(optionOf).filter(Boolean)
+    .filter((option) => !(option.kind === 'walk' && isFlightStop(stop)));
 }

@@ -65,10 +65,9 @@ describe('migration 030_route_asks: route_ask()', () => {
     expect(sql.indexOf('grant execute on function public.route_ask(uuid) to service_role;')).toBeGreaterThan(revoke);
   });
 
-  it('holds the limits of the function code', () => {
-    expect(fn).toContain(`c_user_hour constant integer := ${ROUTE_LIMITS.userHour};`);
+  it('holds the limits it was applied with (migration 031 replaces the function: 30 an hour, see its test)', () => {
+    expect(fn).toContain('c_user_hour constant integer := 20;');
     expect(fn).toContain(`c_all_day constant integer := ${ROUTE_LIMITS.allDay};`);
-    expect(ROUTE_LIMITS.userHour).toBe(20);
     expect(fn).toContain(`c_user_day constant integer := ${ROUTE_LIMITS.userDay};`);
     expect(ROUTE_LIMITS.userDay).toBe(60);
     expect(fn).toContain("if v_own_day >= c_user_day then return 'user'; end if;");

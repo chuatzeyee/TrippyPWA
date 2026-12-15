@@ -68,8 +68,8 @@ describe('trip-route/index.ts: the database', () => {
     expect(source).not.toContain('last_fetched_at');
   });
 
-  it('calls one database function, the count of migration 030', () => {
-    expect(code.match(/\.rpc\([^)]*\)/g)).toEqual(['.rpc("route_ask", { p_user_id: userId })']);
+  it('calls two database functions: the count of migration 030, and at a limit the read of migration 031', () => {
+    expect(code.match(/\.rpc\([^)]*\)/g)).toEqual(['.rpc("route_ask", { p_user_id: userId })', '.rpc("route_again", { p_user_id: userId })']);
   });
 });
 

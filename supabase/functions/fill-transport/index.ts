@@ -4,8 +4,9 @@
 //
 // POST { tripId, after? } with the caller's JWT (owner or editor). JWT verification stays ON.
 //   after: the `next` of the call before, so each call asks for the stops past the last one asked
-// 200 { ok: true, filled, left, skipped, next, more }
+// 200 { ok: true, filled, left, skipped, none, next, more }
 //   left: stops still without options after this call; skipped: stops with no known start;
+//   none: stops the model answered with no usable way (a desk, a room: nothing to plan);
 //   next: the position of the last stop this call looked at; more: stops in need lie past it
 // 400 bad input, 401 no valid session, 403 not owner or editor,
 // 429 { ok: false, error: "limit" }, 502 { ok: false, error: "failed", retryable: true }
@@ -21,7 +22,7 @@ import { callGeminiChain } from "../_shared/generation.ts";
 import { bearerToken, corsHeadersFor, json, overDailyLimit, readJsonBody } from "../_shared/http.ts";
 import { canEditTrip } from "../_shared/replan.mjs";
 import {
-  parseRequest, flatStops, needsOf, batchOf, homeOf, buildPrompt, cleanOptions, writeOf, SCHEMA, SYSTEM_PROMPT,
+  parseRequest, flatStops, needsOf, batchOf, homeOf, buildPrompt, cleanOptions, noneOf, writeOf, SCHEMA, SYSTEM_PROMPT,
 } from "../_shared/transport-fill.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -115,7 +116,7 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
   const batch = batchOf(flat, needs, input.after);
   const next = batch.length ? batch[batch.length - 1] : input.after;
   const more = needs.some((i) => i > next);
-  if (!batch.length) return { status: 200, body: { ok: true, filled: 0, left: needs.length, skipped: 0, next, more: false } };
+  if (!batch.length) return { status: 200, body: { ok: true, filled: 0, left: needs.length, skipped: 0, none: 0, next, more: false } };
 
   if (await overDailyLimit(req, "alternatives", DAILY_LIMIT)) return { status: 429, body: { ok: false, error: "limit" } };
   if (!GEMINI_API_KEY) throw new HttpError(502, "no model key");
@@ -128,7 +129,7 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
     destination: [state.destination?.name, state.destination?.country].filter(Boolean).join(", "),
     currency: state.destination?.currencyCode || "", elders: state.elders === true,
   });
-  if (!asked.length) return { status: 200, body: { ok: true, filled: 0, left: needs.length, skipped: skipped.length, next, more } };
+  if (!asked.length) return { status: 200, body: { ok: true, filled: 0, left: needs.length, skipped: skipped.length, none: 0, next, more } };
 
   const result = await callGeminiChain(prompt, SYSTEM_PROMPT, SCHEMA, GEMINI_API_KEY, {
     requireDays: false, maxOutputTokens: MAX_OUTPUT_TOKENS, deadline: started + AI_DEADLINE_MS,
@@ -137,11 +138,12 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
   });
   if (!result.data) throw new HttpError(502, "model");
 
-  const cleaned = cleanOptions(result.data, asked);
+  const cleaned = cleanOptions(result.data, asked, flat);
   const written = await Promise.all([...cleaned].map(([i, options]) => writeStop(flat[i].stop, options)));
   const filled = written.filter(Boolean).length;
-  log("info", "filled", { asked: asked.length, answered: cleaned.size, filled, skipped: skipped.length, left: needs.length - filled, ms: Date.now() - started });
-  return { status: 200, body: { ok: true, filled, left: needs.length - filled, skipped: skipped.length, next, more } };
+  const none = noneOf(result.data, asked, cleaned);
+  log("info", "filled", { asked: asked.length, answered: cleaned.size, filled, none, skipped: skipped.length, left: needs.length - filled, ms: Date.now() - started });
+  return { status: 200, body: { ok: true, filled, left: needs.length - filled, skipped: skipped.length, none, next, more } };
 }
 
 serve(async (req: Request) => {

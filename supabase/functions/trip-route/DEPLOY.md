@@ -6,7 +6,8 @@ The full steps, checks and rollback are in `supabase/migrations/030_route_asks.D
 In short, in this order (only the owner can do these):
 
 1. Create a free Geoapify account and API key at https://myprojects.geoapify.com.
-2. Apply `supabase/migrations/030_route_asks.sql` in the Supabase SQL editor.
+2. Apply `supabase/migrations/030_route_asks.sql` in the Supabase SQL editor (and `031_route_again.sql`
+   for plugin 0.10.0, see the last section).
 3. `supabase secrets set --env-file <file holding the line GEOAPIFY_KEY=<key>>` (keep the key out of the
    shell history and out of the repo).
 4. `cd /home/dmgadmin/travel/dev && supabase functions deploy trip-route --no-verify-jwt`
@@ -82,7 +83,51 @@ Read from the service's reference on 15 December 2026, not from a live answer:
   `avoid` in `geoapifyUrl` (a walk over a ferry then reads `No route`, as a drive does) or lower
   `allDay` in `route_ask()`.
 
-Probe once after the deploy, with famous public places only: a find of a main station from a
-square near it (A6, A7 above), a find for mode `taxi` (A8: whether `accommodation`, `airport`,
-`service.taxi` and `public_transport` are accepted together; a 400 shows as `Failed`), and a
-drive through a roundabout (whether `instruction.roundabout_exit` is there).
+Settled by live answers of the deployed function on 15 December 2026 (see the next section); a
+drive through a roundabout (whether `instruction.roundabout_exit` is there) is still unseen.
+
+## Held to the plan: finds that answer, limits that say so (plugin 0.10.0)
+
+What the live service showed on 15 December 2026 (98 requests with public places; the answers
+are the fixtures of `_shared/route-board-live.test.mjs`):
+
+- A6: `name=` filters on the local name of a place. A romanised name of a place in Japan finds
+  nothing by it; the second ask, without `name=`, reads the 20 nearest and the function's own
+  match chooses. Narrow categories answer in about 1.3 s.
+- A7: `lang=en` gives romanised names where the map holds them, macrons included.
+- A8: the ride search (`airport,public_transport` by name) and any search by name over the whole
+  of `public_transport` never answered inside 8 s. Every taxi Start page read `Failed`.
+- Routes: 23 of 23 answered in 0.4 to 1.3 s, walks and drives.
+
+What 0.10.0 changes in the function:
+
+- A ride (`taxi`, `grab`, `car` and the like) and a name that names no place answer `unfound` at
+  once, before the count: no request, no credit, nothing against the account. The plugin of
+  0.10.0 never asks for one; a plugin of 0.9.x gets `Not found` in place of `Failed` after 8 s.
+- A mode that says nothing (the name of a line) searches rail, bus and tram without `name=`, or
+  rail alone when the name says station. The whole of `public_transport` is never searched.
+- A bus or a tram from a name that says station is looked for among bus or tram stops and
+  stations in one request (one credit); a stop of the name goes before the station.
+- The match folds macrons, joined and parted names, `Ekimae`, exits, platforms, a line in
+  brackets and one letter too many on a long name. A letter changed is still another name.
+- A find takes 7 s at most (3 s by name, 4 s without), inside the 12 s the plugin waits.
+- `Busy` carries `"again"` (seconds) and `"limit"` (`hour`, `day`, `all`) when `route_again()` of
+  migration 031 is there; without it the answer is the plain `Busy` of before.
+- One account may ask 30 times an hour (20 before); 60 a day and 2500 a day for all stay.
+
+Ship order:
+
+1. Apply `supabase/migrations/031_route_again.sql` in the SQL editor (notes and checks:
+   `031_route_again.DEPLOY.md`). The function deployed now keeps working with it.
+2. `cd /home/dmgadmin/travel/dev && supabase functions deploy trip-route --no-verify-jwt`
+3. `supabase functions deploy fill-transport` (JWT verification stays ON: no flag), see
+   `supabase/functions/fill-transport/DEPLOY.md`.
+4. The PWA, then upload plugin 0.10.0. `trip-calendar` needs no redeploy.
+
+No new secret. Plugin 0.10.0 against the function of 0.9.1 works: rides and line names are
+handled on the glasses; only the better name match and the Busy facts wait for step 2.
+
+Probe once after the deploy, with public places only (each is one ask): a station by a name the
+map writes with a macron and the plan without; a bus from a main station; a station by `train`
+from a square near it. Each should answer in under 3 s.
+

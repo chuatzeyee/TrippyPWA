@@ -19,7 +19,7 @@ const SHARED_PREFIXES = ['ui-', 'dv-', 'tv-', 'wm-'];
 /** The classic card hooks a view rule may target (blueprint 8.1). */
 const TD_HOOKS = [
   'td-day-grid', 'td-day-card', 'td-day-card-header', 'td-day-card-body', 'td-section-card', 'td-tabs', 'td-tab',
-  'td-tab-panel', 'td-body', 'td-main', 'td-edit-bar', 'td-update-notice', 'td-activity-card', 'td-day-footer',
+  'td-tab-panel', 'td-body', 'td-main', 'td-edit-bar', 'td-update-notice', 'td-activity-card', 'td-day-footer', 'td-transport-fill',
 ];
 const BANNED_CLASS = /^(td-chat|td-alt|td-share|td-activity-edit|ec-)/;
 const ROOT_CLASSES = ['dv-root', 'td-wrap', 'st-page'];

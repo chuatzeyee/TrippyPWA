@@ -79,11 +79,28 @@ describe('the ways to a stop and where they start', () => {
     for (const event of [TAP, SWIPE_DOWN, TAP]) { await made.press(event); await made.flush(); }
     expect(heroOf(made)).toBe('Failed');
     expect(made.bridge.words().what).toContain('Bus   96   12 min   $3');
-    expect(footOf(made.bridge)).toEqual([WORDS.tapRetry, WORDS.back]);
-    made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
+    // Within 15 seconds of the find the page says so, and a tap sends nothing.
+    expect(footOf(made.bridge)).toEqual([WORDS.back]);
+    expect(made.bridge.words().values).toContain('After 15 s');
     await made.press(TAP);
     await made.flush();
+    expect(made.server.posts).toHaveLength(1);
+    made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
+    made.clock.ms += 15000;
+    await made.press(TAP);
+    await made.flush();
+    expect(made.server.posts).toHaveLength(2);
     expect(heroOf(made)).toBe('Not found');
     expect(footOf(made.bridge)).toEqual([WORDS.back]);
+    // Not found round the place of the plan: once the pause is over the tap looks round the wearer, and the footer says what that sends.
+    made.clock.ms += 15000;
+    await made.press(TAP);
+    await made.flush();
+    const sent = made.server.posts.map((post) => JSON.parse(post.body).near);
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).not.toEqual(sent[1]);
+    made.clock.ms += 60000;
+    await made.app.tick();
+    expect(footOf(made.bridge)).toEqual([WORDS.tapRetry, WORDS.back, WORDS.sendsPosition]);
   });
 });

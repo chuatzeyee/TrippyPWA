@@ -41,7 +41,12 @@ export const ROUTE_WORDS = Object.freeze({
   route: 'Route', steps: 'Steps',
   // Labels and fixed values.
   onto: 'Onto', exit: 'Exit', toGo: 'To go', then: 'Then', head: 'Head', asOf: 'As of', stop: 'Stop', sends: 'Sends', to: 'To', mapData: 'Map data', limit: 'Limit',
-  sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '100 km', limitPlain: '3 km',
+  sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '100 km', limitPlain: '3 km', limitDrive: '300 km',
+  // What a refusal says under its state word: the limit reached and when to ask again, a service
+  // that gave no answer, and the wait between two asks. The figures are those of route_ask()
+  // (migration 031) and of askGapMs; hud-route.test.js holds them equal.
+  away: 'Away', again: 'Again', service: 'Service', noAnswer: 'No answer', retry: 'Retry', retryAfter: 'After 15 s',
+  limitHour: '30 an hour', limitDay: '60 a day', limitAll: 'All users',
   // States.
   ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', noPosition: 'No position', offline: 'Offline',
   none: 'No route', unfound: 'Not found', busy: 'Busy', setup: 'Not set up', failed: 'Failed', off: 'Off route',
@@ -73,16 +78,24 @@ function routeOk(route) {
 }
 
 /**
+ * A busy function may say in how many seconds it can be asked again (`again`, 1 s to a day) and
+ * which limit was reached (`limit`: hour, day or all): { again, limit } then, else {}.
+ */
+export const againOf = (body) => (body?.reason === 'busy' && Number.isInteger(body.again) && body.again >= 1 && body.again <= 86400
+  ? { again: body.again, limit: BUSY_LIMITS.includes(body.limit) ? body.limit : 'hour' } : {});
+const BUSY_LIMITS = Object.freeze(['hour', 'day', 'all']);
+
+/**
  * The answer of the route function, read on its own terms; null for anything that is not one.
  * @param {unknown} body  the parsed JSON
- * @returns {{ kind: 'route', route: object } | { kind: 'unlinked' } | { kind: 'refused', reason: 'far'|'none'|'busy'|'setup'|'service'|'unfound' } | null}
+ * @returns {{ kind: 'route', route: object } | { kind: 'unlinked' } | { kind: 'refused', reason: 'far'|'none'|'busy'|'setup'|'service'|'unfound', again?: number } | null}
  *   route is the wire route as sent: { metres, seconds, line: [[lat, lng]], steps: [{ kind, at, metres, name }] };
  *   an answer to a request by name also says `to`: { lat, lng, name }, the boarding point that was found
  */
 export function readRouteAnswer(body) {
   if (!isObject(body) || body.v !== 1 || typeof body.linked !== 'boolean') return null;
   if (body.linked === false) return { kind: 'unlinked' };
-  if (body.ok === false) return REASONS.includes(body.reason) ? { kind: 'refused', reason: body.reason } : null;
+  if (body.ok === false) return REASONS.includes(body.reason) ? { kind: 'refused', reason: body.reason, ...againOf(body) } : null;
   if (body.ok !== true || !routeOk(body.route)) return null;
   const to = isObject(body.to) && typeof body.to.name === 'string' ? validPoint(body.to.lat, body.to.lng) : null;
   return { kind: 'route', route: body.route, ...(to ? { to: { ...to, name: body.to.name.slice(0, NAME_MAX) } } : {}) };

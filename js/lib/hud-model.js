@@ -140,6 +140,8 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
   const failed = syncFailed === true;
   const base = {
     v: 2, zone: device, clock: clockIn(at, device), synced: clockIn(synced, device), syncFailed: failed,
+    // The date on the phone now, for the header of the Menu ("Mon 14 Dec"); '' without a real now.
+    today: at ? dateLine(zonedToday(at, device, device)) : '',
     refs: isObject(feed) && feed.linked === true && feed.refs === true,
   };
   const syncFailedModel = () => fixedModel('sync-failed', base, [['sync', W.sync, [W.failed, base.clock].filter(Boolean).join(' ')]]);

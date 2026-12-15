@@ -174,11 +174,25 @@ describe('Directions on', () => {
     const here = await routed({ reading: reading(STOP.lat + 0.0001, STOP.lng) });
     await askRoute(here);
     expect([stateOf(here), here.server.posts.length]).toEqual(['Here', 0]);
+    // A stop the reading puts past a sane walk is not offered a Route page at all: the tap is Next.
     const far = await routed({ reading: reading(STOP.lat - 1, STOP.lng) });
-    await askRoute(far);
-    expect([stateOf(far), far.server.posts.length]).toEqual(['Too far', 0]);
-    expect(far.bridge.words().values).toBe('3 km\n \n \n ');
-    expect(far.bridge.words().what).toBe(' \nRamen lunch\nAbout 110 km N');
+    await far.openStop('Ramen lunch');
+    expect(far.bridge.words().what).toContain('About 110 km N');
+    expect(footOf(far.bridge)).not.toContain(WORDS.tapRoute);
+    await far.press(TAP);
+    await far.flush();
+    expect([onRoute(far.bridge), far.server.posts.length]).toEqual([false, 0]);
+  });
+
+  it('a reading that puts the stop too far after its Route page is up reads Too far, with the limit and nothing sent', async () => {
+    let at = null;
+    const made = await routed({ reading: () => at });
+    await openRoute(made);
+    at = reading(STOP.lat - 1, STOP.lng);
+    await made.press(TAP);
+    await made.flush();
+    expect([stateOf(made), made.server.posts.length]).toEqual(['Too far', 0]);
+    expect(made.bridge.words().values).toBe('3 km\n \n \n ');
   });
 
   it('off route says so after three readings and asks nothing; the tap there is one new request', async () => {

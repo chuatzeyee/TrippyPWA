@@ -505,7 +505,7 @@ function renderGettingThere(activity) {
           </div>
           <div class="td-transport-grid">
             ${opts.map((o, oi) => {
-              const type = classifyTransportType(o.mode);
+              const type = classifyTransportType(o.mode, o.label);
               const legs = parseTransportLegs(o.label);
               const modeIcon = TRANSPORT_ICONS[o.mode?.toLowerCase()] || TRANSPORT_ICONS.default;
 

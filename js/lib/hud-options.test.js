@@ -29,4 +29,27 @@ describe('stopOptions', () => {
     expect(stopOptions({ transport_options: 'bus' })).toEqual([]);
     expect(stopOptions({ transport_options: [...OPTIONS, ...OPTIONS, null, 7] })).toHaveLength(3);
   });
+
+  it('reads a way whose mode is the name of a line as public: Train, the line beside it, a boarding point, no pick-up', () => {
+    const made = stopOptions({ transport_mode: 'wren', transport_duration: '2 min', transport_options: [
+      { mode: 'taxi', label: 'Taxi from The Pine Court to Cedar Shrine', duration: '8 min', cost: '¥1,200-1,500' },
+      { mode: 'wren', label: 'Wren Line from Elm Park Station to Pine Court Station', duration: '2 min', cost: '¥210' },
+    ] });
+    // The way of the stop's own mode is still the first, though that mode is no vehicle.
+    expect(made[0]).toEqual({ kind: 'public', word: 'Train', mode: 'train', line: 'Wren Line', from: 'Elm Park Station', to: 'Pine Court Station', duration: '2 min', cost: '¥210', board: 'Elm Park Station', pickup: '' });
+    expect(made[1]).toMatchObject({ kind: 'private', word: 'Taxi', mode: 'taxi', board: '', pickup: 'The Pine Court' });
+  });
+
+  it('never shows a word of kind as the vehicle', () => {
+    const made = stopOptions({ transport_options: [{ mode: 'public', label: 'Tram 12 from Mill Lane to the quay' }, { mode: 'private', label: 'Door to door' }, { mode: 'Private', label: 'Uber from the inn to the quay' }] });
+    expect(made.map((option) => [option.kind, option.word, option.mode])).toEqual([['public', 'Tram', 'tram'], ['private', 'Ride', ''], ['private', 'Uber', 'uber']]);
+  });
+
+  it('a flight has no walk: one stored on it is left out, any other way stays', () => {
+    const gate = { mode: 'walk', label: 'Walk to departure gate', duration: '5 min', cost: 'Free' };
+    expect(stopOptions({ category: 'flight', title: 'KX12 to Northfield', transport_mode: 'walk', transport_options: [gate] })).toEqual([]);
+    expect(stopOptions({ category: 'Flight', transport_options: [gate, { mode: 'taxi', label: 'Taxi from the inn to Northfield Airport' }] }).map((option) => option.word)).toEqual(['Taxi']);
+    // The same walk on a stop that is no flight is a way like any other.
+    expect(stopOptions({ category: 'food', transport_options: [gate] })).toHaveLength(1);
+  });
 });

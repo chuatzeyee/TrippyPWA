@@ -168,7 +168,7 @@ function pillOf(model, row) {
  *   day, in the order of the day; nextKey and prevKey are the rows after and before it in that
  *   order, '' at the ends; where is how far off and which way the row lies from the phone ('' when
  *   that is not known); options are the planned ways to a stop (hud-options.js), none for any other
- *   row; before is where the plan has the traveller before a stop with ways (null when not known). null when the key is not a row of the model. Never throws.
+ *   row; before is where the plan has the traveller before a stop with ways (null when not known); journey says the stop is itself a journey (hud-rows.js). null when the key is not a row of the model. Never throws.
  */
 export function stopFacts(model, rowKey) {
   if (!isObject(model) || typeof rowKey !== 'string') return null;
@@ -184,6 +184,7 @@ export function stopFacts(model, rowKey) {
     pairs: listOf(row.detail), position: { n: rowIndex + 1, of: rows.length }, nextKey: keyAt(rowIndex + 1), prevKey: keyAt(rowIndex - 1),
     length: typeof row.length === 'string' ? row.length : '', passed: hasPassed(model, row), word: wordOf(model, row, pill),
     options: listOf(row.options), walkable: row.walkable !== false, before: isObject(row.before) ? row.before : null,
+    journey: row.journey === true,
   };
 }
 

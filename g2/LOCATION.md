@@ -77,11 +77,14 @@ What the plugin does, and never does:
   asked for; a phone that stands still and answers that reading is left alone (about one single
   reading every 30 seconds), and only a phone that gives nothing at all for 60 seconds has its
   stream started again.
-- In the 15 seconds after a request the footer offers no Ask or Retry, and a tap does nothing; the
-  hint comes back with the next tick. An Ask that the phone refuses (No position, Here, Too far)
+- In the 15 seconds after a request the footer offers no Ask or Retry, and a tap does nothing; a
+  page that would offer Retry reads `Retry  After 15 s` meanwhile, and the hint comes back with the next tick. An Ask that the phone refuses (No position, Here, Too far)
   shows that state, also when a route was up.
-- An account may ask 20 times an hour and 60 times a day; everyone together 2500 times a day.
-  Beyond that the page reads Busy.
+- An account may ask 30 times an hour and 60 times a day; everyone together 2500 times a day
+  (migration 031; 20 an hour before it). Beyond that the page reads Busy, with the limit reached
+  and the time an ask goes through again (`Limit  30 an hour`, `Again  14:32`) when the function
+  says them, and Retry in the footer. A service that gave no answer reads `Failed` with
+  `Service  No answer`. A ride and a name that names no place are refused before the count.
 - The route lives in memory for an hour at most, for the stop it was asked for. Closing the
   plugin, Unlink, a new link and switching Directions or Location off drop it.
 - Off the route is 40 m from the line (more when the reading is rough), three readings in a row.
@@ -99,7 +102,7 @@ What the plugin does, and never does:
   says Arrived before it). A roundabout is never merged. Every other step keeps the kind the
   service gave it.
 
-## Planned ways to a stop, and getting to where one begins (0.7.0, Start 0.9.0)
+## Planned ways to a stop, and getting to where one begins (0.7.0, Start 0.9.0, held to the plan 0.10.0)
 
 Trippy plans how to get to a stop (walk, bus, train, taxi; at most three ways, each a mode, a
 line, a time and a cost). They are trip data: the tap on a Stop page opens them as `Options` (the
@@ -108,14 +111,18 @@ with no planned way keeps the tap it had (the direct walk above, or Next).
 
 Every way has a start. A walk has none of its own: it is the walk to the stop. A public way starts
 at its boarding point, as the plan names it ("Train from Elm Park Station"). A ride (taxi, car)
-starts where the traveller is, unless the plan names a pick-up ("Taxi from Pine Court Hotel").
+comes to the traveller: it has no start to find, whatever pick-up the plan names (0.10.0; before
+it a named pick-up was looked up, and the live service never answered that search in time).
 
 | The way picked | What opens |
 |---|---|
 | Walk, the stop has coordinates, both switches on | the Route page above, to the stop itself |
-| Names its start, both switches on | `Start`: the name of the start, how far off it is, and the ways to reach it |
-| Names its start, Location or Directions off | `Start`: the name and the facts of the way, `Route  Location off` (or `Directions off`) and where to switch it on. Nothing is sent |
-| Names no boarding point, or a ride with no pick-up | `Option`: the facts (`Route  No boarding point` for a public way) |
+| A public way that names its boarding point, both switches on | `Start`: the name of the start, how far off it is, and the ways to reach it |
+| The same, Location or Directions off | `Start`: the name and the facts of the way, `Route  Location off` (or `Directions off`) and where to switch it on. Nothing is sent |
+| A public way that names no boarding point | `Option`: the facts, with `Route  No boarding point` |
+| A ride (taxi, car, ride hail) | `Option`: the facts, with `Pick up` when the plan names it. Nothing is asked or sent |
+| A walk on a stop that is itself a journey (a taxi, a train, a transfer) | `Option`: the facts and no reason row. A flight shows no walk at all |
+| A walk on an errand filed as transport (a case stored, a check-out, a landing) | the Route page, as for any place: an errand is a place, not a journey |
 
 The Start page (plugin 0.9.0), step by step:
 
@@ -131,13 +138,18 @@ The Start page (plugin 0.9.0), step by step:
 2. The function asks Geoapify Places (`api.geoapify.com/v2/places`, same key) for places of that
    kind within 3 km of `near` and takes the nearest one of the same name: every word asked for
    and no telling word more, so `Shinjuku` is never `Shinjuku-sanchome`; a number or letter more is
-   allowed (`_shared/route-board.mjs`). A ride looks among stays, airports, taxi ranks and
-   stations. A wrong place is worse than none: a name that names no place (`the hotel`), no match
+   allowed (`_shared/route-board.mjs`). The match folds what a planner writes differently from
+   the map (0.10.0): a macron, a name joined or parted (`Nakajimakoen`, `Nakajima-Koen`), `Ekimae`
+   for a station, an exit, a platform or a line in brackets, one letter too many on a long name.
+   A bus or a tram said to leave from a station is looked for among the stations too. A ride is
+   not looked for: the function answers `unfound` at once and counts nothing. A wrong place is worse than none: a name that names no place (`the hotel`), no match
    or nothing inside the circle answers `unfound`, and the page reads `Not found` over the facts of
-   the way. The answer is the place alone; one find counts once against the limits.
+   the way. The answer is the place alone; one find counts once against the limits. A find is
+   two requests to the service at most (by name for 3 s, then the nearest of the kind for 4 s),
+   so it always ends inside the 12 s the plugin waits.
 3. How far off the start lies is worked out on the phone from one reading, and decides the ways
    listed (`START_RULE` in `js/lib/hud-start.js`): `Walk` up to 3 km, `Transit` and `Drive` from
-   1 km on, all three in between and when the phone has no reading. With one way only there is no
+   1 km on (a drive up to 300 km), all three in between and when the phone has no reading. With one way only there is no
    list: the page says `Way  Walk` and the tap asks for it.
 4. A tap on `Walk` or `Drive` asks for that route at once: this is the tap that sends the position
    of the phone, with the place of the start (the footer says `Sends position`). A walk is the
@@ -151,16 +163,33 @@ The Start page (plugin 0.9.0), step by step:
    reference (read 15 December 2026) shows no answer of either: no line, no stop, no time of a
    ride. Steps of a ride are never made up from an answer nobody has seen.
 
-- The start that was found is held in memory (the place of a station, not of the wearer) until the
-  page closes, Unlink, or a switch goes off. Neither it, the name nor a position is stored or
+- A start that is not found round the place of the plan offers `Retry` once the 15 seconds are
+  over: that tap looks round the wearer and sends the position of the phone, and the footer says
+  `Sends position` (the plan may have the traveller in the wrong part of town; a station of that
+  name near the wearer is a true start). The tap that opens a Start page never sends a position.
+- A Start page holds the same pause as a Route page: within 15 seconds of a find for a way a tap
+  sends nothing and the page reads `Retry  After 15 s`. After a `Busy` that says when to ask
+  again, no find is sent for any way until that time; the page reads `Limit` and `Again`.
+- Round a wearer more than 50 km from the stop nothing is looked for (`START_RULE.farM`): at home
+  before the trip no station of the plan is near. The page reads how far off the stop lies
+  (`Away`), the facts of the way, and offers no tap. This holds only where the find would go
+  round the wearer; a find round a place of the plan sends no position and is made anywhere.
+- The place of the plan before a stop: the row before it, else the stay of the night. After a
+  journey it is not known, except that the stored place of a journey that is no flight counts
+  when the next stop lies within 3 km of it (a taxi to the hotel, then dinner round the corner).
+- The starts looked for in a sitting are held in memory, 50 at most, found or not (places of
+  stations, not of the wearer; one not found round the wearer is not held), so the same station
+  is asked for once however often its pages are opened. They go when the page closes, on Unlink,
+  or when a switch goes off. Neither it, the name nor a position is stored or
   logged, by the plugin or by the function.
 - A plugin of 0.7.0 or 0.8.0 still sends `"board"` with the position of the phone and gets the
   walk in one answer; the function keeps answering it. The plugin of 0.9.0 against a function not
   yet deployed again gets 400 for `"v": 2` and reads `Failed` over the facts, with Retry.
-- Not settled without the live service (probe once at ship with a famous public station): whether
-  Places matches part of a name (A6), whether it answers English names where the map holds the
-  local script (A7), whether the four categories a ride is looked for in are the service's own
-  names (A8), and what a real drive answers for a roundabout. The fallback is `Not found` or
+- Settled by live answers on 15 December 2026 (the header of `_shared/route-board.mjs`): the
+  service filters `name=` on the local name, answers romanised names where the map holds them,
+  and does not answer a search by name over a broad category in time. Still open: what a real
+  drive answers for a roundabout, and the credit cost of a walk asked with `avoid=ferries` (read
+  it off the Geoapify dashboard). The fallback is `Not found` or
   `Failed`, never a guess.
 - ponytail: a drive is followed as a walk is (off the route at 40 m, a reading every 5 s).
 
@@ -168,11 +197,18 @@ Following the plan (plugin 0.8.0). The ways of a stop are the ones the app shows
 by one shared rule (`js/lib/transport-kind.js`, held equal to the server's copy by a test): walk, public or private.
 
 - Walk: the walking route to the stop. Public: the Start page of its boarding point, as above.
-- Private (taxi, car, ride hail): with a named pick-up, the Start page of that place. With none
-  the Option page shows the mode, the time and the cost; nothing is asked for and no position
-  is sent.
+- Private (taxi, car, ride hail): the Option page shows the mode, the time, the cost and `Pick up`
+  when the plan names it; nothing is asked for and no position is sent.
+- A mode is trusted only when it is a known word. A way whose stored mode is the name of a line
+  (`namboku`) is read from its label: public transport, shown as `Train` with the line beside it.
+- A planned walk is routed from where the wearer stands, up to 100 km (the owner had the 5 km
+  limit removed). The Ready page says how far off the stop lies (`Away  17 km NE`) before anything
+  is asked, so a walk of minutes that is hours from here is seen as that.
 - A stop with no planned way: a straight walking route is offered only when the stop is not
-  itself a ride (its category, its title or its own mode) and lies within 3 km in a straight line
+  itself a journey (a flight; or a stop filed as transport, or titled with a ride word, whose
+  title names a vehicle and where to or from, in words or with an arrow or a dash: `isJourneyStop`
+  of `js/lib/transport-kind.js`, the planner's own reading; an errand filed as transport is a
+  place; never how the stop is reached) and lies within 3 km in a straight line
   of the place before it (the row before, else the stay of the night). The phone checks the same
   3 km against its own position before an Ask and reads `Too far` without sending anything.
   Otherwise the Stop page reads `Transport Not planned` and a tap is Next.

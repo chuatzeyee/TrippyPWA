@@ -309,7 +309,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
     if (step.effect === 'sync') return sync();
     if (step.effect === 'tutorial') tour.replay();
-    if (step.effect === 'ask' || step.effect === 'find') { await render(); return routing[step.effect](); }
+    if (step.effect === 'ask' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }
     if (step.effect === 'refresh') {
       await render();
       return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();
