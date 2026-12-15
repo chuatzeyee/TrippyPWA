@@ -7,16 +7,26 @@
 //   2. Tap opens. Day view: select mode, on the next stop or the first row of the page; a second
 //      tap opens the selected stop. After the last row of the day stands the Menu, and a long
 //      press on a day page, selecting or not, opens it at once. List: the row in focus, which
-//      takes the place of the list. Stop detail: forward, the same as swipe down.
-//   3. Double tap always lands on a day page: from select mode, a menu, list or stop it closes to
-//      the day page under it; from any day page that is not Home it goes Home; on Home it asks to exit.
+//      takes the place of the list. Stop detail: forward, the same as swipe down; on a stop with
+//      planned ways there, its Options (below).
+//   3. Double tap goes back: from select mode, a menu, list or stop it closes to the day page under
+//      it; from the ways to a stop one step, to the list and then to the stop; from any day page
+//      that is not Home it goes Home; on Home it asks to exit.
 //   4. Ends stop quietly: no wrap, no jump. No gesture writes anything.
 // The root is Home, the opening page of the home day (today on a live trip): a day frame with no
 // date and no page. Any other day page is { view: 'day', date, page }; a page of -1 asks for the
 // last page of that day, and settle writes the real index back. A frame on the home date at the
 // home page is the root itself, so Home is one place in the timeline.
 // The stack is never deeper than Home, one other day page and one overlay (select, menu, list,
-// stop or route).
+// stop or route), and over a stop its Options and one of them.
+// The planned ways to a stop (hud-options.js) are trip data and need no switch. A stop with two or
+// more opens { view: 'options', stop, focus } over itself, a list like any other (its key is the
+// number of the way in focus); the tap there, or the tap on a stop with one way only, opens that
+// way: { view: 'route', key, opt, page } when it may be routed to (ctx.routeOpts: Directions and
+// Location on, and the way is a walk to a stop with a place or names its boarding point), else
+// { view: 'option', key, opt }, its facts, where no gesture but the double tap does anything.
+// These frames are pushed, so each double tap goes back one. A stop with no way keeps the tap it
+// had (the next paragraph).
 // Select mode is { view: 'select', key }: the key of the selected row, or MENU_KEY for the Menu
 // row (select-rows.js says which rows there are, in ctx.picks). A day of no rows has nothing to
 // select: the tap opens the Menu there.
@@ -43,14 +53,14 @@ import { moveFocus } from './list-focus.js';
 import { MENU_KEY } from './select-rows.js';
 
 export const ROOT = Object.freeze({ view: 'day', date: null, page: null });
-const LIST_VIEWS = new Set(['menu', 'days', 'trips']);
+const LIST_VIEWS = new Set(['menu', 'days', 'trips', 'options']);
 const MENU = Object.freeze({ view: 'menu' });
 
 export const startStack = () => [ROOT];
 /** The stack of a launch: the Menu standing over Home, its Home item listed and in focus. */
 export const launchStack = () => [ROOT, { view: 'menu', launch: true }];
 export const topOf = (stack) => stack.at(-1);
-/** Whether a view is a list the plugin draws (menu, days, trips). */
+/** Whether a view is a list the plugin draws (menu, days, trips, the ways to a stop). */
 export const isListView = (view) => LIST_VIEWS.has(view);
 const dayFrame = (stack) => stack.findLast((frame) => frame.view === 'day');
 /** The date of the day view under the top frame; null is the home date. */
@@ -86,6 +96,18 @@ function turnStop(stack, by, ctx) {
   if (page >= 0 && page < ctx.pages) return moved(replaceTop(stack, { ...top, page }));
   if (by > 0) return moved(ctx.followKey ? replaceTop(stack, detail(ctx.followKey)) : stack);
   return moved(ctx.prevKey ? replaceTop(stack, detail(ctx.prevKey, -1)) : stack);
+}
+
+// One way to a stop, opened: its route page when it may be routed to, else its facts.
+const wayFrame = (key, opt, ctx) => (ctx.routeOpts?.includes(opt) ? { view: 'route', key, opt, page: 0 } : { view: 'option', key, opt });
+
+// A tap on a stop: its ways when the plan has any (the list of two or more, the one way at once);
+// else the direct walk when that may be asked for, else forward.
+function tapStop(stack, ctx) {
+  const top = topOf(stack);
+  if (ctx.options > 1) return moved([...stack, { view: 'options', stop: top.key }]);
+  if (ctx.options === 1) return moved([...stack, wayFrame(top.key, 0, ctx)]);
+  return ctx.routable ? moved(replaceTop(stack, { view: 'route', key: top.key, page: 0 })) : turnStop(stack, 1, ctx);
 }
 
 // What a tap asks for on the route frame, by its state: nothing while it is asking and where there
@@ -139,13 +161,14 @@ function tap(stack, ctx) {
   // A day page: select mode on the row the screen says, or the Menu on a day with nothing to select.
   if (top.view === 'day') return moved([...stack, ctx.selectStart && ctx.selectStart !== MENU_KEY ? { view: 'select', key: ctx.selectStart } : MENU]);
   if (top.view === 'select') return moved(replaceTop(stack, top.key === MENU_KEY ? MENU : detail(top.key)));
-  if (top.view === 'detail') return ctx.routable ? moved(replaceTop(stack, { view: 'route', key: top.key, page: 0 })) : turnStop(stack, 1, ctx);
+  if (top.view === 'detail') return tapStop(stack, ctx);
   if (top.view === 'route') return tapRoute(stack, ctx);
   // On a list the tap opens the row in focus, whatever container or system event reports it (the
   // firmware has no list here, so the event names no item).
   const pick = ctx.picks?.[ctx.focus ?? 0];
   if (pick === undefined) return moved(stack);
-  if (top.view === 'menu') return moved(menuPick(stack, pick));
+  if (top.view === 'menu') return pick === 'tutorial' ? moved(stack, 'tutorial') : moved(menuPick(stack, pick));
+  if (top.view === 'options') return moved([...stack, wayFrame(top.stop, pick, ctx)]);
   if (top.view === 'days') return moved(pick === ctx.homeDate ? startStack() : dayStack(pick, 0));
   if (top.view === 'trips') return ctx.openable?.includes(pick) ? moved(startStack(), { trip: pick }) : moved(stack);
   return moved(stack);
@@ -169,10 +192,11 @@ function hold(stack) {
  *   day view or the detail on screen), date (of the day on screen), homeDate, nextDate and prevDate
  *   (model.day), followKey and prevKey (the stops after and
  *   before the one in detail), openable (the ids of the trips that can be shown), routable (the
- *   stop in detail may be routed to: Directions and Location on and the stop has a place), route
+ *   stop in detail may be routed to: Directions and Location on and the stop has a place), options
+ *   (how many planned ways the stop in detail has) and routeOpts (which of them may be routed to), route
  *   ({ state, pages, page, open } of the route frame on screen; open: the Steps page that holds
  *   the step being walked)
- * @returns {{ stack: object[], effect: null|'exit'|'sync'|'refresh'|'ask'|{ trip: string } }}
+ * @returns {{ stack: object[], effect: null|'exit'|'sync'|'refresh'|'ask'|'tutorial'|{ trip: string } }}
  *   'sync' reads the feed now, 'refresh' at most once a minute and after the page is drawn; the
  *   stack given is never changed, and an input that does nothing returns that same stack
  */
@@ -196,24 +220,37 @@ function placed(stack, ctx) {
   return page === frame.page ? stack : stack.map((entry, i) => (i === at ? { ...frame, page } : entry));
 }
 
+// The frames of the ways to a stop, and whether one has lost what it stood on.
+const isWay = (frame) => frame.view === 'options' || frame.view === 'option' || (frame.view === 'route' && frame.opt !== undefined);
+function wayGone(frame, ctx) {
+  const key = frame.stop ?? frame.key;
+  const count = ctx.rowKeys.includes(key) ? ctx.optionCounts?.[key] ?? 0 : 0;
+  if (frame.view === 'options') return count < 2;
+  return frame.opt >= count || (frame.view === 'route' && !ctx.routeOpts?.[key]?.includes(frame.opt));
+}
+
 /**
  * The stack after the model changed: back to the root when there is no trip to draw, when the
  * trip is another one, or when the date of a day view is no day of the trip; the page of a day
  * view is made real (see the top of this file); a detail or a selection whose row is gone gives
  * way to what is under it (a selection on the Menu row stays), and so does a route frame whose stop is gone or may no longer be routed to (a switch
- * went off, the stop lost its place). A stack with nothing to change is returned as it was given.
+ * went off, the stop lost its place); the ways to a stop give way when the stop or the way is
+ * gone, and a route to one when it may no longer be routed to. A stack with nothing to change is
+ * returned as it was given.
  * @param {object[]} stack
  * @param {{ ready: boolean, sameTrip: boolean, homeDate: string, start: string, end: string, rowKeys: string[], pages: number, homePage: number, routeKeys?: string[] }} ctx
  *   pages: the pages of the day the stack shows; homePage: the index of Home among them, -1 when
- *   that day is not the home day; routeKeys: the rows that may be routed to (none with Directions off)
+ *   that day is not the home day; routeKeys: the rows that may be routed to (none with Directions off);
+ *   optionCounts and routeOpts, by row key: how many ways a stop has and which may be routed to
  */
 export function settle(stack, ctx) {
   if (!ctx.ready || !ctx.sameTrip) return startStack();
   const date = shownDate(stack);
   if (date !== null && (date < ctx.start || date > ctx.end)) return startStack();
   let kept = placed(stack, ctx);
+  while (isWay(topOf(kept)) && wayGone(topOf(kept), ctx)) kept = pop(kept);
   while (topOf(kept).view === 'detail' && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
   if (topOf(kept).view === 'select' && topOf(kept).key !== MENU_KEY && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
-  if (topOf(kept).view === 'route' && !(ctx.rowKeys.includes(topOf(kept).key) && ctx.routeKeys?.includes(topOf(kept).key))) kept = pop(kept);
+  if (topOf(kept).view === 'route' && topOf(kept).opt === undefined && !(ctx.rowKeys.includes(topOf(kept).key) && ctx.routeKeys?.includes(topOf(kept).key))) kept = pop(kept);
   return kept;
 }

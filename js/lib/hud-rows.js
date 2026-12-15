@@ -9,6 +9,7 @@ import { isBookedStay, stayInfo, bookByDate, isoToUtc } from './trip-extras.js';
 import { checklistKey, legacyChecklistKey } from './tick-keys.js';
 import { clock } from './hud-text.js';
 import { validPoint } from './hud-geo.js';
+import { stopOptions } from './hud-options.js';
 
 /** Every fixed English word the glasses show, in one place. */
 export const HUD_WORDS = Object.freeze({
@@ -145,7 +146,8 @@ function stopRow(stop, id, minutes, passed, refs) {
   const length = Number(stop.duration_minutes);
   const booked = bookingWords(stop.booking);
   const lasts = length >= 5 && length <= DAY_MINUTES ? rideWords(length) : '';
-  return row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
+  // `options`: the planned ways to the stop (hud-options.js), on a stop alone.
+  return { options: stopOptions(stop), ...row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
     ['time', [clock(minutes), lasts]],
     ['booking', booked],
     ['reference', refs && booked ? stop.booking.ref : ''],
@@ -154,7 +156,7 @@ function stopRow(stop, id, minutes, passed, refs) {
     ['gettingThere', stop.getting_there],
     ['tips', stop.tips],
     ['notes', stop.notes],
-  ], validPoint(stop.latitude, stop.longitude), lasts);
+  ], validPoint(stop.latitude, stop.longitude), lasts) };
 }
 
 function trainRow(stop, id, leg, minutes, passed, refs) {

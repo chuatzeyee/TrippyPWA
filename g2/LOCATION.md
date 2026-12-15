@@ -99,6 +99,39 @@ What the plugin does, and never does:
   says Arrived before it). A roundabout is never merged. Every other step keeps the kind the
   service gave it.
 
+## Planned ways to a stop, and the walk to where one begins (0.7.0)
+
+Trippy plans how to get to a stop (walk, bus, train; at most three ways, each a mode, a line, a
+time and a cost). They are trip data: the tap on a Stop page opens them as `Options` (the one way
+of a stop at once) with Location and Directions on or off, and that sends nothing. A stop with no
+planned way keeps the tap it had (the direct walk above, or Next).
+
+| The way picked | What opens |
+|---|---|
+| Walk, the stop has coordinates, both switches on | the Route page above, to the stop itself |
+| Names its boarding point ("Bus 12 from Mill Lane"), both switches on | the Route page, headed by the boarding point; Ready says `Sends  Position and stop name` |
+| Location or Directions off | `Option`: the facts of the way, `Route  Location off` (or `Directions off`) and `Switch  Phone, this app, Location` |
+| Names no boarding point, or a private ride | `Option`: the facts, `Route  No boarding point` |
+
+- A plan holds no coordinates for a boarding point, only its name in the words of the way. So a
+  tap on Ask sends, in the same POST body to `trip-route`, the position of the phone, that name
+  (80 characters at most) and the mode (`"board": { "name", "mode" }`) in place of the position
+  of the stop. Opening Options, picking a way and the Ready page send nothing.
+- The function asks Geoapify Places (`api.geoapify.com/v2/places`, same key) for public transport
+  places of that kind within 1.5 km of the phone, and takes the nearest one of the same name: every
+  word asked for and no telling word more, so `Shinjuku` is never `Shinjuku-sanchome`; a number
+  or letter more is allowed (`_shared/route-board.mjs`). A wrong stop is worse than none: a name
+  that names no place (`the hotel`, `the city`), no match or nothing inside the circle answers `unfound`, the page
+  reads `Not found` over the facts of the way, and no route is asked for. Then Geoapify Routing
+  works out the walk to the place found, and the answer names it.
+- Such an ask is two requests to Geoapify and counts twice against the limits above (so ten an
+  hour). Neither the position nor the name is stored or logged, by the plugin or by the function.
+- Here and Too far cannot be judged on the phone for a place known by name: the circle of 1.5 km
+  bounds the walk instead.
+- Not settled without the live service (probe once at ship with a famous public stop): whether
+  Places matches part of a name (A6), and whether it answers English names where the map holds
+  the local script (A7). Either way the fallback is `Not found`, never a guess.
+
 Without the owner's setup of the server (Geoapify key, migration, deploy) every request answers
 `Not set up`, and nothing else in the plugin changes.
 

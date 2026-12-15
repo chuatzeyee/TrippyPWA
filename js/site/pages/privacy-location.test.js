@@ -27,6 +27,7 @@ describe('privacy policy, Location and Directions in the glasses plugin', () => 
       'The position leaves the phone in one case only', 'you ask for a walking route', 'Geoapify', 'OpenStreetMap',
       'does not store or log either position', 'no name, account, link or phone address',
       'Geoapify says it generally keeps the data of a successful request for no longer than 24 hours', 'While the Route page is open on the glasses',
+      'the name of that boarding point as your plan gives it and its kind of transport in place of the position of the stop',
       'those readings stay on the phone', 'never a position', 'under Even Realities\' own privacy policy',
     ]) expect(collect, fact).toContain(fact);
     const consent = pageText(section(en, 'consent'));

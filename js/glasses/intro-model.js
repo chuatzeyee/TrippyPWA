@@ -107,9 +107,11 @@ const LENS = { width: 576, height: 288 };
 const glasses = (name, alt) => ({ file: `glasses-${name}.webp`, alt, ...LENS });
 // ponytail: a picture drawn again gets a new name, because the service worker serves pictures
 // from its cache first: under the old name a browser would show the old page once more. The 0.5.1
-// files (glasses-home, glasses-menu, glasses-stops) stay one release for a tab still on the old
+// files (glasses-home, glasses-menu, glasses-stops) and the 0.6.0 ones (glasses-today,
+// glasses-select, glasses-menu-logo: drawn again for 0.7.0, whose Home footer says the long press
+// where Exit stood and whose Menu has a Tutorial item) stay one release for a tab still on the old
 // bundle; delete them after it.
-const HOME = glasses('today', 'Glasses screen: today as a timeline, the next stop boxed with the time left');
+const HOME = glasses('day', 'Glasses screen: today as a timeline, the next stop boxed with the time left');
 const safeLink = (url) => (typeof url === 'string' && /^https:\/\/[^\s"'<>]+$/.test(url) ? url : '');
 
 function installSlide(shop) {
@@ -122,7 +124,7 @@ function installSlide(shop) {
       : 'In beta, by invitation. Once invited, install it from Even Hub in the Even Realities app.',
     badge: open ? 'Even Hub' : 'Beta',
     action: href ? { label: 'Open Even Hub', href } : null,
-    images: [glasses('menu-logo', 'Glasses screen: the Trippy menu the glasses open on, the logo and Day 4 of 6 beside the trip, the date and the next stop, with Home, All days and Trips to pick from')],
+    images: [glasses('menu-four', 'Glasses screen: the Trippy menu the glasses open on, the logo and Day 4 of 6 beside the trip, the date and the next stop, with Home, All days, Trips and Tutorial to pick from')],
   };
 }
 
@@ -146,7 +148,7 @@ export function slidesFor(shop = G2_STORE) {
       line: 'Times, stops and days at a glance. Read only, and it works offline from a saved copy.',
       action: null,
       images: [
-        glasses('select', 'Glasses screen: the day as a timeline in select mode, the next stop bright and the other stops dim'),
+        glasses('pick', 'Glasses screen: the day as a timeline in select mode, the next stop bright and the other stops dim'),
         glasses('stop', 'Glasses screen: one stop with its time in large digits, a countdown and its address'),
       ],
     },

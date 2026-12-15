@@ -3,6 +3,12 @@
 //   body { "v": 1, "t": "<calendar link token>", "from": { "lat", "lng" }, "to": { "lat", "lng" } }
 // and the answer is a walking route between the two points, worked out by Geoapify Routing from
 // OpenStreetMap data, in the trimmed shape the glasses draw (../_shared/route-answer.mjs).
+// In place of "to" a body may carry "board": { "name", "mode" }: the boarding point of a planned
+// transport option (a bus stop, a station, a pier), known by name only. It is looked for with
+// Geoapify Places among the public transport places within 1.5 km of "from", and the walk leads
+// there; the answer then also says "to": { "lat", "lng", "name" }. A name that matches no place
+// well answers "unfound" (../_shared/route-board.mjs). Such an ask is two requests to the
+// service and counts twice.
 //
 // Deployed with --no-verify-jwt: the plugin holds no Supabase key and no session. The token of
 // the wearer's calendar link, in the POST body, is the only credential (calendar_feeds.token,
@@ -15,11 +21,11 @@
 //     GEOAPIFY_KEY secret or without the database settings the answer is "setup": nothing runs
 //     without its limit or its key.
 //   - Every failure of a linked request is 200 with "ok": false and a reason (far, none, busy,
-//     setup, service), so the glasses can say what happened.
+//     setup, service, unfound), so the glasses can say what happened.
 // The token travels in the body, never in the address: the gateway logs the path only.
-// The position of the phone and of the stop pass through here once and are neither stored nor
-// logged. NEVER LOGGED: the token, the body, a coordinate, the address of the routing request (it
-// holds the key and both positions), an answer of the service, an error message. Only a short
+// The position of the phone and of the stop (or the name of the boarding point) pass through here
+// once and are neither stored nor logged. NEVER LOGGED: the token, the body, a coordinate, a name,
+// the address of a request to the service (it holds the key and the positions), an answer of the service, an error message. Only a short
 // name and a status or code. Nothing is written to any table but the count of route_ask(): an
 // account id and a time. The "last fetched" stamp of the calendar link is not touched.
 // All of the logic is in ../_shared/route-answer.mjs (order of the checks),

@@ -12,3 +12,5 @@ export { daysScreen, tripsScreen } from './screen-lists.js';
 export { detailScreen, fixedScreen } from './screen-detail.js';
 export { probeScreen } from './screen-probe.js';
 export { routeScreen, stepsPageOf } from './screen-route.js';
+export { optionsScreen, optionScreen } from './screen-options.js';
+export { tutorialScreen } from './screen-tutorial.js';

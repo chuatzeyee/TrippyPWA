@@ -131,8 +131,9 @@ export const GLASSES_HEADERS = Object.freeze({
  * The columns the .json answer reads, each named: no `*`, so a column added later is not read
  * until it is listed here and in ../_shared/trip-glasses.mjs. wizard_state and extras arrive whole
  * (the choice of trip reads compareOf and importPending) and are trimmed before anything is sent.
- * The weather of a day is read for every .json and card request and sent by version 2 alone.
+ * The weather of a day and the planned ways to a stop (transport_duration, transport_cost,
+ * transport_options) are read for every .json and card request and sent by version 2 alone.
  */
 export const GLASSES_TRIP_COLUMNS = 'id, title, status, start_date, end_date, timezone, wizard_state, extras, updated_at, '
   + 'itinerary_days(id, day_number, date, title, weather, activities(id, sort_order, time_slot, start_time, title, venue_name, venue_address, '
-  + 'category, duration_minutes, latitude, longitude, tips, getting_there, notes, transport_mode, cost_amount, cost_currency, cost_note, booking))';
+  + 'category, duration_minutes, latitude, longitude, tips, getting_there, notes, transport_mode, transport_duration, transport_cost, transport_options, cost_amount, cost_currency, cost_note, booking))';

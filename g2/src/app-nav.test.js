@@ -20,7 +20,7 @@ describe('Home and the menu', () => {
     // The rest of the day just fits: no passed row stands above it, and the day is one page.
     expect(bridge.words().pnames).toBeUndefined();
     expect(bridge.words().anames).toContain('Hakata to Kumamoto   JR Kyushu   About 1h 35m\nIn 30 min');
-    expect(footOf(bridge)).toEqual(['\u25b2\u25bc Days', '\u25cf Select', '\u25cf\u25cf Exit', 'Kyushu in spring']);
+    expect(footOf(bridge)).toEqual(['\u25b2\u25bc Days', '\u25cf Select', '\u2501 Menu', 'Kyushu in spring']);
     expect([...bridge.pictures.keys()]).toEqual(['logo', 'status', 'railA', 'railB']);
     expect(syncMarkOf(made)).toBe('ok');
   });
@@ -44,7 +44,7 @@ describe('Home and the menu', () => {
     const { bridge, press, hold } = await readyApp();
     await hold();
     expect([headOf(bridge), bridge.words().date]).toEqual(['Menu', 'Thu 11 Mar']);
-    expect(rowsOf(bridge)).toEqual(['All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['All days', 'Trips', 'Tutorial']);
     expect(focusOf(bridge)).toBe(0);
     expect(bridge.words().foot).toBe('\u25b2\u25bc Move \u2502 \u25cf Open \u2502 \u25cf\u25cf Back');
     await press(DOUBLE_TAP);
@@ -55,7 +55,7 @@ describe('Home and the menu', () => {
     expect(bridge.words().pnames).toBeUndefined();
     await hold();
     expect([headOf(bridge), bridge.words().date]).toEqual(['Menu', 'Fri 12 Mar']);
-    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
     await press(rowTap(0));
     expect(headOf(bridge)).toBe(HOME);
     await press(SWIPE_DOWN);
@@ -82,7 +82,7 @@ describe('Home and the menu', () => {
     expect(screenOf(bridge)).toBe('days');
     await press(rowTap(1));
     expect(headOf(bridge)).toBe(HOME);
-    expect(footOf(bridge)).toContain('\u25cf\u25cf Exit');
+    expect(footOf(bridge)).toContain('\u2501 Menu');
   });
 
   it('exit: double tap on Home opens the system exit dialog at once, and on a fixed screen too', async () => {
@@ -99,7 +99,7 @@ describe('Home and the menu', () => {
   it('the exit hint stands exactly where the header says Home', async () => {
     const { bridge, press } = await readyApp();
     const seen = [];
-    const note = () => seen.push([headOf(bridge).startsWith('Home'), footOf(bridge).includes('\u25cf\u25cf Exit')]);
+    const note = () => seen.push([headOf(bridge).startsWith('Home'), footOf(bridge)[2] === '\u2501 Menu']);
     for (let i = 0; i < 6; i += 1) { await press(SWIPE_UP); note(); }
     for (let i = 0; i < 12; i += 1) { await press(SWIPE_DOWN); note(); }
     expect(seen.every(([home, exit]) => home === exit)).toBe(true);
@@ -267,6 +267,6 @@ describe('the minute tick and the foreground', () => {
     clock.ms = tokyo('2027-03-12', '00:01');
     await app.tick();
     expect(headOf(bridge)).toBe('Home   Fri 12 Mar   Day 3 of 5');
-    expect(footOf(bridge)).toContain('\u25cf\u25cf Exit');
+    expect(footOf(bridge)).toContain('\u2501 Menu');
   });
 });

@@ -28,7 +28,8 @@ const WAY_MIN_M = 10;
 
 /** The kinds of a step, as the route function names them. */
 export const ROUTE_KINDS = Object.freeze(['start', 'straight', 'slight-left', 'left', 'sharp-left', 'slight-right', 'right', 'sharp-right', 'back', 'roundabout', 'arrive', 'other']);
-const REASONS = Object.freeze(['far', 'none', 'busy', 'setup', 'service']);
+const REASONS = Object.freeze(['far', 'none', 'busy', 'setup', 'service', 'unfound']);
+const NAME_MAX = 80;
 
 /** Every fixed word of the route screens. What remains is "To go", never "Left" (that is a turn). */
 export const ROUTE_WORDS = Object.freeze({
@@ -39,10 +40,10 @@ export const ROUTE_WORDS = Object.freeze({
   route: 'Route', steps: 'Steps',
   // Labels and fixed values.
   onto: 'Onto', toGo: 'To go', then: 'Then', head: 'Head', asOf: 'As of', stop: 'Stop', sends: 'Sends', to: 'To', mapData: 'Map data', limit: 'Limit',
-  sendsValue: 'Position and stop', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '5 km',
+  sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '5 km',
   // States.
   ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', noPosition: 'No position', offline: 'Offline',
-  none: 'No route', busy: 'Busy', setup: 'Not set up', failed: 'Failed', off: 'Off route',
+  none: 'No route', unfound: 'Not found', busy: 'Busy', setup: 'Not set up', failed: 'Failed', off: 'Off route',
   // Units.
   min: 'min', h: 'h',
 });
@@ -73,15 +74,17 @@ function routeOk(route) {
 /**
  * The answer of the route function, read on its own terms; null for anything that is not one.
  * @param {unknown} body  the parsed JSON
- * @returns {{ kind: 'route', route: object } | { kind: 'unlinked' } | { kind: 'refused', reason: 'far'|'none'|'busy'|'setup'|'service' } | null}
- *   route is the wire route as sent: { metres, seconds, line: [[lat, lng]], steps: [{ kind, at, metres, name }] }
+ * @returns {{ kind: 'route', route: object } | { kind: 'unlinked' } | { kind: 'refused', reason: 'far'|'none'|'busy'|'setup'|'service'|'unfound' } | null}
+ *   route is the wire route as sent: { metres, seconds, line: [[lat, lng]], steps: [{ kind, at, metres, name }] };
+ *   an answer to a request by name also says `to`: { lat, lng, name }, the boarding point that was found
  */
 export function readRouteAnswer(body) {
   if (!isObject(body) || body.v !== 1 || typeof body.linked !== 'boolean') return null;
   if (body.linked === false) return { kind: 'unlinked' };
   if (body.ok === false) return REASONS.includes(body.reason) ? { kind: 'refused', reason: body.reason } : null;
   if (body.ok !== true || !routeOk(body.route)) return null;
-  return { kind: 'route', route: body.route };
+  const to = isObject(body.to) && typeof body.to.name === 'string' ? validPoint(body.to.lat, body.to.lng) : null;
+  return { kind: 'route', route: body.route, ...(to ? { to: { ...to, name: body.to.name.slice(0, NAME_MAX) } } : {}) };
 }
 
 /**
@@ -160,15 +163,17 @@ export const arriveRadius = (accuracy) => Math.max(ROUTE_LIMITS.arriveM, Math.mi
 
 /**
  * Whether a route may be asked for from this fix, decided on the phone before anything is sent.
- * @param {{ fix: { lat: number, lng: number, accuracy: number|null }|null, to: { lat: number, lng: number }|null, nowAge: number }} given
- *   nowAge: how old the fix is, in ms
+ * @param {{ fix: { lat: number, lng: number, accuracy: number|null }|null, to: { lat: number, lng: number }|null, nowAge: number, byName?: boolean }} given
+ *   nowAge: how old the fix is, in ms; byName: the place is known by name only (a boarding point the
+ *   server looks for near the fix), so only the fix is judged here, never 'here' or 'far'
  * @returns {'ok'|'no-position'|'here'|'far'}
  */
-export function askCheck({ fix, to, nowAge }) {
+export function askCheck({ fix, to, nowAge, byName = false }) {
   const L = ROUTE_LIMITS;
-  const metres = isObject(fix) ? distanceMetres(fix, to) : null;
+  const metres = !isObject(fix) ? null : byName ? (validPoint(fix.lat, fix.lng) ? 0 : null) : distanceMetres(fix, to);
   if (metres === null || !isAmount(nowAge) || nowAge > L.fixFreshMs) return 'no-position';
   if (isAmount(fix.accuracy) && fix.accuracy > L.fixRoughM) return 'no-position';
+  if (byName) return 'ok';
   if (metres <= arriveRadius(fix.accuracy)) return 'here';
   return metres > L.walkMaxM ? 'far' : 'ok';
 }

@@ -34,7 +34,7 @@ describe('trips', () => {
     await press(rowTap(1));
     expect(server.urls.at(-1).endsWith(`.json?v=2&trip=${SEOUL_ID}`)).toBe(true);
     expect(headOf(bridge)).toBe('Home   Sat 20 Mar   Day 1 of 5');
-    expect(bridge.words().foot).toContain('\u25cf\u25cf Exit');
+    expect(bridge.words().foot).toContain('\u2501 Menu');
     expect(readItem(bridge, KEYS.choice)).toEqual({ v: 1, tripId: SEOUL_ID });
     expect(readItem(bridge, KEYS.b).id).toBe(SEOUL_ID);
     expect(app.status()).toMatchObject({ tripTitle: 'Seoul long weekend', choice: 'pin' });

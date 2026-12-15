@@ -122,7 +122,7 @@ describe('launch', () => {
     expect(server.urls).toHaveLength(2);
     // The first page of a trip in this launch: the Menu, Home in focus.
     expect(screenOf(bridge)).toBe('menu');
-    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
   });
 
   it('a link turned off or reset: Not linked, the trips forgotten, the code kept for the phone page', async () => {
@@ -247,7 +247,7 @@ describe('after the system closed the page', () => {
     await app.reopen();
     expect(bridge.calls.slice(before)[0]).toEqual(['create']);
     expect(screenOf(bridge)).toBe('menu');
-    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
     expect(focusOf(bridge)).toBe(0);
   });
 

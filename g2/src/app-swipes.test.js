@@ -184,7 +184,7 @@ describe('swipes on the day view', () => {
     const opened = bridge.calls.length;
     const seen = [];
     for (let i = 0; i < 4; i += 1) { await press(SWIPE_DOWN); seen.push(focusOf(bridge)); }
-    expect(seen).toEqual([1, 2, 2, 2]);
+    expect(seen).toEqual([1, 2, 3, 3]);
     const atEnd = bridge.calls.length;
     await press(SWIPE_DOWN);
     expect(bridge.calls).toHaveLength(atEnd);

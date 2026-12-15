@@ -67,7 +67,7 @@ describe('the limits of the display', () => {
 
   it('takes the input in the items alone, which hold exactly their lines', () => {
     for (const look of [DRAWN, DOTS]) {
-      for (const [make, count] of [[otherDay, 3], [midMorning, 2]]) {
+      for (const [make, count] of [[otherDay, 4], [midMorning, 3]]) {
         const spec = menu(make(), look);
         expect(spec.containers.filter((entry) => entry.capture).map((entry) => entry.name)).toEqual(['col0']);
         for (const name of ['focus', 'col0']) expect([lines(spec, name).length, box(spec, name).h]).toEqual([count, count * 27]);
@@ -117,50 +117,50 @@ describe('the items', () => {
   const spec = menu(midMorning());
 
   it('are All days and Trips on Home: the stops are selected on the day page', () => {
-    expect(spec.picks).toEqual(['days', 'trips']);
-    expect(rowsOf(spec)).toEqual(['All days', 'Trips']);
+    expect(spec.picks).toEqual(['days', 'trips', 'tutorial']);
+    expect(rowsOf(spec)).toEqual(['All days', 'Trips', 'Tutorial']);
     expect([spec.name, spec.focus]).toEqual(['menu', 0]);
-    expect(lines(spec, 'focus')).toEqual([`${ICON.focus} All days`, ' ']);
-    expect(lines(spec, 'col0')).toEqual([' ', 'Trips']);
-    expect(menu(beforeTrip()).picks).toEqual(['days', 'trips']);
-    expect(menu(MODELS.noRows()).picks).toEqual(['days', 'trips']);
+    expect(lines(spec, 'focus')).toEqual([`${ICON.focus} All days`, ' ', ' ']);
+    expect(lines(spec, 'col0')).toEqual([' ', 'Trips', 'Tutorial']);
+    expect(menu(beforeTrip()).picks).toEqual(['days', 'trips', 'tutorial']);
+    expect(menu(MODELS.noRows()).picks).toEqual(['days', 'trips', 'tutorial']);
   });
 
   it('start with Home on every page that is not Home', () => {
     const other = menu(otherDay());
-    expect(other.picks).toEqual(['home', 'days', 'trips']);
-    expect(rowsOf(other)).toEqual(['Home', 'All days', 'Trips']);
+    expect(other.picks).toEqual(['home', 'days', 'trips', 'tutorial']);
+    expect(rowsOf(other)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
     const at = (page) => menuScreen(longDay(), { ...VIEW, page }, fakeMeasure, DRAWN).picks;
-    expect([0, 2].map(at)).toEqual([['home', 'days', 'trips'], ['home', 'days', 'trips']]);
-    expect([at(1), at(null)]).toEqual([['days', 'trips'], ['days', 'trips']]);
+    expect([0, 2].map(at)).toEqual([['home', 'days', 'trips', 'tutorial'], ['home', 'days', 'trips', 'tutorial']]);
+    expect([at(1), at(null)]).toEqual([['days', 'trips', 'tutorial'], ['days', 'trips', 'tutorial']]);
     for (const make of Object.values(MODELS)) expect(JSON.stringify(menu(make()).picks)).not.toMatch(/next|stops/);
   });
 
   it('the Menu a launch opens on lists Home over Home too, the focus on it, in both rail modes', () => {
     for (const look of [DRAWN, DOTS]) {
       const first = menu(midMorning(), look, { ...VIEW, launch: true });
-      expect(first.picks).toEqual(['home', 'days', 'trips']);
+      expect(first.picks).toEqual(['home', 'days', 'trips', 'tutorial']);
       expect(first.focus).toBe(0);
       expect(lines(first, 'focus')[0]).toBe(`${ICON.focus} Home`);
       expect(specProblems(first, fakeMeasure)).toEqual([]);
     }
-    expect(menu(beforeTrip(), DRAWN, { ...VIEW, launch: true }).picks).toEqual(['home', 'days', 'trips']);
+    expect(menu(beforeTrip(), DRAWN, { ...VIEW, launch: true }).picks).toEqual(['home', 'days', 'trips', 'tutorial']);
   });
 
   it('stand in a rounded box 170 px wide at the bottom left, whose bottom edge is that of the footer line', () => {
-    expect(box(spec, 'itemsBox')).toMatchObject({ id: 6, x: 4, y: 216, w: 170, h: 70, content: ' ', border: 1, borderColor: 8, radius: 10, capture: false });
-    expect(box(spec, 'focus')).toMatchObject({ id: 3, x: 14, y: 224, w: 140, h: 54, color: 4, capture: false });
-    expect(box(spec, 'col0')).toMatchObject({ id: 4, x: 39, y: 224, w: 140, h: 54, color: 2, capture: true });
+    expect(box(spec, 'itemsBox')).toMatchObject({ id: 6, x: 4, y: 189, w: 170, h: 97, content: ' ', border: 1, borderColor: 8, radius: 10, capture: false });
+    expect(box(spec, 'focus')).toMatchObject({ id: 3, x: 14, y: 197, w: 140, h: 81, color: 4, capture: false });
+    expect(box(spec, 'col0')).toMatchObject({ id: 4, x: 39, y: 197, w: 140, h: 81, color: 2, capture: true });
     expect(box(spec, 'itemsBox').y + box(spec, 'itemsBox').h).toBe(box(spec, 'foot').y + box(spec, 'foot').h);
   });
 
-  it('the box grows upward by one line for a third item, and stays clear of the brand', () => {
+  it('the box grows upward by one line for a fourth item, and stays clear of the brand', () => {
     const three = menu(otherDay());
-    expect(box(three, 'itemsBox')).toMatchObject({ x: 4, y: 189, w: 170, h: 97 });
-    expect(box(three, 'focus')).toMatchObject({ x: 14, y: 197, h: 81 });
-    expect(box(three, 'col0')).toMatchObject({ x: 39, y: 197, h: 81 });
+    expect(box(three, 'itemsBox')).toMatchObject({ x: 4, y: 162, w: 170, h: 124 });
+    expect(box(three, 'focus')).toMatchObject({ x: 14, y: 170, h: 108 });
+    expect(box(three, 'col0')).toMatchObject({ x: 39, y: 170, h: 108 });
     const brand = picture(three, 'brand');
-    expect(box(three, 'itemsBox').y - (brand.y + brand.h)).toBeGreaterThanOrEqual(27);
+    expect(box(three, 'itemsBox').y - (brand.y + brand.h)).toBeGreaterThanOrEqual(16);
   });
 
   it('a move of the focus changes the focus text and the items alone, in the same boxes, and no picture', () => {
@@ -168,14 +168,14 @@ describe('the items', () => {
     const moved = menu(otherDay(), DRAWN, { ...VIEW, focus: 2 });
     const changed = moved.containers.filter((entry, i) => JSON.stringify(entry) !== JSON.stringify(base.containers[i])).map((entry) => entry.name);
     expect(changed).toEqual(['focus', 'col0']);
-    expect(lines(moved, 'focus')).toEqual([' ', ' ', `${ICON.focus} Trips`]);
-    expect(lines(moved, 'col0')).toEqual(['Home', 'All days', ' ']);
+    expect(lines(moved, 'focus')).toEqual([' ', ' ', `${ICON.focus} Trips`, ' ']);
+    expect(lines(moved, 'col0')).toEqual(['Home', 'All days', ' ', 'Tutorial']);
     const frames = (made) => made.containers.map(({ content, ...frame }) => frame);
     expect(frames(moved)).toEqual(frames(base));
     expect(moved.images).toEqual(base.images);
     expect(moved.focus).toBe(2);
     // A focus past the end stays on the last item.
-    expect(menu(midMorning(), DRAWN, { ...VIEW, focus: 7 }).focus).toBe(1);
+    expect(menu(midMorning(), DRAWN, { ...VIEW, focus: 7 }).focus).toBe(2);
   });
 });
 

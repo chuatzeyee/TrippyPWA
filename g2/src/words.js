@@ -6,6 +6,10 @@
 // touch are a double tap (the owner's own idea, and the one place the house rule against dot glyphs
 // gives way), the pair of triangles, one up and one down, is a swipe (as heavy as the dots; the thin
 // arrow pair of the font read as a speck beside them). The words Swipe, Tap and Double tap are not written.
+// A long press is one heavy bar (the font has no long dot: U+25AC and its like are not in it, and
+// the heavy line of the box set reads as a dot held down beside the one dot and the two). It is
+// hinted on day pages alone, where it opens the Menu; on Home it stands where Exit stood (the
+// double tap there still asks to exit, and is no longer advertised).
 // The double tap has three words with one meaning each: Exit (only where the header says Home),
 // Home (from any other day page) and Back (closes a menu, list or stop to the day page under it).
 // Sync is said by the mark beside the clock, not by words: a picture in drawn mode, one of two
@@ -21,13 +25,14 @@ import { HUD_WORDS } from '../../js/lib/hud-rows.js';
 export const ICON = Object.freeze({
   tap: '\u25cf', double: '\u25cf\u25cf', swipe: '\u25b2\u25bc', bar: '\u2502', focus: '\u25b6', sync: '\u21d4', syncBroken: '\u2573',
   // One piece of a hairline: a row of them is the rule between the top of a Stop page and its facts.
-  rule: '\u2500',
+  rule: '\u2500', hold: '\u2501',
 });
 /** What stands between two parts of a footer. */
 export const SEP = ` ${ICON.bar} `;
 const swipe = (word) => `${ICON.swipe} ${word}`;
 const tap = (word) => `${ICON.tap} ${word}`;
 const double = (word) => `${ICON.double} ${word}`;
+const hold = (word) => `${ICON.hold} ${word}`;
 
 export const WORDS = Object.freeze({
   app: 'Trippy', none: 'None', stop: 'Stop', stops: 'Stops', days: 'Days', trips: 'Trips', menu: 'Menu', select: 'Select',
@@ -38,7 +43,14 @@ export const WORDS = Object.freeze({
   // The walking route (screen-route.js): its page words and labels are the model's (ROUTE_WORDS in js/lib/hud-route.js).
   tapRoute: tap('Route'), tapAsk: tap('Ask'), swipeSteps: swipe('Steps'),
   back: double('Back'), exit: double('Exit'), toHome: double(HUD_WORDS.home),
+  holdMenu: hold('Menu'),
   syncing: 'Syncing',
+  // The planned ways to a stop (screen-options.js): the list, one way, and why it has no route.
+  options: 'Options', option: 'Option', tapOptions: tap('Options'), routeLabel: 'Route', switchLabel: 'Switch',
+  locationOff: 'Location off', directionsOff: 'Directions off', noBoarding: 'No boarding point', noPlace: 'No place',
+  switchLocation: 'Phone, this app, Location', switchDirections: 'Phone, this app, Directions',
+  // The tutorial (screen-tutorial.js) and its Menu item.
+  tutorial: 'Tutorial', tapStart: tap('Start'), skip: double('Skip'),
 });
 
 /** The words of the Display test (invented content, never a trip). */

@@ -261,7 +261,7 @@ describe('stopFacts', () => {
     expect(facts).toEqual({
       key: 'stop:b3', rowIndex: 5, mark: 'food', big: '12:30', pill: 'In 30 min', title: 'Ramen lunch', facts: ['Booked 12:30 for 2'],
       where: '', point: null, pairs: model.rows[5].detail, position: { n: 6, of: 9 }, nextKey: 'stop:b4', prevKey: 'train:b2',
-      length: 'About 1h 30m', passed: false, word: '',
+      length: 'About 1h 30m', passed: false, word: '', options: model.rows[5].options,
     });
     expect(facts.pairs[0]).toEqual({ key: 'time', label: 'Time', value: '12:30, About 1h 30m' });
   });

@@ -81,7 +81,7 @@ export function fakeFeed2({ trips = threeTrips(), now, version = 2 } = {}) {
  * here closes that Menu with one double press once the launch has drawn; `launch: true` leaves the
  * plugin as a launch leaves it.
  */
-export function setupApp({ launch = false, stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}), measure = fakeMeasure } = {}) {
+export function setupApp({ launch = false, stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}), measure = fakeMeasure, plugin = '' } = {}) {
   const clock = { ms: at };
   const time = fakeTime(0);
   const bridge = fakeBridge({ stored, time, ...bridgeOptions });
@@ -91,7 +91,7 @@ export function setupApp({ launch = false, stored = {}, at = MORNING, trips, ver
   const seen = [];
   const raw = createApp({
     bridge, measure, painter, fetchImpl: (...args) => server.fetch.call(server, ...args), origin: ORIGIN, now: () => clock.ms, deviceZone, backup,
-    pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status), guard,
+    pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status), guard, version: plugin,
   });
   const start = async () => {
     const result = await raw.start();
@@ -116,11 +116,13 @@ export function setupApp({ launch = false, stored = {}, at = MORNING, trips, ver
 export function screenOf(bridge) {
   const words = bridge.words();
   if (words.snames !== undefined) return 'select';
+  if (words.vals !== undefined) return 'tutorial';
   if (words.cardValues !== undefined) return 'menu';
-  if (words.col0 !== undefined) return { Days: 'days', Trips: 'trips' }[['Days', 'Trips'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
+  if (words.col0 !== undefined) return { Days: 'days', Trips: 'trips', Options: 'options' }[['Days', 'Trips', 'Options'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
   if (bridge.page?.listObject || words.head?.startsWith('Test ')) return 'probe';
   // The Stop look (a rule under the top block): a stop or the state page of its route by the page
   // word, else a fixed page.
+  if (words.rule !== undefined && /^(Trippy\s+)?Option\b/.test(words.head ?? '')) return 'option';
   if (words.rule !== undefined) return /^(Trippy\s+)?(Stop|Route)\b/.test(words.head ?? '') ? 'detail' : 'fixed';
   return words.anames !== undefined ? 'day' : 'other';
 }

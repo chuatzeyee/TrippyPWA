@@ -1,19 +1,20 @@
-Trippy puts the trip you planned in Trippy on your Even Realities G2 glasses. It is read only: nothing you do on the glasses changes a trip.
+Trippy puts the trip you planned in Trippy on your Even Realities G2 glasses. Read only: nothing on the glasses changes a trip.
 
 ON THE GLASSES
 Menu: Trippy opens here: the trip, the day, the next stop
-Home: today as a timeline, with the next stop boxed and its countdown
-Days: swipe to tomorrow or yesterday, or pick a day from a list
-Select: tap a day, move to a stop, tap to open it
+Home: today as a timeline, the next stop boxed with its countdown
+Days: swipe to tomorrow or yesterday, or pick from a list
+Select: tap a day, move to a stop, tap to open
 Stop: one stop in large type, with its time and countdown
-Trips: your trips in columns: name, start date, days to go
-Typical temperatures: the usual range of the season for each day, an estimate
-Distance: with Location switched on (off until you do), about how far the next stop is and which way, in a straight line
-Directions: with Directions on too, a walking route to a stop when you ask: an arrow for the next turn, its distance, the distance and time left, a map outline and the steps
-Offline: the trips last read stay on the phone and open with no network
+Options: tap a stop for the planned ways there: walk, bus, train
+Trips: name, start date, days to go
+Typical temperatures: the usual range of the season, an estimate
+Distance: with Location on (off until you switch it), about how far the next stop is and which way
+Directions: with Directions on too, a walking route to a stop when you ask, or to where your bus or train leaves: the next turn, the distance and time left, a map outline and the steps
+Offline: the trips last read open with no network
 
 ON THE DASHBOARD
-Before the trip: when it starts, how much is still to book, the next date to book by
+Before the trip: when it starts, what is still to book, the next date to book by
 During the trip: the day, the next stop, what is left
 Refresh: every 5 minutes
 
@@ -27,6 +28,6 @@ SET UP
 2. In the Even app: open Trippy, paste the link, press Link glasses
 
 PRIVACY
-Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone. Your position stays on the phone unless you switch Directions on and ask for a route, which sends the phone's and the stop's position through Trippy's server to Geoapify, which works out the route. Trippy does not store them. Booking references show only when you turn them on for the link.
+Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone. Your position stays on the phone unless you switch Directions on and ask for a route, which sends the phone's position and the stop's, or the name of your boarding point, through Trippy's server to Geoapify for the route. Trippy does not store them. Booking references show only when you turn them on for the link.
 Powered by Geoapify. Map data © OpenStreetMap contributors.
 Privacy policy: https://chuatzeyee.github.io/TrippyPWA/#/privacy

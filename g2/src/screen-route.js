@@ -6,6 +6,9 @@
 //   Route: the arrow of the coming manoeuvre with its word and distance, the map outline, and how
 //     far and how long is left. At the limit of four pictures: logo, status, arrow, map.
 //   Steps: every step as a row in columns, eight a page, the row being walked marked.
+// A route to the boarding point of a planned way (view.way, from app-route.js) is headed by the
+// name of that point, the name the service found once a route is up, with the facts of the way
+// where the distance to the stop would stand; they stay on the page in every state.
 // Labelled facts only. A street name the font cannot draw is left out by the model, never shown as
 // question marks. Every text is fitted here, and the box that takes the input always holds the
 // same number of lines, so the firmware never scrolls it.
@@ -29,7 +32,7 @@ const STEPS = Object.freeze({ y: 30, h: 216, mark: { x: 4, w: 24 }, number: { x:
 // The large word of each state the state page can show.
 const STATE_WORDS = Object.freeze({
   ready: R.ready, asking: R.asking, arrived: R.arrived, here: R.here, far: R.far, 'no-position': R.noPosition, offline: R.offline,
-  none: R.none, busy: R.busy, setup: R.setup, failed: R.failed,
+  none: R.none, busy: R.busy, setup: R.setup, failed: R.failed, unfound: R.unfound,
 });
 // Before a request: what it sends, to whom, and whose map data the route comes from.
 const SENDS = Object.freeze([{ label: R.sends, value: R.sendsValue }, { label: R.to, value: R.toValue }, { label: R.mapData, value: R.mapValue }]);
@@ -46,8 +49,9 @@ function pairBoxes(t, pairs, frames) {
   ];
 }
 
-const stopTitle = (t, facts) => t.one(facts.title) || WORDS.stop;
-const backWords = (model, view) => (placeOf(model, view.under).home ? WORDS.toHome : WORDS.back);
+const stopTitle = (t, view) => t.one(view.way?.title ?? view.facts.title) || WORDS.stop;
+// A route to a planned way closes to the ways, one step back; any other to the day page under it.
+const backWords = (model, view) => (!view.way && placeOf(model, view.under).home ? WORDS.toHome : WORDS.back);
 
 // The state page: nothing has been asked yet, an answer is on its way, or there is no route to show.
 // One frame for every state: seven boxes and three pictures drawn, eight boxes in text alone.
@@ -56,9 +60,10 @@ function stateScreen(t, model, view, look) {
   const drawn = isDrawn(look);
   const word = STATE_WORDS[route.state] ?? R.failed;
   const room = whatRoom(drawn);
-  const title = titleLines(t, facts.title, room).lines;
-  const where = t.fit(t.one(facts.where), room);
-  const pairs = route.state === 'ready' || route.state === 'asking' ? SENDS : route.state === 'far' ? [{ label: R.limit, value: R.limitValue }] : [];
+  const title = titleLines(t, stopTitle(t, view), room).lines;
+  const where = t.fit(view.way ? spaced(t, view.way.where) : t.one(facts.where), room);
+  const sends = view.way?.byName ? [{ label: R.sends, value: R.sendsBoard }, ...SENDS.slice(1)] : SENDS;
+  const pairs = route.state === 'ready' || route.state === 'asking' ? sends : route.state === 'far' ? [{ label: R.limit, value: R.limitValue }] : [];
   const rows = pairs.map((pair) => ({ label: pair.label, words: t.fit(spaced(t, pair.value), VALUE_ROOM) }));
   const top = header(t, model, look, [R.route, model.day.dateLine, model.day.dayOf]);
   const bottom = foot(t, [[QUIET.has(route.state) || route.askable === false ? '' : route.state === 'ready' ? WORDS.tapAsk : WORDS.tapRetry, RANK.keep], [backWords(model, view), RANK.keep]]);
@@ -85,9 +90,9 @@ function routeFoot(t, model, view, at, pages) {
 function turnScreen(t, model, view, look, pages) {
   const { facts, route } = view;
   const drawn = isDrawn(look);
-  const words = routeView(route.route, route.prog, { stale: route.stale, asOf: route.asOf, where: facts.where });
+  const words = routeView(route.route, route.prog, { stale: route.stale, asOf: route.asOf, where: view.way ? '' : facts.where });
   const turn = drawn ? TURN : { ...TURN, ...TURN.alone };
-  const top = header(t, model, look, [R.route, stopTitle(t, facts)], { withPips: false });
+  const top = header(t, model, look, [R.route, stopTitle(t, view)], { withPips: false });
   const containers = [
     ...top.boxes,
     text(3, 'turn', { x: turn.x, y: turn.y, w: turn.w, h: turn.h }, padded([words.word, words.turn], 2), { color: COLOR.bright }),
@@ -107,7 +112,7 @@ function stepsScreen(t, model, view, look, pages, at) {
   const { facts, route } = view;
   const all = stepRows(route.route, route.prog);
   const rows = all.slice((at - 1) * STEPS_A_PAGE, at * STEPS_A_PAGE);
-  const top = header(t, model, look, [`${R.steps} ${all.length}`, stopTitle(t, facts)], { withPips: false });
+  const top = header(t, model, look, [`${R.steps} ${all.length}`, stopTitle(t, view)], { withPips: false });
   const col = (id, name, place, cells, more = {}) => text(id, name, { x: place.x, y: STEPS.y, w: place.w, h: STEPS.h }, padded(cells, STEPS_A_PAGE), more);
   const containers = [
     ...top.boxes,
@@ -127,7 +132,7 @@ export const stepsPageOf = (prog) => 1 + Math.floor((prog?.step ?? 0) / STEPS_A_
 /**
  * The walking route of one stop.
  * @param {object} model  a HudModel in state 'ready'
- * @param {{ facts: object, page?: number, under?: number|null, route: object }} view
+ * @param {{ facts: object, page?: number, under?: number|null, route: object, way?: { title: string, where: string, byName: boolean } }} view
  *   facts from stopFacts for the stop; page: the page of the route frame; under: the page of the
  *   day view under it; route: { state, pages, route, prog, stale, asOf, map: { prog, fix }|null, mapOff }
  *   as app-route.js hands it (route and prog are those of js/lib/hud-route.js, null without a route)

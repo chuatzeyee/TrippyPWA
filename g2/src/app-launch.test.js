@@ -14,7 +14,7 @@ describe('the launch page', () => {
   it('is the Menu over Home: Home, All days and Trips, the focus on Home', async () => {
     const { bridge } = await launched();
     expect(screenOf(bridge)).toBe('menu');
-    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
     expect(focusOf(bridge)).toBe(0);
   });
 
@@ -74,7 +74,7 @@ describe('the launch page', () => {
     clock.ms += 60000;
     await app.tick();
     await app.settled();
-    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
     expect(focusOf(bridge)).toBe(1);
   });
 });
@@ -84,11 +84,11 @@ describe('after the launch page', () => {
     const made = await launched();
     await made.press(TAP);
     await made.hold();
-    expect(rowsOf(made.bridge)).toEqual(['All days', 'Trips']);
+    expect(rowsOf(made.bridge)).toEqual(['All days', 'Trips', 'Tutorial']);
     await made.press(DOUBLE_TAP);
     await made.press(SWIPE_DOWN);
     await made.hold();
-    expect(rowsOf(made.bridge)).toEqual(['Home', 'All days', 'Trips']);
+    expect(rowsOf(made.bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
   });
 
   it('a trip chosen from Trips opens on Home, not on the Menu', async () => {
@@ -146,7 +146,7 @@ describe('a launch with no trip to draw', () => {
   it('linked with nothing stored: the Menu is the first page of the trip once it is read', async () => {
     const { bridge } = await launched({ stored: linkedStore({ [KEYS.list]: null, [KEYS.a]: null }) });
     expect(screenOf(bridge)).toBe('menu');
-    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['Home', 'All days', 'Trips', 'Tutorial']);
     expect(callNames(bridge, 0)).toContain('image:brand');
   });
 });

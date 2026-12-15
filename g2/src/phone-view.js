@@ -11,7 +11,7 @@ export const PHONE_WORDS = Object.freeze({
   railFailed: 'Dots, images failed', railSlow: 'Dots, images slow',
   location: 'Location', locationHelp: 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route.',
   directions: 'Directions', needsLocation: 'Needs Location',
-  directionsHelp: 'Walking route to a stop, when you ask for one on the glasses. Each request sends the position of this phone and of the stop through Trippy to Geoapify. Not stored by Trippy.',
+  directionsHelp: 'Walking route to a stop or to a boarding point, when you ask for one on the glasses. Each request sends the position of this phone and the position of the stop, or the name of the boarding point, through Trippy to Geoapify. Not stored by Trippy.',
   // The credit the routing service and the map data ask for, in the words Geoapify asks for. Plain
   // text with the host names: a link may not open in the Even app, or may open over the plugin page.
   credit: `Powered by Geoapify (geoapify.com). Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`,

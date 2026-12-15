@@ -44,7 +44,7 @@ describe('copy rules', () => {
 
   it('the icons of the chrome are written in words.js alone, as escapes, and nowhere else in the plugin', () => {
     expect(SOURCES.filter((file) => ICON_ESCAPES.test(file.text)).map((file) => file.path)).toEqual(['src/words.js']);
-    expect(Object.values(ICON).map((glyph) => [...glyph].map((char) => char.codePointAt(0).toString(16)).join(' '))).toEqual(['25cf', '25cf 25cf', '25b2 25bc', '2502', '25b6', '21d4', '2573', '2500']);
+    expect(Object.values(ICON).map((glyph) => [...glyph].map((char) => char.codePointAt(0).toString(16)).join(' '))).toEqual(['25cf', '25cf 25cf', '25b2 25bc', '2502', '25b6', '21d4', '2573', '2500', '2501']);
     // No sync word is left on the glasses but Syncing (a fixed screen, after a tap).
     expect(Object.values(WORDS).filter((words) => /sync/i.test(words) && words !== WORDS.tapSync)).toEqual(['Syncing']);
   });
@@ -71,7 +71,7 @@ describe('the words on the glasses', () => {
 
   it('the double tap has three words with one meaning each, and the old ones are gone', () => {
     const double = CHROME.map(([, words]) => words).filter((words) => words.startsWith(`${ICON.double} `));
-    expect(double.sort()).toEqual([`${ICON.double} Back`, `${ICON.double} Exit`, `${ICON.double} Home`]);
+    expect(double.sort()).toEqual([`${ICON.double} Back`, `${ICON.double} Exit`, `${ICON.double} Home`, `${ICON.double} Skip`]);
     const all = [...CHROME, ...MODEL].map(([, words]) => words);
     for (const gone of ['Double tap Today', 'Tap Open day', 'Tap Show trip', 'Tap More', 'Tap Next stop', 'Tap Back', 'Next day']) expect(all).not.toContain(gone);
     // The gestures are icons now: no hint spells Swipe, Tap or Double tap, and no word says Synced.
@@ -187,7 +187,7 @@ describe('boundaries', () => {
     const holders = SOURCES.filter((file) => !file.path.startsWith('src/test-') && /\btoken\b/i.test(file.text)).map((file) => file.path).sort();
     expect(holders).toEqual(['src/app-route.js', 'src/app.js', 'src/data.js', 'src/link.js', 'src/route-fetch.js']);
     // The route request carries it in the body alone: the address is the origin and one fixed path.
-    expect(FILES.find((file) => file.path === 'src/route-fetch.js').text).toContain('JSON.stringify({ v: 1, t: token, from: pointOf(from), to: pointOf(to) })');
+    expect(FILES.find((file) => file.path === 'src/route-fetch.js').text).toContain('JSON.stringify({ v: 1, t: token, from: pointOf(from), ');
   });
 
   it('no committed file names a real project address, and app.json stays out of git', () => {
@@ -255,7 +255,7 @@ describe('boundaries', () => {
     }
     // The phone page says the word in one place only: the line that tells what Directions sends.
     const view = FILES.find((file) => file.path === 'src/phone-view.js').text;
-    const help = "  directionsHelp: 'Walking route to a stop, when you ask for one on the glasses. Each request sends the position of this phone and of the stop through Trippy to Geoapify. Not stored by Trippy.',\n";
+    const help = "  directionsHelp: 'Walking route to a stop or to a boarding point, when you ask for one on the glasses. Each request sends the position of this phone and the position of the stop, or the name of the boarding point, through Trippy to Geoapify. Not stored by Trippy.',\n";
     expect(view).toContain(help);
     expect(view.replace(help, '')).not.toMatch(/position|locate|latitude|longitude|\blat\b|\blng\b/i);
     // Where a reading may go: into the model (app.js), and through route.js into the one request.

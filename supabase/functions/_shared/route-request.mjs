@@ -48,12 +48,28 @@ function pointOf(value) {
   return { lat, lng };
 }
 
+const BOARD_CAPS = Object.freeze({ name: 80, mode: 16 });
+const shortText = (value, max) => (typeof value === "string" && Array.from(value.trim()).length <= max ? value.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").trim() : null);
+
 /**
- * Reads the text of a request body: { "v": 1, "t": "<64 hex>", "from": { lat, lng }, "to": { lat, lng } }.
- * No other key is read. A malformed token is no error: it reads as token '' (a link that is not
- * there), as the calendar feed does.
+ * The boarding point of a request: a name of 1 to 80 characters and a mode of at most 16.
+ * @returns {{ name: string, mode: string } | null} a new object, or null
+ */
+function boardOf(value) {
+  if (!isRecord(value)) return null;
+  const name = shortText(value.name, BOARD_CAPS.name);
+  const mode = value.mode === undefined ? "" : shortText(value.mode, BOARD_CAPS.mode);
+  return name && mode !== null ? { name, mode } : null;
+}
+
+/**
+ * Reads the text of a request body: { "v": 1, "t": "<64 hex>", "from": { lat, lng } } with exactly
+ * one of "to": { lat, lng } (a walk to that point) and "board": { "name", "mode" } (a walk to the
+ * boarding point of that name, which the function looks for near "from"). Both or neither is no
+ * request. No other key is read. A malformed token is no error: it reads as token '' (a link that
+ * is not there), as the calendar feed does.
  * @param {unknown} text  the body as sent, or anything else when it could not be read
- * @returns {{ ok: true, token: string, from: { lat: number, lng: number }, to: { lat: number, lng: number } } | { ok: false, reason: 'request' }}
+ * @returns {{ ok: true, token: string, from: { lat: number, lng: number }, to: { lat: number, lng: number } | null, board: { name: string, mode: string } | null } | { ok: false, reason: 'request' }}
  */
 export function readRequest(text) {
   if (typeof text !== "string") return BAD_REQUEST;
@@ -66,10 +82,14 @@ export function readRequest(text) {
   }
   if (!isRecord(body) || body.v !== 1) return BAD_REQUEST;
   const from = pointOf(body.from);
-  const to = pointOf(body.to);
-  if (!from || !to) return BAD_REQUEST;
+  const hasTo = body.to !== undefined;
+  const hasBoard = body.board !== undefined;
+  if (!from || hasTo === hasBoard) return BAD_REQUEST;
+  const to = hasTo ? pointOf(body.to) : null;
+  const board = hasBoard ? boardOf(body.board) : null;
+  if (!to && !board) return BAD_REQUEST;
   const token = typeof body.t === "string" && ROUTE_TOKEN_PATTERN.test(body.t) ? body.t : "";
-  return { ok: true, token, from, to };
+  return { ok: true, token, from, to, board };
 }
 
 /**

@@ -3,19 +3,17 @@
 // Read only: nothing here writes trip data anywhere but the plugin's own storage (data.js).
 //
 // The glasses: a day view in pages (Home is the opening page of the home day), its select mode, its
-// menu, a stop in detail, the days and the trips (nav.js says what each gesture does on each, and
-// gate.js which gestures count). A launch draws from storage before any read of the feed, and its
+// menu, a stop in detail with the planned ways to it, the days and the trips (nav.js says what each
+// gesture does on each, gate.js which gestures count). A launch draws from storage before any read of the feed, and its
 // first page of a trip is the Menu over Home. Once the system has closed the page nothing is drawn
-// until someone opens the plugin again. The Display test (probe.js) is entered and left from the phone page.
+// until someone opens the plugin again. The Display test (probe.js) is entered and left from the phone page; the tutorial (tutorial.js) plays over whatever page is up.
 // Location: off until the wearer switches it on. Then the phone is asked where it is only while a
 // screen that shows a distance is up (position.js holds the reading and the rule). The reading goes
 // into the model and comes back as words; it reaches no storage, no address and no status.
-// Directions (off too, and needing Location): the tap on a Stop opens its Route page, and the tap
-// there asks for a walking route, the one request that carries a position (app-route.js).
+// Directions (off too, and needing Location): a Stop or a planned way to it opens a Route page, and the
+// tap there asks for a walking route, the one request that carries a position (app-route.js).
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
-import { dateLine } from '../../js/lib/hud-rows.js';
 import { tripRows } from '../../js/lib/hud-trips.js';
-import { zonedToday } from '../../js/lib/trip-status.js';
 import { readEvent } from './events.js';
 import { parseLink } from './link.js';
 import { createData } from './data.js';
@@ -25,7 +23,8 @@ import { startStack, launchStack, topOf, shownDate, shownPage, isListView, navSt
 import { startGate, gate } from './gate.js';
 import { dayPages } from './day-pages.js';
 import { selectStart } from './select-rows.js';
-import { dayScreen, selectScreen, menuScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen } from './views.js';
+import { dayScreen, selectScreen, menuScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen, optionsScreen, optionScreen, tutorialScreen } from './views.js';
+import { createTutorial } from './tutorial.js';
 import { probeStart, probeStep, probeResults, PROBE_PAGES } from './probe.js';
 import { createPosition, QUICK_GAP_MS } from './position.js';
 import { createRouting } from './app-route.js';
@@ -39,7 +38,9 @@ const STALE_MS = 15 * 60000;
 // often: nothing else reads it while the plugin stays in front.
 const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
-const SCREENS = Object.freeze({ day: dayScreen, select: selectScreen, menu: menuScreen, days: daysScreen });
+const SCREENS = Object.freeze({ day: dayScreen, select: selectScreen, menu: menuScreen, days: daysScreen, options: optionsScreen });
+// The frames that stand on one stop (nav.js): its page, a way to it, the route.
+const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options']);
 const fixedRows = (key, label, value) => [{ key, label, value }];
 
 /**
@@ -54,9 +55,11 @@ const fixedRows = (key, label, value) => [{ key, label, value }];
  * @param {object|null} [given.backup] the WebView's own storage, a second copy of what is stored
  * @param {{ wait: Function, clock: Function }} [given.pace]  the timer that paces and times the pictures (tests)
  * @param {(status: object) => void} [given.onChange] called after every draw, for the phone page
+ * @param {string} [given.version]  the version of the plugin: a new release plays the tutorial once (tutorial.js)
  * @param {(ms: number) => Promise<void>} [given.guard]  the wait that ends a reading of the position the host never answers (tests)
  */
-export function createApp({ bridge, measure, painter = null, fetchImpl, origin, now, deviceZone, backup = null, pace = null, onChange = () => {}, guard = null }) {
+export function createApp({ bridge, measure, painter = null, fetchImpl, origin, now, deviceZone, backup = null, pace = null, onChange = () => {}, guard = null, version = '' }) {
+  const tour = createTutorial({ bridge, backup, version });
   const data = createData({ bridge, backup, fetchImpl, origin, now, deviceZone });
   // A bridge without the call (an older host, a test) has no position: every screen is as without one.
   const position = createPosition({
@@ -127,13 +130,6 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     return { model: buildHud({ ...base, feed, syncedAt, date: shownDate(stack), showEnded: want.source !== 'auto' }), syncedAt };
   }
 
-  // For the phone page: "09:38" on the day of the read, "Sun 17 Jan 22:10" on any later day.
-  function syncedWords(model, syncedAt) {
-    if (!model.synced || syncedAt === null) return model.synced;
-    const day = zonedToday(syncedAt, model.zone, deviceZone);
-    return day === zonedToday(now(), model.zone, deviceZone) ? model.synced : `${dateLine(day)} ${model.synced}`;
-  }
-
   // The rows of the Trips list and of the picker on the phone page. Offline (the last read
   // failed) a trip that is not stored cannot be opened.
   function tripsNow(want) {
@@ -160,7 +156,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       return settle(stack, {
         ready, sameTrip: !ready || lastTripId === null || shownModel.trip.id === lastTripId,
         homeDate: shownModel.day?.homeDate, start: shownModel.trip?.start, end: shownModel.trip?.end, rowKeys: shownModel.rows.map((row) => row.key),
-        routeKeys: ready ? routing.routeKeys(shownModel) : [],
+        ...(ready ? routing.settleContext(shownModel) : {}),
         pages: paged.pages.length, homePage: shownModel.day?.isHome ? paged.home : -1,
       });
     };
@@ -173,19 +169,20 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       stack = settledOn(model);
     }
     if (ready) lastTripId = model.trip.id;
-    const synced = syncedWords(model, syncedAt);
+    const synced = data.syncedWords(model, syncedAt);
     const top = topOf(stack);
     const view = { syncing, page: shownPage(stack), focus: top.focus, key: top.key, launch: top.launch === true };
     const trips = tripsNow(want);
     if (!ready) return { model, trips, synced, spec: fixedScreen(model, view, measure, look()) };
-    if (top.view === 'detail' || top.view === 'route') {
-      const facts = stopFacts(model, top.key);
-      const stop = { ...view, facts, page: top.page, under: view.page, ...routing.context(top, facts) };
-      const spec = top.view === 'route' ? routing.screen(model, stop, look()) : detailScreen(model, stop, measure, look());
+    const facts = STOP_VIEWS.has(top.view) ? stopFacts(model, top.stop ?? top.key) : undefined;
+    const about = { ...view, facts, opt: top.opt, ...routing.context(top, facts) };
+    if (facts && top.view !== 'options') {
+      const stop = { ...about, page: top.page, under: view.page };
+      const spec = top.view === 'route' ? routing.screen(model, stop, look()) : (top.view === 'option' ? optionScreen : detailScreen)(model, stop, measure, look());
       stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
       return { model, trips, facts, synced, spec };
     }
-    const screenAt = (focus) => (top.view === 'trips' ? tripsScreen(model, { ...view, trips, focus }, measure, look()) : SCREENS[top.view](model, { ...view, focus }, measure, look()));
+    const screenAt = (focus) => (top.view === 'trips' ? tripsScreen(model, { ...view, trips, focus }, measure, look()) : SCREENS[top.view](model, { ...about, focus }, measure, look()));
     let spec = screenAt(top.focus);
     // A selection says which row it stands on (a row no page shows gives way to the next one shown).
     if (top.view === 'select' && spec.key !== top.key) stack = [...stack.slice(0, -1), { ...top, key: spec.key }];
@@ -196,7 +193,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     // A list says which row is in focus (where it opens, or the last row of a list that shrank).
     const key = spec.picks[spec.focus];
     if (spec.focus !== top.focus || key !== top.key) stack = [...stack.slice(0, -1), { ...top, focus: spec.focus, key }];
-    return { model, trips, synced, spec };
+    return { model, trips, facts, synced, spec };
   }
 
   function status() {
@@ -226,7 +223,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     shown = compose();
     // The Location page shows how the reading stands (never the reading itself).
     if (probe && PROBE_PAGES[probe.page] === 'location') probe = probeStep(probe, { location: position.stats() }, now());
-    const spec = probe ? probeScreen(probe, measure, look()) : shown.spec;
+    const spec = probe ? probeScreen(probe, measure, look()) : tour.slide !== null ? tutorialScreen(tour.slide, shown.model, measure, look()) : shown.spec;
     onChange(status());
     seek();
     routing.attend(topOf(stack), closed, shown.model.trip?.id ?? null);
@@ -300,17 +297,18 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       if (probe.done) endProbe();
       return render();
     }
-    const context = navContext();
-    // A swipe has nowhere to go on a fixed screen: there it is no input at all.
-    if ((input.type === 'up' || input.type === 'down') && context.fixed) return null;
+    const context = navContext();   // a swipe has nowhere to go on a fixed screen: there it is no input at all
+    if ((input.type === 'up' || input.type === 'down') && context.fixed && tour.slide === null) return null;
     // Hardware may report one gesture twice, or a tap behind a swipe: gate.js folds them.
     const gated = gate(gates, input, now(), data.state.settings.tapGap);
     gates = gated.state;
     if (!gated.pass) return null;
+    if (tour.slide !== null) { tour.step(input); return render(); }   // a slide of the tutorial is up: the gesture is its own
     const step = navStep(stack, input, context);
     stack = step.stack;
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
     if (step.effect === 'sync') return sync();
+    if (step.effect === 'tutorial') tour.replay();
     if (step.effect === 'ask') { await render(); return routing.ask(); }
     if (step.effect === 'refresh') {
       await render();
@@ -330,7 +328,9 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       await data.load();
       position.enable(data.state.settings.location);
       await data.checkPin();
+      await tour.launch();
       await render();
+      await tour.seen();
       return sync();
     },
     event: handle,

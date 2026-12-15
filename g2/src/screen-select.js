@@ -112,7 +112,7 @@ export function selectScreen(model, view, measure, look, overlap = SELECT.overla
   const mark = cursor ? [text(7, 'cursor', { x: full.x + full.w - CURSOR.w, y, w: CURSOR.w, h }, column(lines.map((line, i) => (i === first ? ICON.focus : ''))), { color: COLOR.bright })] : [];
   // Menu below is the one way a full page tells of its Menu row: the page words give way before it.
   const end = endWord(order, key, win.menu);
-  const hints = foot(t, [[WORDS.swipeMove, RANK.keep], [WORDS.tapOpen, RANK.keep], [WORDS.back, RANK.keep], [end, end === WORDS.menuBelow ? RANK.relative : RANK.end], [pageWords(win.at, win.count), RANK.page]]);
+  const hints = foot(t, [[WORDS.swipeMove, RANK.keep], [WORDS.tapOpen, RANK.keep], [WORDS.back, RANK.keep], [WORDS.holdMenu, RANK.hint], [end, end === WORDS.menuBelow ? RANK.relative : RANK.end], [pageWords(win.at, win.count), RANK.page]]);
   const images = drawn ? [...top.images, ...railImages(rowLines, shift, win.at < win.count - 1)] : [];
   return page('select', [...top.boxes, ...body, ...mark, hints], images, { pages: win.count, page: win.at, key, picks: order, home: placeOf(model, view.page).home });
 }

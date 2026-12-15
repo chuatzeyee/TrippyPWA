@@ -59,7 +59,10 @@ function footParts(t, model, place) {
     [first && last ? WORDS.oneDay : WORDS.swipeDays, RANK.keep],
     // The tap selects a stop; on a day of no rows there is none, and it opens the Menu.
     [place.rows.length ? WORDS.tapSelect : WORDS.tapMenu, RANK.keep],
-    [place.home ? WORDS.exit : WORDS.toHome, RANK.keep],
+    // Home says the long press (the Menu) where Exit stood; the double tap there still asks to
+    // exit. Another day page keeps its way Home and says the long press too while there is room.
+    [place.home ? WORDS.holdMenu : WORDS.toHome, RANK.keep],
+    [place.home ? '' : WORDS.holdMenu, RANK.hint],
     [first && last ? '' : end, RANK.end],
     [pageWords(place.at, place.count), RANK.page],
     // Home of a trip that is not under way: how far off its day is, which the header no longer says.

@@ -21,8 +21,9 @@ function recorder() {
  * The plugin over the placed trip. `location` and `directions` are the stored switches; `reading`
  * what the host answers; `stream` whether the host has a stream of readings.
  */
-export async function located({ location = true, directions = false, stream = false, reading = READING, at = MORNING, ...more } = {}) {
-  const trips = [placedTrip({ id: LIVE_ID }), ...threeTrips().slice(1)];
+export async function located({ location = true, directions = false, stream = false, reading = READING, at = MORNING, edit = (trip) => trip, ...more } = {}) {
+  // `edit` changes the placed trip before it is stored and served (the planned ways to a stop).
+  const trips = [edit(placedTrip({ id: LIVE_ID })), ...threeTrips().slice(1)];
   const stored = linkedStore({
     [KEYS.a]: { v: 1, id: LIVE_ID, syncedAt: at, refs: false, trip: trips[0] },
     ...(location === null ? {} : { [KEYS.settings]: { ...DEFAULT_SETTINGS, location, directions } }),

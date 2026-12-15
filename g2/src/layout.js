@@ -163,9 +163,10 @@ const CUT_MIN = 4;
  * first; a part ranked `keep` never goes (the icon hints of a day or a stop). On a day page that
  * order is: the trip name down to its first word, the end mark, that first word, the page, the
  * relative word. On a list the counts go first, then the page; the three hints stay, so every list
- * shows the same gestures (the swipe is the way to the next page of a long one).
+ * shows the same gestures (the swipe is the way to the next page of a long one). `hint` is a
+ * gesture said only while nothing has to give way for it (the long press, off Home).
  */
-export const RANK = Object.freeze({ keep: 0, relative: 1, page: 2, name: 3, end: 4, extra: 5, trip: 9 });
+export const RANK = Object.freeze({ keep: 0, relative: 1, page: 2, name: 3, end: 4, extra: 5, trip: 9, hint: 10 });
 
 /**
  * The footer line, in one grammar on every screen: the swipe hint, the tap hint, the double tap

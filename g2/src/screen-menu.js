@@ -3,12 +3,13 @@
 // date in the middle of the line, the sync mark and the clock; the day count and the pips are not
 // in it. At the left stands the brand picture (art-menu.js: the plane and the wordmark, then
 // "Day 4 of 6" and the pips); at the bottom left the items in a rounded box that ends where the
-// footer line does and grows upward by a line for a third item; at the right the facts of the
+// footer line does and grows upward by a line for a third item and a fourth (it stays 16 px under
+// the brand picture and its pips); at the right the facts of the
 // day, a mark and a value a line, with no rule and no frame; the hints end at the right edge,
 // beside the box. The left line and the pips say where a trip under way stands; before a trip and
 // after it the line is the model's own word for the trip ("In 31 days", "Past plan") and no pips
 // are drawn. A trip of one day, or of more days than the model gives pips for, has the line alone.
-// The items are a list of two or three lines (list-focus.js): a move of the focus changes words
+// The items are a list of two to four lines (list-focus.js): a move of the focus changes words
 // only. What changes with the minute (the countdown, the clock) is text.
 // Without pictures (Rail set to Dots, or after a picture failed) the same page is words alone:
 // the word Trippy and the line where the picture stood, the facts with no marks, from the left
@@ -36,7 +37,7 @@ export const MENU = Object.freeze({
   // The box of the items: `end` is its bottom edge, `pad` the room over and under its lines.
   box: { x: 4, w: 170, end: 286, pad: 8, border: 1, borderColor: 8, radius: 10 },
   mark: { x: 14, w: 140 },
-  items: { x: 39, w: 140, cell: 115, most: 3, least: 2 },
+  items: { x: 39, w: 140, cell: 115, most: 4, least: 2 },
   marks: { x: 254, y: TOP },
   values: { x: 284, y: TOP },
   // The hints: a box 4 px wider than its words, never nearer the box of the items than `clear`.
@@ -103,12 +104,13 @@ const centred = (t, words) => Math.max(0, Math.round((HUD_LIMITS.width - t.width
  * @param {object} measure
  * @param {{ rail: 'drawn'|'dots', face?: boolean }} look
  * @returns {object} a page spec; picks: the ids of the items (Home on a page that is not Home,
- *   then All days and Trips)
+ *   then All days, Trips and Tutorial)
  */
 export function menuScreen(model, view, measure, look) {
   const t = fitter(measure);
   const drawn = isDrawn(look);
-  const menu = menuFor(model, placeOf(model, view.page).home && view.launch !== true);
+  // Tutorial is the plugin's own item, the last of every Menu (tutorial.js).
+  const menu = [...menuFor(model, placeOf(model, view.page).home && view.launch !== true), { id: 'tutorial', label: WORDS.tutorial }];
   const items = itemBoxes(t, menu, view.focus);
   const hints = hintBox(t, items.frame.x + items.frame.w);
   const date = t.one(model.day.dateLine);

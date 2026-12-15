@@ -9,6 +9,10 @@
 //   the moment that ends.
 //   The watchdog of the stream rides the tick of the plugin: no timer is made or cleared here.
 //   The route and the readings stay in memory: they reach no storage, status, phone page or log.
+// The planned ways to a stop (hud-options.js) are trip data and show without any switch; this file
+// says which of them may be routed to: with both switches on, a walk to a stop that has a place,
+// and a way that names its boarding point (the request then carries that name and the mode, and
+// the server looks for the place near the wearer). Opening a way sends nothing: Ask does.
 // The map is drawn again only when the wearer's mark has moved 4 px or more, and not within ten
 // seconds of the last map: it is the largest picture the plugin sends. Two map sends slower than a
 // second switch the map alone off for the session; the arrow and the words stay.
@@ -16,6 +20,9 @@ import { createRoute } from './route.js';
 import { fetchRoute } from './route-fetch.js';
 import { directionsOn } from './settings.js';
 import { routeScreen, stepsPageOf } from './views.js';
+import { wayFacts } from './screen-options.js';
+import { WORDS } from './words.js';
+import { routeName } from '../../js/lib/hud-route.js';
 import { mapMark } from './art-route.js';
 import { SLOW_MS } from './images.js';
 import { ROUTE_LIMITS as L } from '../../js/lib/hud-route.js';
@@ -53,7 +60,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     now, hasGlyph: measure.hasGlyph, onChange: redraw, onUnlinked,
     fix: () => (inForce() ? position.current() : null),
     readOnce: () => position.ask(0),
-    fetchRoute: ({ from, to }) => fetchRoute({ origin, token: token(), from, to, fetchImpl }),
+    fetchRoute: ({ from, to, board }) => fetchRoute({ origin, token: token(), from, to, board, fetchImpl }),
   });
   let map = null;        // the map last drawn: { route, mark, at, prog, fix }
   let slowMaps = 0;
@@ -70,6 +77,27 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     return { prog: map.prog, fix: map.fix };
   }
 
+  // The ways of a stop that may be routed to, as their numbers.
+  const waysOf = (row) => (inForce() ? (row?.options ?? []).flatMap((option, i) => ((option.kind === 'walk' ? row.point : option.board) ? [i] : [])) : []);
+  // What a request for a way asks for: the stop itself for a walk, else the boarding point by name.
+  function targetOf(model, facts, opt) {
+    const option = Number.isInteger(opt) ? facts.options?.[opt] : null;
+    const base = { tripId: model.trip.id, key: facts.key };
+    if (!option) return { target: { ...base, to: facts.point }, way: null };
+    const byName = option.kind !== 'walk';
+    return {
+      target: { ...base, opt, ...(byName ? { board: { name: option.board, mode: option.mode } } : { to: facts.point }) },
+      way: { title: byName ? option.board : facts.title, where: [option.word, option.line, wayFacts(option)].filter(Boolean).join('   '), byName },
+    };
+  }
+
+  // Why a way has no route, and where that is switched on: for the Option page.
+  function whyOf(facts, opt) {
+    const option = facts?.options?.[opt];
+    if (!option || !(option.kind === 'walk' ? facts.point : option.board)) return { route: option?.kind === 'walk' ? WORDS.noPlace : WORDS.noBoarding, how: '' };
+    return settings()?.location === true ? { route: WORDS.directionsOff, how: WORDS.switchDirections } : { route: WORDS.locationOff, how: WORDS.switchLocation };
+  }
+
   function drop() {
     route.drop();
     position.stream(false);
@@ -77,21 +105,33 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   }
 
   return {
-    /** The rows of a day that may be routed to: those with a place, and none with Directions off. */
-    routeKeys: (model) => (inForce() ? model.rows.filter((row) => row.point).map((row) => row.key) : []),
     /** What the navigation needs to know of the stop or route on screen (nav.js, ctx.routable and ctx.route). */
     context(top, facts) {
-      if (top.view === 'detail') return { routable: inForce() && Boolean(facts?.point) };
+      if (top.view === 'detail') return { routable: inForce() && Boolean(facts?.point), options: facts?.options?.length ?? 0, routeOpts: waysOf(facts) };
+      if (top.view === 'options') return { routeOpts: waysOf(facts) };
+      if (top.view === 'option') return { why: whyOf(facts, top.opt) };
       if (top.view !== 'route') return {};
       const shown = route.current();
       return { route: { state: shown.state, pages: shown.pages, page: top.page ?? 0, open: stepsPageOf(shown.prog), askable: shown.askable } };
     },
-    /** The Route page of the stop in `view.facts`. Opening it sends nothing. */
+    /** For settle of nav.js: the rows that may be routed to, and the ways of each stop that has any. */
+    settleContext(model) {
+      const stops = model.rows.filter((row) => row.options?.length);
+      return {
+        routeKeys: inForce() ? model.rows.filter((row) => row.point).map((row) => row.key) : [],
+        optionCounts: Object.fromEntries(stops.map((row) => [row.key, row.options.length])),
+        routeOpts: Object.fromEntries(stops.map((row) => [row.key, waysOf(row)])),
+      };
+    },
+    /** The Route page of the stop in `view.facts`, or of its way `view.opt`. Opening it sends nothing. */
     screen(model, view, look) {
-      route.open({ tripId: model.trip.id, key: view.facts.key, to: view.facts.point });
+      const { target, way } = targetOf(model, view.facts, view.opt);
+      route.open(target);
       const shown = route.current();
       const up = Boolean(shown.route);
-      return routeScreen(model, { ...view, route: {
+      // The name the service found heads the route, when the font can draw it whole.
+      const found = way?.byName && shown.found ? routeName(shown.found.name, measure.hasGlyph) : '';
+      return routeScreen(model, { ...view, way: way ? { ...way, title: found || way.title } : undefined, route: {
         ...shown, asOf: shown.stale ? clockOf(shown.progAt, deviceZone) : '', map: up && !mapOff ? mapFor(shown) : null, mapOff,
       } }, measure, look);
     },

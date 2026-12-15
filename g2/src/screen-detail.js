@@ -38,27 +38,34 @@ function placeWords(t, facts) {
 // The footer: the swipe hint (only the one stop of a day says "One stop" in its place), the tap
 // hint while a tap still leads somewhere (Route when the wearer has switched Directions on and the
 // stop has a place: the tap then opens its walking route, on every page of the stop, and the swipe
-// is the way on), the double tap hint, then the end of the day as a fact
+// is the way on; Options on a stop with planned ways there, or Route or Open for its one way), the double tap hint, then the end of the day as a fact
 // on the page that is one, and the page. On a stop the end mark gives way before the page.
 // The double tap closes the stop to the day page under it, whichever list it was opened from, and
 // the hint says where that is: Home when that page is Home, Back on any other day page.
-function footParts(at, pages, facts, toHome, routable) {
+function footParts(at, pages, facts, toHome, tap) {
   const first = !facts.prevKey && at === 0;
   const last = !facts.nextKey && at === pages - 1;
   const only = !facts.prevKey && !facts.nextKey;
   return [
     [only ? WORDS.oneStop : WORDS.swipeStops, RANK.keep],
-    [routable ? WORDS.tapRoute : last ? '' : WORDS.tapNext, RANK.keep],
+    [tap ?? (last ? '' : WORDS.tapNext), RANK.keep],
     [toHome ? WORDS.toHome : WORDS.back, RANK.keep],
     [only ? '' : first ? WORDS.firstStop : last ? WORDS.lastStop : '', RANK.end],
     [pageWords(at, pages), RANK.page],
   ];
 }
 
+// What the tap opens, when it is not the way forward: the ways to the stop, its one way, or its walk.
+function tapWords(view) {
+  if (view.options > 1) return WORDS.tapOptions;
+  if (view.options === 1) return view.routeOpts?.includes(0) ? WORDS.tapRoute : WORDS.tapOpen;
+  return view.routable === true ? WORDS.tapRoute : null;
+}
+
 /**
  * One row of the day in full.
  * @param {object} model  a HudModel in state 'ready'
- * @param {{ facts: object, page?: number, under?: number|null, routable?: boolean }} view
+ * @param {{ facts: object, page?: number, under?: number|null, routable?: boolean, options?: number, routeOpts?: number[] }} view
  *   facts from stopFacts (js/lib/hud-days.js) for the row on screen; a page below zero is the last;
  *   under: the page of the day view under the stop (null is its opening page); routable: a tap
  *   opens the walking route of the stop (app-route.js says when)
@@ -80,7 +87,7 @@ export function detailScreen(model, view, measure, look) {
   const word = big ? '' : t.one(facts.word);
   const count = big ? t.one(facts.pill) : '';
   const head = header(t, model, look, [placeWords(t, facts), model.day.dateLine, model.day.dayOf]);
-  const footOf = (at, pages) => foot(t, footParts(at, pages, facts, placeOf(model, view.under).home, view.routable === true));
+  const footOf = (at, pages) => foot(t, footParts(at, pages, facts, placeOf(model, view.under).home, tapWords(view)));
   if (!drawn) {
     const pages = pagesOf(wordLines(t, items, VALUE_ROOM, LABEL_ROOM));
     const at = clampPage(view.page, pages.length);

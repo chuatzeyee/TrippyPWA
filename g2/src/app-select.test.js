@@ -7,7 +7,7 @@ import { screenOf, threeTrips, readyApp, longToday, callNames, headOf, footOf, r
 
 const HOME = 'Home   Thu 11 Mar   Day 2 of 5';
 const MOVE = ['upgrade:dtimes', 'upgrade:dnames', 'upgrade:stimes', 'upgrade:snames'];
-const HINTS = ['\u25b2\u25bc Move', '\u25cf Open', '\u25cf\u25cf Back'];
+const HINTS = ['\u25b2\u25bc Move', '\u25cf Open', '\u25cf\u25cf Back', '\u2501 Menu'];
 const lineCount = (words) => words.split('\n').length;
 // The budget of a page, read from what the bridge was given: at most 8 texts and 4 pictures, one
 // box that takes the input, and no text with more lines than its box holds.
@@ -97,7 +97,7 @@ describe('select mode', () => {
     expect(bridge.calls).toHaveLength(drawn);
     await press(TAP);
     expect(screenOf(bridge)).toBe('menu');
-    expect(rowsOf(bridge)).toEqual(['All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['All days', 'Trips', 'Tutorial']);
     await press(DOUBLE_TAP);
     expect([screenOf(bridge), headOf(bridge)]).toEqual(['day', HOME]);
   });
@@ -200,7 +200,7 @@ describe('the long press', () => {
     await emit(TAP, 100);
     expect(bridge.calls).toHaveLength(drawn);
     expect(screenOf(bridge)).toBe('menu');
-    expect(rowsOf(bridge)).toEqual(['All days', 'Trips']);
+    expect(rowsOf(bridge)).toEqual(['All days', 'Trips', 'Tutorial']);
     // A tap the wearer makes after it opens the item in focus.
     await emit(TAP, 1000);
     expect(headOf(bridge)).toBe('Days 5   Kyushu in spring');

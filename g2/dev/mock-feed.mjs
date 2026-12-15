@@ -23,6 +23,11 @@
 //   3  too far                      5  no route
 //   6  busy (the limit)             0  not set up (no key on the server)
 //   b  not linked                   c  503, as above
+// The winter trip also carries planned ways to four stops of its long day, all invented: three to
+// the night walk (walk, bus, train), two to the brewery (one with a very long name), one to the
+// dinner and one, to the ninth bath, whose boarding point no one can find. A request with "board"
+// in place of "to" is answered as the function would: the place "found" 180 m or so north east of
+// the wearer under the name asked for, and "unfound" for a name with the word Nowhere in it.
 // A read that fails after a good one (the broken sync mark, a trip that is not stored): open
 // http://127.0.0.1:8787/mock/down and every answer is 503 until /mock/up.
 // The Dashboard card is served too, as the function serves it: /widget.json?t=<code>&trip=<id>&z=<zone>
@@ -58,6 +63,18 @@ function placed(trip, date, offset, nowMs) {
 // For the store screenshots: the evening stop of the long day with a place, a length and a tip, so
 // the Stop screen has its labelled rows filled. Invented, as the rest of the trip.
 const SHOT_STOP = { id: 'd10', venue_address: 'Shibu Onsen, Yamanouchi', duration_minutes: 45, tips: 'Wooden geta at the door of the ryokan', notes: 'Nine lanterns mark the nine baths', latitude: 36.7336, longitude: 138.4318 };
+const WAYS = {
+  d10: { transport_mode: 'walk', transport_options: [
+    { mode: 'walk', label: 'Walk 450 m', duration: '6 min', cost: 'Free' },
+    { mode: 'bus', label: 'Bus 12 from Yudanaka Ekimae to Shibu Onsen', duration: '4 min', cost: '210 yen' },
+    { mode: 'train', label: 'Yukiguni Line from Yudanaka Station to Shibu', duration: '3 min', cost: '190 yen' }] },
+  d9: { transport_mode: 'bus', transport_options: [{ mode: 'bus', label: 'Bus 12 from Shibu Onsen to Kanbayashi', duration: '8 min', cost: '260 yen' }] },
+  d8: { transport_mode: 'bus', transport_options: [
+    { mode: 'bus', label: 'Shiga Highland Snow Liner Limited Express from Yudanaka Onsen Bus Terminal North Gate to Kanbayashi Onsen', duration: '12 min', cost: '480 yen' },
+    { mode: 'taxi', label: 'Taxi from the ryokan', duration: '5 min', cost: 'About 1200 yen' }] },
+  d7: { transport_mode: 'bus', transport_options: [{ mode: 'bus', label: 'Bus 3 from Nowhere Lane to Shibu', duration: '5 min', cost: '210 yen' }] },
+};
+const withWays = (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => ({ ...stop, ...(WAYS[stop.id] ?? {}) })) })) });
 function withFacts(trip) {
   const filled = (stop) => (stop.id === SHOT_STOP.id ? { ...stop, ...SHOT_STOP } : stop);
   return { ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map(filled) })) };
@@ -67,7 +84,7 @@ function tripsFor(letter, nowMs) {
   if (letter === 'f') return [];
   const spring = sampleTrip({ id: SEOUL_ID, title: 'Kyushu in spring' });
   if (letter === 'd') return [placed(spring, spring.start_date, 31, nowMs)];
-  const winter = letter === '8' ? withFacts(winterSeason()) : letter === '2' ? winterFortnight() : winterSeason();
+  const winter = withWays(letter === '8' ? withFacts(winterSeason()) : letter === '2' ? winterFortnight() : winterSeason());
   const ended = sampleTrip({ id: TAIPEI_ID, title: 'Taipei food run', timezone: 'Asia/Taipei' });
   const three = [placed(winter, winter.start_date, letter === '4' || letter === '8' ? -3 : -1, nowMs), placed(spring, spring.start_date, 20, nowMs), placed(ended, ended.end_date, -3, nowMs)];
   return letter === '7' || letter === '8' ? [...three, ...MORE.map((title, i) => (i < 11 ? placed(sampleTrip({ id: moreId(i), title }), spring.start_date, 40 + 23 * i, nowMs) : placed(sampleTrip({ id: moreId(i), title }), spring.end_date, 7 - i, nowMs)))] : three;
@@ -136,12 +153,15 @@ async function routeReply(request, response) {
   const answer = (status, body) => response.writeHead(status, ROUTE_HEADERS).end(JSON.stringify(body));
   let body = null;
   try { body = JSON.parse(text); } catch { body = null; }
-  if (text.length > 1024 || !body || body.v !== 1 || !isPlace(body.from) || !isPlace(body.to)) { answer(400, { v: 1, ok: false, reason: 'request' }); return; }
+  const named = typeof body?.board?.name === 'string' && body.board.name.length > 0 && body.board.name.length <= 80 && body.to === undefined;
+  if (text.length > 1024 || !body || body.v !== 1 || !isPlace(body.from) || !(named || (isPlace(body.to) && body.board === undefined))) { answer(400, { v: 1, ok: false, reason: 'request' }); return; }
   const code = typeof body.t === 'string' && /^[0-9a-f]{64}$/.test(body.t) ? body.t : '';
   if (!code || code[0] === 'b') { answer(200, { v: 1, linked: false }); return; }
   if (down || code[0] === 'c') { response.writeHead(503, { ...ROUTE_HEADERS, 'Content-Type': 'text/plain' }).end('Unavailable'); return; }
   const reason = ROUTE_REFUSALS[code[0]];
-  answer(200, reason ? { v: 1, linked: true, ok: false, reason } : { v: 1, linked: true, ok: true, route: inventedRoute(body.from, body.to) });
+  if (reason || (named && /nowhere/i.test(body.board.name))) { answer(200, { v: 1, linked: true, ok: false, reason: reason ?? 'unfound' }); return; }
+  const to = named ? { lat: five(body.from.lat + 0.0016), lng: five(body.from.lng + 0.0012), name: body.board.name } : null;
+  answer(200, { v: 1, linked: true, ok: true, ...(to ? { to } : {}), route: inventedRoute(body.from, to ?? body.to) });
 }
 
 createServer(async (request, response) => {

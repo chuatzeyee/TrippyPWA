@@ -10,7 +10,7 @@ const source = read('./index.ts');
 // The statements only: what a comment says is not what the code does.
 const code = source.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
 const head = source.slice(0, source.indexOf('\nimport '));
-const SHARED = ['route-request.mjs', 'route-geoapify.mjs', 'route-merge.mjs', 'route-answer.mjs'].map((name) => [name, read(`../_shared/${name}`)]);
+const SHARED = ['route-request.mjs', 'route-geoapify.mjs', 'route-merge.mjs', 'route-answer.mjs', 'route-board.mjs'].map((name) => [name, read(`../_shared/${name}`)]);
 
 describe('trip-route/index.ts: the log', () => {
   it('has one console call, the short name and code of logProblem', () => {
@@ -92,7 +92,7 @@ describe('trip-route/index.ts: what it imports and says', () => {
     expect(imports).toEqual(['https://deno.land/std@0.168.0/http/server.ts', 'https://esm.sh/@supabase/supabase-js@2', '../_shared/route-answer.mjs', '../_shared/route-request.mjs']);
     for (const [name, text] of SHARED) {
       const own = [...text.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
-      for (const path of own) expect(path, name).toMatch(/^\.\/route-(request|geoapify|merge|answer)\.mjs$/);
+      for (const path of own) expect(path, name).toMatch(/^\.\/route-(request|geoapify|merge|answer|board)\.mjs$/);
       expect(text, name).not.toMatch(/\bimport\s*\(/);
       expect(text, name).not.toMatch(/\brequire\s*\(/);
     }

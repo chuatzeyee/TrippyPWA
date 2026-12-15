@@ -30,7 +30,7 @@ describe('the Route page of a stop', () => {
     route.open(STOP);
     route.open(STOP);
     route.update();
-    expect(route.current()).toEqual({ state: 'ready', pages: 1, route: null, prog: null, progAt: null, stale: false, askable: true });
+    expect(route.current()).toEqual({ state: 'ready', pages: 1, route: null, prog: null, progAt: null, stale: false, askable: true, found: null });
     expect(world.sent).toEqual([]);
     expect(world.reads).toBe(0);
   });
@@ -39,7 +39,7 @@ describe('the Route page of a stop', () => {
     const { route, world } = setup();
     route.open(STOP);
     expect(await route.ask()).toBe(true);
-    expect(world.sent).toEqual([{ from: { lat: world.fix.lat, lng: world.fix.lng }, to: END }]);
+    expect(world.sent).toEqual([{ from: { lat: world.fix.lat, lng: world.fix.lng }, to: END, board: null }]);
     const now = route.current();
     expect(now.state).toBe('up');
     expect(now.pages).toBe(2);

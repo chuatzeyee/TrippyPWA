@@ -30,12 +30,12 @@ describe('the token pattern', () => {
 
 describe('readRequest', () => {
   it('accepts the exact body', () => {
-    expect(readRequest(body())).toEqual({ ok: true, token: TOKEN, from: FROM, to: TO });
+    expect(readRequest(body())).toEqual({ ok: true, token: TOKEN, from: FROM, to: TO, board: null });
   });
 
   it('reads no other key', () => {
     const read = readRequest(body({ from: { ...FROM, accuracy: 9, name: 'Larch Row' }, user: 'someone', trip: 'x' }));
-    expect(read).toEqual({ ok: true, token: TOKEN, from: FROM, to: TO });
+    expect(read).toEqual({ ok: true, token: TOKEN, from: FROM, to: TO, board: null });
   });
 
   it('accepts a body of exactly 1024 bytes and refuses one byte more', () => {
@@ -87,7 +87,7 @@ describe('readRequest', () => {
 
   it('reads a malformed token as no token, never as an error', () => {
     for (const t of [undefined, null, 7, '', 'abc', TOKEN.toUpperCase(), `${TOKEN}0`, TOKEN.slice(1), `${TOKEN.slice(0, 63)}g`, ` ${TOKEN}`, [TOKEN]]) {
-      expect(readRequest(body({ t })), String(t)).toEqual({ ok: true, token: '', from: FROM, to: TO });
+      expect(readRequest(body({ t })), String(t)).toEqual({ ok: true, token: '', from: FROM, to: TO, board: null });
     }
   });
 

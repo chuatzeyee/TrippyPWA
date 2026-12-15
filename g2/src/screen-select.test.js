@@ -9,7 +9,7 @@ import { MARKS, WORDS, ICON, SEP } from './words.js';
 import { winterAt, midMorning, longDay, otherDay, beforeTrip, LOOKS, DRAWN, DOTS, VIEW, box, lines, picture, headParts, footParts } from './test-models.js';
 
 const draw = (model, key, look = DRAWN, measure = fakeMeasure, overlap, cursor) => selectScreen(model, { ...VIEW, key }, measure, look, overlap, cursor);
-const HINTS = [WORDS.swipeMove, WORDS.tapOpen, WORDS.back];
+const HINTS = [WORDS.swipeMove, WORDS.tapOpen, WORDS.back, WORDS.holdMenu];
 const BLANK = ' ';
 const oneRow = () => winterAt('2027-02-12', '08:00', { trip: { extras: {} } });
 const noRows = () => winterAt('2027-02-09', '10:05', { trip: { itinerary_days: [], extras: {} } });
@@ -183,7 +183,7 @@ describe('the Menu row', () => {
   });
 
   it('is not on an earlier page of a long day', () => {
-    for (const key of ['checkout:1', 'stop:d3', 'stop:d6']) expect(JSON.stringify(draw(longDay(), key).containers)).not.toContain('Menu');
+    for (const key of ['checkout:1', 'stop:d3', 'stop:d6']) expect(JSON.stringify(draw(longDay(), key).containers.filter((entry) => entry.name !== 'foot'))).not.toContain('Menu');
   });
 
   it('a day of no rows that is still in select mode shows the Menu row alone', () => {
@@ -208,7 +208,7 @@ describe('the header and the footer', () => {
     expect(lines(draw(model, 'checkin:2'), 'dtimes')).toContain('Menu');
     expect(footParts(draw(model, MENU_KEY))).toEqual([...HINTS, 'Page 3 of 3']);
     expect(footParts(draw(midMorning(), 'stop:b1'))).toEqual([...HINTS, 'First stop']);
-    expect(box(draw(midMorning(), 'stop:b3'), 'foot').content).toBe(`${ICON.swipe} Move${SEP}${ICON.tap} Open${SEP}${ICON.double} Back`);
+    expect(box(draw(midMorning(), 'stop:b3'), 'foot').content).toBe(`${ICON.swipe} Move${SEP}${ICON.tap} Open${SEP}${ICON.double} Back${SEP}${ICON.hold} Menu`);
   });
 
   it('on the last stop of a full page, where the Menu row is not in view, it says Menu below', () => {
@@ -235,7 +235,8 @@ describe('the header and the footer', () => {
     const model = winterAt('2027-02-11', '18:49');
     const last = selectOrder(model).at(-2);
     expect(footParts(draw(model, last))).toEqual([...HINTS, 'Menu below', 'Page 2 of 2']);
-    expect(footParts(draw(model, last, DRAWN, wide))).toEqual([...HINTS, 'Menu below']);
+    // The long press hint is the first to give way.
+    expect(footParts(draw(model, last, DRAWN, wide))).toEqual([...HINTS.slice(0, 3), 'Menu below']);
   });
 
   it('a day of one row says One stop', () => {
@@ -346,7 +347,7 @@ describe('the mark of the selected row, behind SELECT.cursor', () => {
         for (const look of [DRAWN, DOTS]) {
           for (const overlap of [true, false]) {
             const spec = marked(model, key, look, overlap);
-            expect([key, specProblems(spec, fakeMeasure), specProblems(marked(model, key, look, overlap), shapedMeasure)]).toEqual([key, [], []]);
+            expect([key, specProblems(spec, fakeMeasure), specProblems(draw(model, key, look, shapedMeasure, overlap, true), shapedMeasure)]).toEqual([key, [], []]);
             expect(spec.containers.length).toBeLessThanOrEqual(8);
             for (const other of spec.containers.filter((entry) => entry.name !== 'cursor')) expect([key, other.name, overlaps(box(spec, 'cursor'), other)]).toEqual([key, other.name, false]);
           }

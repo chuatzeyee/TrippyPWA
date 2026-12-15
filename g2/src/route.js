@@ -5,6 +5,9 @@
 // the wearer leaves the route, not when a route grows old, not after a failure. One at a time, and
 // at most one in 15 seconds (`askable` says when a tap would ask, so the page offers it only then). Whether there is a fresh position, the stop is here or too far to
 // walk is decided on the phone first, and then nothing is sent at all.
+// A planned way that begins at a boarding point known by name only has a target with `board`
+// ({ name, mode }) and no `to`: the server looks for the place near the wearer, so here and too far
+// cannot be judged on the phone, and the answer says where the place is (`found`).
 // What is held, in memory only: the stop asked for and the route that came back, with how far
 // along it the wearer is. It reaches no storage, no status, no phone page and no log. It is dropped
 // after an hour, by an Ask (for this or another stop), on arrival and by `drop` (the page closed,
@@ -21,16 +24,19 @@ export const STEPS_A_PAGE = 8;
 /** The states in which a tap asks nothing: there is nothing to ask, or an answer is on its way. */
 export const QUIET_STATES = Object.freeze(['asking', 'here', 'far', 'arrived']);
 // What each refusal of the function reads as. A fault of the service is a plain failure.
-const REFUSED = Object.freeze({ far: 'far', none: 'none', busy: 'busy', setup: 'setup', service: 'failed' });
+const REFUSED = Object.freeze({ far: 'far', none: 'none', busy: 'busy', setup: 'setup', service: 'failed', unfound: 'unfound' });
 
-const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.key && (distanceMetres(a.to, b.to) ?? Infinity) <= MOVED_M;
+// The same target: the same stop and way, and the same place (within 25 m) or the same boarding name.
+const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.key && (a.opt ?? null) === (b.opt ?? null)
+  && (a.board || b.board ? a.board?.name === b.board?.name : (distanceMetres(a.to, b.to) ?? Infinity) <= MOVED_M);
+const targetOf = (given) => ({ tripId: given.tripId, key: given.key, opt: given.opt ?? null, to: given.to ?? null, board: given.board ?? null });
 
 /**
  * @param {object} given
  * @param {() => number} given.now   epoch ms
  * @param {() => ({ lat: number, lng: number, accuracy: number|null, ageMs: number }|null)} given.fix  the reading held, or null
  * @param {() => Promise<unknown>} given.readOnce  asks the phone for one reading and resolves when that ended
- * @param {(points: { from: object, to: object }) => Promise<object>} given.fetchRoute  the request (route-fetch.js)
+ * @param {(points: { from: object, to: object|null, board: object|null }) => Promise<object>} given.fetchRoute  the request (route-fetch.js)
  * @param {(codePoint: number) => boolean} given.hasGlyph  the glyph test of the glasses font
  * @param {() => void} [given.onChange]    the state changed: draw again
  * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
@@ -59,7 +65,7 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       const prog = progress(route, at, null);
       if (prog.state === 'arrived') { say(target, 'arrived'); return; }
       say(target, 'ready');
-      held = { ...target, askedAt: now(), route, prog, progAt: now() - at.ageMs };
+      held = { ...target, found: answer.to ?? null, askedAt: now(), route, prog, progAt: now() - at.ageMs };
       return;
     }
     if (answer?.kind === 'unlinked') { say(target, 'failed'); onUnlinked(); return; }
@@ -69,7 +75,7 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
   async function ask() {
     expire();
     if (!view || flying || QUIET_STATES.includes(stateNow()) || now() - lastAskAt < L.askGapMs) return false;
-    const target = { tripId: view.tripId, key: view.key, to: view.to };
+    const target = targetOf(view);
     const mine = epoch;
     let sent = false;
     flying = target;
@@ -79,13 +85,13 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       // A reading that has grown old: one single reading is awaited first.
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
       if (mine !== epoch) return false;
-      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity });
+      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, byName: Boolean(target.board) });
       // A refusal on the phone shows as itself, also over a route that was held for this stop.
       if (check !== 'ok') { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
       held = null;
       lastAskAt = now();
       sent = true;
-      const answer = await fetchRoute({ from: { lat: at.lat, lng: at.lng }, to: { lat: target.to.lat, lng: target.to.lng } });
+      const answer = await fetchRoute({ from: { lat: at.lat, lng: at.lng }, to: target.board ? null : { lat: target.to.lat, lng: target.to.lng }, board: target.board });
       if (mine === epoch) take(target, answer, at);
       return true;
     } catch {
@@ -97,11 +103,11 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
   }
 
   return {
-    /** The Route page of a stop is up: { tripId, key, to }. Sends nothing; a route held for it shows again. */
+    /** The Route page of a stop is up: { tripId, key, to } or, for a planned way, { tripId, key, opt, to|board }. Sends nothing; a route held for it shows again. */
     open(target) {
       expire();
       if (held && held.tripId === target.tripId && held.key === target.key && !sameStop(held, target)) held = null;
-      if (!sameStop(view, target)) view = { tripId: target.tripId, key: target.key, to: target.to, state: 'ready' };
+      if (!sameStop(view, target)) view = { ...targetOf(target), state: 'ready' };
     },
     /** The Route page was left. A route held stays (for an hour); a failure is forgotten. */
     leave() { view = null; },
@@ -122,9 +128,9 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
     drop() { held = null; view = null; flying = null; epoch += 1; },
     /**
      * What the Route page shows now.
-     * @returns {{ state: string|null, pages: number, route: object|null, prog: object|null, progAt: number|null, stale: boolean }}
+     * @returns {{ state: string|null, pages: number, route: object|null, prog: object|null, progAt: number|null, stale: boolean, found: object|null }}
      *   state: ready, asking, up, off, arrived, no-position, here, far, offline, none, busy, setup or
-     *   failed; null when no Route page is up. stale: no reading for 45 seconds. askable: a tap
+     *   failed, or unfound (no boarding point of that name); null when no Route page is up. found: the boarding point the route leads to ({ lat, lng, name }). stale: no reading for 45 seconds. askable: a tap
      *   would ask now (false while an answer is on its way and for 15 seconds after a request)
      */
     current() {
@@ -134,7 +140,7 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       return {
         state, pages: shown ? 1 + Math.ceil(shown.route.steps.length / STEPS_A_PAGE) : 1, route: shown?.route ?? null, prog: shown?.prog ?? null,
         progAt: shown?.progAt ?? null, stale: Boolean(shown) && now() - shown.progAt > L.staleShowMs,
-        askable: !flying && now() - lastAskAt >= L.askGapMs,
+        askable: !flying && now() - lastAskAt >= L.askGapMs, found: shown?.found ?? null,
       };
     },
     /** Whether a route is held at all (for tests and for the stream rule). */

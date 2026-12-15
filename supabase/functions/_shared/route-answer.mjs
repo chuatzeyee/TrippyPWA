@@ -11,6 +11,7 @@
 import { ROUTE_LIMITS, readRequest, straightMetres } from "./route-request.mjs";
 import { geoapifyUrl, readGeoapify } from "./route-geoapify.mjs";
 import { mergeTinySteps } from "./route-merge.mjs";
+import { placesUrl, readPlaces } from "./route-board.mjs";
 
 /** The twelve kinds a step may have on the wire. */
 export const ROUTE_KINDS = Object.freeze([
@@ -19,7 +20,7 @@ export const ROUTE_KINDS = Object.freeze([
 ]);
 
 /** Why a linked request got no route. */
-export const ROUTE_REASONS = Object.freeze(["far", "none", "busy", "setup", "service"]);
+export const ROUTE_REASONS = Object.freeze(["far", "none", "busy", "setup", "service", "unfound"]);
 
 /** On every answer: any origin may ask (the plugin's page has no origin that could be listed). */
 export const ROUTE_CORS = Object.freeze({ "Access-Control-Allow-Origin": "*" });
@@ -41,12 +42,16 @@ export function refusedBody(reason) {
   return JSON.stringify({ v: 1, linked: true, ok: false, reason: ROUTE_REASONS.includes(reason) ? reason : "service" });
 }
 
-/** The body of a route: the keys of the contract and no other, whatever the route object holds. */
-export function routeBody(route) {
+/**
+ * The body of a route: the keys of the contract and no other, whatever the route object holds.
+ * `to` (the boarding point that was found: its place and its name) is written for a board ask alone.
+ */
+export function routeBody(route, to = null) {
   return JSON.stringify({
     v: 1,
     linked: true,
     ok: true,
+    ...(to ? { to: { lat: to.lat, lng: to.lng, name: to.name } } : {}),
     route: {
       metres: route.metres,
       seconds: route.seconds,
@@ -153,9 +158,37 @@ async function askService(from, to, key, deps) {
   return fitted;
 }
 
+/** One request to Places for a boarding point, read to its place or a reason. Never throws. */
+async function askPlaces(from, board, key, deps) {
+  let res;
+  try {
+    res = await deps.fetchImpl(placesUrl(from, board, key), { redirect: "error", signal: deps.timeout(ROUTE_LIMITS.upstreamMs) });
+    if (res.status !== 200) {
+      await res.body?.cancel?.().catch(() => undefined);
+      deps.log(res.status === 401 || res.status === 403 ? "key refused" : "places", res.status);
+      return readPlaces(res.status, null, board.name, from);
+    }
+    return readPlaces(200, await res.text(), board.name, from);
+  } catch (err) {
+    deps.log("places", nameOf(err));
+    return { ok: false, reason: "service" };
+  }
+}
+
+// One ask counted by route_ask(): 'ok' or the reason to refuse, logged unless it is the limit.
+async function counted(userId, deps) {
+  const count = await deps.ask(userId);
+  const verdict = askVerdict(count.data, count.code);
+  if (verdict !== "ok" && verdict !== "busy") deps.log("limit", codeOf(count.code));
+  return verdict;
+}
+
 /**
  * From a request to its answer, each check failing closed, in the order of the contract:
  * method, body, token, straight line, configuration, link, key, limit, then one routing request.
+ * A board ask (a boarding point by name in place of "to") has no straight line to check: the
+ * circle of the Places request bounds it. It makes two requests to the service and is counted
+ * twice: limit, Places, the match, limit, routing. No match answers "unfound" and routes nowhere.
  * @param {{ method: string, text: unknown }} request  text: the body read with a cap, null when
  *   it was too long or could not be read
  * @param {object} deps
@@ -177,7 +210,7 @@ export async function routeAnswer(request, deps) {
   if (!asked.ok) return reply(400, BAD_REQUEST_BODY);
   if (!asked.token) return reply(200, NOT_LINKED_BODY);
   // Before the database: the function is no general router, whoever asks.
-  if (straightMetres(asked.from, asked.to) > ROUTE_LIMITS.straightM) return refusedReply("far");
+  if (asked.to && straightMetres(asked.from, asked.to) > ROUTE_LIMITS.straightM) return refusedReply("far");
 
   try {
     if (!deps.configured) {
@@ -195,14 +228,18 @@ export async function routeAnswer(request, deps) {
       return refusedReply("setup");
     }
     // Counted before the routing request: one that fails there still counts.
-    const count = await deps.ask(link.userId);
-    const verdict = askVerdict(count.data, count.code);
-    if (verdict !== "ok") {
-      if (verdict !== "busy") deps.log("limit", codeOf(count.code));
-      return refusedReply(verdict);
+    const verdict = await counted(link.userId, deps);
+    if (verdict !== "ok") return refusedReply(verdict);
+    let to = null;
+    if (asked.board) {
+      const place = await askPlaces(asked.from, asked.board, deps.key, deps);
+      if (!place.ok) return refusedReply(place.reason);
+      const second = await counted(link.userId, deps);
+      if (second !== "ok") return refusedReply(second);
+      to = place.to;
     }
-    const found = await askService(asked.from, asked.to, deps.key, deps);
-    return found.ok ? reply(200, routeBody(found.route)) : refusedReply(found.reason);
+    const found = await askService(asked.from, to ?? asked.to, deps.key, deps);
+    return found.ok ? reply(200, routeBody(found.route, to)) : refusedReply(found.reason);
   } catch (err) {
     deps.log("failed", nameOf(err));
     return refusedReply("service");

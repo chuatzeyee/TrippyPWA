@@ -5,6 +5,7 @@
 // The link, the pinned trip and the zone of the phone are also kept where the Even app reads them
 // for the Dashboard card (card.js): after the load, a link, an unlink and every change of the pin.
 import { zonedToday } from '../../js/lib/trip-status.js';
+import { dateLine } from '../../js/lib/hud-rows.js';
 import { feedUrl } from './link.js';
 import { fetchFeed } from './sync.js';
 import { DEFAULT_SETTINGS, withSetting } from './settings.js';
@@ -45,6 +46,13 @@ export function createData({ bridge, backup = null, fetchImpl, origin, now, devi
   // and a trip this phone places differently from the server stay on the server's automatic rule.
   async function mirror() {
     set({ card: await saveCard(bridge, { code: s.link, trip: s.choice.tripId ?? '', zone: deviceZone }) });
+  }
+
+  // For the phone page: "09:38" on the day of the read, "Sun 17 Jan 22:10" on any later day.
+  function syncedWords(model, syncedAt) {
+    if (!model.synced || syncedAt === null) return model.synced;
+    const day = zonedToday(syncedAt, model.zone, deviceZone);
+    return day === zonedToday(now(), model.zone, deviceZone) ? model.synced : `${dateLine(day)} ${model.synced}`;
   }
 
   async function pin(tripId) {
@@ -98,6 +106,7 @@ export function createData({ bridge, backup = null, fetchImpl, origin, now, devi
   return {
     get state() { return s; },
     resolved,
+    syncedWords,
     /** Read storage (carrying the first version's envelope over once). */
     load: () => queued(async () => {
       const kept = await loadState(bridge, backup, today());

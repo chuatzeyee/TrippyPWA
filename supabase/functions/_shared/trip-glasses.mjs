@@ -20,7 +20,8 @@
 // must not change by one byte: trip-glasses.v1-pin.test.mjs holds its hashes.
 // Version 2 alone also carries three facts (trip-glasses.v2-facts.test.mjs): the typical weather
 // of a day (a seasonal estimate stored with the plan, in Celsius), the coordinates of a stay, and
-// the temperature unit of the account when it is Fahrenheit.
+// the temperature unit of the account when it is Fahrenheit; and the planned ways to each stop
+// (transport_options, at most three of four short texts, with transport_duration and transport_cost).
 import { calendarTrips, zonedInstant } from './trip-calendar.mjs';
 import { DAY_MS, addDays, dateOnly, isObject, rows, tripZoneOf } from './trip-calendar-text.mjs';
 
@@ -153,15 +154,30 @@ function trimWizard(state) {
   });
 }
 
-function trimStop(stop, refs) {
+// The planned ways to a stop, for version 2 alone: at most three, each four short texts and
+// nothing else. Text only (a number or a boolean is no option fact), cut by code points.
+const OPTION_MAX = 3;
+const OPTION_CAPS = Object.freeze({ mode: 16, label: 120, duration: 16, cost: 16 });
+const WAY_CAPS = Object.freeze({ transport_duration: 40, transport_cost: 40 });
+const capped = (source, caps) => (isObject(source) ? Object.fromEntries(Object.entries(caps)
+  .map(([key, max]) => [key, typeof source[key] === 'string' ? Array.from(source[key].trim()).slice(0, max).join('').trim() : ''])
+  .filter(([, value]) => value)) : {});
+
+function trimOptions(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(isObject).slice(0, OPTION_MAX).map((option) => capped(option, OPTION_CAPS)).filter((option) => option.mode || option.label);
+}
+
+function trimStop(stop, refs, facts) {
   const booking = withRef(pick(stop.booking, BOOKING_KEYS), 'ref', stop.booking?.ref, refs);
-  return filled({ ...pick(stop, STOP_KEYS), sort_order: Number(stop.sort_order) || 0, booking });
+  const ways = facts ? { ...capped(stop, WAY_CAPS), transport_options: trimOptions(stop.transport_options) } : {};
+  return filled({ ...pick(stop, STOP_KEYS), sort_order: Number(stop.sort_order) || 0, booking, ...ways });
 }
 
 const trimDay = (day, refs, facts) => ({
   ...pick(day, DAY_KEYS),
   ...(facts ? filled({ weather: trimWeather(day.weather) }) : {}),
-  activities: rows(day.activities).map((stop) => trimStop(stop, refs)),
+  activities: rows(day.activities).map((stop) => trimStop(stop, refs, facts)),
 });
 
 /**

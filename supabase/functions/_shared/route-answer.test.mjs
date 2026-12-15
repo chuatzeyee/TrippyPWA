@@ -9,9 +9,9 @@ import {
 } from './route-answer.mjs';
 
 describe('constants of the wire', () => {
-  it('names the twelve kinds and the five reasons', () => {
+  it('names the twelve kinds and the six reasons', () => {
     expect(ROUTE_KINDS).toEqual(['start', 'straight', 'slight-left', 'left', 'sharp-left', 'slight-right', 'right', 'sharp-right', 'back', 'roundabout', 'arrive', 'other']);
-    expect(ROUTE_REASONS).toEqual(['far', 'none', 'busy', 'setup', 'service']);
+    expect(ROUTE_REASONS).toEqual(['far', 'none', 'busy', 'setup', 'service', 'unfound']);
     expect(Object.isFrozen(ROUTE_KINDS) && Object.isFrozen(ROUTE_REASONS)).toBe(true);
   });
 

@@ -29,14 +29,14 @@ address of the site spells its account name, not "Ty Chua".
 
 | File | What | For |
 |---|---|---|
-| `1-home.png` | Home: the day as a timeline, next stop boxed with its countdown and "About 200 m NE"; the footer reads Days, Select, Exit | upload, first |
+| `1-home.png` | Home: the day as a timeline, next stop boxed with its countdown and "About 200 m NE"; the footer reads Days, Select, Menu (by the long press mark) | upload, first |
 | `2-route.png` | Route, mid-walk: the arrow of the coming turn ("Left", "180 m"), "Onto Sakura Lane", "To go 320 m 5 min", "Then Arrive 140 m", and the map outline, north up, with the wearer as a ring and the stop as a square | upload, second |
 | `3-steps.png` | Steps of that route: four rows (Start, Right, Left, Arrive) with their distances and streets, a mark at the one under way | upload |
 | `4-trips.png` | Trips in three columns: name, start date, where it stands | upload |
 | `5-select.png` | select mode on Home: the same timeline, the next stop (20:30) at the brightest level and every other row at the lowest, "Select" in the header, Move, Open, Back in the footer | upload |
-| `6-stop.png` | one stop in two columns over a hairline: "20:30" large in the display face with "In 1h 41m" under it; a pin, the name, the place and "About 200 m NE" beside it; under the hairline its facts, each by a mark (clock, bulb, three lines), and "Route" on a tap in the footer | upload |
+| `6-stop.png` | one stop in two columns over a hairline: "20:30" large in the display face with "In 1h 41m" under it; a pin, the name, the place and "About 200 m NE" beside it; under the hairline its facts, each by a mark (clock, bulb, three lines), and "Options" on a tap in the footer | upload |
 | `7-days.png` | Days of the trip in columns, the typical range of each day among them (day 6 has no estimate and shows none) | upload |
-| `8-menu.png` | Menu: the word Menu and the date in the header; the Trippy plane and wordmark, "Day 4 of 6" in the display face and the day pips at the left; the page the plugin opens on, so the items are Home (in focus), All days and Trips, in a rounded box at the bottom left; at the right a mark for each fact (suitcase, calendar, thermometer, two stops on a rail, pin), no frame; the hints at the bottom right | upload |
+| `8-menu.png` | Menu: the word Menu and the date in the header; the Trippy plane and wordmark, "Day 4 of 6" in the display face and the day pips at the left; the page the plugin opens on, so the items are Home (in focus), All days, Trips and Tutorial, in a rounded box at the bottom left; at the right a mark for each fact (suitcase, calendar, thermometer, two stops on a rail, pin), no frame; the hints at the bottom right | upload |
 | `description.txt` | the store description | `evenhub update --description-file` |
 | `reference/widget-expected.png` | the sample card and its expanded view (top), the Add widget card (bottom) | to compare with the portal, never to upload. Drawn before 0.3.1: its wordmark still has cell outlines, the real one is plain letters |
 
@@ -45,7 +45,7 @@ The eight screenshots are the raw answer of the simulator (`/api/screenshot/glas
 and what the review asks for; a window capture or a picture flattened onto black is refused. The
 portal takes eight screenshots at most (`SCREENSHOTS:8` in its public script, read 13 Dec 2026).
 All eight are one invented trip at one moment (Shinshū winter, day 4 of 6, Mon 14 Dec, 18:49),
-not a real trip. They were shot on 0.6.0 in one sitting with Location and Directions on and an
+not a real trip. Six of them (1, 2, 3, 5, 6 and 8) were shot again on 0.7.0 for the new footers, the Options hint and the fourth item of the Menu; 4 and 7 did not change. They were first shot on 0.6.0 in one sitting with Location and Directions on and an
 invented position. Home (its footer), `5-select.png` (in place of `5-stops.png`, a page that is
 gone) and the Menu are new with 0.6.0; the five other pictures came out byte for byte as the set
 of 0.5.1, shot at the same moment: those pages did not change. The Menu is the page a launch opens on, with its three items; shot again in that order, the seven other pictures came out byte for byte as before. The large time is smoothed at its edges, as every picture of the plugin is, and
@@ -109,7 +109,7 @@ E. Plugin screenshots (portal)
 16. Pick one cover from the environments, wait until it has loaded (Confirm is grey until then),
     Confirm.
 
-F. Version 0.6.0 (the widget picture and the widget icon come with it)
+F. Version 0.7.0 (the widget picture and the widget icon come with it)
 
 17. `npm run pack` writes `app.json`, `public/widget/manifest.json` and `trippy.ehpk`.
 18. `ls dist/widget` shows `fixture.json`, `icon.png`, `layout.json`, `manifest.json`.
@@ -117,10 +117,10 @@ F. Version 0.6.0 (the widget picture and the widget icon come with it)
     `npm run qr -- http://<address of the Mac>:5174/`; Even app, Even Hub, profile, Developer hub,
     Widget preview, scan (step 8 of `../README.md`). A sample picture the app cannot read makes the
     whole card vanish; if Card and Expanded show the logo and the icons, go on.
-20. `npx evenhub upload trippy.ehpk -m "0.6.0 Select mode: tap a day, move to a stop, tap to open it. Long press opens the Menu, drawn again with the logo"`
+20. `npx evenhub upload trippy.ehpk -m "0.7.0 Options: the planned ways to a stop, and the walk to where the one you pick begins. A short tutorial on a new version"`
     The portal draws the widget picture at this moment. A version number cannot be used twice; the
-    package is 0.6.0 (`version` in `package.json`).
-21. `npx evenhub promote 0.6.0 --to beta`
+    package is 0.7.0 (`version` in `package.json`).
+21. `npx evenhub promote 0.7.0 --to beta`
 
 G. Check on the phone
 
@@ -159,6 +159,7 @@ The order the set of 0.6.0 was shot in, one press about every 1.3 seconds:
 | `8-menu.png` | none: the page as it opens (the Menu of a launch: Home, All days, Trips, the focus on Home) |
 | `1-home.png` | click (Home) |
 | `6-stop.png` | click (select mode, on the next stop), click |
+| `2-route.png` on 0.7.0 | click (Options, the one way of the stop is a walk, so Route opens at once); the rest as below |
 | `2-route.png` | click (Route, the Ready page), click (Ask) within five seconds, then wait 15 seconds: the walk has reached `fix=` and the map has been sent again with the ring on the second street |
 | `3-steps.png` | down |
 | `5-select.png` | double_click (Home), click |

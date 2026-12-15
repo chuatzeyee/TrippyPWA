@@ -1,6 +1,6 @@
 # Trippy for Even Realities G2
 
-A read-only plugin for the Even Hub. It opens on the Menu (the trip, the day, the next stop; Home, All days, Trips, the focus on Home), and one tap there is Home. Home is the rail of today: the passed rows dim, the next stop
+A read-only plugin for the Even Hub. It opens on the Menu (the trip, the day, the next stop; Home, All days, Trips, Tutorial, the focus on Home), and one tap there is Home. The first launch of a new version (0.7, 0.8; not 0.7.1) shows a tutorial of four pages first, once: tap for the next page, double tap to skip, and Tutorial in the Menu shows it again. A tap on a Stop page opens the ways Trippy planned to get there (Options: walk, bus, train); picking one that names where to board opens the walk to that boarding point (`LOCATION.md`). Home is the rail of today: the passed rows dim, the next stop
 boxed with its countdown. Swipe walks through the days, tap selects a stop, a long press opens the Menu, double tap goes home. It
 draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu (by a thermometer) and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home. With Directions switched on too (off by default), a tap on such a stop opens Route: on a tap on Ask the glasses show a walking route to the stop, an arrow for the next turn with its distance, the distance and time left, a map outline and the steps. The position leaves the phone only for that request (`LOCATION.md`). Powered by Geoapify, map data (c) OpenStreetMap contributors.
 
@@ -30,7 +30,7 @@ draws from the stored trips when there is no network. A day shows its typical te
 
 | Screen | Tap | Double tap | Swipe down | Swipe up | At an end |
 |---|---|---|---|---|---|
-| Home | select mode (the Menu on a day with no stops) | Exit dialog | next page of today, else tomorrow | earlier page of today, else the last page of yesterday | "First day" or "Last day" as a footer fact; "One day" in place of the swipe hint on a trip of one day and one page |
+| Home | select mode (the Menu on a day with no stops) | Exit dialog (the footer does not say so: it reads long press, Menu) | next page of today, else tomorrow | earlier page of today, else the last page of yesterday | "First day" or "Last day" as a footer fact; "One day" in place of the swipe hint on a trip of one day and one page |
 | Any other day page | the same | Home | next page, else the next day | earlier page, else the last page of the day before | the same |
 | Select mode | the Stop page of the selected row, or the Menu from its "Menu" row | back to the plain day page | one row on, the next page of the day at the last row of a page, "Menu" after the last stop | one row back | "First stop", "Last stop" ("Menu below" where the Menu row is not yet in view) or "One stop" as a footer fact |
 | Menu, All days, Trips | opens the focused item | back to the day page | moves the focus | moves the focus | none |
@@ -77,7 +77,7 @@ have no pips. There is no "Synced" word on the glasses; the phone page still say
 
 A footer reads swipe, tap, double tap, then facts, with a bar between each. Each hint is an icon and
 one word: a triangle up beside a triangle down is a swipe, one dot one tap, two dots a double tap,
-so Home reads (triangles) Days, (dot) Select, (two dots) Exit, then the trip name (select mode: Move, Open, Back). The three hints
+so Home reads (triangles) Days, (dot) Select, (a heavy line, the long press) Menu, then the trip name (select mode: Move, Open, Back; another day page: Days, Select, Home). The long press hint follows on the other day pages and in select mode where there is room, and is the first thing to go. The fixed pages (no trip, not linked) still read Exit. The three hints
 never give way, on a list either. When a day footer is too wide these go, first to last: the trip
 name down to its first word, the end mark, that first word, the page, how far off the trip is. On
 a list the counts go first, then the page. The tap hint is left out only where a tap does nothing:
@@ -128,7 +128,7 @@ The first version drew plain text screens of one trip. The second was a redesign
 day, other days a swipe away, the menu, stop detail, the Trips list, feed version 2, pictures and
 the Display test. 0.2.0 added the Dashboard card (step 8). 0.3.0 is the branding: the Trippy plane
 in every header and the logo on the card, icon hints in the footer, lists in columns, and a sync
-mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words. 0.5.0: Directions, a walking route to a stop of any trip, asked for on the glasses (`LOCATION.md`); it needs the `trip-route` server function, and reads `Not set up` until the owner has given that function a Geoapify key. 0.5.1: the Stop page drawn again (the time in a bundled display face, marks in place of the label words of its facts, one hairline, no frame), and the fixed pages and the state pages of Route in the same look. 0.6.0: select mode (a tap on a day selects a stop, a second opens it), the Menu on a long press and drawn again with the logo and the day number in the display face; the Stops list and the Next stop item are gone; a launch opens on the Menu, Home in focus.
+mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words. 0.5.0: Directions, a walking route to a stop of any trip, asked for on the glasses (`LOCATION.md`); it needs the `trip-route` server function, and reads `Not set up` until the owner has given that function a Geoapify key. 0.5.1: the Stop page drawn again (the time in a bundled display face, marks in place of the label words of its facts, one hairline, no frame), and the fixed pages and the state pages of Route in the same look. 0.6.0: select mode (a tap on a day selects a stop, a second opens it), the Menu on a long press and drawn again with the logo and the day number in the display face; the Stops list and the Next stop item are gone; a launch opens on the Menu, Home in focus. 0.7.0: Options, the planned ways to a stop on a tap of its Stop page, and the walk to the boarding point of the one picked; a tutorial of four pages once for each new version, and again from the Menu; the footer of Home reads long press Menu in place of Exit.
 
 ## Update the copy on the Mac and reload by QR
 
@@ -186,7 +186,7 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.6.0 --to beta
+    npx evenhub promote 0.7.0 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then

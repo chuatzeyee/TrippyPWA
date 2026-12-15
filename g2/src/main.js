@@ -91,6 +91,7 @@ async function main() {
     now: () => Date.now(),
     deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     backup: ownStorage(),
+    version: typeof __PLUGIN_VERSION__ === 'string' ? __PLUGIN_VERSION__ : '',
     onChange: (status) => draw(status),
   });
   draw = bindPhone(app);
