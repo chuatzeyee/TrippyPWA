@@ -24,7 +24,13 @@ import { ROUTE_LIMITS, straightMetres } from "./route-request.mjs";
 
 const ENDPOINT = "https://api.geoapify.com/v2/places";
 /** How far from the wearer a boarding point may lie, and how many places one request reads (one credit). */
-export const BOARD_LIMITS = Object.freeze({ radiusM: 1500, places: 20 });
+export const BOARD_LIMITS = Object.freeze({
+  radiusM: 1500, places: 20,
+  // Where a journey starts, looked for round the place the plan gives (the stop before, the stay):
+  // ponytail: 3 km, twice the circle round the wearer, since a station may lie a short ride from
+  // the stop before it. The match by name stays as strict; widen only with a live miss in hand.
+  findRadiusM: 3000,
+});
 
 const RAIL = "public_transport.subway,public_transport.train,public_transport.light_rail";
 const CATEGORIES = Object.freeze([
@@ -48,10 +54,15 @@ const isRecord = (value) => typeof value === "object" && value !== null && !Arra
 const round5 = (value) => Math.round(value * 1e5) / 1e5;
 const refused = (reason) => ({ ok: false, reason });
 
+// Where a ride (taxi, car, ride hail) may pick up: a stay, an airport, a taxi rank, a station.
+// ASSUMED A8: these four category names are the service's own; a wrong one answers 400 ("service").
+const PICKUP = "accommodation,airport,service.taxi,public_transport";
+const RIDE = /\b(taxi|cab|car|grab|uber|lyft|ride|private|transfer|shuttle|drive)\b/;
+
 /** The Places categories searched for a mode of transport; any other word searches every kind. */
 export function categoriesOf(mode) {
   const word = typeof mode === "string" ? mode.toLowerCase() : "";
-  return CATEGORIES.find(([pattern]) => pattern.test(word))?.[1] ?? "public_transport";
+  return CATEGORIES.find(([pattern]) => pattern.test(word))?.[1] ?? (RIDE.test(word) ? PICKUP : "public_transport");
 }
 
 /**
@@ -61,11 +72,11 @@ export function categoriesOf(mode) {
  * @param {{ name: string, mode: string }} board
  * @param {string} key  the GEOAPIFY_KEY secret
  */
-export function placesUrl(from, board, key, named = true) {
+export function placesUrl(from, board, key, named = true, radiusM = BOARD_LIMITS.radiusM) {
   const at = `${from.lng.toFixed(5)},${from.lat.toFixed(5)}`;
   const query = [
     `categories=${categoriesOf(board.mode)}`,
-    `filter=circle:${at},${BOARD_LIMITS.radiusM}`,
+    `filter=circle:${at},${radiusM}`,
     `bias=proximity:${at}`,
     // ponytail: the service filters name= on the local name, so an English name finds nothing in
     // Japan; the second ask goes without it and reads the 20 nearest. Raise the limit (a credit
@@ -97,12 +108,12 @@ const names = (token) => telling(token) && !VAGUE.has(token);
  *   never "Harbour Street North"), a name with nothing more before one with a number or letter
  *   more; null when the name asked for names no place ("the hotel"), or no place is of that name
  */
-export function matchStop(asked, places) {
+export function matchStop(asked, places, radiusM = BOARD_LIMITS.radiusM) {
   const wanted = nameTokens(asked);
   if (!wanted.some(names)) return null;
   const nearest = (list) => list.reduce((near, place) => (place.distance < near.distance ? place : near));
   const same = (Array.isArray(places) ? places : []).flatMap((place) => {
-    if (!(place.distance <= BOARD_LIMITS.radiusM)) return [];
+    if (!(place.distance <= radiusM)) return [];
     // Every name the map holds for the place is tried (local, English, romanised); the best one counts.
     const fits = (place.names ?? [place.name]).flatMap((name) => {
       const have = nameTokens(name);
@@ -141,10 +152,11 @@ function placeOf(feature, from) {
  * @param {number} status  the HTTP status of the service
  * @param {unknown} body   the body text of a 200 (or the value already parsed)
  * @param {string} asked   the name the plan gives
- * @param {{ lat: number, lng: number }} from  where the wearer is
+ * @param {{ lat: number, lng: number }} from  the centre of the circle: the wearer, or a place of the plan
+ * @param {number} [radiusM]  the circle asked for
  * @returns {{ ok: true, to: { name: string, lat: number, lng: number } } | { ok: false, reason: 'unfound'|'busy'|'setup'|'service' }}
  */
-export function readPlaces(status, body, asked, from) {
+export function readPlaces(status, body, asked, from, radiusM = BOARD_LIMITS.radiusM) {
   if (status === 401 || status === 403) return refused("setup");
   if (status === 429) return refused("busy");
   if (status !== 200) return refused("service");
@@ -157,6 +169,6 @@ export function readPlaces(status, body, asked, from) {
     }
   }
   if (!isRecord(data) || !Array.isArray(data.features)) return refused("service");
-  const to = matchStop(asked, data.features.map((feature) => placeOf(feature, from)).filter(Boolean));
+  const to = matchStop(asked, data.features.map((feature) => placeOf(feature, from)).filter(Boolean), radiusM);
   return to ? { ok: true, to } : refused("unfound");
 }

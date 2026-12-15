@@ -7,7 +7,8 @@
 // lines about the Dashboard card of the glasses came with that card the same day, and the lines
 // about Location in the glasses plugin came with it on 2026-12-14, and the lines about Directions
 // and Geoapify came with walking routes on the glasses the same day, and the lines about the
-// name of a boarding point came with the planned ways on the glasses on 2026-12-15); when
+// name of a boarding point came with the planned ways on the glasses on 2026-12-15, and the row
+// of Geoapify was reworded the same day for where a planned ride begins and for driving routes); when
 // the app changes what it collects, where it keeps it or who receives it, change this text and
 // SITE_INFO.updated.privacy (js/data/site-info.js) together.
 // The operator's name and the two contact addresses come from js/data/site-info.js, never from here.
@@ -352,7 +353,7 @@ export default {
             ['Overpass, a search service for OpenStreetMap data', 'Finding places near a venue', 'Place names and map coordinates'],
             ['Photon by Komoot', 'Place search and naming the town a venue is in', 'Place names you search for and map coordinates of venues'],
             ['OSRM public router', 'Walking directions when you edit an activity', 'Two sets of map coordinates'],
-            ['Geoapify', 'Walking routes for the glasses plugin, worked out from OpenStreetMap data, only when you ask for one with Directions on', 'Two sets of map coordinates: where your phone is and where the stop is. No name, account, link or phone address. For the boarding point of a planned way: the coordinates of your phone with the name of that stop or station and its kind of transport.'],
+            ['Geoapify', 'Walking and driving routes for the glasses plugin, worked out from OpenStreetMap data, only when you ask for one with Directions on', 'Two sets of map coordinates: where your phone is and where the stop is. No name, account, link or phone address. To find where a planned ride begins (a station, a stop, a pick-up place): its name and its kind of transport, with the coordinates of the stop before it in your plan, or of your phone when the plan has none.'],
             ['Apple, for iCloud Calendar', 'Keeps the calendar named Trippy in your own iCloud account, only if you connect iCloud Calendar', 'The trip events written to that calendar: days, stops, stays, flights and other travel, with their places, times, notes and booking references. Your Apple ID and app-specific password, sent as the sign-in to Apple each time Trippy writes.'],
             ['GitHub Pages', 'Hosts the files of the Trippy website', 'Your page requests. No account data is stored there.'],
         ]),

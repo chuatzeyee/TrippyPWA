@@ -8,6 +8,9 @@
 // A planned way that begins at a boarding point known by name only has a target with `board`
 // ({ name, mode }) and no `to`: the server looks for the place near the wearer, so here and too far
 // cannot be judged on the phone, and the answer says where the place is (`found`).
+// A route to where a planned journey starts (start.js found the place) has a target with `to` and
+// `mode`: walk or drive. The same stop and way by another mode is another target. A walk to a
+// start carries `maxM`, the walk of the Start rule (hud-start.js): beyond it nothing is sent.
 // What is held, in memory only: the stop asked for and the route that came back, with how far
 // along it the wearer is. It reaches no storage, no status, no phone page and no log. It is dropped
 // after an hour, by an Ask (for this or another stop), on arrival and by `drop` (the page closed,
@@ -28,9 +31,9 @@ export const QUIET_STATES = Object.freeze(['asking', 'here', 'far', 'arrived']);
 const REFUSED = Object.freeze({ far: 'far', none: 'none', busy: 'busy', setup: 'setup', service: 'failed', unfound: 'unfound' });
 
 // The same target: the same stop and way, and the same place (within 25 m) or the same boarding name.
-const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.key && (a.opt ?? null) === (b.opt ?? null)
+const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.key && (a.opt ?? null) === (b.opt ?? null) && (a.mode ?? 'walk') === (b.mode ?? 'walk')
   && (a.board || b.board ? a.board?.name === b.board?.name : (distanceMetres(a.to, b.to) ?? Infinity) <= MOVED_M);
-const targetOf = (given) => ({ tripId: given.tripId, key: given.key, opt: given.opt ?? null, to: given.to ?? null, board: given.board ?? null });
+const targetOf = (given) => ({ tripId: given.tripId, key: given.key, opt: given.opt ?? null, to: given.to ?? null, board: given.board ?? null, mode: given.mode ?? 'walk', maxM: given.maxM ?? null });
 
 /**
  * @param {object} given
@@ -87,13 +90,13 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
       if (mine !== epoch) return false;
       // A stop with no planned way is walked to only when it is a sane walk from here.
-      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, byName: Boolean(target.board), maxM: target.opt === null ? WALK_SANE_M : L.walkMaxM });
+      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, byName: Boolean(target.board), maxM: target.maxM ?? (target.opt === null ? WALK_SANE_M : target.mode === 'drive' ? L.driveMaxM : L.walkMaxM) });
       // A refusal on the phone shows as itself, also over a route that was held for this stop.
       if (check !== 'ok') { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
       held = null;
       lastAskAt = now();
       sent = true;
-      const answer = await fetchRoute({ from: { lat: at.lat, lng: at.lng }, to: target.board ? null : { lat: target.to.lat, lng: target.to.lng }, board: target.board });
+      const answer = await fetchRoute({ from: { lat: at.lat, lng: at.lng }, to: target.board ? null : { lat: target.to.lat, lng: target.to.lng }, board: target.board, mode: target.mode });
       if (mine === epoch) take(target, answer, at);
       return true;
     } catch {

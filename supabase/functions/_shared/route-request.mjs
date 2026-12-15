@@ -13,6 +13,10 @@ export const ROUTE_LIMITS = Object.freeze({
   bodyBytes: 1024,
   straightM: 100000,
   routeM: 200000,
+  // A drive to where a journey starts may be long. ponytail: 300 km in a straight line and 500 km
+  // by road, the length up to which the service charges one credit; raise both together.
+  driveStraightM: 300000,
+  driveRouteM: 500000,
   linePoints: 2000,
   steps: 200,
   nameChars: 80,
@@ -62,14 +66,37 @@ function boardOf(value) {
   return name && mode !== null ? { name, mode } : null;
 }
 
+/** The ways a route may be asked for. A walk is the way of every version 1 request. */
+export const ROUTE_MODES = Object.freeze(["walk", "drive"]);
+
+// Version 2 (plugin 0.9.0), one of two bodies and nothing between them:
+//   { "v": 2, "t", "find": { "name", "mode" }, "near": { lat, lng } }   where a journey starts, by name
+//   { "v": 2, "t", "from": { lat, lng }, "to": { lat, lng }, "mode": "walk" | "drive" }
+// A function deployed before version 2 answers 400 to both, and the plugin shows the facts.
+function readSecond(body, token) {
+  const hasFind = body.find !== undefined;
+  if (hasFind) {
+    const find = boardOf(body.find);
+    const near = pointOf(body.near);
+    if (!find || !near || body.from !== undefined || body.to !== undefined || body.board !== undefined) return BAD_REQUEST;
+    return { ok: true, token, from: null, to: null, board: null, find, near, mode: "walk" };
+  }
+  const from = pointOf(body.from);
+  const to = pointOf(body.to);
+  if (!from || !to || body.board !== undefined || !ROUTE_MODES.includes(body.mode)) return BAD_REQUEST;
+  return { ok: true, token, from, to, board: null, find: null, near: null, mode: body.mode };
+}
+
 /**
  * Reads the text of a request body: { "v": 1, "t": "<64 hex>", "from": { lat, lng } } with exactly
  * one of "to": { lat, lng } (a walk to that point) and "board": { "name", "mode" } (a walk to the
  * boarding point of that name, which the function looks for near "from"). Both or neither is no
  * request. No other key is read. A malformed token is no error: it reads as token '' (a link that
- * is not there), as the calendar feed does.
+ * is not there), as the calendar feed does. A body of version 2 is read by readSecond above: it
+ * says `find` and `near` (where a journey starts, looked for by name near a place of the plan) or
+ * `mode` beside `from` and `to` (a route by that way).
  * @param {unknown} text  the body as sent, or anything else when it could not be read
- * @returns {{ ok: true, token: string, from: { lat: number, lng: number }, to: { lat: number, lng: number } | null, board: { name: string, mode: string } | null } | { ok: false, reason: 'request' }}
+ * @returns {{ ok: true, token: string, from: { lat: number, lng: number }, to: { lat: number, lng: number } | null, board: { name: string, mode: string } | null, find?: { name: string, mode: string } | null, near?: { lat: number, lng: number } | null, mode?: 'walk'|'drive' } | { ok: false, reason: 'request' }}
  */
 export function readRequest(text) {
   if (typeof text !== "string") return BAD_REQUEST;
@@ -80,7 +107,8 @@ export function readRequest(text) {
   } catch {
     return BAD_REQUEST;
   }
-  if (!isRecord(body) || body.v !== 1) return BAD_REQUEST;
+  if (!isRecord(body) || (body.v !== 1 && body.v !== 2)) return BAD_REQUEST;
+  if (body.v === 2) return readSecond(body, typeof body.t === "string" && ROUTE_TOKEN_PATTERN.test(body.t) ? body.t : "");
   const from = pointOf(body.from);
   const hasTo = body.to !== undefined;
   const hasBoard = body.board !== undefined;

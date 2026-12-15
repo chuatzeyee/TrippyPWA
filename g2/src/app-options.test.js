@@ -1,66 +1,89 @@
 // The planned ways to a stop in the running plugin, under the fake bridge: the list needs no
-// switch and sends nothing, and the one request for a boarding point carries its name, never the
-// position of the stop. An invented stop and invented ways.
+// switch and sends nothing; a way that names where it starts opens its Start page, the find goes
+// round the place of the plan (no position of the phone), and the tap on a way sends the position.
+// An invented stop and invented ways.
 import { describe, it, expect } from 'vitest';
 import { TAP, DOUBLE_TAP, SWIPE_DOWN } from './test-kit.js';
-import { screenOf, footOf, headOf, rowsOf } from './test-feed.js';
-import { located } from './test-located.js';
+import { footOf, headOf, rowsOf, heroOf } from './test-feed.js';
+import { located, SECRETS } from './test-located.js';
 import { routed, WALK, named } from './test-routed.js';
-import { WORDS } from './words.js';
+import { WORDS, ICON } from './words.js';
+import { PLACES } from '../../js/lib/hud-test-kit.js';
 
 const WAYS = [
   { mode: 'walk', label: 'Walk 450 m', duration: '6 min', cost: 'Free' },
   { mode: 'bus', label: 'Bus 96 from Mill Lane to Harbour St', duration: '12 min', cost: '$3' },
 ];
-const edit = (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => (stop.title === 'Ramen lunch' ? { ...stop, transport_mode: 'walk', transport_options: WAYS } : stop)) })) });
+const edit = (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => (stop.title === 'Suizenji Garden' ? { ...stop, transport_mode: 'walk', transport_options: WAYS } : stop)) })) });
+// The start as the function would find it: 2 km north of the reading of the tests.
+const FOUND = { v: 1, linked: true, ok: true, to: { lat: 32.8171, lng: 130.7035, name: 'Mill Lane North' } };
+const linesOf = (made, name) => made.bridge.words()[name].split('\n').map((line) => line.trim()).filter(Boolean);
 
-describe('the ways to a stop', () => {
-  it('with Location off: the list and the facts of a way show, with where to switch on, and nothing is asked or sent', async () => {
+describe('the ways to a stop and where they start', () => {
+  it('with Location off: the list and the Start page show the name and the facts, and nothing is asked or sent', async () => {
     const made = await located({ location: false, edit });
-    await made.openStop('Ramen lunch');
+    await made.openStop('Suizenji Garden');
     expect(footOf(made.bridge)).toContain(WORDS.tapOptions);
     await made.press(TAP);
-    expect(headOf(made.bridge)).toBe('Options 2   Ramen lunch');
+    expect(headOf(made.bridge)).toBe('Options 2   Suizenji Garden');
     expect(rowsOf(made.bridge)).toEqual(['Walk  450 m  6 min', 'Bus  96 from Mill Lane  12 min']);
-    expect(footOf(made.bridge)).toContain(WORDS.tapOpen);
     await made.press(SWIPE_DOWN);
+    expect(footOf(made.bridge)).toContain(WORDS.tapStart);
     await made.press(TAP);
-    expect(screenOf(made.bridge)).toBe('option');
-    expect(made.bridge.words().values).toBe(['Mill Lane', 'Harbour St', WORDS.locationOff, WORDS.switchLocation].join('\n'));
+    await made.flush();
+    expect(headOf(made.bridge)).toBe('Start   Suizenji Garden');
+    expect(made.bridge.words().what).toContain('Mill Lane');
+    expect(made.bridge.words().values).toBe(['Harbour St', WORDS.locationOff, WORDS.switchLocation, ' '].join('\n'));
     await made.press(TAP);
     await made.press(DOUBLE_TAP);
-    expect(headOf(made.bridge)).toBe('Options 2   Ramen lunch');
+    expect(headOf(made.bridge)).toBe('Options 2   Suizenji Garden');
     expect([made.server.posts, made.asks(), named(made.bridge, 'watch')]).toEqual([[], [], []]);
   });
 
-  it('with both switches on: a pick opens Ready and sends nothing; Ask sends the position and the name of the boarding point', async () => {
+  it('with both switches on: the pick finds the start round the stop before, the ways are listed, and Drive sends the position', async () => {
     const made = await routed({ edit });
-    made.server.route = { ...WALK, to: { lat: WALK.route.line[2][0], lng: WALK.route.line[2][1], name: 'Mill Lane North' } };
-    await made.openStop('Ramen lunch');
-    await made.press(TAP);
-    await made.press(SWIPE_DOWN);
-    expect(footOf(made.bridge)).toContain(WORDS.tapRoute);
-    await made.press(TAP);
-    await made.flush();
-    expect(made.bridge.words().what).toContain('Mill Lane');
-    expect(made.bridge.words().values).toContain('Position and stop name');
-    expect(made.server.posts).toEqual([]);
-    await made.press(TAP);
-    await made.flush();
+    made.server.route = FOUND;
+    await made.openStop('Suizenji Garden');
+    for (const event of [TAP, SWIPE_DOWN, TAP]) { await made.press(event); await made.flush(); }
+    // The find: the name, the mode and the place of the stop before in the plan. No reading of the phone.
     expect(made.server.posts).toHaveLength(1);
-    const body = JSON.parse(made.server.posts[0].body);
-    expect(Object.keys(body).sort()).toEqual(['board', 'from', 't', 'v']);
-    expect(body.board).toEqual({ name: 'Mill Lane', mode: 'bus' });
-    // The route is headed by the name that was found.
-    expect(headOf(made.bridge)).toBe('Route   Mill Lane North');
+    const find = JSON.parse(made.server.posts[0].body);
+    expect(find).toEqual({ v: 2, t: find.t, find: { name: 'Mill Lane', mode: 'bus' }, near: { lat: PLACES.b3.latitude, lng: PLACES.b3.longitude } });
+    for (const secret of SECRETS) expect(made.server.posts[0].body).not.toContain(secret);
+    expect(headOf(made.bridge)).toBe('Start   Suizenji Garden');
+    expect(heroOf(made)).toBe('2.0 km');
+    expect(made.bridge.words().what).toContain('Mill Lane North');
+    expect([...linesOf(made, 'focus'), ...linesOf(made, 'ways')]).toEqual([`${ICON.focus} Walk`, 'Transit', 'Drive']);
+    expect(footOf(made.bridge)).toEqual([WORDS.swipeMove, WORDS.tapRoute, WORDS.back, WORDS.sendsPosition]);
+    // Transit: facts, nothing sent.
+    await made.press(SWIPE_DOWN);
+    await made.press(TAP);
+    expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
+    expect(made.bridge.words().values).toContain('Not offered');
+    await made.press(DOUBLE_TAP);
+    // Drive: the tap asks at once, a body of version 2 with the reading and the start.
+    made.server.route = WALK;
+    await made.press(SWIPE_DOWN);
+    await made.press(TAP);
+    await made.flush();
+    expect(made.server.posts).toHaveLength(2);
+    const drive = JSON.parse(made.server.posts[1].body);
+    expect([drive.v, drive.mode, drive.to, Object.keys(drive).sort()]).toEqual([2, 'drive', { lat: FOUND.to.lat, lng: FOUND.to.lng }, ['from', 'mode', 't', 'to', 'v']]);
+    expect(headOf(made.bridge)).toBe('Route   Drive   Mill Lane North');
   });
 
-  it('a boarding point no one finds reads Not found over the facts of the way', async () => {
+  it('a function that does not know the find reads Failed with a retry, and a start no one finds Not found, over the facts of the way', async () => {
     const made = await routed({ edit });
-    made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
-    await made.openStop('Ramen lunch');
-    for (const event of [TAP, SWIPE_DOWN, TAP, TAP]) { await made.press(event); await made.flush(); }
-    expect(made.painter.opsOf(made.bridge.pictures.get('hero')).find((op) => op.op === 'text').text).toBe('Not found');
+    made.server.route = 'down';
+    await made.openStop('Suizenji Garden');
+    for (const event of [TAP, SWIPE_DOWN, TAP]) { await made.press(event); await made.flush(); }
+    expect(heroOf(made)).toBe('Failed');
     expect(made.bridge.words().what).toContain('Bus   96   12 min   $3');
+    expect(footOf(made.bridge)).toEqual([WORDS.tapRetry, WORDS.back]);
+    made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
+    await made.press(TAP);
+    await made.flush();
+    expect(heroOf(made)).toBe('Not found');
+    expect(footOf(made.bridge)).toEqual([WORDS.back]);
   });
 });

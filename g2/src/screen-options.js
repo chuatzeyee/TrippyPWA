@@ -34,7 +34,8 @@ export const wayFacts = (option) => [option.duration, option.cost].filter(Boolea
  * The ways to one stop as a list.
  * @param {object} model  a HudModel in state 'ready'
  * @param {{ facts: object, focus?: number, routeOpts?: number[] }} view  facts from stopFacts for
- *   the stop; routeOpts: the ways that may be routed to (app-route.js). picks: the number of each way.
+ *   the stop; routeOpts: the ways that may be routed to, startOpts: the ways that open a Start page
+ *   (app-route.js). picks: the number of each way.
  */
 export function optionsScreen(model, view, measure, look) {
   const t = fitter(measure);
@@ -44,7 +45,7 @@ export function optionsScreen(model, view, measure, look) {
     title: [`${WORDS.options} ${options.length}`, view.facts?.title ?? ''], columns: COLUMNS, withPips: false,
     rows: options.map((option) => [cell(option.word, 0), lineOf(t, option, COLUMNS[1].w - SLACK), cell(option.duration, 2), cell(option.cost, 3)]),
     picks: options.map((unused, i) => i), focus: startFocus(view.focus),
-    tapOf: (pick) => (view.routeOpts?.includes(pick) ? WORDS.tapRoute : WORDS.tapOpen),
+    tapOf: (pick) => (view.startOpts?.includes(pick) ? WORDS.tapStart : view.routeOpts?.includes(pick) ? WORDS.tapRoute : WORDS.tapOpen),
   });
 }
 

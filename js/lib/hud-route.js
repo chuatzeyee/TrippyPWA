@@ -1,4 +1,4 @@
-// A walking route for the glasses: the limits, the words, the answer of the route function read
+// A route for the glasses (a walk, or a drive to where a planned journey starts): the limits, the words, the answer of the route function read
 // with care, and the route made ready to follow (hud-route-progress.js follows it). Pure: no clock,
 // storage or network, and nothing given is changed.
 // The route comes from a routing service working on OpenStreetMap data, through Trippy's own
@@ -10,6 +10,7 @@ import { validPoint, distanceMetres, bearing, compassWord } from './hud-geo.js';
 
 export const ROUTE_LIMITS = Object.freeze({
   walkMaxM: 100000,          // ponytail: the owner had the 5 km limit removed; 100 km stays as a guard against a wrong point
+  driveMaxM: 300000,         // a drive to where a journey starts may be long; the function holds the same line
   arriveM: 25, arriveMaxM: 40,
   offM: 40, offAccuracyCapM: 100, offCount: 3,
   mergeM: 15,
@@ -39,7 +40,7 @@ export const ROUTE_WORDS = Object.freeze({
   // The pages.
   route: 'Route', steps: 'Steps',
   // Labels and fixed values.
-  onto: 'Onto', toGo: 'To go', then: 'Then', head: 'Head', asOf: 'As of', stop: 'Stop', sends: 'Sends', to: 'To', mapData: 'Map data', limit: 'Limit',
+  onto: 'Onto', exit: 'Exit', toGo: 'To go', then: 'Then', head: 'Head', asOf: 'As of', stop: 'Stop', sends: 'Sends', to: 'To', mapData: 'Map data', limit: 'Limit',
   sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '100 km', limitPlain: '3 km',
   // States.
   ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', noPosition: 'No position', offline: 'Offline',
@@ -123,7 +124,9 @@ function joins(step, before, metres) {
 export function buildRoute(wire, { hasGlyph }) {
   const line = wire.line.map(([lat, lng]) => ({ lat, lng }));
   const cum = line.reduce((sums, point, i) => (i === 0 ? [0] : [...sums, sums[i - 1] + (distanceMetres(line[i - 1], point) ?? 0)]), []);
-  const named = wire.steps.map((step) => ({ kind: kindOf(step.kind), at: step.at, name: routeName(step.name, hasGlyph) }));
+  // The exit of a roundabout (a drive) is said before the street it leaves by: "Exit 2   Mill Road".
+  const exitOf = (step) => (step.kind === 'roundabout' && Number.isInteger(step.exit) && step.exit >= 1 && step.exit <= 9 ? `${ROUTE_WORDS.exit} ${step.exit}` : '');
+  const named = wire.steps.map((step) => ({ kind: kindOf(step.kind), at: step.at, name: [exitOf(step), routeName(step.name, hasGlyph)].filter(Boolean).join('   ') }));
   const last = named.length - 1;
   const kept = named.reduce((list, step, i) => {
     if (i === 0 || i === last) return [...list, step];
@@ -166,7 +169,7 @@ export const arriveRadius = (accuracy) => Math.max(ROUTE_LIMITS.arriveM, Math.mi
  * @param {{ fix: { lat: number, lng: number, accuracy: number|null }|null, to: { lat: number, lng: number }|null, nowAge: number, byName?: boolean }} given
  *   nowAge: how old the fix is, in ms; byName: the place is known by name only (a boarding point the
  *   server looks for near the fix), so only the fix is judged here, never 'here' or 'far'
- *   maxM: the farthest a walk may be (a stop with no planned way: WALK_SANE_M; else walkMaxM)
+ *   maxM: the farthest the straight line may be (a stop with no planned way: WALK_SANE_M; a drive: driveMaxM; else walkMaxM)
  * @returns {'ok'|'no-position'|'here'|'far'}
  */
 export function askCheck({ fix, to, nowAge, byName = false, maxM = ROUTE_LIMITS.walkMaxM }) {

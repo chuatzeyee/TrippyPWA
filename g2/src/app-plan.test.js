@@ -10,15 +10,14 @@ import { dayRows, HUD_WORDS as H } from '../../js/lib/hud-rows.js';
 const onStop = (change) => (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => (stop.title === 'Ramen lunch' ? { ...stop, ...change } : stop)) })) });
 
 describe('the plan on the glasses', () => {
-  it('a ride option opens as facts with Pick up, and a tap sends nothing', async () => {
-    const made = await routed({ edit: onStop({ transport_mode: 'taxi', transport_options: [{ mode: 'taxi', label: 'Taxi from Mill Lane to Harbour St', duration: '9 min', cost: '$12-15' }] }) });
+  it('a ride option with no named pick-up opens as facts, and a tap sends nothing', async () => {
+    const made = await routed({ edit: onStop({ transport_mode: 'taxi', transport_options: [{ mode: 'taxi', label: 'Taxi to Harbour St', duration: '9 min', cost: '$12-15' }] }) });
     await made.openStop('Ramen lunch');
     expect(footOf(made.bridge)).toContain(WORDS.tapOpen);
     await made.press(TAP);
     expect(screenOf(made.bridge)).toBe('option');
     const words = made.bridge.words();
-    expect(words.values.trim()).toBe(['Mill Lane', 'Harbour St'].join('\n'));
-    expect(JSON.stringify(words)).toContain(WORDS.pickUp);
+    expect(words.values.trim()).toBe('Harbour St');
     await made.press(TAP);
     await made.flush();
     expect(made.server.posts).toEqual([]);

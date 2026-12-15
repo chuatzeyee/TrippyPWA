@@ -49,3 +49,40 @@ Probe once after the deploy, with a famous public stop near a famous public plac
 trip): A6, whether `name=` matches part of a name (if not, most asks read `unfound`: leave
 `name=` out of `placesUrl` and let the function's own match choose among the 20 nearest); A7,
 whether `lang=en` answers English names where OpenStreetMap holds the local script.
+
+## Where a planned ride begins, and driving routes (plugin 0.9.0)
+
+A body of `"v": 2` is one of two, and anything between them gets 400:
+
+- `{ "v": 2, "t", "find": { "name", "mode" }, "near": { "lat", "lng" } }`: where a planned way
+  starts (a station, a stop, a named pick-up), looked for with Places within 3 km of `near`. The
+  plugin sends the place of the plan before the stop as `near`, and the position of the phone only
+  when the plan has none. The answer is `{"v":1,"linked":true,"ok":true,"to":{"lat","lng","name"}}`
+  or `unfound`. One count of `route_ask()`; one Places credit, two when the named ask finds nothing.
+- `{ "v": 2, "t", "from", "to", "mode": "walk" | "drive" }`: a route by that way. A drive is asked
+  with `mode=drive` and no `avoid`, may be 300 km in a straight line and 500 km by road (one
+  credit up to 500 km), and a roundabout step carries `"exit"`. One count.
+
+Bodies of `"v": 1` (`to`, or `board`) are answered as before, so plugins up to 0.8.0 keep working.
+Plugin 0.9.0 against the function as deployed for 0.8.0 gets 400 for `"v": 2` and shows the facts
+of the way with `Failed`; nothing else breaks. No new secret, no migration.
+
+Ship order: `supabase functions deploy trip-route --no-verify-jwt` first, then the PWA (the
+privacy pages reword the Geoapify row), then upload plugin 0.9.0.
+
+Read from the service's reference on 15 December 2026, not from a live answer:
+
+- Routing modes include `drive`, `transit` and `approximated_transit`. A drive answers in the
+  shape of a walk. No answer of a transit mode is documented (no line, stop or time), so none is
+  asked for: Transit on the glasses shows facts.
+- Credits: one per pair of waypoints, plus one for every completed 500 km, plus one for each
+  `avoid`. The walking request has carried `avoid=ferries` since 0.5.0, so by the reference a
+  walk costs two credits, not one: 2500 asks a day could pass the 3000 free credits. Check the
+  credit count in the Geoapify dashboard after a few walks; if it is two, either drop the
+  `avoid` in `geoapifyUrl` (a walk over a ferry then reads `No route`, as a drive does) or lower
+  `allDay` in `route_ask()`.
+
+Probe once after the deploy, with famous public places only: a find of a main station from a
+square near it (A6, A7 above), a find for mode `taxi` (A8: whether `accommodation`, `airport`,
+`service.taxi` and `public_transport` are accepted together; a 400 shows as `Failed`), and a
+drive through a roundabout (whether `instruction.roundabout_exit` is there).

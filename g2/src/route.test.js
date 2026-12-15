@@ -39,7 +39,7 @@ describe('the Route page of a stop', () => {
     const { route, world } = setup();
     route.open(STOP);
     expect(await route.ask()).toBe(true);
-    expect(world.sent).toEqual([{ from: { lat: world.fix.lat, lng: world.fix.lng }, to: END, board: null }]);
+    expect(world.sent).toEqual([{ from: { lat: world.fix.lat, lng: world.fix.lng }, to: END, board: null, mode: 'walk' }]);
     const now = route.current();
     expect(now.state).toBe('up');
     expect(now.pages).toBe(2);
@@ -110,6 +110,11 @@ describe('the Route page of a stop', () => {
     far.route.open(STOP);
     await far.route.ask();
     expect([stateOf(far.route), far.world.sent.length]).toEqual(['far', 0]);
+    // A walk to a start is held to the walk of the Start rule, whatever the list offered.
+    const start = setup({ at: reading(-3500, 0) });
+    start.route.open({ ...STOP, opt: 0, mode: 'walk', maxM: 3000 });
+    await start.route.ask();
+    expect([stateOf(start.route), start.world.sent.length]).toEqual(['far', 0]);
     far.world.fix = reading(0, 0);
     expect(await far.route.ask()).toBe(false);
     expect(far.world.sent).toEqual([]);

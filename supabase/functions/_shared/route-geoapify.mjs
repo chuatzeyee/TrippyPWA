@@ -1,5 +1,9 @@
-// Walking routes for the glasses plugin, the one file that knows the routing service: Geoapify
-// Routing (https://api.geoapify.com/v1/routing, mode=walk), which works from OpenStreetMap data.
+// Routes for the glasses plugin, the one file that knows the routing service: Geoapify Routing
+// (https://api.geoapify.com/v1/routing, mode=walk or mode=drive), which works from OpenStreetMap data.
+// A drive answers in the shape of a walk (read from the reference of 15 December 2026): the same
+// legs, steps and instruction types, with roundabout_exit on a roundabout. The service also lists
+// mode=transit and mode=approximated_transit, but its reference shows no answer of either (no
+// line, no stop, no time of a ride), so neither is asked for: a step of a ride is never invented.
 // It builds the address of the one request and turns the service's answer into the route of the
 // wire contract. Another provider would be another file like this one; nothing else changes.
 // Pure (Deno and Node, tested in route-geoapify.test.mjs): no clock, no storage, no network, and
@@ -39,15 +43,18 @@ const refused = (reason) => ({ ok: false, reason });
  * @param {{ lat: number, lng: number }} from
  * @param {{ lat: number, lng: number }} to
  * @param {string} key  the GEOAPIFY_KEY secret
+ * @param {'walk'|'drive'} [mode]
  * @returns {string}
  */
-export function geoapifyUrl(from, to, key) {
+export function geoapifyUrl(from, to, key, mode = "walk") {
   const pair = (point) => `${point.lat.toFixed(5)},${point.lng.toFixed(5)}`;
   const query = [
     `waypoints=${pair(from)}%7C${pair(to)}`,
-    "mode=walk",
+    `mode=${mode === "drive" ? "drive" : "walk"}`,
     "details=instruction_details",
-    "avoid=ferries",
+    // A walk never boards a ferry. A drive is asked without it (the service charges a credit for
+    // every avoid) and one that boards a ferry reads as no route (kindOf).
+    ...(mode === "drive" ? [] : ["avoid=ferries"]),
     "units=metric",
     "lang=en",
     "format=geojson",
@@ -99,7 +106,9 @@ function stepsOf(rawSteps, lastIndex, routeMetres) {
     const from = Number.isInteger(raw.from_index) ? raw.from_index : at;
     at = Math.min(lastIndex, Math.max(at, from));
     const metres = Number.isFinite(raw.distance) && raw.distance > 0 ? Math.round(raw.distance) : 0;
-    mapped.push({ kind, at, metres, name: streetName(raw.instruction?.streets) });
+    // The exit of a roundabout, as the service counts it (a drive; a walk seldom has one).
+    const exit = raw.instruction?.roundabout_exit;
+    mapped.push({ kind, at, metres, name: streetName(raw.instruction?.streets), ...(kind === "roundabout" && Number.isInteger(exit) && exit >= 1 && exit <= 9 ? { exit } : {}) });
   }
   const walked = mapped.length > 0 && mapped[mapped.length - 1].kind === "arrive" ? mapped.slice(0, -1) : mapped;
   // "start" and "arrive" are the two ends only: one met on the way reads as "other".
@@ -116,7 +125,7 @@ function stepsOf(rawSteps, lastIndex, routeMetres) {
  *   The line and the steps are not yet cut to the limits of the contract: fitRoute in
  *   ./route-answer.mjs does that.
  */
-export function readGeoapify(status, body) {
+export function readGeoapify(status, body, mode = "walk") {
   if (status === 401 || status === 403) return refused("setup");
   if (status === 429) return refused("busy");
   if (status !== 200) return refused(status >= 400 && status < 500 ? "none" : "service");
@@ -139,7 +148,7 @@ export function readGeoapify(status, body) {
   if (!Number.isFinite(props.distance) || props.distance < 0 || !Number.isFinite(props.time)) return refused("service");
   const metres = Math.max(1, Math.round(props.distance));
   const seconds = Math.max(0, Math.round(props.time));
-  if (metres > ROUTE_LIMITS.routeM) return refused("far");
+  if (metres > (mode === "drive" ? ROUTE_LIMITS.driveRouteM : ROUTE_LIMITS.routeM)) return refused("far");
 
   const line = lineOf(feature.geometry);
   if (!line) return refused("service");

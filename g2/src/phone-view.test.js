@@ -62,7 +62,7 @@ describe('phoneView', () => {
   });
 
   const LOCATION_HELP = 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route.';
-  const DIRECTIONS_HELP = 'Walking route to a stop or to a boarding point, when you ask for one on the glasses. Each request sends the position of this phone and the position of the stop, or the name of the boarding point, through Trippy to Geoapify. Not stored by Trippy.';
+  const DIRECTIONS_HELP = PHONE_WORDS.directionsHelp;
 
   it('the five settings, each a pair with the stored value checked; Location and Directions have Off first and one plain line', () => {
     expect(phoneView(status()).settings).toEqual([

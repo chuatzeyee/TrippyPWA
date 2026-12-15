@@ -8,9 +8,9 @@ Select: tap a day, move to a stop, tap to open
 Stop: one stop in large type, with its time and countdown
 Options: tap a stop for the planned ways there: walk, bus, train
 Trips: name, start date, days to go
-Typical temperatures: the usual range of the season, an estimate
+Typical temperatures: the usual range of the season
 Distance: with Location on (off until you switch it), about how far the next stop is and which way
-Directions: with Directions on too, a walking route to a stop when you ask, or to where your bus or train leaves: the next turn, the distance and time left, a map outline and the steps
+Directions: with Directions on too, a route to a stop when you ask, or to where your bus or train leaves, on foot or by car: the next turn, the distance left, a map outline and the steps
 Offline: the trips last read open with no network
 
 ON THE DASHBOARD
@@ -28,6 +28,6 @@ SET UP
 2. In the Even app: open Trippy, paste the link, press Link glasses
 
 PRIVACY
-Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone. Your position stays on the phone unless you switch Directions on and ask for a route, which sends the phone's position and the stop's, or the name of your boarding point, through Trippy's server to Geoapify for the route. Trippy does not store them. Booking references show only when you turn them on for the link.
+Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone. Your position stays on the phone unless you switch Directions on and ask for a route, which sends the phone's position and the stop's through Trippy's server to Geoapify. Finding your station sends its name and a place of your plan. Trippy does not store them. Booking references show only when you turn them on for the link.
 Powered by Geoapify. Map data © OpenStreetMap contributors.
 Privacy policy: https://chuatzeyee.github.io/TrippyPWA/#/privacy

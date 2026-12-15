@@ -273,12 +273,15 @@ function withWalkable(list, start) {
   return list.map((entry) => {
     const { ride = false, said = false, ...rest } = entry;
     const metres = from && entry.point ? distanceMetres(from, entry.point) : null;
+    // `before` on a stop with planned ways: where the plan has the traveller before it, the place
+    // round which the start of such a way is looked for (hud-start.js). Not set when not known.
+    const before = from && entry.options?.length ? { before: from } : {};
     // After a ride (a train row holds where it is boarded) where the traveller is is not known.
     if (ride || entry.kind === 'train') from = null;
     else if (entry.point) from = entry.point;
-    if (!entry.point && !ride) return rest;
+    if (!entry.point && !ride) return { ...rest, ...before };
     const walkable = !ride && (metres === null || metres <= WALK_SANE_M);
-    if (walkable || entry.kind !== 'stop' || entry.options.length || said) return { ...rest, walkable };
+    if (walkable || entry.kind !== 'stop' || entry.options.length || said) return { ...rest, ...before, walkable };
     const at = rest.detail.findIndex((pair) => pair.key === 'tips' || pair.key === 'notes');
     const pair = { key: 'transport', label: W.transport, value: W.notPlanned };
     return { ...rest, walkable, detail: at < 0 ? [...rest.detail, pair] : [...rest.detail.slice(0, at), pair, ...rest.detail.slice(at)] };

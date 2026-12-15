@@ -42,7 +42,7 @@ describe('privacy policy, Location and Directions in the glasses plugin', () => 
     expect(rows[at - 1].term).toBe('OSRM public router');
     expect(pageText(rows[at - 1])).toContain('Walking directions when you edit an activity');
     const geoapify = pageText(rows[at]);
-    for (const fact of ['Walking routes for the glasses plugin, worked out from OpenStreetMap data, only when you ask for one with Directions on', 'Two sets of map coordinates: where your phone is and where the stop is. No name, account, link or phone address.']) expect(geoapify, fact).toContain(fact);
+    for (const fact of ['Walking and driving routes for the glasses plugin, worked out from OpenStreetMap data, only when you ask for one with Directions on', 'Two sets of map coordinates: where your phone is and where the stop is. No name, account, link or phone address.']) expect(geoapify, fact).toContain(fact);
     expect(pageText(rows.find((row) => row.term === 'Supabase'))).toMatch(/, and a count of walking route requests kept for one day\.?$/);
     expect(lineOf(en, 'retention', 'One day.')).toEqual(['One day. It holds the account and the time, never a position.']);
   });

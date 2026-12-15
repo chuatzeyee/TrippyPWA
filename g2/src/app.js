@@ -40,7 +40,7 @@ const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
 const SCREENS = Object.freeze({ day: dayScreen, select: selectScreen, menu: menuScreen, days: daysScreen, options: optionsScreen });
 // The frames that stand on one stop (nav.js): its page, a way to it, the route.
-const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options']);
+const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options', 'start']);
 const fixedRows = (key, label, value) => [{ key, label, value }];
 
 /**
@@ -177,8 +177,8 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const facts = STOP_VIEWS.has(top.view) ? stopFacts(model, top.stop ?? top.key) : undefined;
     const about = { ...view, facts, opt: top.opt, ...routing.context(top, facts) };
     if (facts && top.view !== 'options') {
-      const stop = { ...about, page: top.page, under: view.page };
-      const spec = top.view === 'route' ? routing.screen(model, stop, look()) : (top.view === 'option' ? optionScreen : detailScreen)(model, stop, measure, look());
+      const stop = { ...about, page: top.page, under: view.page, frame: top };
+      const spec = top.view === 'route' || top.view === 'start' || top.transit ? routing.screen(model, stop, look()) : (top.view === 'option' ? optionScreen : detailScreen)(model, stop, measure, look());
       stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
       return { model, trips, facts, synced, spec };
     }
@@ -309,7 +309,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
     if (step.effect === 'sync') return sync();
     if (step.effect === 'tutorial') tour.replay();
-    if (step.effect === 'ask') { await render(); return routing.ask(); }
+    if (step.effect === 'ask' || step.effect === 'find') { await render(); return routing[step.effect](); }
     if (step.effect === 'refresh') {
       await render();
       return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();

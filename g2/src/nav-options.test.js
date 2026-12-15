@@ -29,6 +29,26 @@ describe('the tap on a stop with planned ways', () => {
   });
 });
 
+describe('a way that names where it starts', () => {
+  it('opens its Start page with a find; the tap there asks for a route by the way in focus, or opens Transit', () => {
+    const opened = navStep(stop, TAP, { options: 1, routeOpts: [], startOpts: [0], findOpts: [0] });
+    // Without a place of the plan to look round the page opens and nothing is sent: its own tap finds.
+    expect(navStep(stop, TAP, { options: 1, routeOpts: [], startOpts: [0], findOpts: [] }).effect).toBeNull();
+    expect([topOf(opened.stack), opened.effect]).toEqual([{ view: 'start', stop: 'stop:x', opt: 0 }, 'find']);
+    const tapOn = (focus, picks = ['walk', 'transit', 'drive']) => navStep(opened.stack, TAP, { picks, focus });
+    expect([topOf(tapOn(2).stack), tapOn(2).effect]).toEqual([{ view: 'route', key: 'stop:x', opt: 0, way: 'drive', page: 0 }, 'ask']);
+    expect([topOf(tapOn(1).stack), tapOn(1).effect]).toEqual([{ view: 'option', key: 'stop:x', opt: 0, transit: true }, null]);
+    expect(tapOn(0, ['find']).effect).toBe('find');
+    expect(tapOn(0, []).stack).toBe(opened.stack);
+    // A switch that goes off closes the route to the start, and the Start page stays.
+    const on = { ...SETTLED, optionCounts: { 'stop:x': 1 }, routeOpts: { 'stop:x': [] }, startOpts: { 'stop:x': [0] }, wayOn: true };
+    const route = tapOn(2).stack;
+    expect(settle(route, on)).toBe(route);
+    expect(topOf(settle(route, { ...on, wayOn: false })).view).toBe('start');
+    expect(topOf(settle(opened.stack, { ...on, startOpts: {} })).view).toBe('detail');
+  });
+});
+
 describe('settle', () => {
   it('closes a route to a way when a switch goes off, and every frame of a way that is gone', () => {
     const route = [...stop, { view: 'options', stop: 'stop:x', focus: 1, key: 1 }, { view: 'route', key: 'stop:x', opt: 1, page: 0 }];

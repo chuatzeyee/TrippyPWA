@@ -139,7 +139,7 @@ describe('boundaries', () => {
   it('the store description fits the 2000 characters of the listing and says what Directions sends', () => {
     const listing = readFileSync(`${ROOT}listing/description.txt`, 'utf8');
     expect(listing.trimEnd().length).toBeLessThanOrEqual(2000);
-    for (const fact of ['Directions: with Directions on too, a walking route to a stop when you ask', 'Your position stays on the phone unless you switch Directions on and ask for a route', 'Trippy does not store them', 'Powered by Geoapify. Map data', 'OpenStreetMap contributors.']) expect(listing, fact).toContain(fact);
+    for (const fact of ['Directions: with Directions on too, a route to a stop when you ask', 'Your position stays on the phone unless you switch Directions on and ask for a route', 'Trippy does not store them', 'Powered by Geoapify. Map data', 'OpenStreetMap contributors.']) expect(listing, fact).toContain(fact);
     expect([...listing].filter((char) => BANNED.includes(char.codePointAt(0)))).toEqual([]);
   });
 
@@ -170,8 +170,9 @@ describe('boundaries', () => {
     expect(route.match(/await fetchRoute\(/g)).toHaveLength(1);
     // The request starts in ask(), which only the tap on the Route page reaches: the effect 'ask'.
     const app = FILES.find((file) => file.path === 'src/app.js').text;
-    expect(app.match(/routing\.ask\(/g)).toHaveLength(1);
-    expect(app).toContain("if (step.effect === 'ask') { await render(); return routing.ask(); }");
+    expect(app.match(/routing\.(ask|find)\(/g)).toBeNull();
+    expect(app.match(/routing\[step\.effect\]\(/g)).toHaveLength(1);
+    expect(app).toContain("if (step.effect === 'ask' || step.effect === 'find') { await render(); return routing[step.effect](); }");
     expect(named(/\.ask\(\)/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app-route.js', 'src/app.js']);
     expect(named(/'ask'/)).toEqual(['src/app.js', 'src/nav.js']);
     // Nothing of the route or of a reading is stored: the route files name no storage.
@@ -255,11 +256,12 @@ describe('boundaries', () => {
     }
     // The phone page says the word in one place only: the line that tells what Directions sends.
     const view = FILES.find((file) => file.path === 'src/phone-view.js').text;
-    const help = "  directionsHelp: 'Walking route to a stop or to a boarding point, when you ask for one on the glasses. Each request sends the position of this phone and the position of the stop, or the name of the boarding point, through Trippy to Geoapify. Not stored by Trippy.',\n";
+    const help = "  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), when you ask for one on the glasses. Each request sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',\n";
     expect(view).toContain(help);
     expect(view.replace(help, '')).not.toMatch(/position|locate|latitude|longitude|\blat\b|\blng\b/i);
-    // Where a reading may go: into the model (app.js), and through route.js into the one request.
-    expect(SOURCES.filter((file) => /\bfix\(\)/.test(file.text)).map((file) => file.path)).toEqual(['src/route.js']);
+    // Where a reading may go: into the model (app.js), through route.js into the one request, and
+    // through start.js into a find when the plan has no place to look round.
+    expect(SOURCES.filter((file) => /\bfix\(\)/.test(file.text)).map((file) => file.path)).toEqual(['src/route.js', 'src/start.js']);
   });
 
   it('the invented reading for the simulator is a door of the dev server alone', () => {

@@ -27,6 +27,11 @@
 // { view: 'option', key, opt }, its facts, where no gesture but the double tap does anything.
 // These frames are pushed, so each double tap goes back one. A stop with no way keeps the tap it
 // had (the next paragraph).
+// A way that names where its journey starts (ctx.startOpts: a boarding point, a named pick-up)
+// opens { view: 'start', stop, opt } instead, with the effect 'find' (start.js) when the plan says where to look (ctx.findOpts; else the tap on that page finds): a short list of
+// the ways to reach that start, a list like any other (its key is the way in focus). Its picks are those ways; the tap on walk or drive pushes
+// { view: 'route', key, opt, way } with the effect 'ask', on transit { view: 'option', key, opt,
+// transit: true } (facts), and on a start that was not found it finds again.
 // Select mode is { view: 'select', key }: the key of the selected row, or MENU_KEY for the Menu
 // row (select-rows.js says which rows there are, in ctx.picks). A day of no rows has nothing to
 // select: the tap opens the Menu there.
@@ -53,7 +58,7 @@ import { moveFocus } from './list-focus.js';
 import { MENU_KEY } from './select-rows.js';
 
 export const ROOT = Object.freeze({ view: 'day', date: null, page: null });
-const LIST_VIEWS = new Set(['menu', 'days', 'trips', 'options']);
+const LIST_VIEWS = new Set(['menu', 'days', 'trips', 'options', 'start']);
 const MENU = Object.freeze({ view: 'menu' });
 
 export const startStack = () => [ROOT];
@@ -98,15 +103,30 @@ function turnStop(stack, by, ctx) {
   return moved(ctx.prevKey ? replaceTop(stack, detail(ctx.prevKey, -1)) : stack);
 }
 
-// One way to a stop, opened: its route page when it may be routed to, else its facts.
-const wayFrame = (key, opt, ctx) => (ctx.routeOpts?.includes(opt) ? { view: 'route', key, opt, page: 0 } : { view: 'option', key, opt });
+// One way to a stop, opened: where it starts when it names that, its route page when it may be
+// routed to, else its facts.
+function openWay(stack, key, opt, ctx) {
+  // The find goes with the opening tap only where it sends no position (ctx.findOpts).
+  if (ctx.startOpts?.includes(opt)) return moved([...stack, { view: 'start', stop: key, opt }], ctx.findOpts?.includes(opt) ? 'find' : null);
+  return moved([...stack, ctx.routeOpts?.includes(opt) ? { view: 'route', key, opt, page: 0 } : { view: 'option', key, opt }]);
+}
+
+// A tap on the Start page: the way in focus (a route by walk or drive is asked for at once, transit
+// opens its facts), or the find again where the page offers that.
+function tapStart(stack, ctx) {
+  const top = topOf(stack);
+  const pick = ctx.picks?.[ctx.focus ?? 0];
+  if (pick === 'find') return moved(stack, 'find');
+  if (pick === 'transit') return moved([...stack, { view: 'option', key: top.stop, opt: top.opt, transit: true }]);
+  return pick === 'walk' || pick === 'drive' ? moved([...stack, { view: 'route', key: top.stop, opt: top.opt, way: pick, page: 0 }], 'ask') : moved(stack);
+}
 
 // A tap on a stop: its ways when the plan has any (the list of two or more, the one way at once);
 // else the direct walk when that may be asked for, else forward.
 function tapStop(stack, ctx) {
   const top = topOf(stack);
   if (ctx.options > 1) return moved([...stack, { view: 'options', stop: top.key }]);
-  if (ctx.options === 1) return moved([...stack, wayFrame(top.key, 0, ctx)]);
+  if (ctx.options === 1) return openWay(stack, top.key, 0, ctx);
   return ctx.routable ? moved(replaceTop(stack, { view: 'route', key: top.key, page: 0 })) : turnStop(stack, 1, ctx);
 }
 
@@ -163,12 +183,13 @@ function tap(stack, ctx) {
   if (top.view === 'select') return moved(replaceTop(stack, top.key === MENU_KEY ? MENU : detail(top.key)));
   if (top.view === 'detail') return tapStop(stack, ctx);
   if (top.view === 'route') return tapRoute(stack, ctx);
+  if (top.view === 'start') return tapStart(stack, ctx);
   // On a list the tap opens the row in focus, whatever container or system event reports it (the
   // firmware has no list here, so the event names no item).
   const pick = ctx.picks?.[ctx.focus ?? 0];
   if (pick === undefined) return moved(stack);
   if (top.view === 'menu') return pick === 'tutorial' ? moved(stack, 'tutorial') : moved(menuPick(stack, pick));
-  if (top.view === 'options') return moved([...stack, wayFrame(top.stop, pick, ctx)]);
+  if (top.view === 'options') return openWay(stack, top.stop, pick, ctx);
   if (top.view === 'days') return moved(pick === ctx.homeDate ? startStack() : dayStack(pick, 0));
   if (top.view === 'trips') return ctx.openable?.includes(pick) ? moved(startStack(), { trip: pick }) : moved(stack);
   return moved(stack);
@@ -196,7 +217,7 @@ function hold(stack) {
  *   (how many planned ways the stop in detail has) and routeOpts (which of them may be routed to), route
  *   ({ state, pages, page, open } of the route frame on screen; open: the Steps page that holds
  *   the step being walked)
- * @returns {{ stack: object[], effect: null|'exit'|'sync'|'refresh'|'ask'|'tutorial'|{ trip: string } }}
+ * @returns {{ stack: object[], effect: null|'exit'|'sync'|'refresh'|'ask'|'find'|'tutorial'|{ trip: string } }}
  *   'sync' reads the feed now, 'refresh' at most once a minute and after the page is drawn; the
  *   stack given is never changed, and an input that does nothing returns that same stack
  */
@@ -221,12 +242,16 @@ function placed(stack, ctx) {
 }
 
 // The frames of the ways to a stop, and whether one has lost what it stood on.
-const isWay = (frame) => frame.view === 'options' || frame.view === 'option' || (frame.view === 'route' && frame.opt !== undefined);
+const isWay = (frame) => frame.view === 'options' || frame.view === 'option' || frame.view === 'start' || (frame.view === 'route' && frame.opt !== undefined);
 function wayGone(frame, ctx) {
   const key = frame.stop ?? frame.key;
   const count = ctx.rowKeys.includes(key) ? ctx.optionCounts?.[key] ?? 0 : 0;
   if (frame.view === 'options') return count < 2;
-  return frame.opt >= count || (frame.view === 'route' && !ctx.routeOpts?.[key]?.includes(frame.opt));
+  if (frame.opt >= count) return true;
+  // What stands on a start goes with it; a route to one also when a switch went off (ctx.wayOn).
+  const onStart = frame.view === 'start' || frame.transit === true || frame.way !== undefined;
+  if (onStart) return !ctx.startOpts?.[key]?.includes(frame.opt) || (frame.view === 'route' && ctx.wayOn !== true);
+  return frame.view === 'route' && !ctx.routeOpts?.[key]?.includes(frame.opt);
 }
 
 /**
@@ -241,7 +266,8 @@ function wayGone(frame, ctx) {
  * @param {{ ready: boolean, sameTrip: boolean, homeDate: string, start: string, end: string, rowKeys: string[], pages: number, homePage: number, routeKeys?: string[] }} ctx
  *   pages: the pages of the day the stack shows; homePage: the index of Home among them, -1 when
  *   that day is not the home day; routeKeys: the rows that may be routed to (none with Directions off);
- *   optionCounts and routeOpts, by row key: how many ways a stop has and which may be routed to
+ *   optionCounts and routeOpts, by row key: how many ways a stop has and which may be routed to;
+ *   startOpts, by row key: the ways that name where they start; wayOn: Location and Directions are on
  */
 export function settle(stack, ctx) {
   if (!ctx.ready || !ctx.sameTrip) return startStack();

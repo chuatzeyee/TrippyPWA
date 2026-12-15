@@ -9,13 +9,17 @@
 // there; the answer then also says "to": { "lat", "lng", "name" }. A name that matches no place
 // well answers "unfound" (../_shared/route-board.mjs). Such an ask is two requests to the
 // service and counts twice.
+// A body of "v": 2 (plugin 0.9.0) is either a find, { "find": { "name", "mode" }, "near": { "lat",
+// "lng" } }: where a planned way starts, looked for within 3 km of a place of the plan, answered
+// with the place alone; or a route by a way, { "from", "to", "mode": "walk" | "drive" }. A drive
+// may be 300 km in a straight line (../_shared/route-request.mjs).
 //
 // Deployed with --no-verify-jwt: the plugin holds no Supabase key and no session. The token of
 // the wearer's calendar link, in the POST body, is the only credential (calendar_feeds.token,
 // migration 029). So the function is no open relay:
 //   - A body that is not the contract gets 400. A malformed or unknown token gets 200 with
 //     {"v":1,"linked":false}, as the calendar feed does.
-//   - Two points more than 6 km apart are refused before anything is looked up.
+//   - Two points more than 100 km apart (300 km for a drive) are refused before anything is looked up.
 //   - Each ask is counted by route_ask() (migration 030): 20 an hour and 60 a day for an account, 2500 a day
 //     for everyone, under the free quota of the service. Without that function, without the
 //     GEOAPIFY_KEY secret or without the database settings the answer is "setup": nothing runs

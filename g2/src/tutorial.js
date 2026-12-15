@@ -4,7 +4,7 @@
 // Once: the release last shown is kept on the phone (the storage of the Even app, and the WebView's
 // own as a second copy), and it is written as soon as the first slide is up, so a wearer who leaves
 // halfway is not shown it again. A release is the major and minor number: 0.7.1 after 0.7.0 does
-// not play it again, 0.8.0 does. Nothing here is trip data, and nothing leaves the phone.
+// not play it again, 0.8.0 and 0.9.0 do. Nothing here is trip data, and nothing leaves the phone.
 // The slides are no frame of the stack (nav.js): while one is up every gesture is its own. Press
 // and swipe down go on, swipe up goes back, double press skips; after the last slide, or a skip,
 // the page under it shows (the Menu of a launch, a fixed page, or the Menu it was picked from).

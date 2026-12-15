@@ -92,7 +92,8 @@ function turnScreen(t, model, view, look, pages) {
   const drawn = isDrawn(look);
   const words = routeView(route.route, route.prog, { stale: route.stale, asOf: route.asOf, where: view.way ? '' : facts.where });
   const turn = drawn ? TURN : { ...TURN, ...TURN.alone };
-  const top = header(t, model, look, [R.route, stopTitle(t, view)], { withPips: false });
+  // A route to where a journey starts names its way (Walk, Drive) before the name of the start.
+  const top = header(t, model, look, [R.route, ...(view.way?.head ? [view.way.head] : []), stopTitle(t, view)], { withPips: false });
   const containers = [
     ...top.boxes,
     text(3, 'turn', { x: turn.x, y: turn.y, w: turn.w, h: turn.h }, padded([words.word, words.turn], 2), { color: COLOR.bright }),

@@ -41,7 +41,7 @@ export const WORDS = Object.freeze({
   firstDay: 'First day', lastDay: 'Last day', oneDay: 'One day', firstStop: 'First stop', lastStop: 'Last stop', oneStop: 'One stop', menuBelow: 'Menu below',
   tapMenu: tap('Menu'), tapSelect: tap('Select'), tapOpen: tap('Open'), tapNext: tap('Next'), tapRetry: tap('Retry'), tapSync: tap('Sync'),
   // The walking route (screen-route.js): its page words and labels are the model's (ROUTE_WORDS in js/lib/hud-route.js).
-  tapRoute: tap('Route'), tapAsk: tap('Ask'), swipeSteps: swipe('Steps'),
+  tapRoute: tap('Route'), tapFind: tap('Find'), tapAsk: tap('Ask'), swipeSteps: swipe('Steps'),
   back: double('Back'), exit: double('Exit'), toHome: double(HUD_WORDS.home),
   holdMenu: hold('Menu'),
   syncing: 'Syncing',
@@ -49,6 +49,8 @@ export const WORDS = Object.freeze({
   options: 'Options', option: 'Option', tapOptions: tap('Options'), routeLabel: 'Route', switchLabel: 'Switch',
   locationOff: 'Location off', directionsOff: 'Directions off', noBoarding: 'No boarding point', noPlace: 'No place', pickUp: 'Pick up',
   switchLocation: 'Phone, this app, Location', switchDirections: 'Phone, this app, Directions',
+  // The Start page (screen-start.js): what the tap on a way sends. Its other words are the model's (START_WORDS in js/lib/hud-start.js).
+  sendsPosition: 'Sends position',
   // The tutorial (screen-tutorial.js) and its Menu item.
   tutorial: 'Tutorial', tapStart: tap('Start'), skip: double('Skip'),
 });
