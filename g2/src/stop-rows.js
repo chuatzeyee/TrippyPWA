@@ -16,12 +16,12 @@ export const PER_PAGE = 4;
 // The mark of a fact by its key (art-icons.js; one and two are the circled digits of the brand).
 const KEY_MARK = Object.freeze({
   length: 'clock', booking: 'ticket', state: 'ticket', seats: 'ticket', reference: 'ticket', venue: 'place', address: 'place', to: 'place',
-  gettingThere: 'way', tips: 'tip', notes: 'note', operator: 'ride', via: 'ahead', fare: 'money', cost: 'money', name: 'stay', nights: 'night',
+  gettingThere: 'way', transport: 'way', tips: 'tip', notes: 'note', operator: 'ride', via: 'ahead', fare: 'money', cost: 'money', name: 'stay', nights: 'night',
   sendBy: 'bookby', send: 'bookby', arrives: 'bookby', day: 'bookby', item: 'bookby', from: 'from', carrier: 'luggage', step1: 'one', step2: 'two',
 });
 // A fact whose mark does not say what the value is keeps its word in front ("Arrives Sun 13 Dec";
 // "Seats No reservation", which bare beside "Booked" under the one ticket would read as its denial).
-const WORDED = new Set(['sendBy', 'send', 'arrives', 'day', 'via', 'seats']);
+const WORDED = new Set(['sendBy', 'send', 'arrives', 'day', 'via', 'seats', 'transport']);
 // The pairs the top block says in its own way: the large time, and the ride as the length.
 const TOP_KEYS = new Set(['time', 'ride']);
 const PLACE_KEYS = Object.freeze(['venue', 'name', 'item', 'operator', 'address']);

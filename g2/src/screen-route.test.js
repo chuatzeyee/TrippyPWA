@@ -150,7 +150,8 @@ describe('the state page', () => {
       }
     }
     expect(lines(screen({ state: 'far' }), 'labels')).toEqual(['Limit', ' ', ' ', ' ']);
-    expect(lines(screen({ state: 'far' }), 'values')).toEqual(['100 km', ' ', ' ', ' ']);
+    // A stop with no planned way has the short limit of a sane walk.
+    expect(lines(screen({ state: 'far' }), 'values')).toEqual(['3 km', ' ', ' ', ' ']);
     for (const state of STATES.filter((entry) => !['ready', 'asking', 'far'].includes(entry))) expect([state, lines(screen({ state }), 'values')]).toEqual([state, [' ', ' ', ' ', ' ']]);
   });
 

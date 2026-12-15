@@ -6,7 +6,8 @@
 //   Option: one way that has no route to show, in the look of a Stop page (stop-look.js): the mode
 //     in large words, the stop it leads to, its line, time and cost under that, and under the rule
 //     where it starts and ends and why there is no route (a switch that is off, with where to
-//     switch it on, or a way that names no boarding point).
+//     switch it on, or a way that names no boarding point). A ride (taxi, car, ride hail) never
+//     has a route: its page is its facts, with Pick up when the plan names where.
 // Labelled facts only; every text is fitted here.
 import { fitter } from './text-fit.js';
 import { WORDS } from './words.js';
@@ -62,7 +63,8 @@ export function optionScreen(model, view, measure, look) {
   const word = t.one(option.word);
   const title = titleLines(t, facts.title, room).lines;
   const where = t.fit([option.line, option.duration, option.cost].map(t.one).filter(Boolean).join(GAP), room);
-  const rows = [[H.from, option.from], [H.to, option.to], [WORDS.routeLabel, view.why?.route], [WORDS.switchLabel, view.why?.how]]
+  // A ride starts where the plan says it picks up; any other way where it is boarded.
+  const rows = [[option.kind === 'private' ? WORDS.pickUp : H.from, option.from], [H.to, option.to], [WORDS.routeLabel, view.why?.route], [WORDS.switchLabel, view.why?.how]]
     .map(([label, value]) => ({ label, words: t.fit(t.one(value ?? ''), VALUE_ROOM) })).filter((row) => row.words);
   const top = header(t, model, look, [WORDS.option, facts.title], { withPips: false });
   const bottom = foot(t, [[WORDS.back, RANK.keep]]);

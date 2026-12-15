@@ -1189,3 +1189,7 @@
 @keyframes atl-spin {
   to { transform: translate(-50%, -50%) rotate(360deg); }
 }
+/* Plan transport (transport-fill-button.js): a row of the day board, between its head and the days. */
+[data-view="atlas"][data-view] .td-transport-fill { border: 1px solid var(--atl-rule); border-top: 0; border-bottom: 0; background: var(--surface-solid); }
+[data-view="atlas"][data-view] .td-transport-fill-btn { min-width: 11.5rem; }
+[data-view="atlas"][data-view] .td-transport-fill + .td-day-card { border-top: 1px solid var(--atl-rule); }

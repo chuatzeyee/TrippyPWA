@@ -686,6 +686,9 @@ function createController(overlay, { returnFocus, onChange, draft, guideSeen }) 
       const { data, error } = await saveTripWithItinerary(wizardState, itinerary, { onProgress });
       if (error || !data?.id) throw new Error(error || 'No trip returned');
       saved = { id: data.id, title: data.title || itinerary.tripTitle };
+      // An imported plan stores no transport options: they are planned in the background, never awaited.
+      import('../services/transport-fill.js').then((m) => m.fillTransport(data.id))
+        .catch((err) => logger.warn('data', 'Transport fill after import failed', { error: err?.message }));
       if (doc) {
         ref('doc-text').value = '';
       } else {

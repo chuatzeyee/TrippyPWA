@@ -56,7 +56,7 @@ OpenStreetMap knows. A stop without coordinates gets no Route.
 | Ready | what a tap on Ask sends (`Sends  Position and stop`), to whom (`To  Trippy, then Geoapify`) and whose map data (`Map data  OpenStreetMap`); nothing has been sent yet |
 | Route, page 1 | an arrow for the next turn, its word and the distance to it, a map outline (north up: the route, the stop as a square, the phone as a ring, a scale bar, the OpenStreetMap credit), then `Head`, `Onto`, `To go` (distance and time left) and `Then` |
 | Steps | every step of the walk, eight a page, a mark at the one under way |
-| States | `Asking`, `Arrived`, `Here`, `Off route` (tap asks again), `Too far` (more than 100 km in a straight line), `No route`, `No position`, `Busy`, `Not set up`, `Offline`, `Failed` |
+| States | `Asking`, `Arrived`, `Here`, `Off route` (tap asks again), `Too far` (more than 100 km in a straight line for a planned walk, more than 3 km for a stop with no planned way), `No route`, `No position`, `Busy`, `Not set up`, `Offline`, `Failed` |
 
 What the plugin does, and never does:
 
@@ -131,6 +131,19 @@ planned way keeps the tap it had (the direct walk above, or Next).
 - Not settled without the live service (probe once at ship with a famous public stop): whether
   Places matches part of a name (A6), and whether it answers English names where the map holds
   the local script (A7). Either way the fallback is `Not found`, never a guess.
+
+Following the plan (plugin 0.8.0). The ways of a stop are the ones the app shows under it, read
+by one shared rule (`js/lib/transport-kind.js`, held equal to the server's copy by a test): walk, public or private.
+
+- Walk: the walking route to the stop. Public: the walk to the boarding point, as above.
+- Private (taxi, car, ride hail): no Route page exists for it. The Option page shows the mode,
+  the time, the cost and `Pick up` when the plan names where. Nothing is asked for and no
+  position is sent.
+- A stop with no planned way: a straight walking route is offered only when the stop is not
+  itself a ride (its category, its title or its own mode) and lies within 3 km in a straight line
+  of the place before it (the row before, else the stay of the night). The phone checks the same
+  3 km against its own position before an Ask and reads `Too far` without sending anything.
+  Otherwise the Stop page reads `Transport Not planned` and a tap is Next.
 
 Without the owner's setup of the server (Geoapify key, migration, deploy) every request answers
 `Not set up`, and nothing else in the plugin changes.

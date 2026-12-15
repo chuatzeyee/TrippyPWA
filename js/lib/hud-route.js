@@ -40,7 +40,7 @@ export const ROUTE_WORDS = Object.freeze({
   route: 'Route', steps: 'Steps',
   // Labels and fixed values.
   onto: 'Onto', toGo: 'To go', then: 'Then', head: 'Head', asOf: 'As of', stop: 'Stop', sends: 'Sends', to: 'To', mapData: 'Map data', limit: 'Limit',
-  sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '100 km',
+  sendsValue: 'Position and stop', sendsBoard: 'Position and stop name', toValue: 'Trippy, then Geoapify', mapValue: 'OpenStreetMap', limitValue: '100 km', limitPlain: '3 km',
   // States.
   ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', noPosition: 'No position', offline: 'Offline',
   none: 'No route', unfound: 'Not found', busy: 'Busy', setup: 'Not set up', failed: 'Failed', off: 'Off route',
@@ -166,14 +166,15 @@ export const arriveRadius = (accuracy) => Math.max(ROUTE_LIMITS.arriveM, Math.mi
  * @param {{ fix: { lat: number, lng: number, accuracy: number|null }|null, to: { lat: number, lng: number }|null, nowAge: number, byName?: boolean }} given
  *   nowAge: how old the fix is, in ms; byName: the place is known by name only (a boarding point the
  *   server looks for near the fix), so only the fix is judged here, never 'here' or 'far'
+ *   maxM: the farthest a walk may be (a stop with no planned way: WALK_SANE_M; else walkMaxM)
  * @returns {'ok'|'no-position'|'here'|'far'}
  */
-export function askCheck({ fix, to, nowAge, byName = false }) {
+export function askCheck({ fix, to, nowAge, byName = false, maxM = ROUTE_LIMITS.walkMaxM }) {
   const L = ROUTE_LIMITS;
   const metres = !isObject(fix) ? null : byName ? (validPoint(fix.lat, fix.lng) ? 0 : null) : distanceMetres(fix, to);
   if (metres === null || !isAmount(nowAge) || nowAge > L.fixFreshMs) return 'no-position';
   if (isAmount(fix.accuracy) && fix.accuracy > L.fixRoughM) return 'no-position';
   if (byName) return 'ok';
   if (metres <= arriveRadius(fix.accuracy)) return 'here';
-  return metres > L.walkMaxM ? 'far' : 'ok';
+  return metres > maxM ? 'far' : 'ok';
 }

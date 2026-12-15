@@ -177,7 +177,7 @@ describe('Directions on', () => {
     const far = await routed({ reading: reading(STOP.lat - 1, STOP.lng) });
     await askRoute(far);
     expect([stateOf(far), far.server.posts.length]).toEqual(['Too far', 0]);
-    expect(far.bridge.words().values).toBe('100 km\n \n \n ');
+    expect(far.bridge.words().values).toBe('3 km\n \n \n ');
     expect(far.bridge.words().what).toBe(' \nRamen lunch\nAbout 110 km N');
   });
 

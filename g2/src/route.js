@@ -17,6 +17,7 @@
 import { ROUTE_LIMITS as L, buildRoute, askCheck } from '../../js/lib/hud-route.js';
 import { progress } from '../../js/lib/hud-route-progress.js';
 import { distanceMetres } from '../../js/lib/hud-geo.js';
+import { WALK_SANE_M } from '../../js/lib/hud-options.js';
 
 // A stop whose place moved more than this in the plan is another stop: its route is dropped.
 const MOVED_M = 25;
@@ -85,7 +86,8 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       // A reading that has grown old: one single reading is awaited first.
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
       if (mine !== epoch) return false;
-      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, byName: Boolean(target.board) });
+      // A stop with no planned way is walked to only when it is a sane walk from here.
+      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, byName: Boolean(target.board), maxM: target.opt === null ? WALK_SANE_M : L.walkMaxM });
       // A refusal on the phone shows as itself, also over a route that was held for this stop.
       if (check !== 'ok') { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
       held = null;

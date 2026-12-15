@@ -52,6 +52,8 @@ import { daySkySlots } from '../views/shared/day-sky-rows.js';
 import { liveDayClock, nowTimeFor } from '../views/shared/day-now-row.js';
 import { getProfileSummary, profileSummaryReady, mergeProfileSummary } from '../data/profile-cache.js';
 import { nationalityName } from '../data/nationalities.js';
+import { optionKind } from '../lib/transport-kind.js';
+import { transportFillHtml, bindTransportFill } from './transport-fill-button.js';
 import {
   notesHtml, statusCardHtml, assemblePlanPanel, assembleSidePanels, assembleLandingWrap, shouldJumpToToday, isRebuild, openSectionFrom,
   classicSkeletonHtml, landingSkeletonHtml, buildLanding, SECTION_TARGETS, spendingFigures, budgetRingHtml,
@@ -369,13 +371,8 @@ function renderTripFooter(trip) {
   return `<div class="td-footer"><div class="td-footer-pills">${pills.join('')}</div>${credit}</div>`;
 }
 
-function classifyTransportType(mode) {
-  if (!mode) return 'private';
-  const m = mode.toLowerCase().trim();
-  if (m === 'walk' || m === 'bicycle') return 'walk';
-  if (['tram', 'bus', 'train', 'metro', 'mrt', 'subway', 'ferry'].includes(m)) return 'public';
-  return 'private';
-}
+// The kind of a way (walk, public, private): the one reading the glasses and the server share.
+const classifyTransportType = optionKind;
 
 function parseTransportLeg(text) {
   if (!text) return null;
@@ -680,7 +677,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
     : '';
 
   return `
-    ${!isFirst ? renderGettingThere(activity) : ''}
+    ${renderGettingThere(activity)}
     <div class="td-activity">
       ${time ? `<div class="td-activity-time">${activityTimeHtml(time)}</div>` : '<div class="td-activity-time"></div>'}
       <div class="td-activity-dot" data-time="${esc(time)}"></div>
@@ -2648,7 +2645,7 @@ function renderDayPicker(app, loaded, opts = {}) {
             `;
   }).join('');
   const planPanel = assemblePlanPanel({
-    landing, sectionCardsHtml: buildSectionCards(trip.extras, total, trip, animate, Boolean(landing)), dayCardsHtml,
+    landing, sectionCardsHtml: buildSectionCards(trip.extras, total, trip, animate, Boolean(landing)), dayCardsHtml: transportFillHtml(trip, _canBook) + dayCardsHtml,
     tz: trip.timezone || trip.wizard_state?.destination?.timezone || '',
     sidebarHtml: landing ? '' : renderSidebar(trip, days, sym, totalCost, tripCode),
     backButtonHtml: `<button class="td-back-inline" data-action="back">${ICONS.arrowBack} Back to Trips</button>`,
@@ -2725,6 +2722,7 @@ function renderDayPicker(app, loaded, opts = {}) {
     wrap.querySelector('[data-panel="plan"]')?.insertAdjacentHTML('afterbegin', compareEntryHtml(trip));
   }
   bindAirlineLogos(wrap, signal);
+  bindTransportFill(wrap, trip, () => { if (_view === view) refreshTripInPlace({ force: true }); });
   const unpublishFooter = publishFooterHeight(app);
   if (unpublishFooter) view.cleanups.push(unpublishFooter);
   // Bookings that change days offer a re-plan of those days (spec 003, US2).

@@ -12,7 +12,7 @@ describe('stopOptions', () => {
   it('reads each option into facts, the recommended one first, the boarding point from the first ride', () => {
     const made = stopOptions({ transport_mode: 'bus', transport_duration: '12 min', transport_options: OPTIONS });
     expect(made.map((option) => option.word)).toEqual(['Bus', 'Walk', 'MRT']);
-    expect(made[0]).toEqual({ kind: 'public', word: 'Bus', mode: 'bus', line: '96', from: 'Mill Lane', to: 'Harbour St', duration: '12 min', cost: '$3', board: 'Mill Lane' });
+    expect(made[0]).toEqual({ kind: 'public', word: 'Bus', mode: 'bus', line: '96', from: 'Mill Lane', to: 'Harbour St', duration: '12 min', cost: '$3', board: 'Mill Lane', pickup: '' });
     expect(made[1]).toMatchObject({ kind: 'walk', line: '450 m', board: '' });
     expect(made[2]).toMatchObject({ kind: 'public', line: 'Blue Line', board: 'Mill Lane Station' });
   });

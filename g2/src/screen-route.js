@@ -63,7 +63,7 @@ function stateScreen(t, model, view, look) {
   const title = titleLines(t, stopTitle(t, view), room).lines;
   const where = t.fit(view.way ? spaced(t, view.way.where) : t.one(facts.where), room);
   const sends = view.way?.byName ? [{ label: R.sends, value: R.sendsBoard }, ...SENDS.slice(1)] : SENDS;
-  const pairs = route.state === 'ready' || route.state === 'asking' ? sends : route.state === 'far' ? [{ label: R.limit, value: R.limitValue }] : [];
+  const pairs = route.state === 'ready' || route.state === 'asking' ? sends : route.state === 'far' ? [{ label: R.limit, value: view.way ? R.limitValue : R.limitPlain }] : [];
   const rows = pairs.map((pair) => ({ label: pair.label, words: t.fit(spaced(t, pair.value), VALUE_ROOM) }));
   const top = header(t, model, look, [R.route, model.day.dateLine, model.day.dayOf]);
   const bottom = foot(t, [[QUIET.has(route.state) || route.askable === false ? '' : route.state === 'ready' ? WORDS.tapAsk : WORDS.tapRetry, RANK.keep], [backWords(model, view), RANK.keep]]);

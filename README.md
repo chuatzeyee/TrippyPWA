@@ -157,6 +157,18 @@ npx supabase functions deploy trip-connectivity --no-verify-jwt --project-ref <p
 
 It needs `GEMINI_API_KEY` and `SERPER_API_KEY` (or `TAVILY_API_KEY`), and no new secrets. Its checks count in the same daily budget as suggested alternatives (150 a day per user).
 
+### Transport options for every stop
+
+Every stop shows the planned ways to get there under Getting There: a walk when it is short, public transport with its line and where to board and alight, and a ride with a fare range. A generated plan has them from the start. An imported plan gets them after it is saved, and any trip whose stops lack them has a Plan transport button above its day cards (owner and editors). Only stops with no options are filled; nothing already written is changed. The first stop of a trip starts from home at city level, the first stop of a day from the stay of the night before.
+
+The `fill-transport` edge function does it, about 20 stops per call, with the shared Gemini chain. It keeps the gateway's JWT check on:
+
+```bash
+npx supabase functions deploy fill-transport --project-ref <project-ref> --yes
+```
+
+No migration and no new secret. Its calls count in the same daily budget as suggested alternatives (60 a day per user). See `supabase/functions/fill-transport/DEPLOY.md`.
+
 ### Calendar
 
 Settings has a Calendar section with two ways to get your trips into a calendar app. Both show the trips you own that are current or coming: days, timed stops, stays, flights and ground legs, luggage forwarding and book-by dates, with alerts.

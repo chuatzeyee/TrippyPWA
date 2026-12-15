@@ -8,8 +8,8 @@ import { trainLegs } from './trains.js';
 import { isBookedStay, stayInfo, bookByDate, isoToUtc } from './trip-extras.js';
 import { checklistKey, legacyChecklistKey } from './tick-keys.js';
 import { clock } from './hud-text.js';
-import { validPoint } from './hud-geo.js';
-import { stopOptions } from './hud-options.js';
+import { validPoint, distanceMetres } from './hud-geo.js';
+import { stopOptions, isRideStop, WALK_SANE_M } from './hud-options.js';
 
 /** Every fixed English word the glasses show, in one place. */
 export const HUD_WORDS = Object.freeze({
@@ -37,6 +37,8 @@ export const HUD_WORDS = Object.freeze({
   ended: 'Ended', notStored: 'Not stored', syncing: 'Syncing',
   // The typical weather of a day (a seasonal estimate) and where a stop lies from the phone.
   typical: 'Typical', here: 'Here',
+  // A stop the plan holds no way to, that is no sane walk (hud-options.js): a labelled state.
+  transport: 'Transport', notPlanned: 'Not planned',
   // A count of nights beside its mark on the glasses ("2 nights").
   nightOne: 'night', nightMany: 'nights',
 });
@@ -84,6 +86,7 @@ export function shortDate(iso) {
 const LABELS = Object.freeze({
   time: W.time, booking: W.booking, reference: W.reference, venue: W.venue, address: W.address, gettingThere: W.gettingThere, tips: W.tips, notes: W.notes,
   state: W.state, operator: W.operator, via: W.via, ride: W.ride, seats: W.seats, fare: W.fare, name: W.name, nights: W.nights,
+  transport: W.transport,
   sendBy: W.sendBy, send: W.send, from: W.from, to: W.to, arrives: W.arrives, carrier: W.carrier, cost: W.cost, item: W.item, day: W.day,
 });
 const details = (pairs) => pairs.map(([key, value]) => ({ key, label: LABELS[key], value: clean(value) })).filter((row) => row.value);
@@ -147,7 +150,8 @@ function stopRow(stop, id, minutes, passed, refs) {
   const booked = bookingWords(stop.booking);
   const lasts = length >= 5 && length <= DAY_MINUTES ? rideWords(length) : '';
   // `options`: the planned ways to the stop (hud-options.js), on a stop alone.
-  return { options: stopOptions(stop), ...row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
+  // `ride`: the stop is itself a journey (a taxi, a train), so never a straight walk.
+  return { options: stopOptions(stop), ride: isRideStop(stop), said: Boolean(clean(stop.getting_there)), ...row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
     ['time', [clock(minutes), lasts]],
     ['booking', booked],
     ['reference', refs && booked ? stop.booking.ref : ''],
@@ -259,6 +263,28 @@ function mergeTimed(stops, timed) {
   }, stops);
 }
 
+// `walkable` on every row that has a place: false when a straight walking route to it must not be
+// offered, because the stop is a ride or lies more than WALK_SANE_M from the place before it (the
+// row before, else the stay of the night; not a ride). With nothing to measure from it stays true, and the
+// phone judges by its own position (askCheck of hud-route.js). A stop with no planned way and no
+// words on getting there that is not walkable says so: Transport, Not planned.
+function withWalkable(list, start) {
+  let from = start;
+  return list.map((entry) => {
+    const { ride = false, said = false, ...rest } = entry;
+    const metres = from && entry.point ? distanceMetres(from, entry.point) : null;
+    // After a ride (a train row holds where it is boarded) where the traveller is is not known.
+    if (ride || entry.kind === 'train') from = null;
+    else if (entry.point) from = entry.point;
+    if (!entry.point && !ride) return rest;
+    const walkable = !ride && (metres === null || metres <= WALK_SANE_M);
+    if (walkable || entry.kind !== 'stop' || entry.options.length || said) return { ...rest, walkable };
+    const at = rest.detail.findIndex((pair) => pair.key === 'tips' || pair.key === 'notes');
+    const pair = { key: 'transport', label: W.transport, value: W.notPlanned };
+    return { ...rest, walkable, detail: at < 0 ? [...rest.detail, pair] : [...rest.detail.slice(0, at), pair, ...rest.detail.slice(at)] };
+  });
+}
+
 /**
  * The rail of one day, in order: book-by deadlines, check-outs and untimed luggage first, then the
  * stops with timed luggage merged in, check-ins last.
@@ -277,11 +303,13 @@ export function dayRows({ trip, day, date, deviceToday, nowMinutes, refs, bookBy
     ...hops.filter(({ hop }) => dateOnly(hop.sendOn) === date).map(({ hop, n }) => luggageRow(hop, n, true, nowMinutes, refs)),
     ...hops.filter(({ hop }) => dateOnly(hop.arrives) === date).map(({ hop, n }) => luggageRow(hop, n, false, nowMinutes, refs)),
   ];
-  return [
+  // Where the traveller wakes: the stay of the night before, when it stores its place.
+  const woke = stays.map(({ stay }) => (dateOnly(stay.checkIn) && dateOnly(stay.checkIn) < date && date <= dateOnly(stay.checkOut) ? validPoint(stay.lat, stay.lng) : null)).find(Boolean) ?? null;
+  return withWalkable([
     ...(bookBy === false ? [] : bookByRows(trip, deviceToday)),
     ...stays.filter(({ stay }) => dateOnly(stay.checkOut) === date).map(({ stay, n }) => stayRow(stay, n, false, nowMinutes, refs)),
     ...luggage.filter((entry) => entry.minutes === null),
     ...mergeTimed(stopRows(day, legs, nowMinutes, refs), luggage.filter((entry) => entry.minutes !== null)),
     ...stays.filter(({ stay }) => dateOnly(stay.checkIn) === date).map(({ stay, n }) => stayRow(stay, n, true, nowMinutes, refs)),
-  ];
+  ], woke);
 }

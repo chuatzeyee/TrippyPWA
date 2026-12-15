@@ -183,7 +183,7 @@ export function stopFacts(model, rowKey) {
     where: typeof row.where === 'string' ? row.where : '', point: isObject(row.point) ? row.point : null,
     pairs: listOf(row.detail), position: { n: rowIndex + 1, of: rows.length }, nextKey: keyAt(rowIndex + 1), prevKey: keyAt(rowIndex - 1),
     length: typeof row.length === 'string' ? row.length : '', passed: hasPassed(model, row), word: wordOf(model, row, pill),
-    options: listOf(row.options),
+    options: listOf(row.options), walkable: row.walkable !== false,
   };
 }
 

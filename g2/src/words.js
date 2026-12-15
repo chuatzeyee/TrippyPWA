@@ -47,7 +47,7 @@ export const WORDS = Object.freeze({
   syncing: 'Syncing',
   // The planned ways to a stop (screen-options.js): the list, one way, and why it has no route.
   options: 'Options', option: 'Option', tapOptions: tap('Options'), routeLabel: 'Route', switchLabel: 'Switch',
-  locationOff: 'Location off', directionsOff: 'Directions off', noBoarding: 'No boarding point', noPlace: 'No place',
+  locationOff: 'Location off', directionsOff: 'Directions off', noBoarding: 'No boarding point', noPlace: 'No place', pickUp: 'Pick up',
   switchLocation: 'Phone, this app, Location', switchDirections: 'Phone, this app, Directions',
   // The tutorial (screen-tutorial.js) and its Menu item.
   tutorial: 'Tutorial', tapStart: tap('Start'), skip: double('Skip'),

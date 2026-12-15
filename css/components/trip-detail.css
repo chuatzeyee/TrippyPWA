@@ -4598,3 +4598,14 @@ a.td-activity-photo-credit:hover { text-decoration: underline; }
   font: var(--text-caption);
   color: var(--ink-secondary);
 }
+
+/* Plan transport: one labelled button above the day cards, for a trip whose stops have no ways yet. */
+.td-transport-fill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+}
+.td-transport-fill-label { font-size: 0.85rem; color: var(--ink-secondary); }
+.td-transport-fill-btn { flex: none; min-width: 11.5rem; min-height: 40px; }

@@ -9,24 +9,19 @@
 // ponytail: only the first ride of a label is read. A chain in one label ("Bus 4 from A to B, then
 // Tram 2 from B to C") shows its first leg; the app writes chains as separate options.
 import { plainDashes } from './plain-text.js';
+import { optionKind, isRideStop, WALK_SANE_M } from './transport-kind.js';
+
+// The one reading of a kind and of a ride stop, shared with the app and the server.
+export { optionKind, isRideStop, WALK_SANE_M };
 
 export const OPTION_MAX = 3;
 const CAPS = Object.freeze({ word: 16, line: 60, place: 80, fact: 16 });
-const WALK = /^(walk|walking|on foot|foot|bicycle|bike|cycle)$/;
-const PUBLIC = /\b(tram|bus|train|metro|mrt|subway|ferry|transit|public|rail|railway|lrt|monorail|coach|boat|shinkansen|underground|tube|skytrain|streetcar|cable ?car|gondola|ropeway|funicular)\b/;
 // Modes written as initials stay in capitals.
 const INITIALS = new Set(['mrt', 'lrt', 'mtr', 'jr', 'bts', 'brt']);
 const MODE_LEAD = /^(Tram|Bus|Train|Metro|MRT|Ferry|Subway|Line|Route)\s+/i;
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const cut = (value, max) => Array.from(typeof value === 'string' || typeof value === 'number' ? plainDashes(String(value)).replace(/\s+/g, ' ').trim() : '').slice(0, max).join('').trim();
-
-/** walk, public or private for a mode word, as the app sorts them; transit and public are public. */
-export function optionKind(mode) {
-  const word = typeof mode === 'string' ? mode.toLowerCase().trim() : '';
-  if (WALK.test(word)) return 'walk';
-  return PUBLIC.test(word) ? 'public' : 'private';
-}
 
 // One leg of a label: { walk, service, from, to, rest }. Never throws.
 function readLeg(text) {
@@ -71,6 +66,8 @@ function optionOf(source) {
   return {
     kind, word, mode: mode.toLowerCase(), line: line.toLowerCase() === word.toLowerCase() ? '' : line, from, to: cut(leg.to, CAPS.place),
     duration: cut(source.duration, CAPS.fact), cost: cut(source.cost, CAPS.fact), board: kind === 'public' ? from : '',
+    // Where a ride picks the traveller up, when the plan names it.
+    pickup: kind === 'private' ? from : '',
   };
 }
 
@@ -81,7 +78,7 @@ function optionOf(source) {
  * @returns {Array<{ kind: 'walk'|'public'|'private', word: string, mode: string, line: string, from: string, to: string, duration: string, cost: string, board: string }>}
  *   at most three; word: the mode as a word ("Bus"); line: the service or what the label says
  *   beside it; board: the name of the boarding point, '' when the option names none or is no
- *   public transport. Never throws.
+ *   public transport; pickup: where a private ride starts, '' when the plan names none. Never throws.
  */
 export function stopOptions(stop) {
   if (!isObject(stop)) return [];

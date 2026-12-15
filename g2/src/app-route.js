@@ -13,6 +13,8 @@
 // says which of them may be routed to: with both switches on, a walk to a stop that has a place,
 // and a way that names its boarding point (the request then carries that name and the mode, and
 // the server looks for the place near the wearer). Opening a way sends nothing: Ask does.
+// A private way (taxi, car, ride hail) is never routed to: its page shows its facts and nothing is
+// sent. A stop with no planned way is routed to only when it is a sane walk (row.walkable).
 // The map is drawn again only when the wearer's mark has moved 4 px or more, and not within ten
 // seconds of the last map: it is the largest picture the plugin sends. Two map sends slower than a
 // second switch the map alone off for the session; the arrow and the words stay.
@@ -94,6 +96,8 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   // Why a way has no route, and where that is switched on: for the Option page.
   function whyOf(facts, opt) {
     const option = facts?.options?.[opt];
+    // A ride (taxi, car, ride hail) has no route by design: its facts are the page.
+    if (option?.kind === 'private') return { route: '', how: '' };
     if (!option || !(option.kind === 'walk' ? facts.point : option.board)) return { route: option?.kind === 'walk' ? WORDS.noPlace : WORDS.noBoarding, how: '' };
     return settings()?.location === true ? { route: WORDS.directionsOff, how: WORDS.switchDirections } : { route: WORDS.locationOff, how: WORDS.switchLocation };
   }
@@ -107,7 +111,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   return {
     /** What the navigation needs to know of the stop or route on screen (nav.js, ctx.routable and ctx.route). */
     context(top, facts) {
-      if (top.view === 'detail') return { routable: inForce() && Boolean(facts?.point), options: facts?.options?.length ?? 0, routeOpts: waysOf(facts) };
+      if (top.view === 'detail') return { routable: inForce() && Boolean(facts?.point) && facts?.walkable !== false, options: facts?.options?.length ?? 0, routeOpts: waysOf(facts) };
       if (top.view === 'options') return { routeOpts: waysOf(facts) };
       if (top.view === 'option') return { why: whyOf(facts, top.opt) };
       if (top.view !== 'route') return {};
@@ -118,7 +122,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     settleContext(model) {
       const stops = model.rows.filter((row) => row.options?.length);
       return {
-        routeKeys: inForce() ? model.rows.filter((row) => row.point).map((row) => row.key) : [],
+        routeKeys: inForce() ? model.rows.filter((row) => row.point && row.walkable !== false).map((row) => row.key) : [],
         optionCounts: Object.fromEntries(stops.map((row) => [row.key, row.options.length])),
         routeOpts: Object.fromEntries(stops.map((row) => [row.key, waysOf(row)])),
       };
