@@ -1,8 +1,8 @@
 # Trippy for Even Realities G2
 
-A read-only plugin for the Even Hub. Home is the rail of today: the passed rows dim, the next stop
-boxed with its countdown. Swipe walks through the days, tap opens a menu, double tap goes home. It
-draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu (beside a thermometer) and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home. With Directions switched on too (off by default), a tap on such a stop opens Route: on a tap on Ask the glasses show a walking route to the stop, an arrow for the next turn with its distance, the distance and time left, a map outline and the steps. The position leaves the phone only for that request (`LOCATION.md`). Powered by Geoapify, map data (c) OpenStreetMap contributors.
+A read-only plugin for the Even Hub. It opens on the Menu (the trip, the day, the next stop; Home, All days, Trips, the focus on Home), and one tap there is Home. Home is the rail of today: the passed rows dim, the next stop
+boxed with its countdown. Swipe walks through the days, tap selects a stop, a long press opens the Menu, double tap goes home. It
+draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu (by a thermometer) and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home. With Directions switched on too (off by default), a tap on such a stop opens Route: on a tap on Ask the glasses show a walking route to the stop, an arrow for the next turn with its distance, the distance and time left, a map outline and the steps. The position leaves the phone only for that request (`LOCATION.md`). Powered by Geoapify, map data (c) OpenStreetMap contributors.
 
 ## Gestures: four rules
 
@@ -10,36 +10,51 @@ draws from the stored trips when there is no network. A day shows its typical te
    the next day (down) or the previous day (up). On a stop: the rest of this stop, then the next or
    previous stop of the day. On a list: the focus mark, one row a swipe (the plugin draws the lists
    and the mark itself; a list longer than eight rows turns its page when the mark passes the end).
-2. Tap opens. On a day: the menu (Next stop on Home, Home on any other page; then Stops, All days,
-   Trips). On a list: the focused item. On a stop: forward, the same as swipe down.
-3. Double tap always lands on a day page. From a menu, a list or a stop it closes to the day under
-   it (Back; a stop over Home says Home, since that is where it lands, whichever list it was
-   opened from); from any day page that is not Home it goes Home; on Home it asks to exit.
+2. Tap selects, then opens. On a day it starts select mode on the same page: the selected row at
+   the brightest level, every other row at the lowest, starting on the next stop when the page
+   shows it, else on the first row. There a swipe moves one row (turning the pages of the day,
+   never the day), the row after the last is "Menu", and a tap opens the Stop page or the Menu.
+   On a list: the focused item. On a stop: forward, the same as swipe down. A long press on a day
+   page, plain or in select mode, opens the Menu (Home unless on Home, All days, Trips).
+   A launch from the Even app opens on that Menu too, standing over Home: there Home is listed
+   first and in focus, so one tap opens the day and a double tap closes the Menu to it. Only a
+   launch does this (the first page of a trip after the plugin starts, and after its page was
+   closed and it is opened again); a trip chosen, the Home item and coming back to the front while
+   it runs go where they did. The fixed screens open as before.
+3. Double tap always lands on a day page. From select mode, a menu, a list or a stop it closes to
+   the plain day page under it (Back; a stop over Home says Home, since that is where it
+   lands); from any day page that is not Home it goes Home; on Home it asks to exit.
 4. Ends stop quietly and say so: "First day", "Last day", "First stop", "Last stop" stand in the
    footer as a fact, after the hints. The swipe word stays first at an end, because the other way
    still moves. Nothing wraps and no gesture writes anything.
 
 | Screen | Tap | Double tap | Swipe down | Swipe up | At an end |
 |---|---|---|---|---|---|
-| Home | Menu | Exit dialog | next page of today, else tomorrow | earlier page of today, else the last page of yesterday | "First day" or "Last day" as a footer fact; "One day" in place of the swipe hint on a trip of one day and one page |
-| Any other day page | Menu | Home | next page, else the next day | earlier page, else the last page of the day before | the same |
-| Menu, Stops, All days, Trips | opens the focused item | back to the day page | moves the focus | moves the focus | none |
+| Home | select mode (the Menu on a day with no stops) | Exit dialog | next page of today, else tomorrow | earlier page of today, else the last page of yesterday | "First day" or "Last day" as a footer fact; "One day" in place of the swipe hint on a trip of one day and one page |
+| Any other day page | the same | Home | next page, else the next day | earlier page, else the last page of the day before | the same |
+| Select mode | the Stop page of the selected row, or the Menu from its "Menu" row | back to the plain day page | one row on, the next page of the day at the last row of a page, "Menu" after the last stop | one row back | "First stop", "Last stop" ("Menu below" where the Menu row is not yet in view) or "One stop" as a footer fact |
+| Menu, All days, Trips | opens the focused item | back to the day page | moves the focus | moves the focus | none |
 | Stop | the same as swipe down | back to the day page | next page of the stop, else the next stop of the day | earlier page, else the last page of the stop before | "First stop" or "Last stop" as a footer fact, "One stop" in place of the swipe hint; a tap on the last does nothing |
 | No trip, sync failed, not stored | reads the feed again (the hint reads Sync, or Retry after a read failed) | Exit dialog | nothing | nothing | none |
 | Not linked | nothing to read, no hint | Exit dialog | nothing | nothing | none |
 
 Home is at most two double taps away from anywhere, the exit dialog at most three. A swipe counts
 once in 300 ms and a tap within 400 ms of a swipe is dropped, so one gesture reported twice moves
-one page, and flicks made one after another all count. A swipe that moved the day reads the feed
-again once the page is drawn, at most once a minute.
+one page, and flicks made one after another all count. A long press counts once, when the
+glasses report it: a click sent with the press or within 400 ms of its release is dropped, and a
+press within 1.5 s of a tap is left to the system ("tap, then long press" is its own menu). A
+swipe that moved the day reads the feed again once the page is drawn, at most once a minute.
 
 Today is cut into pages only when it must be. Home is the now window of eight lines; one or two
-passed rows with no room are not a page of their own (they stay in Stops and in the stops a swipe
-walks through), and the last passed row gives way when the rest of the day then fits whole. So on
+passed rows with no room are not a page of their own (they stay in the stops a swipe walks
+through on the Stop page), and the last passed row gives way when the rest of the day then fits whole. So on
 most days one swipe up from Home is yesterday and one swipe down is tomorrow.
 
-The Stops list starts with the next stop (the rows that have passed follow, marked "Earlier"); a
-stop page counts and swipes in the order of the day, as the rail of the day shows it.
+Select mode walks the rows as the page shows them (on today the passed rows, then the open ones); a stop
+page counts and swipes in the order of the day. In select mode the page keeps its rows and its rail (one step
+dimmer, the same whichever row is selected): four boxes of text lie over each other, two dim, two bright, so a
+move changes words in place. A full page gives its first rows up for the "Menu" row when the selection gets
+there; until then its last stop reads "Menu below". Brightness is the one cue (weaker with Dim passed rows off); `SELECT.cursor` adds a mark.
 
 Every screen says where you are, first word of the header:
 
@@ -48,7 +63,7 @@ Every screen says where you are, first word of the header:
 | Home | Home, the date, "Day 2 of 6" |
 | Another day, or another page of today | "Tomorrow", "In 2 days", "Yesterday", "Today", then the date and the day number |
 | Menu | Menu, then the day it acts on |
-| Stops | "Stops 8", then the day |
+| Select mode | Select, then the day |
 | Stop | "Stop 4 of 8" in the order of the day, then the day; one form for every stop of a day ("Stop 4" on a day of 20 rows or more) |
 | All days, Trips | "Days 6" or "Trips 4", then the title of the trip |
 | Not linked, no trip, sync failed | Home |
@@ -62,7 +77,7 @@ have no pips. There is no "Synced" word on the glasses; the phone page still say
 
 A footer reads swipe, tap, double tap, then facts, with a bar between each. Each hint is an icon and
 one word: a triangle up beside a triangle down is a swipe, one dot one tap, two dots a double tap,
-so Home reads (triangles) Days, (dot) Menu, (two dots) Exit, then the trip name. The three hints
+so Home reads (triangles) Days, (dot) Select, (two dots) Exit, then the trip name (select mode: Move, Open, Back). The three hints
 never give way, on a list either. When a day footer is too wide these go, first to last: the trip
 name down to its first word, the end mark, that first word, the page, how far off the trip is. On
 a list the counts go first, then the page. The tap hint is left out only where a tap does nothing:
@@ -74,55 +89,33 @@ The lists are columns that line up from row to row:
 |---|---|
 | Trips | the title (cut at a whole word; the column is as wide as the widest title needs), the first day, where it stands: "Day 2 of 6", "In 20 days", "Ended 10 Dec" or "Not stored" |
 | All days | "Day 3" or "Today", the date, the title of the day; it opens on the day on screen |
-| Stops | the time, the title with its first fact, and on today "Next" or "Earlier"; the focus stays on the same stop when a stop passes and the rows reorder |
-| Menu | the items, beside the card of the day: an icon and a value on each line (a suitcase the trip, a calendar the day and its date, a thermometer the typical range, a pin the time of the next stop with its name on the line under it, two stops on a piece of the rail the count of stops still ahead) |
 
-The Stop page is two columns over one hairline. At the left the time stands large (60 px, in the
-display face, see "The typeface" under Develop) with the countdown under it; a stop that has passed
-has its time dim and reads "Earlier", a stop with no time has its day as a word in the place of the
-time ("Today", "Tomorrow", "Earlier"). At the right stand the mark of its kind, the title on one or
-two lines (two lines break where they are most alike, so no word stands alone on the second; a
-longer title ends at a whole word and stands whole as the first fact), the place, and with
-Location on the distance. The large words stand on the firmware lines beside them: their baseline
-is that of the second line, and the digits of a time reach the capital top of the first. Going
-from stop to stop changes words in place and sends the two pictures of the stop; the page is not
-built anew, because every box keeps its place and size (the head box of every page is as wide as
-its room, whatever its words). Under the hairline come the facts, four lines a page, each with a
-20 px mark where its label word stood; a fact of up to four lines is never split over two pages:
-
-| Mark | Fact |
-|---|---|
-| clock | how long it lasts, or the ride |
-| ticket | booking, seats (with their word: "Seats No reservation"), reference (on one line when they fit) |
-| pin | address, venue, where luggage goes |
-| bent arrow | getting there |
-| bulb | tips |
-| three lines | notes |
-| rail | operator, via |
-| banknote | fare, cost |
-| bed, moon | the name of a stay, its nights ("2 nights") |
-| calendar, ring, suitcase | luggage: send by and arrival, from, the carrier |
-
-The fixed pages (Not linked, no trip, sync failed) and the state pages of Route (Ready, No route,
-Too far and the others) have the same look: their word large, the hairline, their rows under it.
-Not linked numbers its two steps with a 1 and a 2 in a ring. After a read that failed the large
-word is "Failed" alone: the clock stands in the header as text, so no picture changes with the
-minute (in text alone the row reads "Failed 18:49").
-
+The Menu has a header of its own: the word Menu at the far left with no plane before it, the date
+in the middle of the line, the sync mark and the clock; no day count and no pips. At the left stand
+the Trippy plane and the wordmark of the Dashboard card at twice its size, then "Day 4 of 6" in the
+display face and the day pips under it (before a trip and after it the word of the trip, "In 31 days"
+or "Past plan", and no pips; a trip of one day or of 14 and more has the day count alone). At the
+bottom left the items stand in a rounded box that grows upward for a third item. At the right stand
+the facts with no frame, each by a mark: a suitcase the trip, a calendar the date (with "Tomorrow" or
+"In 6 days" on another day), a thermometer the typical range, two stops on a rail the count still
+ahead ("Ahead 3"), a pin the time of the next stop with its name under it. The hints end at the right
+edge, beside the box; the marks stand over their left edge.
 With Rail set to Dots, or after a picture failed, no page has a picture: the header starts with the
 word Trippy, a glyph before the time stands for the sync mark (a double arrow, or a cross), and
-the card of the Menu has the words Trip, Day, Typical, Next and Ahead where its icons were. The
+the Menu says Trippy and the day count in text at the left and its facts with no marks. The
 Stop page is then text alone on the same lines: the time and the countdown at the left, the title,
 the place and the distance beside them, the hairline, and the facts as label words and values in
 two columns.
 
 | From Home | Presses |
 |---|---|
+| Home, from the Menu a launch opens on | tap |
 | Next stop in full | tap, tap |
+| Another stop | tap, swipe to it, tap |
 | Tomorrow | swipe down (once more for each later page of a long today) |
-| Any day | tap, All days, tap |
-| Back home | double tap, or tap, tap from another day |
-| Another trip | tap, Trips, tap |
+| Any day | long press, All days, tap |
+| Back home | double tap |
+| Another trip | long press, Trips, tap |
 
 It reads the trip from the private calendar link of Trippy (Settings, Calendar). One link serves the
 calendar and the glasses: resetting it or turning it off in Settings unlinks both. The plugin is
@@ -135,7 +128,7 @@ The first version drew plain text screens of one trip. The second was a redesign
 day, other days a swipe away, the menu, stop detail, the Trips list, feed version 2, pictures and
 the Display test. 0.2.0 added the Dashboard card (step 8). 0.3.0 is the branding: the Trippy plane
 in every header and the logo on the card, icon hints in the footer, lists in columns, and a sync
-mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words. 0.5.0: Directions, a walking route to a stop of any trip, asked for on the glasses (`LOCATION.md`); it needs the `trip-route` server function, and reads `Not set up` until the owner has given that function a Geoapify key. 0.5.1: the Stop page drawn again (the time in a bundled display face, marks in place of the label words of its facts, one hairline, no frame), and the fixed pages and the state pages of Route in the same look.
+mark in place of the word. 0.4.0: typical temperatures of a day, and the distance to a stop behind the Location switch (`LOCATION.md`). 0.4.1: the card of the Menu has icons in place of its label words. 0.5.0: Directions, a walking route to a stop of any trip, asked for on the glasses (`LOCATION.md`); it needs the `trip-route` server function, and reads `Not set up` until the owner has given that function a Geoapify key. 0.5.1: the Stop page drawn again (the time in a bundled display face, marks in place of the label words of its facts, one hairline, no frame), and the fixed pages and the state pages of Route in the same look. 0.6.0: select mode (a tap on a day selects a stop, a second opens it), the Menu on a long press and drawn again with the logo and the day number in the display face; the Stops list and the Next stop item are gone; a launch opens on the Menu, Home in focus.
 
 ## Update the copy on the Mac and reload by QR
 
@@ -193,7 +186,7 @@ Beta is the only mode with an entry on the glasses menu, and the one meant to su
     npx evenhub login
     npx evenhub create trippy.ehpk --name "Trippy" --tagline "The day of your trip" --icon icon.png
     npx evenhub testers add <the email of your Even account>
-    npx evenhub promote 0.5.1 --to beta
+    npx evenhub promote 0.6.0 --to beta
 
 `icon.png` is in this folder (a plane): 24 by 24 pixels, each pixel transparent or #F4F4F4, lit pixels in 2 by 2
 blocks. For a later version, raise `version` in `package.json` and `app.template.json`, pack, then
@@ -220,7 +213,7 @@ The link now also shows the titles and dates of the other listed trips to whoeve
 ### 5. Which trip
 
 Automatic shows the trip under way, else the next to start. To show another, pick it under "Trip on
-the glasses" on the phone page, or on the glasses: tap, Trips, tap. A chosen trip stays (a pin)
+the glasses" on the phone page, or on the glasses: long press, Trips, tap. A chosen trip stays (a pin)
 until it ends or leaves the list; choosing Automatic, or the trip automatic would show, clears it.
 A trip that has already ended opens for that session only. The choice lives on the phone.
 
@@ -258,7 +251,7 @@ button and stays there after the test. Tap moves on (pages 1 to 4), double tap g
 | 3 Rail | Do the pictures arrive (the footer reads "Images" and three times, each well under 1000 ms, never "Failed"), do the rail marks sit on their rows, and does the box edge cross the rail cleanly? | Rail: Dots |
 | 4 Location | With Location on: does "Fix" read Yes, how long did the first fix take, and what are the accuracy and the heading (`LOCATION.md`)? | leave Location off: every screen is then as before |
 | 5 List | A list of the firmware (the plugin no longer uses one). Does the focus start on "Next page", the first row (a tap there moves on)? After one focus move, does a tap read "Tapped" with "Row 1"? | note it only |
-| 6 Taps | Press once, then double press. Is one press one "Tap" row? | two "Tap" rows a few hundred ms apart for one press: Tap gap 400 ms |
+| 6 Taps | Press once, then double press, then press and hold. Is one press one "Tap" row? Does a hold read "Long press", then "Release", with no "Tap" row between or after them? | two "Tap" rows a few hundred ms apart for one press: Tap gap 400 ms |
 
 ### 7. Checks only the glasses and the phone can answer, most important first
 
@@ -266,7 +259,7 @@ button and stays there after the test. Tap moves on (pages 1 to 4), double tap g
 2. After the update the page reads Glasses Linked without pasting the link again.
 3. The Display test above, all six pages. Then Location, the seven checks of `LOCATION.md`: when the Even app asks for the permission, first fix, accuracy indoors and in a station, heading at rest, the distance while walking, a refusal, battery, and the header range beside the clock. Then Directions, checks 8 to 13 there: the stream of readings on a walk with the phone locked, the send time of the map, the credit and the arrows at a glance, the POST from the Even app, Off route and Arrived on a real street.
 4. Home at a one second glance while walking: the boxed stop and its countdown.
-5. Tap, tap reaches the next stop; double tap is back on Home. Swipe down walks tomorrow and on
+5. The plugin opens on the Menu with the focus on Home, and one tap there is Home. Tap, tap reaches the next stop; double tap is back on Home. A long press opens the Menu once, and its first item does not open by itself (else the values of `src/gate.js`). Swipe down walks tomorrow and on
    to "Last day" (a long today first shows its later page); swipe up walks back to Home; one
    swipe moves one page, and four quick flicks move four (two pages for one swipe, a flick that
    is lost, or a menu opening by itself after a swipe, means the gate of `src/gate.js` needs
@@ -278,7 +271,7 @@ button and stays there after the test. Tap moves on (pages 1 to 4), double tap g
 8. Trips: switch on the phone page, then on the glasses; then again in flight mode.
 9. With the phone in flight mode, opening the plugin shows the trip under the broken sync mark (an arrow over a cross).
    Are the plane, the pips and the two sync marks sharp at their size, and do they arrive without
-   a visible delay after the text? Do the icons of the Menu card sit on their lines? Does the focus mark of a list follow each swipe at once?
+   a visible delay after the text? Do the marks of the Menu sit on their lines? Does the focus mark of a list follow each swipe at once?
 10. Beta build: lock the phone for 30 minutes, then tap. The screens still answer, and the clock
     in the header is right or catches up.
 11. After the Even app is force quit and opened again, the page still reads Offline copy Saved
@@ -345,7 +338,7 @@ A word with a letter outside the file (a macron vowel, kana) is drawn in the sys
   imports the font metrics, `src/canvas.js` the only one that touches a canvas; `src/main.js` alone
   imports the three. Everything else runs under the fake bridge of `src/test-kit.js`.
 - `src/app.js` ties it together: which screen is up and what an input does. `src/nav.js` is the
-  navigation as a pure stack of frames; `src/choice.js` says which trip is shown; `src/data.js`
+  navigation as a pure stack of frames, `src/gate.js` says which inputs count; select mode is `src/select-rows.js` and `src/screen-select.js` (the lines of a day page in `src/day-lines.js`), the Menu `src/screen-menu.js` and `src/art-menu.js`; `src/choice.js` says which trip is shown; `src/data.js`
   holds the link, the list and the two stored trips and applies one read of the feed
   (`src/sync.js`); `src/store.js` reads and writes storage; `src/settings.js` the five settings; `src/position.js` asks the phone where it is.
 - Directions: `../js/lib/hud-route.js` reads the answer of the route function and makes the route ready,
@@ -357,8 +350,8 @@ A word with a letter outside the file (a macron vowel, kana) is drawn in the sys
   (`src/images.js`). `src/probe.js` and `src/screen-probe.js` are the Display test.
 - `src/layout.js` is the header and the footer every screen shares; `src/words.js` holds the words
   and the icon glyphs of the hints; `src/list-focus.js` the columns and the focus mark of a list;
-  `src/art-icons.js` the 20 px marks of the rail, of the Menu card and of the facts of a stop, `src/art-card.js` the icon
-  column of that card; `src/art-brand-grids.js` the pixel grids of the plane, the sync marks and the card's icons (the
+  `src/art-icons.js` the 20 px marks of the rail, of the Menu and of the facts of a stop, `src/art-card.js` the column of
+  marks of the Menu; `src/art-brand-grids.js` the pixel grids of the plane, the sync marks and the card's icons (the
   function draws the card's pictures from its own copy, held equal by `../js/lib/trip-widget-parity.test.js`).
 - The Stop page, the fixed pages and the Route state pages: `src/screen-detail.js` and
   `src/screen-route.js` lay them out on the grid of `src/stop-look.js`; `src/stop-rows.js` says

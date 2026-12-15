@@ -12,7 +12,9 @@ const RAIL_PAGE = 2;
 const LIST_PAGE = 4;
 const TAPS_PAGE = 5;
 const KEPT_EVENTS = 6;
-const GESTURES = Object.freeze({ tap: P.tap, double: P.double, up: P.up, down: P.down });
+// A long press and its release are rows too: whether they arrive at all, and whether a Tap row
+// comes with either, is what the Taps page is asked about them.
+const GESTURES = Object.freeze({ tap: P.tap, double: P.double, up: P.up, down: P.down, hold: P.hold, release: P.release });
 
 /** @returns {{ page: number, images: object[], tapped: string, events: object[], lastAt: number|null, done: boolean, location: object|null }} */
 export function probeStart() {

@@ -3,40 +3,54 @@
 //   1. Swipe moves through time. Day view: the rest of this day, then the next or previous day.
 //      Stop detail: the rest of this stop, then the next or previous stop of the day. Lists (the
 //      plugin draws them, see list-focus.js): the focus moves one row, and past the eighth row the
-//      next page of eight comes up.
-//   2. Tap opens. Day view: the menu. List: the row in focus, which takes the place of the list.
-//      Stop detail: forward, the same as swipe down (the way on for taps alone).
-//   3. Double tap always lands on a day page: from a menu, list or stop it closes to the day page
-//      under it; from any day page that is not Home it goes Home; on Home it asks to exit.
+//      next page of eight comes up. Select mode: the selection, one row a swipe; never the day.
+//   2. Tap opens. Day view: select mode, on the next stop or the first row of the page; a second
+//      tap opens the selected stop. After the last row of the day stands the Menu, and a long
+//      press on a day page, selecting or not, opens it at once. List: the row in focus, which
+//      takes the place of the list. Stop detail: forward, the same as swipe down.
+//   3. Double tap always lands on a day page: from select mode, a menu, list or stop it closes to
+//      the day page under it; from any day page that is not Home it goes Home; on Home it asks to exit.
 //   4. Ends stop quietly: no wrap, no jump. No gesture writes anything.
 // The root is Home, the opening page of the home day (today on a live trip): a day frame with no
 // date and no page. Any other day page is { view: 'day', date, page }; a page of -1 asks for the
 // last page of that day, and settle writes the real index back. A frame on the home date at the
 // home page is the root itself, so Home is one place in the timeline.
-// The stack is never deeper than Home, one other day page and one overlay (menu, list or stop).
+// The stack is never deeper than Home, one other day page and one overlay (select, menu, list,
+// stop or route).
+// Select mode is { view: 'select', key }: the key of the selected row, or MENU_KEY for the Menu
+// row (select-rows.js says which rows there are, in ctx.picks). A day of no rows has nothing to
+// select: the tap opens the Menu there.
+// ponytail: a stop or the Menu opened from select mode takes the place of the select frame, so a
+// double tap lands on the plain day page (rule 3) and the footer of the stop names it: Home over
+// Home, Back over another day. To look at several stops the wearer swipes on the Stop page. Keep
+// the select frame under the stop if the owner wants back to the same row.
 // A list frame holds its focus and what that row stands for: { view: 'trips', focus: 3, key }. A
 // frame without them opens where the screen says (the top; Days on the day on screen), and the
-// plugin writes the real row back. When the rows reorder by themselves (a stop passes, a read
-// brings another order) the plugin keeps the focus on the same thing, by its key.
-// ponytail: a stop opened from Stops takes the place of the list, so a double tap still lands on
-// a day page (rule 3), and the footer of the stop names it: Home over Home, Back over another day.
-// Keep the list under the stop if the owner wants back to the same row.
+// plugin writes the real row back. When the rows reorder by themselves (a read brings another
+// order) the plugin keeps the focus on the same thing, by its key.
 // The walking route of a stop is one more overlay: { view: 'route', key, page }. It is reached by the
 // tap on a Stop page, and only when the wearer has switched Directions and Location on and the stop
 // has a place (ctx.routable); in every other case that tap is Next, as it always was. The route
 // frame takes the place of the stop, so a double tap still lands on a day page (rule 3). A tap
 // there asks for the route ('ask': the one gesture that sends a position, see route.js) or, with a
 // route up, turns to the next page; a swipe turns its pages. Nothing on it asks by itself.
+// A launch opens on the Menu over Home (launchStack): that Menu frame carries `launch`, so it lists
+// Home first with the focus on it, and one tap opens the day page. Every other way to the root
+// (a trip chosen, a link, the Home item, a reset) is Home itself, as startStack gives it.
 // A fixed screen (not linked, no trip, sync failed, not stored) is not a frame: the plugin shows it
 // whenever there is no trip to draw, and says so through `ctx.fixed`.
 import { moveFocus } from './list-focus.js';
+import { MENU_KEY } from './select-rows.js';
 
 export const ROOT = Object.freeze({ view: 'day', date: null, page: null });
-const LIST_VIEWS = new Set(['menu', 'stops', 'days', 'trips']);
+const LIST_VIEWS = new Set(['menu', 'days', 'trips']);
+const MENU = Object.freeze({ view: 'menu' });
 
 export const startStack = () => [ROOT];
+/** The stack of a launch: the Menu standing over Home, its Home item listed and in focus. */
+export const launchStack = () => [ROOT, { view: 'menu', launch: true }];
 export const topOf = (stack) => stack.at(-1);
-/** Whether a view is a list the plugin draws (menu, stops, days, trips). */
+/** Whether a view is a list the plugin draws (menu, days, trips). */
 export const isListView = (view) => LIST_VIEWS.has(view);
 const dayFrame = (stack) => stack.findLast((frame) => frame.view === 'day');
 /** The date of the day view under the top frame; null is the home date. */
@@ -50,9 +64,8 @@ const moved = (stack, effect = null) => ({ stack, effect });
 const pop = (stack) => (stack.length > 1 ? stack.slice(0, -1) : stack);
 const replaceTop = (stack, frame) => [...stack.slice(0, -1), frame];
 
-function menuPick(stack, id, ctx) {
+function menuPick(stack, id) {
   if (id === 'home') return startStack();
-  if (id === 'next') return ctx.nextKey ? replaceTop(stack, detail(ctx.nextKey)) : stack;
   return LIST_VIEWS.has(id) && id !== 'menu' ? replaceTop(stack, { view: id }) : stack;
 }
 
@@ -102,9 +115,20 @@ function turnList(stack, by, ctx) {
   return moved(focus === top.focus ? stack : replaceTop(stack, { ...top, focus, key: ctx.picks?.[focus] }));
 }
 
+// A swipe in select mode: the selection one row on or back among the rows the day shows, the Menu
+// after the last. Never another day and never a read of the feed; an end returns the stack given.
+function turnSelect(stack, by, ctx) {
+  const top = topOf(stack);
+  const picks = ctx.picks ?? [];
+  const at = picks.indexOf(top.key);
+  const key = picks[Math.min(Math.max(at + by, 0), picks.length - 1)];
+  return moved(at < 0 || key === undefined || key === top.key ? stack : replaceTop(stack, { ...top, key }));
+}
+
 function turn(stack, by, ctx) {
   const { view } = topOf(stack);
   if (view === 'day') return turnDay(stack, by, ctx);
+  if (view === 'select') return turnSelect(stack, by, ctx);
   if (view === 'detail') return turnStop(stack, by, ctx);
   if (view === 'route') return turnRoute(stack, by, ctx);
   return LIST_VIEWS.has(view) ? turnList(stack, by, ctx) : moved(stack);
@@ -112,28 +136,38 @@ function turn(stack, by, ctx) {
 
 function tap(stack, ctx) {
   const top = topOf(stack);
-  if (top.view === 'day') return moved([...stack, { view: 'menu' }]);
+  // A day page: select mode on the row the screen says, or the Menu on a day with nothing to select.
+  if (top.view === 'day') return moved([...stack, ctx.selectStart && ctx.selectStart !== MENU_KEY ? { view: 'select', key: ctx.selectStart } : MENU]);
+  if (top.view === 'select') return moved(replaceTop(stack, top.key === MENU_KEY ? MENU : detail(top.key)));
   if (top.view === 'detail') return ctx.routable ? moved(replaceTop(stack, { view: 'route', key: top.key, page: 0 })) : turnStop(stack, 1, ctx);
   if (top.view === 'route') return tapRoute(stack, ctx);
   // On a list the tap opens the row in focus, whatever container or system event reports it (the
   // firmware has no list here, so the event names no item).
   const pick = ctx.picks?.[ctx.focus ?? 0];
   if (pick === undefined) return moved(stack);
-  if (top.view === 'menu') return moved(menuPick(stack, pick, ctx));
-  if (top.view === 'stops') return moved(replaceTop(stack, detail(pick)));
+  if (top.view === 'menu') return moved(menuPick(stack, pick));
   if (top.view === 'days') return moved(pick === ctx.homeDate ? startStack() : dayStack(pick, 0));
   if (top.view === 'trips') return ctx.openable?.includes(pick) ? moved(startStack(), { trip: pick }) : moved(stack);
   return moved(stack);
 }
 
+// A long press: the Menu, from a day page and from select mode (whose place it takes). The press
+// counts once, when it is reported, not when it is let go (gate.js folds what comes with it).
+function hold(stack) {
+  const { view } = topOf(stack);
+  if (view === 'day') return moved([...stack, MENU]);
+  return moved(view === 'select' ? replaceTop(stack, MENU) : stack);
+}
+
 /**
  * @param {object[]} stack  frames, the root first
- * @param {{ type: 'tap'|'double'|'up'|'down', source: string, index: number }} input  as events.js reads it
+ * @param {{ type: 'tap'|'double'|'up'|'down'|'hold', source: string, index: number }} input  as events.js reads it
  * @param {object} ctx  what is on screen:
- *   fixed (a fixed screen is up), picks (what each row of a list stands for), focus (the row of
- *   the list in focus), pages and page (of the
+ *   fixed (a fixed screen is up), picks (what each row of a list stands for; in select mode the
+ *   keys the selection walks), focus (the row of the list in focus), selectStart (the key a tap on
+ *   the day page selects; MENU_KEY on a day of no rows), pages and page (of the
  *   day view or the detail on screen), date (of the day on screen), homeDate, nextDate and prevDate
- *   (model.day), nextKey (the key of the next row), followKey and prevKey (the stops after and
+ *   (model.day), followKey and prevKey (the stops after and
  *   before the one in detail), openable (the ids of the trips that can be shown), routable (the
  *   stop in detail may be routed to: Directions and Location on and the stop has a place), route
  *   ({ state, pages, page, open } of the route frame on screen; open: the Steps page that holds
@@ -147,7 +181,7 @@ export function navStep(stack, input, ctx) {
   if (input.type === 'tap') return tap(stack, ctx);
   if (input.type === 'double') return stack.length > 1 ? moved(pop(stack)) : moved(stack, 'exit');
   if (input.type === 'up' || input.type === 'down') return turn(stack, input.type === 'down' ? 1 : -1, ctx);
-  return moved(stack);
+  return input.type === 'hold' ? hold(stack) : moved(stack);
 }
 
 // The day frame with its real page: the last page for one below zero or past the end. A frame on
@@ -165,8 +199,8 @@ function placed(stack, ctx) {
 /**
  * The stack after the model changed: back to the root when there is no trip to draw, when the
  * trip is another one, or when the date of a day view is no day of the trip; the page of a day
- * view is made real (see the top of this file); a detail whose row is gone gives way to what is
- * under it, and so does a route frame whose stop is gone or may no longer be routed to (a switch
+ * view is made real (see the top of this file); a detail or a selection whose row is gone gives
+ * way to what is under it (a selection on the Menu row stays), and so does a route frame whose stop is gone or may no longer be routed to (a switch
  * went off, the stop lost its place). A stack with nothing to change is returned as it was given.
  * @param {object[]} stack
  * @param {{ ready: boolean, sameTrip: boolean, homeDate: string, start: string, end: string, rowKeys: string[], pages: number, homePage: number, routeKeys?: string[] }} ctx
@@ -179,6 +213,7 @@ export function settle(stack, ctx) {
   if (date !== null && (date < ctx.start || date > ctx.end)) return startStack();
   let kept = placed(stack, ctx);
   while (topOf(kept).view === 'detail' && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
+  if (topOf(kept).view === 'select' && topOf(kept).key !== MENU_KEY && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
   if (topOf(kept).view === 'route' && !(ctx.rowKeys.includes(topOf(kept).key) && ctx.routeKeys?.includes(topOf(kept).key))) kept = pop(kept);
   return kept;
 }

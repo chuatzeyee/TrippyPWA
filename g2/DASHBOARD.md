@@ -37,7 +37,7 @@ characters before `.ics` in the calendar link. Keep it out of shell history.
    under Builds at hub.evenrealities.com). It lands under Private builds.
 2. On the phone: Even app, Even Hub tab, Me, Apps, Private builds, Install. An installed Beta
    build of the same app wins over a Private one: if 0.2.0 is installed as Beta, promote 0.3.0 to
-   Beta instead (`npx evenhub promote 0.5.1 --to beta`) and update.
+   Beta instead (`npx evenhub promote 0.6.0 --to beta`) and update.
 3. Open Trippy in the Even app once. The Status reads `Dashboard card   Ready`. If the phone was
    not linked in this install mode, paste the calendar link first (step 4). Close the page: that
    is when the Even app reads the three values.

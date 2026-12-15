@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { SWIPE_GAP_MS, TAP_AFTER_SWIPE_MS, startGate, gate } from './gate.js';
+import { SWIPE_GAP_MS, TAP_AFTER_SWIPE_MS, HOLD_GAP_MS, HOLD_AFTER_TAP_MS, HOLD_OPEN_MS, TAP_AFTER_RELEASE_MS, startGate, gate } from './gate.js';
 
 const TAP = { type: 'tap' };
 const DOWN = { type: 'down' };
 const UP = { type: 'up' };
 const DOUBLE = { type: 'double' };
+const HOLD = { type: 'hold' };
+const RELEASE = { type: 'release' };
 const TAP_GAP = 250;
 // Inputs in a row, each as [input, at]; returns which passed and the last state.
 const run = (inputs, state = startGate()) => inputs.reduce((sofar, [input, at]) => {
@@ -15,6 +17,7 @@ const run = (inputs, state = startGate()) => inputs.reduce((sofar, [input, at]) 
 describe('the gate', () => {
   it('has fixed values', () => {
     expect([SWIPE_GAP_MS, TAP_AFTER_SWIPE_MS]).toEqual([300, 400]);
+    expect([HOLD_GAP_MS, HOLD_AFTER_TAP_MS, HOLD_OPEN_MS, TAP_AFTER_RELEASE_MS]).toEqual([1000, 1500, 1500, 400]);
   });
 
   it('a first swipe and a first tap pass', () => {
@@ -63,5 +66,48 @@ describe('the gate', () => {
     const state = Object.freeze(startGate());
     expect(gate(state, DOWN, 5, TAP_GAP).state).not.toBe(state);
     expect(state).toEqual(startGate());
+  });
+
+  it('a dropped swipe and a dropped press leave the state as it was; a dropped tap is only noted as seen', () => {
+    const state = run([[DOWN, 1000], [TAP, 1500], [HOLD, 5000]]).state;
+    expect(gate(state, DOWN, 1100, TAP_GAP).state).toBe(state);
+    expect(gate(state, HOLD, 5500, TAP_GAP).state).toBe(state);
+    expect(gate(state, TAP, 5100, TAP_GAP)).toEqual({ pass: false, state: { ...state, tapSeenAt: 5100 } });
+  });
+});
+
+describe('the long press', () => {
+  it('passes once: a second report within a second is the same press', () => {
+    expect(run([[HOLD, 5000], [HOLD, 5999]]).passed).toEqual([true, false]);
+    expect(run([[HOLD, 5000], [HOLD, 5400], [HOLD, 6000]]).passed).toEqual([true, false, true]);
+  });
+
+  it('the release never passes', () => {
+    expect(run([[HOLD, 5000], [RELEASE, 5800]]).passed).toEqual([true, false]);
+    expect(run([[RELEASE, 5800]]).passed).toEqual([false]);
+  });
+
+  it('a press within 1.5 s of a tap, counted or not, is left to the system: it is its tap then long press', () => {
+    expect(run([[TAP, 1000], [HOLD, 2499]]).passed).toEqual([true, false]);
+    expect(run([[TAP, 1000], [HOLD, 2500]]).passed).toEqual([true, true]);
+    // The second tap is dropped by the tap gap, and still counts as seen.
+    expect(run([[TAP, 1000], [TAP, 1100], [HOLD, 2550]]).passed).toEqual([true, false, false]);
+    expect(run([[TAP, 1000], [TAP, 1100], [HOLD, 2600]]).passed).toEqual([true, false, true]);
+  });
+
+  it('a tap while the press is open is dropped, and for 400 ms after its release', () => {
+    expect(run([[HOLD, 5000], [TAP, 5100]]).passed).toEqual([true, false]);
+    expect(run([[HOLD, 5000], [RELEASE, 5900], [TAP, 5950]]).passed).toEqual([true, false, false]);
+    expect(run([[HOLD, 5000], [RELEASE, 5900], [TAP, 6299]]).passed).toEqual([true, false, false]);
+    expect(run([[HOLD, 5000], [RELEASE, 5900], [TAP, 6300]]).passed).toEqual([true, false, true]);
+  });
+
+  it('a press that is never reported as let go stops holding taps back after 1.5 s', () => {
+    expect(run([[HOLD, 5000], [TAP, 6499]]).passed).toEqual([true, false]);
+    expect(run([[HOLD, 5000], [TAP, 6500]]).passed).toEqual([true, true]);
+  });
+
+  it('a double tap and a swipe after a press pass', () => {
+    expect(run([[HOLD, 5000], [DOUBLE, 5100], [DOWN, 5200], [UP, 5600]]).passed).toEqual([true, true, true, true]);
   });
 });

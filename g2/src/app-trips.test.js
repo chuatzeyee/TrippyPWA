@@ -206,7 +206,8 @@ describe('the three settings', () => {
     expect(callNames(bridge, before)).toEqual(['rebuild']);
     expect(bridge.words().pnames).toBe(PASSED_MARKED);
     expect(bridge.words().anames).toContain('◆ Ramen lunch');
-    for (const index of [0]) { await press(TAP); await press(rowTap(index)); }
+    await press(TAP);
+    await press(TAP);
     expect(bridge.page.imageObject).toBeUndefined();
     expect(bridge.words().when).toBe('12:30\nIn 1h 30m');
     expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 250, dim: true, location: false, directions: false });
@@ -241,9 +242,9 @@ describe('the three settings', () => {
     await made.app.settled();
     expect(made.bridge.page.imageObject).toBeUndefined();
     expect(made.bridge.words().pnames).toBe(PASSED_MARKED);
-    // The launch draws twice (from storage, then with Syncing), so the first picture may be tried twice.
+    // The launch draws its Menu twice (from storage, then with Syncing), so the first picture, the brand, may be tried twice.
     expect(made.bridge.calls.filter(([name]) => name === 'image').length).toBeLessThanOrEqual(2);
-    expect(made.bridge.calls.filter(([name]) => name === 'image').every(([, picture]) => picture === 'logo')).toBe(true);
+    expect(made.bridge.calls.filter(([name]) => name === 'image').every(([, picture]) => picture === 'brand')).toBe(true);
     // Text stands in for every picture: the word Trippy for the logo, a glyph for the sync mark.
     expect(made.bridge.words().head.startsWith('Trippy  ')).toBe(true);
     expect(made.bridge.words().clock).toBe('\u2573 11:00');

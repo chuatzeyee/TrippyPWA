@@ -32,7 +32,7 @@ export const HUD_WORDS = Object.freeze({
   next: 'Next', ahead: 'Ahead', stop: 'Stop', of: 'of',
   // The menu and the lists.
   // Home is the opening page of the home day: a menu label and the page word of the header.
-  home: 'Home', nextStop: 'Next stop', stops: 'Stops', allDays: 'All days', trips: 'Trips',
+  home: 'Home', stops: 'Stops', allDays: 'All days', trips: 'Trips',
   ended: 'Ended', notStored: 'Not stored', syncing: 'Syncing',
   // The typical weather of a day (a seasonal estimate) and where a stop lies from the phone.
   typical: 'Typical', here: 'Here',

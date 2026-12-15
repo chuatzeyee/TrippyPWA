@@ -5,7 +5,7 @@ import { sampleTrip, tokyo, TOKYO, LIVE_ID, SEOUL_ID, TAIPEI_ID } from '../../js
 import { autoTripId } from '../../js/lib/hud-trips.js';
 import { tripZone } from '../../js/lib/trip-status.js';
 import { createApp } from './app.js';
-import { fakeBridge, fakeMeasure, fakePainter, fakeTime, ORIGIN, TOKEN, TAP, SWIPE_DOWN, SWIPE_UP } from './test-kit.js';
+import { fakeBridge, fakeMeasure, fakePainter, fakeTime, ORIGIN, TOKEN, TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP, LONG_PRESS, LONG_RELEASE } from './test-kit.js';
 import { ICON, SEP } from './words.js';
 import { BRAND_GRIDS } from './art-brand.js';
 import { KEYS } from './store.js';
@@ -77,8 +77,11 @@ export function fakeFeed2({ trips = threeTrips(), now, version = 2 } = {}) {
  * never ends, so no test waits on a real timer.
  * `press` sends one glasses event a second after the one before (a real second tap comes later
  * than the gap that folds two reports of one tap together); for a rowTap it swipes to the row first.
+ * A launch opens on the Menu over Home. Most tests are about what follows from Home, so `start`
+ * here closes that Menu with one double press once the launch has drawn; `launch: true` leaves the
+ * plugin as a launch leaves it.
  */
-export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}), measure = fakeMeasure } = {}) {
+export function setupApp({ launch = false, stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}), measure = fakeMeasure } = {}) {
   const clock = { ms: at };
   const time = fakeTime(0);
   const bridge = fakeBridge({ stored, time, ...bridgeOptions });
@@ -86,10 +89,17 @@ export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok
   server.mode = mode;
   const painter = fakePainter();
   const seen = [];
-  const app = createApp({
+  const raw = createApp({
     bridge, measure, painter, fetchImpl: (...args) => server.fetch.call(server, ...args), origin: ORIGIN, now: () => clock.ms, deviceZone, backup,
     pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status), guard,
   });
+  const start = async () => {
+    const result = await raw.start();
+    await raw.settled();
+    if (screenOf(bridge) === 'menu') { await bridge.emit(DOUBLE_TAP); await raw.settled(); }
+    return result;
+  };
+  const app = launch ? raw : { ...raw, start };
   const send = async (event) => { clock.ms += 1000; await bridge.emit(event); await app.settled(); };
   // A rowTap walks the focus to its row with swipes, as a wearer does, then taps.
   const press = async (event) => {
@@ -97,14 +107,17 @@ export function setupApp({ stored = {}, at = MORNING, trips, version, mode = 'ok
     for (let from = focusOf(bridge); from !== event.row; from += Math.sign(event.row - from)) await send(event.row > from ? SWIPE_DOWN : SWIPE_UP);
     return send(TAP);
   };
-  return { app, bridge, server, clock, time, painter, seen, press };
+  // A long press and its release, long enough after any tap to be the wearer's own (gate.js).
+  const hold = async () => { clock.ms += 1000; await send(LONG_PRESS); await send(LONG_RELEASE); };
+  return { app, bridge, server, clock, time, painter, seen, press, hold };
 }
 
 /** Which screen the fake bridge shows, read from the containers of the page. */
 export function screenOf(bridge) {
   const words = bridge.words();
-  if (words.card !== undefined) return 'menu';
-  if (words.col0 !== undefined) return { Stops: 'stops', Days: 'days', Trips: 'trips' }[['Stops', 'Days', 'Trips'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
+  if (words.snames !== undefined) return 'select';
+  if (words.cardValues !== undefined) return 'menu';
+  if (words.col0 !== undefined) return { Days: 'days', Trips: 'trips' }[['Days', 'Trips'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
   if (bridge.page?.listObject || words.head?.startsWith('Test ')) return 'probe';
   // The Stop look (a rule under the top block): a stop or the state page of its route by the page
   // word, else a fixed page.
@@ -172,10 +185,25 @@ export async function readyApp(given = {}) {
   return made;
 }
 
-/** Tap for the menu, then move the focus to the item with this label and tap it. */
-export async function chooseItem({ bridge, press }, label) {
-  await press(TAP);
+/** Long press for the menu, then move the focus to the item with this label and tap it. */
+export async function chooseItem({ bridge, press, hold }, label) {
+  await hold();
   await press(rowTap(rowsOf(bridge).indexOf(label)));
+}
+
+/** The row selected on the select page now up: its time and its lines, '' for none. */
+export const selectedOf = (bridge) => [...linesOf(bridge, 'stimes'), ...linesOf(bridge, 'snames')].map((line) => line.trim()).filter(Boolean).join('   ');
+
+/**
+ * Tap into select mode, swipe the selection to the row whose words hold `words`, and tap it open.
+ * The selection is walked down to the Menu row and back up, as far as it takes.
+ */
+export async function openStop({ bridge, press }, words) {
+  await press(TAP);
+  for (const swipe of [SWIPE_DOWN, SWIPE_UP]) {
+    for (let i = 0; i < 30 && !selectedOf(bridge).includes(words); i += 1) await press(swipe);
+  }
+  await press(TAP);
 }
 
 export const readItem = (bridge, key) => JSON.parse(bridge.items.get(key));

@@ -1,12 +1,11 @@
 // The temperature unit the feed carries, in the running plugin. An invented trip.
 import { describe, it, expect } from 'vitest';
 import { KEYS } from './store.js';
-import { TAP } from './test-kit.js';
 import { readyApp, linkedStore } from './test-feed.js';
 import { located } from './test-located.js';
 
 describe('the temperature unit of the feed', () => {
-  const menuCard = async (made) => { await made.press(TAP); return made.bridge.words(); };
+  const menuCard = async (made) => { await made.hold(); return made.bridge.words(); };
 
   it('Celsius unless the feed says Fahrenheit, kept with the list for the next launch offline', async () => {
     const made = await located({ location: false });
@@ -32,10 +31,10 @@ describe('the temperature unit of the feed', () => {
     expect((await menuCard(made)).cardValues.split('\n')[2]).toBe('-1° to 9°');
   });
 
-  it('a trip with no estimate has the card it had', async () => {
+  it('a trip with no estimate has the facts it had: the lines close up', async () => {
     const made = await readyApp();
     const card = await menuCard(made);
     expect(card.cardLabels).toBeUndefined();
-    expect(card.cardValues.split('\n')).toHaveLength(5);
+    expect(card.cardValues.split('\n').filter((line) => line !== ' ')).toEqual(['Kyushu in spring', 'Thu 11 Mar', 'Ahead 7', '10:30   In 30 min', 'Hakata to Kumamoto']);
   });
 });

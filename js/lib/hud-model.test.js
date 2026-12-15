@@ -24,7 +24,7 @@ const rowOf = (model, key) => model.rows.find((row) => row.key === key);
 describe('the fixed screens', () => {
   it('nothing cached and no failure: not linked, with the two steps', () => {
     const model = atHome(DAY2_NOON, {}, null);
-    expect(model).toMatchObject({ v: 2, state: 'not-linked', zone: SINGAPORE, clock: '11:00', synced: '', syncFailed: false, refs: false, trip: null, rows: [], nextIndex: -1, list: [] });
+    expect(model).toMatchObject({ v: 2, state: 'not-linked', zone: SINGAPORE, clock: '11:00', synced: '', syncFailed: false, refs: false, trip: null, rows: [], nextIndex: -1 });
     expect(model.fixed).toEqual([
       { key: 'glasses', label: 'Glasses', value: 'Not linked' },
       { key: 'step1', label: 'Step 1', value: 'Trippy, Settings, Calendar, Copy link' },
@@ -181,7 +181,6 @@ describe('an upcoming trip', () => {
     expect(model.trip).toMatchObject({ phase: 'upcoming', dayLine: 'In 31 days', date: '2027-03-10', dateLine: 'Wed 10 Mar', dayTitle: 'Arrive in Fukuoka' });
     expect(keys(model)).toEqual(['stop:a1', 'stop:a2', 'checkin:0']);
     expect(model.rows.some((row) => row.passed)).toBe(false);
-    expect(model.list.map((item) => item.rowIndex)).toEqual([0, 1, 2]);
   });
 
   it('says Tomorrow and Starts today as the PWA does', () => {
@@ -226,33 +225,6 @@ describe('the rail of a full day', () => {
     }
     expect([...seen]).toEqual([4, 3, 2, 1, 0]);
   });
-
-  it('lists the rows still ahead first, then the passed ones', () => {
-    expect(model.list.map((item) => item.rowIndex)).toEqual([0, 5, 6, 7, 8, 1, 2, 3, 4]);
-    expect(model.list.map((item) => item.label)).toEqual([
-      'Book by today, Kumamon square show', '12:30  Ramen lunch, Booked 12:30 for 2', 'Suizenji Garden',
-      '19:00  Dinner at the hotel', 'Check in, Kumamoto Castle Hotel', 'Check out, Hakata Riverside Inn', '08:00  Luggage, Send by 08:00', '09:00  Kushida Shrine',
-      expect.stringMatching(/^10:30 {2}Hakata to Kumamoto/),
-    ]);
-  });
-
-  it('keeps the first fact on a long list label, for the screens to cut to the width', () => {
-    const long = sampleFeed({}, { itinerary_days: [{ day_number: 2, date: '2027-03-11', activities: [
-      { id: 'x', start_time: '12:30', title: 'A very long lunch at the old market hall by the river', booking: { booked: true, time: '12:30', party: 2 } },
-    ] }] });
-    const item = hud(DAY2_NOON, {}, long).list.find((entry) => entry.label.startsWith('12:30'));
-    expect(item.label).toBe('12:30  A very long lunch at the old market hall by the river, Booked 12:30 for 2');
-  });
-
-  it('keeps at most 20 list items and drops the earliest passed rows first', () => {
-    const activities = Array.from({ length: 26 }, (unused, i) => ({ id: `s${i}`, sort_order: i, start_time: `${String(i % 24).padStart(2, '0')}:${i >= 24 ? '30' : '00'}`, title: `Stop ${i}` }));
-    const many = sampleFeed({}, { extras: {}, itinerary_days: [{ day_number: 2, date: '2027-03-11', activities }] });
-    const list = hud(DAY2_NOON, {}, many).list;
-    expect(list).toHaveLength(20);
-    // 12 timed rows from 12:00 on are ahead; of the 14 passed, the last 8 are kept.
-    expect(list.slice(0, 12).map((item) => item.label.slice(0, 5))).toEqual(Array.from({ length: 12 }, (unused, i) => `${i + 12}:00`));
-    expect(list.slice(12).map((item) => item.label.slice(0, 5))).toEqual(['04:00', '05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00']);
-  });
 });
 
 describe('nextRowIndex', () => {
@@ -281,8 +253,10 @@ describe('HUD_WORDS', () => {
 // chosen (recorded from the untouched code). With the new arguments left out they must not move:
 // only `v` changed, each row gained `mark` and `next`, and each labelled pair gained `key` (left
 // out of the hash here, so the label and the value of every pair are held to what they were).
+// 0.6.0 took `list` out of the model with the Stops page; the other fields were hashed again from
+// the code before and after that change, and were equal.
 describe('the backward rule', () => {
-  const OLD = ['state', 'zone', 'clock', 'synced', 'syncFailed', 'refs', 'fixed', 'trip', 'rows', 'nextIndex', 'list'];
+  const OLD = ['state', 'zone', 'clock', 'synced', 'syncFailed', 'refs', 'fixed', 'trip', 'rows', 'nextIndex'];
   const TRIP = ['id', 'title', 'phase', 'dayLine', 'date', 'dateLine', 'dayTitle'];
   const ROW = ['key', 'kind', 'time', 'minutes', 'title', 'facts', 'passed', 'detail'];
   const pick = (from, names) => (from ? Object.fromEntries(names.map((name) => [name, from[name]])) : from);
@@ -309,20 +283,20 @@ describe('the backward rule', () => {
   };
 
   it.each([
-    ['day 1 23:59 at home', '4bc56a49a3ba5c6a'],
-    ['day 2 00:30 at home', '3d4149804fd1f42b'],
-    ['day 2 08:30', 'e5e04c240b516206'],
-    ['day 2 noon with refs', '493024d3a78bc9be'],
-    ['day 4 no row', '5ce81b88cf0b71c3'],
-    ['day 5 late, fetch failed', '1e741ffb056b1e06'],
-    ['upcoming', 'a537cf0a012477ac'],
-    ['upcoming, starts today', '52c238ef9d165392'],
-    ['ended', 'a4da7c2bc9c834c6'],
-    ['nothing cached', 'cb951071e33cffbb'],
-    ['nothing cached, failed', '30613c4551ed8586'],
-    ['not linked', '8e5a387ece554329'],
-    ['no trip', 'dc3aa7a95a500d54'],
-    ['unreadable', 'de3c627807297ddf'],
+    ['day 1 23:59 at home', 'cf0db97fa45f286c'],
+    ['day 2 00:30 at home', '76a713891fb3874a'],
+    ['day 2 08:30', 'd2f420f1c8fb8c27'],
+    ['day 2 noon with refs', '932b385c0ca077b9'],
+    ['day 4 no row', 'fdc45bd1f5286945'],
+    ['day 5 late, fetch failed', 'a65dcdca1a749f3a'],
+    ['upcoming', 'd3ccac0156ab417e'],
+    ['upcoming, starts today', '8966310a4742b7b5'],
+    ['ended', 'd5d93da8c6356b69'],
+    ['nothing cached', 'c5cc7bf95b43913a'],
+    ['nothing cached, failed', '85bd7be60f3ee3b8'],
+    ['not linked', '70b3ad60778da905'],
+    ['no trip', 'c740311d6d5c922e'],
+    ['unreadable', '04168073eb766741'],
   ])('%s: every field of version 1 has the value it had', (name, hash) => {
     const model = buildHud(cases[name]);
     expect(createHash('sha256').update(oldText(model)).digest('hex').slice(0, 16)).toBe(hash);

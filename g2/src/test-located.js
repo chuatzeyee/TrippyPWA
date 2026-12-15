@@ -3,7 +3,7 @@
 import { KEYS } from './store.js';
 import { DEFAULT_SETTINGS } from './settings.js';
 import { placedTrip, tokyo, LIVE_ID } from '../../js/lib/hud-test-kit.js';
-import { readyApp, linkedStore, threeTrips, chooseItem, rowTap, rowsOf, MORNING } from './test-feed.js';
+import { readyApp, linkedStore, threeTrips, openStop as openFromSelect, MORNING } from './test-feed.js';
 
 // 600 m south west of the lunch stop (b3) of the placed trip. Every figure is one of a kind, so
 // it can be looked for in whatever the plugin writes, sends or reports.
@@ -33,8 +33,7 @@ export async function located({ location = true, directions = false, stream = fa
   await flush();
   const asks = () => made.bridge.calls.filter(([name]) => name === 'locate');
   const openStop = async (title) => {
-    await chooseItem(made, 'Stops');
-    await made.press(rowTap(rowsOf(made.bridge).findIndex((row) => row.includes(title))));
+    await openFromSelect(made, title);
     await flush();
   };
   return { ...made, backup, flush, asks, openStop };

@@ -32,16 +32,20 @@ export function statusWidth(pips) {
 }
 
 // One mark a day. The day on screen is a filled block, today an outlined one, days before today a
-// low filled bar, the others an outlined bar.
-function pipsOps({ count, shown, today }) {
+// low filled bar, the others an outlined bar. `at` is where the first block starts (the header
+// keeps 1 px before it and 2 px over it; the Menu draws the same pips in its brand picture).
+const PIPS_AT = Object.freeze({ x: 1, y: 2 });
+const BAR_DOWN = 4;
+export function pipsOps({ count, shown, today }, at = PIPS_AT) {
   const form = pipForm(count);
   if (!form) return [];
   const { w } = form;
+  const bar = at.y + BAR_DOWN;
   return Array.from({ length: count }, (unused, i) => {
-    const x = 1 + i * (w + form.gap);
-    if (i === shown) return { op: 'rect', x, y: 2, w, h: 16, fill: BRIGHT };
-    if (i === today) return { op: 'rect', x, y: 2, w, h: 16, outline: BRIGHT, width: w > THIN ? 2 : 1 };
-    return today >= 0 && i < today ? { op: 'rect', x, y: 6, w, h: 8, fill: LOW } : { op: 'rect', x, y: 6, w, h: 8, outline: MID, width: 1 };
+    const x = at.x + i * (w + form.gap);
+    if (i === shown) return { op: 'rect', x, y: at.y, w, h: 16, fill: BRIGHT };
+    if (i === today) return { op: 'rect', x, y: at.y, w, h: 16, outline: BRIGHT, width: w > THIN ? 2 : 1 };
+    return today >= 0 && i < today ? { op: 'rect', x, y: bar, w, h: 8, fill: LOW } : { op: 'rect', x, y: bar, w, h: 8, outline: MID, width: 1 };
   });
 }
 

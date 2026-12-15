@@ -2,9 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { fakeMeasure, shapedMeasure } from './test-kit.js';
 import { specProblems } from './spec-check.js';
 import { ICON, SEP, WORDS } from './words.js';
-import { menuScreen, stopsScreen, daysScreen, tripsScreen } from './views.js';
+import { daysScreen, tripsScreen } from './views.js';
 import { WINTER_TRIPS } from './test-winter.js';
-import { cardIconOps } from './art-card.js';
 import { winterAt, midMorning, longDay, otherDay, beforeTrip, LOOKS, DRAWN, DOTS, VIEW, box, lines, headParts, rowsOf, picture } from './test-models.js';
 
 const LIST_FOOT = `${ICON.swipe} Move${SEP}${ICON.tap} Open${SEP}${ICON.double} Back`;
@@ -18,8 +17,6 @@ const LONG_TRIPS = Array.from({ length: 20 }, (unused, n) => ({
   start: '21 May', state: n % 3 ? 'In 101 days' : 'Not stored', phase: 'upcoming', shown: false, stored: false, openable: n % 3 !== 0,
 }));
 const SCREENS = {
-  menu: (model, look, view = VIEW) => menuScreen(model, view, fakeMeasure, look),
-  stops: (model, look, view = VIEW) => stopsScreen(model, view, fakeMeasure, look),
   days: (model, look, view = VIEW) => daysScreen(model, view, fakeMeasure, look),
   trips: (model, look, view = VIEW) => tripsScreen(model, { ...view, trips: WINTER_TRIPS }, fakeMeasure, look),
   manyTrips: (model, look, view = VIEW) => tripsScreen(model, { ...view, trips: LONG_TRIPS }, fakeMeasure, look),
@@ -37,15 +34,12 @@ describe('the limits of the display', () => {
     }
   });
 
-  it('is seven texts (eight on the menu without pictures, where the card has its words), none of them a native list', () => {
+  it('is seven texts, none of them a native list', () => {
     for (const [screen, make] of Object.entries(SCREENS)) {
       const spec = make(midMorning(), DRAWN);
       expect(spec.containers.every((entry) => entry.kind === 'text')).toBe(true);
-      expect([screen, names(spec)]).toEqual([screen, screen === 'menu'
-        ? ['head', 'clock', 'focus', 'col0', 'card', 'cardValues', 'foot']
-        : ['head', 'clock', 'focus', 'col0', 'col1', 'col2', 'foot']]);
+      expect([screen, names(spec)]).toEqual([screen, ['head', 'clock', 'focus', 'col0', 'col1', 'col2', 'foot']]);
     }
-    expect(names(SCREENS.menu(midMorning(), DOTS))).toEqual(['head', 'clock', 'focus', 'col0', 'card', 'cardLabels', 'cardValues', 'foot']);
   });
 
   it('takes the input in the first column alone, which never holds more than eight lines in its box of eight', () => {
@@ -61,17 +55,15 @@ describe('the limits of the display', () => {
     }
   });
 
-  it('has the logo and the status picture (the menu its card icons too), and no picture in dots mode', () => {
+  it('has the logo and the status picture, and no picture in dots mode', () => {
     for (const [screen, make] of Object.entries(SCREENS)) {
       expect(make(midMorning(), DOTS).images).toEqual([]);
-      const pictures = screen === 'menu' ? ['logo', 'status', 'cardIconsA', 'cardIconsB'] : ['logo', 'status'];
-      expect([screen, make(midMorning(), DRAWN).images.map((image) => image.name)]).toEqual([screen, pictures]);
+      expect([screen, make(midMorning(), DRAWN).images.map((image) => image.name)]).toEqual([screen, ['logo', 'status']]);
     }
   });
 
-  it('keeps the pips on the menu and the stops, and the sync mark alone on Days and Trips', () => {
+  it('has the sync mark alone beside the clock: Days and Trips have no pips', () => {
     for (const model of Object.values(MODELS)) {
-      for (const screen of ['menu', 'stops']) expect(picture(SCREENS[screen](model(), DRAWN), 'status')).toMatchObject({ x: 382, w: 124 });
       for (const screen of ['days', 'trips']) expect(picture(SCREENS[screen](model(), DRAWN), 'status')).toMatchObject({ x: 486, w: 20 });
     }
   });
@@ -98,158 +90,6 @@ describe('the limits of the display', () => {
     const offline = winterAt('2027-02-10', '09:00', { syncFailed: true });
     expect(box(SCREENS.trips(offline, DRAWN), 'foot').content).toBe(LIST_FOOT);
     expect(picture(SCREENS.trips(offline, DRAWN), 'status').ops.at(-1).rows).not.toBe(picture(SCREENS.trips(midMorning(), DRAWN), 'status').ops.at(-1).rows);
-  });
-});
-
-describe('the menu', () => {
-  const spec = SCREENS.menu(midMorning(), DRAWN);
-
-  it('is one narrow column with the focus on its first item, and one pick for each item', () => {
-    expect(box(spec, 'col0')).toMatchObject({ id: 4, kind: 'text', x: 29, y: 30, w: 205, h: 216, capture: true, color: 2 });
-    expect(box(spec, 'focus')).toMatchObject({ id: 3, x: 4, y: 30, w: 230, h: 216, capture: false, color: 4 });
-    expect(lines(spec, 'focus')[0]).toBe(`${ICON.focus} Next stop`);
-    expect(lines(spec, 'col0').slice(0, 4)).toEqual([' ', 'Stops', 'All days', 'Trips']);
-    expect(rowsOf(spec)).toEqual(['Next stop', 'Stops', 'All days', 'Trips']);
-    expect(spec.picks).toEqual(['next', 'stops', 'days', 'trips']);
-    expect([spec.name, spec.focus]).toEqual(['menu', 0]);
-  });
-
-  it('shows the day in a card beside it: an icon for each fact, and no word of when it was synced', () => {
-    expect(box(spec, 'card')).toMatchObject({ id: 6, x: 244, y: 34, w: 330, h: 200, border: 1, borderColor: 8, radius: 10 });
-    expect(box(spec, 'cardLabels')).toBeUndefined();
-    expect(box(spec, 'cardValues')).toMatchObject({ id: 8, x: 288, y: 46, w: 278, h: 162, color: 4 });
-    expect(lines(spec, 'cardValues')).toEqual(['Shinshū winter', '2 of 6   Tue 9 Feb', '10:40   In 35 min', 'Nagano to Matsumoto', '6']);
-    // The icons come as two pictures of three lines each (a picture is 144 px high at most); with
-    // the logo and the status picture the page holds four, the most a page may.
-    expect(spec.images.map((entry) => entry.name)).toEqual(['logo', 'status', 'cardIconsA', 'cardIconsB']);
-    expect(picture(spec, 'cardIconsA')).toMatchObject({ id: 11, x: 258, y: 46, w: 20, h: 81 });
-    expect(picture(spec, 'cardIconsB')).toMatchObject({ id: 12, x: 258, y: 127, w: 20, h: 81 });
-    // Trip, Day, Next above; the second line of Next has no icon, Ahead stands on the line under it.
-    expect(picture(spec, 'cardIconsA').ops).toEqual(cardIconOps(['Trip', 'Day', 'Next']));
-    expect(picture(spec, 'cardIconsB').ops).toEqual(cardIconOps(['', 'Ahead']));
-  });
-
-  it('keeps the words of the card when the page has no picture (Rail set to Dots, or after a picture failed)', () => {
-    const plain = SCREENS.menu(midMorning(), DOTS);
-    expect(plain.images).toEqual([]);
-    expect(box(plain, 'cardLabels')).toMatchObject({ id: 7, x: 258, y: 46, w: 84, h: 162, color: 2 });
-    expect(box(plain, 'cardValues')).toMatchObject({ id: 8, x: 346, y: 46, w: 220, h: 162 });
-    expect(lines(plain, 'cardLabels')).toEqual(['Trip', 'Day', 'Next', ' ', 'Ahead']);
-    expect(lines(plain, 'cardValues')).toEqual(lines(spec, 'cardValues'));
-  });
-
-  it('never mixes words and icons: a card of two lines has one picture and no label text', () => {
-    const other = SCREENS.menu(otherDay(), DRAWN);
-    expect(other.images.map((entry) => entry.name)).toEqual(['logo', 'status', 'cardIconsA']);
-    expect(picture(other, 'cardIconsA').ops).toEqual(cardIconOps(['Trip', 'Day']));
-    expect(names(other)).not.toContain('cardLabels');
-    // Before the trip: the trip and its first day.
-    const before = SCREENS.menu(beforeTrip(), DRAWN);
-    expect(picture(before, 'cardIconsA').ops).toEqual(cardIconOps(['Trip', 'Day']));
-    expect(picture(before, 'cardIconsB')).toBeUndefined();
-    // A value has the room the words left: a long name of a stop stands whole.
-    const long = { ...midMorning(), summary: [['Trip', 'Shinshū winter'], ['Next', '10:40   In 35 min'], ['', 'Nagano to Matsumoto by train']] };
-    expect(lines(menuScreen(long, VIEW, fakeMeasure, DRAWN), 'cardValues')[2]).toBe('Nagano to Matsumoto by train');
-    expect(lines(menuScreen(long, VIEW, fakeMeasure, DOTS), 'cardValues')[2]).not.toBe('Nagano to Matsumoto by train');
-  });
-
-  it('heads the menu with the day and has the three hints', () => {
-    expect(headParts(spec)).toEqual(['Menu', 'Tue 9 Feb', 'Day 2 of 6']);
-    expect(box(spec, 'foot').content).toBe(LIST_FOOT);
-  });
-
-  it('on another day opens on Home, and is headed with the day it acts on', () => {
-    const other = SCREENS.menu(otherDay(), DRAWN);
-    expect(other.picks).toEqual(['home', 'stops', 'days', 'trips']);
-    expect(rowsOf(other)).toEqual(['Home', 'Stops', 'All days', 'Trips']);
-    expect(lines(other, 'cardValues')).toHaveLength(2);
-    expect(headParts(other)).toEqual(['Menu', 'Thu 11 Feb', 'Day 4 of 6']);
-  });
-
-  it('on a page of today that is not Home opens on Home too, and on Home itself on the next stop', () => {
-    const at = (page) => menuScreen(longDay(), { ...VIEW, page }, fakeMeasure, DRAWN).picks;
-    expect([0, 2].map(at)).toEqual([['home', 'stops', 'days', 'trips'], ['home', 'stops', 'days', 'trips']]);
-    expect(at(1)).toEqual(['next', 'stops', 'days', 'trips']);
-    expect(at(null)).toEqual(['next', 'stops', 'days', 'trips']);
-    expect(SCREENS.menu(beforeTrip(), DRAWN).picks).toEqual(['stops', 'days', 'trips']);
-  });
-
-  it('a minute later only the clock and the card values differ', () => {
-    const later = SCREENS.menu(winterAt('2027-02-09', '10:06'), DRAWN);
-    const changed = later.containers.filter((entry, i) => JSON.stringify(entry) !== JSON.stringify(spec.containers[i])).map((entry) => entry.name);
-    expect(changed).toEqual(['clock', 'cardValues']);
-    expect(later.images).toEqual(spec.images);
-  });
-
-  it('a move of the focus changes the focus text and the first column alone, in the same boxes', () => {
-    const moved = SCREENS.menu(midMorning(), DRAWN, { ...VIEW, focus: 2 });
-    const changed = moved.containers.filter((entry, i) => JSON.stringify(entry) !== JSON.stringify(spec.containers[i])).map((entry) => entry.name);
-    expect(changed).toEqual(['focus', 'col0']);
-    expect(lines(moved, 'focus')).toEqual([' ', ' ', `${ICON.focus} All days`, ' ', ' ', ' ', ' ', ' ']);
-    expect(lines(moved, 'col0').slice(0, 4)).toEqual(['Next stop', 'Stops', ' ', 'Trips']);
-    const frames = (made) => made.containers.map(({ content, ...frame }) => frame);
-    expect(frames(moved)).toEqual(frames(spec));
-    expect(moved.images).toEqual(spec.images);
-    expect(moved.focus).toBe(2);
-  });
-});
-
-describe('the stops', () => {
-  const spec = SCREENS.stops(midMorning(), DRAWN);
-
-  it('stands in three columns: the time, the title with its first fact, and where the row stands', () => {
-    expect([box(spec, 'col0'), box(spec, 'col1'), box(spec, 'col2')].map(({ x, w }) => [x, w])).toEqual([[29, 75], [110, 380], [496, 76]]);
-    // The focus box spans the time and the title: a focused row with no time reads the mark and
-    // its title, bright, at the place of the title column, and that column leaves the line blank.
-    expect(box(spec, 'focus')).toMatchObject({ x: 4, w: 486 });
-    const untimed = lines(spec, 'focus')[0];
-    expect(untimed).toMatch(new RegExp(`^${ICON.focus} +Check out, Nagano Station Inn$`));
-    expect(Math.abs(4 + fakeMeasure.width(untimed.slice(0, untimed.indexOf('Check'))) - 110)).toBeLessThanOrEqual(fakeMeasure.width(' ') / 2);
-    const timed = SCREENS.stops(midMorning(), DRAWN, { ...VIEW, focus: 1 });
-    expect(lines(timed, 'focus')[1]).toBe(`${ICON.focus} 10:40`);
-    expect(lines(timed, 'col1')[1]).toBe('Nagano to Matsumoto, JR Central');
-    expect(lines(spec, 'col0')).toEqual([' ', '10:40', '12:30', '14:00', '16:00', ' ', '08:30', '09:00']);
-    expect(lines(spec, 'col1').slice(0, 3)).toEqual([' ', 'Nagano to Matsumoto, JR Central', 'Soba lunch, Booked 12:30 for 2']);
-    expect(lines(spec, 'col2')).toEqual([' ', 'Next', ' ', ' ', ' ', ' ', 'Earlier', 'Earlier']);
-  });
-
-  it('lists the open rows first, with the key of each row as its pick', () => {
-    // The same header in both rail modes after the brand: the count first, then the day it belongs to.
-    expect(headParts(spec)).toEqual(['Stops 8', 'Tue 9 Feb', 'Day 2 of 6']);
-    expect(headParts(SCREENS.stops(midMorning(), DOTS))).toEqual(['Trippy', 'Stops 8', 'Tue 9 Feb', 'Day 2 of 6']);
-    expect(spec.picks).toEqual(['checkout:0', 'train:b2', 'stop:b3', 'stop:b4', 'stop:b5', 'checkin:1', 'send:0', 'stop:b1']);
-    expect(spec.focus).toBe(0);
-    expect(box(spec, 'foot').content).toBe(`${LIST_FOOT}${SEP}Ahead 6${SEP}Earlier 2`);
-  });
-
-  it('on another day marks nothing as next or earlier, and counts nothing', () => {
-    const other = SCREENS.stops(otherDay(), DRAWN);
-    expect(lines(other, 'col2').every((line) => line === ' ')).toBe(true);
-    expect(box(other, 'foot').content).toBe(`${LIST_FOOT}${SEP}Page 1 of 2`);
-  });
-
-  it('turns to a second page of eight on a long day, and says so after the hints', () => {
-    const first = SCREENS.stops(longDay(), DRAWN, { ...VIEW, focus: 7 });
-    const second = SCREENS.stops(longDay(), DRAWN, { ...VIEW, focus: 8 });
-    expect(first.picks).toHaveLength(13);
-    expect(box(first, 'foot').content).toContain(`${SEP}Page 1 of 2${SEP}Ahead`);
-    expect(box(second, 'foot').content).toContain(`${SEP}Page 2 of 2${SEP}Ahead`);
-    expect(lines(second, 'focus')[0].startsWith(ICON.focus)).toBe(true);
-    expect(rowsOf(second)).toHaveLength(5);
-    expect(second.focus).toBe(8);
-    const frames = (made) => made.containers.map(({ content, ...frame }) => frame);
-    expect(frames(second)).toEqual(frames(first));
-  });
-
-  it('a day without rows says so in its first line, which still takes the input', () => {
-    const empty = stopsScreen(winterAt('2027-02-09', '10:05', { trip: { itinerary_days: [], extras: {} } }), VIEW, fakeMeasure, DRAWN);
-    expect(lines(empty, 'col1')[0]).toBe(' ');
-    expect(box(empty, 'focus').content).not.toContain(ICON.focus);
-    expect(rowsOf(empty)).toEqual(['None']);
-    expect(headParts(empty)[0]).toBe('Stops 0');
-    expect(box(empty, 'col0').capture).toBe(true);
-    expect(empty.picks).toEqual([]);
-    expect(specProblems(empty, fakeMeasure)).toEqual([]);
   });
 });
 

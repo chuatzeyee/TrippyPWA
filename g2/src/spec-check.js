@@ -7,7 +7,7 @@ const BANNED = [0x2014, 0x2013, 0x00b7, 0x2022, 0x2192, 0x2026, 0x2027, 0x2219, 
 // The icons of the chrome (words.js) are font glyphs, the black circle of the tap hint among them
 // (the owner's own idea): allowed in the boxes of the chrome, nowhere else.
 const CHROME = new Set(Object.values(ICON).join(''));
-const CHROME_BOXES = new Set(['foot', 'focus', 'clock']);
+const CHROME_BOXES = new Set(['foot', 'focus', 'clock', 'cursor']);
 const badChar = (char, chrome) => !(chrome && CHROME.has(char)) && (BANNED.includes(char.codePointAt(0)) || /\p{Extended_Pictographic}/u.test(char));
 const badGlyph = (words, chrome = false) => [...words].some((char) => badChar(char, chrome)) || words.includes('.'.repeat(3));
 const between = (value, low, high) => value === undefined || (Number.isInteger(value) && value >= low && value <= high);

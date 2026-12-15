@@ -2,10 +2,11 @@
 // (bridge, measure, painter, fetch, clock, zone), so it runs under a fake bridge in tests.
 // Read only: nothing here writes trip data anywhere but the plugin's own storage (data.js).
 //
-// The glasses: a day view in pages (Home is the opening page of the home day), its menu, the
-// stops, a stop in detail, the days and the trips (nav.js says what each gesture does on each, and
-// gate.js which gestures count). A launch draws from storage before any read of the feed. Once the
-// system has closed the page nothing is drawn until someone opens the plugin again. The Display test (probe.js) is entered and left from the phone page.
+// The glasses: a day view in pages (Home is the opening page of the home day), its select mode, its
+// menu, a stop in detail, the days and the trips (nav.js says what each gesture does on each, and
+// gate.js which gestures count). A launch draws from storage before any read of the feed, and its
+// first page of a trip is the Menu over Home. Once the system has closed the page nothing is drawn
+// until someone opens the plugin again. The Display test (probe.js) is entered and left from the phone page.
 // Location: off until the wearer switches it on. Then the phone is asked where it is only while a
 // screen that shows a distance is up (position.js holds the reading and the rule). The reading goes
 // into the model and comes back as words; it reaches no storage, no address and no status.
@@ -20,10 +21,11 @@ import { parseLink } from './link.js';
 import { createData } from './data.js';
 import { knownTrips, storedIds } from './choice.js';
 import { lookOf } from './settings.js';
-import { startStack, topOf, shownDate, shownPage, isListView, navStep, settle } from './nav.js';
+import { startStack, launchStack, topOf, shownDate, shownPage, isListView, navStep, settle } from './nav.js';
 import { startGate, gate } from './gate.js';
 import { dayPages } from './day-pages.js';
-import { dayScreen, menuScreen, stopsScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen } from './views.js';
+import { selectStart } from './select-rows.js';
+import { dayScreen, selectScreen, menuScreen, daysScreen, tripsScreen, detailScreen, fixedScreen, probeScreen } from './views.js';
 import { probeStart, probeStep, probeResults, PROBE_PAGES } from './probe.js';
 import { createPosition, QUICK_GAP_MS } from './position.js';
 import { createRouting } from './app-route.js';
@@ -37,7 +39,7 @@ const STALE_MS = 15 * 60000;
 // often: nothing else reads it while the plugin stays in front.
 const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
-const SCREENS = Object.freeze({ day: dayScreen, menu: menuScreen, stops: stopsScreen, days: daysScreen });
+const SCREENS = Object.freeze({ day: dayScreen, select: selectScreen, menu: menuScreen, days: daysScreen });
 const fixedRows = (key, label, value) => [{ key, label, value }];
 
 /**
@@ -68,6 +70,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     redraw: () => { if (shown && !closed) render().catch(() => null); }, onUnlinked: () => { sync().catch(() => null); },
   });
   let stack = startStack();
+  let launching = true;        // a launch not yet drawn with a trip: the first such draw opens on the Menu
   let syncing = false;
   let running = null;          // the read of the feed under way
   let gates = startGate();     // when the last swipe and the last tap counted (gate.js)
@@ -138,8 +141,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (!st.link || st.refused) return [];
     return tripRows({ trips: knownTrips(st.list, st.slots), now: now(), deviceZone, shownId: want.id, storedIds: storedIds(st.slots), offline: st.syncFailed });
   }
-  // The same rows for the picker of the phone page, where a row must not move under the finger:
-  // always by date, the shown one marked.
+  // The same rows for the picker of the phone page, always by date: no row moves under the finger.
   function pickerRows(rows) {
     const st = data.state;
     const order = tripRows({ trips: knownTrips(st.list, st.slots), now: now(), deviceZone }).map((row) => row.id);
@@ -151,6 +153,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const want = data.resolved();
     let { model, syncedAt } = modelOf(want);
     const ready = model.state === 'ready';
+    if (ready && launching) { stack = launchStack(); launching = false; }
     // The stack against the day it shows: its pages, and which of them is Home (nav.js, settle).
     const settledOn = (shownModel) => {
       const paged = ready ? dayPages(shownModel) : { pages: [[]], home: 0 };
@@ -172,7 +175,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (ready) lastTripId = model.trip.id;
     const synced = syncedWords(model, syncedAt);
     const top = topOf(stack);
-    const view = { syncing, page: shownPage(stack), focus: top.focus };
+    const view = { syncing, page: shownPage(stack), focus: top.focus, key: top.key, launch: top.launch === true };
     const trips = tripsNow(want);
     if (!ready) return { model, trips, synced, spec: fixedScreen(model, view, measure, look()) };
     if (top.view === 'detail' || top.view === 'route') {
@@ -184,9 +187,10 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     }
     const screenAt = (focus) => (top.view === 'trips' ? tripsScreen(model, { ...view, trips, focus }, measure, look()) : SCREENS[top.view](model, { ...view, focus }, measure, look()));
     let spec = screenAt(top.focus);
+    // A selection says which row it stands on (a row no page shows gives way to the next one shown).
+    if (top.view === 'select' && spec.key !== top.key) stack = [...stack.slice(0, -1), { ...top, key: spec.key }];
     if (!isListView(top.view)) return { model, trips, synced, spec };
-    // The rows of a list may have moved under the focus (a stop passed, a read brought another
-    // order): the focus stays on what it stood for, while that is still a row.
+    // The rows of a list may have moved under the focus (a stop passed, another order read): the focus stays on what it stood for, while that is still a row.
     const kept = top.key === undefined || spec.picks[spec.focus] === top.key ? -1 : spec.picks.indexOf(top.key);
     if (kept >= 0) spec = screenAt(kept);
     // A list says which row is in focus (where it opens, or the last row of a list that shrank).
@@ -208,13 +212,13 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   }
 
   // Ask the phone where it is, when the screen now up shows a distance to a place the plan has:
-  // a stop in detail, or Home with a next stop. The Location page of the Display test asks too.
+  // a stop in detail, or Home (its select mode too) with a next stop. The Location page of the Display test asks too.
   // Nothing is asked on any other screen, with Location off or once the page is closed.
   function seek() {
     if (closed || !data.state.settings.location) return;
     if (probe) { if (PROBE_PAGES[probe.page] === 'location') position.ask(QUICK_GAP_MS); return; }
     const top = topOf(stack);
-    const target = top.view === 'detail' || top.view === 'route' ? shown.facts?.point : top.view === 'day' && shown.spec.home ? shown.model.rows[shown.model.nextIndex]?.point : null;
+    const target = top.view === 'detail' || top.view === 'route' ? shown.facts?.point : (top.view === 'day' || top.view === 'select') && shown.spec.home ? shown.model.rows[shown.model.nextIndex]?.point : null;
     if (target) position.ask();
   }
 
@@ -234,8 +238,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     await render();
     let result = { stale: true };
     let extra = 1;
-    // An answer for a link or a trip no longer wanted is dropped, and the feed read again. One
-    // more read when the answer showed that the trip wanted is another one (see askedId in data.js).
+    // An answer for a link or a trip no longer wanted is dropped and the feed read again; one more read when the answer showed that the trip wanted is another one (askedId in data.js).
     while ((result.stale || (result.again && extra-- > 0)) && data.state.link) result = await data.read();
     syncing = false;
     return render();
@@ -273,7 +276,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     return {
       fixed: model.state !== 'ready', picks: spec.picks ?? [], focus: spec.focus ?? 0, pages: spec.pages ?? 1, page: spec.page ?? 0,
       date: model.day?.date ?? '', homeDate: model.day?.homeDate ?? '', nextDate: model.day?.nextDate ?? '', prevDate: model.day?.prevDate ?? '',
-      nextKey: model.rows[model.nextIndex]?.key ?? '', followKey: facts?.nextKey ?? '', prevKey: facts?.prevKey ?? '',
+      selectStart: model.state === 'ready' ? selectStart(model, shownPage(stack)) : '', followKey: facts?.nextKey ?? '', prevKey: facts?.prevKey ?? '',
       openable: trips.filter((row) => row.openable).map((row) => row.id), ...routing.context(topOf(stack), facts),
     };
   }
@@ -298,8 +301,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       return render();
     }
     const context = navContext();
-    // A swipe moves a day page, a stop or the focus of a list; a fixed screen has nowhere to go,
-    // so there it is no input at all.
+    // A swipe has nowhere to go on a fixed screen: there it is no input at all.
     if ((input.type === 'up' || input.type === 'down') && context.fixed) return null;
     // Hardware may report one gesture twice, or a tap behind a swipe: gate.js folds them.
     const gated = gate(gates, input, now(), data.state.settings.tapGap);
@@ -339,12 +341,12 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       routing.tick();
       return render();
     },
-    /** Opened again (the launch signal of the Even app): draw the root, if the page had been closed. */
+    /** Opened again (the launch signal of the Even app): a launch like the first, if the page had been closed. */
     reopen() {
       if (!closed || !shown) return null;
       closed = false;
       position.drop();
-      stack = startStack();
+      launching = true;
       return render();
     },
     refresh: opened(() => sync()),

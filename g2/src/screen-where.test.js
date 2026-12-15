@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { fakeMeasure, shapedMeasure } from './test-kit.js';
 import { specProblems } from './spec-check.js';
-import { dayScreen, menuScreen, stopsScreen, daysScreen, tripsScreen, detailScreen } from './views.js';
+import { dayScreen, selectScreen, menuScreen, daysScreen, tripsScreen, detailScreen } from './views.js';
 import { WINTER_TRIPS, winterFortnight } from './test-winter.js';
 import { ICON } from './words.js';
 import { cardIconOps } from './art-card.js';
@@ -88,7 +88,7 @@ describe('the typical range in the header of a day', () => {
 
   it('stands on the day pages alone: not on a stop, the stops, the menu, the days or the trips', () => {
     const model = seasonAt(...DAY2, { fortnight: true });
-    const others = [detail(model, 'stop:b4'), stopsScreen(model, VIEW, shapedMeasure, DRAWN), menuScreen(model, VIEW, shapedMeasure, DRAWN), days(model), tripsScreen(model, { ...VIEW, trips: WINTER_TRIPS }, shapedMeasure, DRAWN)];
+    const others = [detail(model, 'stop:b4'), menuScreen(model, VIEW, shapedMeasure, DRAWN), days(model), tripsScreen(model, { ...VIEW, trips: WINTER_TRIPS }, shapedMeasure, DRAWN)];
     for (const spec of others) expect([spec.name, box(spec, 'head').content.includes('°')]).toEqual([spec.name, false]);
   });
 });
@@ -177,13 +177,12 @@ describe('the typical range on the menu card', () => {
     for (const look of [DRAWN, DOTS]) {
       for (const fortnight of [false, true]) {
         const spec = menuScreen(seasonAt(...DAY2, { fortnight }), VIEW, shapedMeasure, look);
-        // With pictures the thermometer stands for the word, on the third line of the first picture.
-        if (look === DOTS) expect(lines(spec, 'cardLabels')).toEqual(['Trip', 'Day', 'Typical', 'Next', ' ', 'Ahead']);
-        else expect(picture(spec, 'cardIconsA').ops).toEqual(cardIconOps(['Trip', 'Day', 'Typical']));
+        // With pictures the thermometer stands for the word, on the third line of the marks.
+        if (look !== DOTS) expect(picture(spec, 'marks').ops).toEqual(cardIconOps(['Trip', 'Day', 'Typical', 'Ahead', 'Next']));
         expect(lines(spec, 'cardValues')[2]).toBe('-9° to -3°');
         expect(specProblems(spec, shapedMeasure)).toEqual([]);
-        expect(spec.containers).toHaveLength(look === DOTS ? 8 : 7);
-        expect(spec.images).toHaveLength(look === DOTS ? 0 : 4);
+        expect(spec.containers).toHaveLength(8);
+        expect(spec.images).toHaveLength(look === DOTS ? 0 : 3);
       }
     }
     expect(lines(menuScreen(seasonAt(...DAY2, { tempUnit: 'F' }), VIEW, fakeMeasure, DRAWN), 'cardValues')[2]).toBe('16°F to 27°F');
@@ -191,8 +190,8 @@ describe('the typical range on the menu card', () => {
 
   it('a day with no estimate has the card it had', () => {
     const spec = menuScreen(seasonAt(...DAY2, { date: '2027-02-13' }), VIEW, shapedMeasure, DRAWN);
-    expect(picture(spec, 'cardIconsA').ops).toEqual(cardIconOps(['Trip', 'Day']));
-    expect(lines(spec, 'cardValues')).toEqual(['Shinshū winter', '6 of 6   Sat 13 Feb']);
+    expect(picture(spec, 'marks').ops).toEqual(cardIconOps(['Trip', 'Day']));
+    expect(lines(spec, 'cardValues').filter((line) => line !== ' ')).toEqual(['Shinshū winter', 'Sat 13 Feb   In 4 days']);
   });
 });
 
@@ -335,15 +334,15 @@ describe('how far off a stop is, on the Stop screen', () => {
   it('no screen holds the position: only words', () => {
     const position = { ...fixNear('b4', -283, -283), accuracy: 23.4567, heading: 214.3456 };
     const model = seasonAt(...DAY2, { position });
-    const specs = [day(model), castle(position), days(model), stopsScreen(model, VIEW, shapedMeasure, DRAWN), menuScreen(model, VIEW, shapedMeasure, DRAWN)];
+    const specs = [day(model), castle(position), days(model), selectScreen(model, { ...VIEW, key: 'stop:b4' }, shapedMeasure, DRAWN), menuScreen(model, VIEW, shapedMeasure, DRAWN)];
     const text = JSON.stringify(specs);
     for (const secret of [String(position.lat), String(position.lng), '36.2360', '137.9657', '23.4567', '214.3456']) expect([secret, text.includes(secret)]).toEqual([secret, false]);
     expect(RANGE.test(text)).toBe(true);
   });
 
-  it('the Stops list, the Days list and the menu show no distance', () => {
+  it('the Days list and the menu show no distance', () => {
     const model = seasonAt(...DAY2, { position: fixNear('b4', -283, -283) });
-    for (const spec of [stopsScreen(model, VIEW, shapedMeasure, DRAWN), days(model), menuScreen(model, VIEW, shapedMeasure, DRAWN)]) {
+    for (const spec of [days(model), menuScreen(model, VIEW, shapedMeasure, DRAWN)]) {
       expect(JSON.stringify(spec)).not.toMatch(/About \d+ (m|km)\b(?! min)|Here/);
     }
   });

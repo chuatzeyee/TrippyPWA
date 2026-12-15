@@ -160,4 +160,7 @@ export const TAP = Object.freeze({ sysEvent: { eventSource: 1 } });
 export const DOUBLE_TAP = Object.freeze({ sysEvent: { eventType: 3, eventSource: 1 } });
 export const SWIPE_DOWN = Object.freeze({ textEvent: { containerID: 4, containerName: 'rail', eventType: 2 } });
 export const SWIPE_UP = Object.freeze({ textEvent: { containerID: 4, containerName: 'rail', eventType: 1 } });
+// A long press and its release, as the simulator sends them: system events with no source.
+export const LONG_PRESS = Object.freeze({ sysEvent: { eventType: 9 } });
+export const LONG_RELEASE = Object.freeze({ sysEvent: { eventType: 10 } });
 export const listTap = (index) => ({ listEvent: { containerID: 3, containerName: 'list', ...(index ? { currentSelectItemIndex: index } : {}) } });

@@ -2,7 +2,7 @@
 // page is up and at no other time, and the map is sent seldom. Invented places.
 import { describe, it, expect } from 'vitest';
 import { TAP, DOUBLE_TAP, SWIPE_DOWN, SWIPE_UP } from './test-kit.js';
-import { chooseItem } from './test-feed.js';
+import { chooseItem, screenOf } from './test-feed.js';
 import { CLOSED, ENTER, STREAM, START, WALK, reading, routed, named, onRoute, stateOf, openRoute, askRoute } from './test-routed.js';
 
 describe('the stream of readings', () => {
@@ -34,7 +34,8 @@ describe('the stream of readings', () => {
     if (name === 'the page closing') await made.app.reopen();
     if (name !== 'Unlink') {
       await made.flush();
-      if (onRoute(made.bridge)) await made.press(DOUBLE_TAP);
+      // Opened again, the plugin stands on the launch Menu: a double press closes it to Home.
+      if (onRoute(made.bridge) || screenOf(made.bridge) === 'menu') await made.press(DOUBLE_TAP);
       await openRoute(made);
       expect(stateOf(made)).toBe('Ready');
     }

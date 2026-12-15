@@ -47,20 +47,16 @@ describe('today', () => {
     expect(model.rows.map((row) => row.mark)).toEqual(['bookby', 'stay', 'luggage', 'place', 'ride', 'food', 'place', 'place', 'stay']);
   });
 
-  it('on Home offers the next stop first, then Stops, All days and Trips', () => {
-    expect(menuOf(model)).toEqual(['next:Next stop', 'stops:Stops', 'days:All days', 'trips:Trips']);
-  });
-
-  it('leaves out what leads nowhere: no next stop in the evening, no stops on an empty day', () => {
-    expect(menuOf(hud(tokyo('2027-03-11', '19:30')))).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
-    expect(menuOf(hud(tokyo('2027-03-14', '09:00')))).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
+  it('on Home offers All days and Trips: the stops are selected on the day page itself', () => {
+    expect(menuOf(model)).toEqual(['days:All days', 'trips:Trips']);
+    expect(menuOf(hud(tokyo('2027-03-11', '19:30')))).toEqual(['days:All days', 'trips:Trips']);
     expect(menuOf(hud(tokyo('2027-03-13', '09:00')))).toEqual(['days:All days', 'trips:Trips']);
   });
 
   it('on a page of today that is not Home offers Home first, as on any other day', () => {
     const items = (home) => menuFor(model, home).map((item) => `${item.id}:${item.label}`);
     expect(items(true)).toEqual(menuOf(model));
-    expect(items(false)).toEqual(['home:Home', 'stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(items(false)).toEqual(['home:Home', 'days:All days', 'trips:Trips']);
     expect(menuFor(hud(DAY2_NOON, {}, null), true)).toEqual([]);
   });
 
@@ -102,7 +98,6 @@ describe('a chosen day of a live trip', () => {
     const model = hud(DAY2_NOON, { date: '2027-03-12' });
     expect(model.day).toMatchObject({ stateWord: 'Tomorrow', offset: 1, dayOf: 'Day 3 of 5', title: 'Mount Aso', isToday: false });
     expect(keys(model)).toEqual(['arrive:0']);
-    expect(model.list).toEqual([{ label: 'Luggage arrives, Kumamoto Castle Hotel', rowIndex: 0 }]);
     expect(model.summary).toEqual([['Trip', 'Kyushu in spring'], ['Day', '3 of 5   Fri 12 Mar']]);
   });
 
@@ -111,18 +106,17 @@ describe('a chosen day of a live trip', () => {
     expect(model.day).toMatchObject({ stateWord: 'Yesterday', offset: -1, dayOf: 'Day 1 of 5', prevDate: '', nextDate: '2027-03-11' });
     expect(keys(model)).toEqual(['stop:a1', 'stop:a2', 'checkin:0']);
     expect(model.rows.some((row) => row.passed)).toBe(false);
-    expect(model.list.map((item) => item.rowIndex)).toEqual([0, 1, 2]);
     expect(hud(tokyo('2027-03-14', '09:00'), { date: '2027-03-11' }).day.stateWord).toBe('3 days ago');
   });
 
   it('opens its menu on Home, the last day too, and never on Tomorrow or Next day', () => {
-    const other = ['home:Home', 'stops:Stops', 'days:All days', 'trips:Trips'];
+    const other = ['home:Home', 'days:All days', 'trips:Trips'];
     expect(menuOf(hud(DAY2_NOON, { date: '2027-03-12' }))).toEqual(other);
-    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-13' }))).toEqual(['home:Home', 'days:All days', 'trips:Trips']);
+    expect(menuOf(hud(DAY2_NOON, { date: '2027-03-13' }))).toEqual(other);
     expect(menuOf(hud(DAY2_NOON, { date: '2027-03-10' }))).toEqual(other);
     expect(menuOf(hud(DAY2_NOON, { date: '2027-03-14' }))).toEqual(other);
     const every = ['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14'].flatMap((date) => menuOf(hud(DAY2_NOON, { date })));
-    expect(every.filter((item) => /Tomorrow|Next day|nextDay/.test(item))).toEqual([]);
+    expect(every.filter((item) => /Tomorrow|Next day|nextDay|Next stop|Stops/.test(item))).toEqual([]);
   });
 
   it('back to today: the date of today is the same model as no date', () => {
@@ -144,7 +138,7 @@ describe('before the trip starts', () => {
       offset: 31, stateWord: 'In 31 days', isToday: false, isHome: true, homeDate: '2027-03-10', nextDate: '2027-03-11', prevDate: '', weather: null,
     });
     expect(model).toMatchObject({ nextIndex: -1, countdown: '', nowMinutes: null, pips: { count: 5, shown: 0, today: -1 } });
-    expect(menuOf(model)).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(model)).toEqual(['days:All days', 'trips:Trips']);
     expect(menuOf(atHome(now, { date: '2027-03-11' }))[0]).toBe('home:Home');
     expect(model.days.map((day) => day.lead)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5']);
     expect(model.days.map((day) => day.offset)).toEqual([31, 32, 33, 34, 35]);
@@ -166,7 +160,7 @@ describe('before the trip starts', () => {
     const early = buildHud({ feed: sampleFeed(), now: tokyo('2027-03-09', '23:30'), deviceZone: 'Pacific/Kiritimati' });
     expect(early.trip).toMatchObject({ phase: 'upcoming', dayLine: 'Starts today' });
     expect(early.day).toMatchObject({ offset: 0, stateWord: 'Today', isToday: false });
-    expect(menuOf(early)[0]).toBe('stops:Stops');
+    expect(menuOf(early)[0]).toBe('days:All days');
     expect(early.rows.some((row) => row.passed)).toBe(false);
   });
 });
@@ -185,7 +179,7 @@ describe('a trip that has ended', () => {
     expect(model.day).toMatchObject({ date: '2027-03-14', dayOf: 'Day 5 of 5', offset: -3, stateWord: '3 days ago', isToday: false, isHome: true, nextDate: '' });
     expect(model).toMatchObject({ state: 'ready', nextIndex: -1, countdown: '', pips: { count: 5, shown: 4, today: -1 } });
     expect(model.rows.some((row) => row.passed)).toBe(false);
-    expect(menuOf(model)).toEqual(['stops:Stops', 'days:All days', 'trips:Trips']);
+    expect(menuOf(model)).toEqual(['days:All days', 'trips:Trips']);
     expect(model.days.map((day) => day.lead)).toEqual(['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5']);
     expect(hud(now, { showEnded: true, date: '2027-03-11' }).day).toMatchObject({ dayOf: 'Day 2 of 5', stateWord: '6 days ago', isHome: false });
   });
@@ -344,7 +338,6 @@ describe('long names and names with macrons', () => {
     expect(model.trip.title).toBe(`${title} ${title}`);
     expect(model.day.title).toBe(title);
     expect(model.days[1].title).toBe(title);
-    expect(model.list[0].label).toBe(`13:00  ${title}`);
     expect(model.summary).toEqual([['Trip', `${title} ${title}`], ['Day', '2 of 5   Thu 11 Mar'], ['Next', '13:00   In 1h'], ['', title], ['Ahead', '1']]);
     expect(stopFacts(model, 'stop:m')).toMatchObject({ title, mark: 'food', big: '13:00', pill: 'In 1h' });
   });

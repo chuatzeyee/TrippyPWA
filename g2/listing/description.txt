@@ -1,15 +1,16 @@
 Trippy puts the trip you planned in Trippy on your Even Realities G2 glasses. It is read only: nothing you do on the glasses changes a trip.
 
 ON THE GLASSES
+Menu: Trippy opens here: the trip, the day, the next stop
 Home: today as a timeline, with the next stop boxed and its countdown
-Days: swipe to tomorrow or back to yesterday, or pick a day from the list
-Stops: the stops of the day in columns, with the time and what is next
+Days: swipe to tomorrow or yesterday, or pick a day from a list
+Select: tap a day, move to a stop, tap to open it
 Stop: one stop in large type, with its time and countdown
-Trips: your trips in three columns: name, start date, days to go
-Typical temperatures: the usual range of the season for each day, an estimate, not a reading for the date
-Distance: with Location switched on (off until you do), about how far the next stop is and which compass direction, in a straight line
+Trips: your trips in columns: name, start date, days to go
+Typical temperatures: the usual range of the season for each day, an estimate
+Distance: with Location switched on (off until you do), about how far the next stop is and which way, in a straight line
 Directions: with Directions on too, a walking route to a stop when you ask: an arrow for the next turn, its distance, the distance and time left, a map outline and the steps
-Offline: the trips last read stay stored on the phone and open without a network
+Offline: the trips last read stay on the phone and open with no network
 
 ON THE DASHBOARD
 Before the trip: when it starts, how much is still to book, the next date to book by
@@ -18,7 +19,7 @@ Refresh: every 5 minutes
 
 GESTURES
 Swipe: move through days, stops or a list
-Tap: open
+Tap: select, then open. Long press: Menu
 Double tap: back, or Home
 
 SET UP

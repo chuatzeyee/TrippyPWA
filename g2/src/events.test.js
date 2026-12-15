@@ -26,9 +26,20 @@ describe('readEvent', () => {
     expect(readEvent({ sysEvent: { eventType: 6 } })).toMatchObject({ type: 'closed' });
   });
 
+  it('reads a long press and its release, system events both, with or without a source', () => {
+    expect(readEvent({ sysEvent: { eventType: 9 } })).toEqual({ type: 'hold', source: 'sys', index: 0 });
+    expect(readEvent({ sysEvent: { eventType: 9, eventSource: 1 } })).toEqual({ type: 'hold', source: 'sys', index: 0 });
+    expect(readEvent({ sysEvent: { eventType: 10 } })).toEqual({ type: 'release', source: 'sys', index: 0 });
+    // Reported by a container they mean nothing: the docs say both always come as system events.
+    expect(readEvent({ textEvent: { eventType: 9 } })).toBe(null);
+    expect(readEvent({ listEvent: { eventType: 10 } })).toBe(null);
+    // A click with no type is still a tap.
+    expect(readEvent({ sysEvent: {} }).type).toBe('tap');
+  });
+
   it('ignores everything else', () => {
     for (const event of [null, 'tap', {}, { jsonData: {} }, { audioEvent: {} }, { sysEvent: { eventType: 5 } }, { textEvent: { eventType: 7 } },
-      { sysEvent: { eventType: 8, imuData: {} } }, { sysEvent: { eventType: 9 } }, { textEvent: { eventType: 4 } }]) {
+      { sysEvent: { eventType: 8, imuData: {} } }, { sysEvent: { eventType: 11 } }, { textEvent: { eventType: 4 } }]) {
       expect(readEvent(event)).toBe(null);
     }
   });

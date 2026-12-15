@@ -113,24 +113,16 @@ export function daysList(frame, titleOf, weatherOf = () => '') {
 }
 
 /**
- * The menu of a day view, in one fixed shape. The first item is the one shortcut: the next stop on
- * Home (so tap, tap reaches it), Home on every page that is not Home (so tap, tap goes home).
- * Stops is left out on a day without rows. The days themselves are a swipe away, not a menu item.
- * @param {object} day        from dayInfo
- * @param {object[]} rows     the rows of the day
- * @param {number} nextIndex  the index of the next row, -1 without one
- * @param {boolean} [home]    whether the page on screen is Home; the plugin pages a day and says
+ * The menu of a day view: Home on every page that is not Home (so the way home is the first
+ * item), then All days and Trips. The stops of the day are not here: a tap on the day page selects
+ * one, and the next stop is where that selection starts.
+ * @param {object} day      from dayInfo
+ * @param {boolean} [home]  whether the page on screen is Home; the plugin pages a day and says
  *   so, else it is the home day itself
- * @returns {Array<{ id: 'next'|'home'|'stops'|'days'|'trips', label: string }>}
+ * @returns {Array<{ id: 'home'|'days'|'trips', label: string }>}
  */
-export function menuOf(day, rows, nextIndex, home = day.isHome) {
-  const first = home ? (nextIndex >= 0 ? [{ id: 'next', label: W.nextStop }] : []) : [{ id: 'home', label: W.home }];
-  return [
-    ...first,
-    ...(rows.length ? [{ id: 'stops', label: W.stops }] : []),
-    { id: 'days', label: W.allDays },
-    { id: 'trips', label: W.trips },
-  ];
+export function menuOf(day, home = day.isHome) {
+  return [...(home ? [] : [{ id: 'home', label: W.home }]), { id: 'days', label: W.allDays }, { id: 'trips', label: W.trips }];
 }
 
 /**
@@ -198,4 +190,4 @@ export function stopFacts(model, rowKey) {
  * @param {object} model   from buildHud, in state 'ready'
  * @param {boolean} home   whether the page on screen is Home
  */
-export const menuFor = (model, home) => (isObject(model?.day) ? menuOf(model.day, listOf(model.rows), model.nextIndex, home === true) : []);
+export const menuFor = (model, home) => (isObject(model?.day) ? menuOf(model.day, home === true) : []);

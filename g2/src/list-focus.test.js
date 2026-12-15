@@ -26,24 +26,21 @@ describe('the lines of a drawn list', () => {
     expect(split(made.columns[2])[2]).toBe('In 12 days');
   });
 
-  it('a focus box that spans two columns carries the second cell of a row whose first cell is empty, at its column', () => {
-    const columns = [{ x: 29, w: 75 }, { x: 110, w: 380 }, { x: 496, w: 76 }];
-    const rows = [['10:40', 'Train', 'Next'], ['', 'Check in, Lake Inn', ''], ['12:30', 'Lunch', '']];
-    const timed = listLines(t, { columns, rows, focus: 0, span: 2 });
-    expect(timed.focusWidth).toBe(110 + 380 - LIST.markX);
-    expect(split(timed.focusLines)[0]).toBe(`${ICON.focus} 10:40`);
-    expect(split(timed.columns[1])[0]).toBe('Train');
-    const untimed = listLines(t, { columns, rows, focus: 1, span: 2 });
-    const line = split(untimed.focusLines)[1];
-    expect(line.startsWith(ICON.focus) && line.endsWith('Check in, Lake Inn')).toBe(true);
-    // The carried cell starts within half a space of the second column, and is not drawn twice.
-    const lead = line.slice(0, line.indexOf('Check'));
-    expect(Math.abs(LIST.markX + shapedMeasure.width(lead) - 110)).toBeLessThanOrEqual(shapedMeasure.width(' ') / 2);
-    expect(split(untimed.columns[1])).toEqual(['Train', ' ', 'Lunch', ' ', ' ', ' ', ' ', ' ']);
-    expect(split(untimed.columns[0])).toEqual(['10:40', ' ', '12:30', ' ', ' ', ' ', ' ', ' ']);
-    // Without the span the mark stands alone and the second column keeps the cell.
-    const narrow = listLines(t, { columns, rows, focus: 1 });
-    expect([split(narrow.focusLines)[1], split(narrow.columns[1])[1], narrow.focusWidth]).toEqual([ICON.focus, 'Check in, Lake Inn', 29 + 75 - LIST.markX]);
+  it('a list of three lines (the Menu) holds three, and the focus box is as wide as its first column', () => {
+    const columns = [{ x: 29, w: 255 }];
+    const rows = [['Home'], ['All days'], ['Trips']];
+    const made = listLines(t, { columns, rows, focus: 1, lines: 3 });
+    expect(split(made.focusLines)).toEqual([' ', `${ICON.focus} All days`, ' ']);
+    expect(split(made.columns[0])).toEqual(['Home', ' ', 'Trips']);
+    expect([made.focus, made.page, made.pages, made.focusWidth]).toEqual([1, 0, 1, 29 + 255 - LIST.markX]);
+    const two = listLines(t, { columns, rows: rows.slice(1), focus: 5, lines: 3 });
+    expect([two.focus, split(two.focusLines), split(two.columns[0])]).toEqual([1, [' ', `${ICON.focus} Trips`, ' '], ['All days', ' ', ' ']]);
+  });
+
+  it('a focused row with an empty first cell reads the mark alone, and the other columns keep their cells', () => {
+    const columns = [{ x: 29, w: 75 }, { x: 110, w: 380 }];
+    const made = listLines(t, { columns, rows: [['10:40', 'Train'], ['', 'Check in, Lake Inn']], focus: 1 });
+    expect([split(made.focusLines)[1], split(made.columns[1])[1], made.focusWidth]).toEqual([ICON.focus, 'Check in, Lake Inn', 29 + 75 - LIST.markX]);
   });
 
   it('turns to the next page of eight past row 8, and back', () => {

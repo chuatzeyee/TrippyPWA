@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS } from './settings.js';
 import { LOCATE_TIMEOUT_MS } from './position.js';
 import { placedTrip, LIVE_ID } from '../../js/lib/hud-test-kit.js';
 import { TAP, DOUBLE_TAP, SWIPE_DOWN, listTap, TOKEN } from './test-kit.js';
-import { readyApp, linkedStore, threeTrips, screenOf, chooseItem, rowTap, rowsOf, headOf } from './test-feed.js';
+import { readyApp, linkedStore, threeTrips, screenOf, chooseItem, rowTap, rowsOf, headOf, openStop, selectedOf } from './test-feed.js';
 import { located, READING, SECRETS, LATE_MORNING } from './test-located.js';
 
 const CLOSED = { sysEvent: { eventType: 7 } };
@@ -54,8 +54,7 @@ describe('Location off', () => {
     expect(typeof bare.bridge.locate).toBe('undefined');
     expect(off.bridge.page).toEqual(bare.bridge.page);
     await off.openStop('Ramen lunch');
-    await chooseItem(bare, 'Stops');
-    await bare.press(rowTap(rowsOf(bare.bridge).findIndex((row) => row.includes('Ramen lunch'))));
+    await openStop(bare, 'Ramen lunch');
     expect(off.bridge.page).toEqual(bare.bridge.page);
   });
 });
@@ -126,11 +125,11 @@ describe('when the phone is asked', () => {
     expect(later.asks()).toHaveLength(1);
   });
 
-  it('the menu, the stops, the days and the trips never ask', async () => {
+  it('the menu, the days and the trips never ask', async () => {
     const made = await located();
-    const { bridge, press, clock, app, flush, asks } = made;
-    for (const [item, screen] of [['Stops', 'stops'], ['All days', 'days'], ['Trips', 'trips']]) {
-      await press(TAP);
+    const { bridge, press, hold, clock, app, flush, asks } = made;
+    for (const [item, screen] of [['All days', 'days'], ['Trips', 'trips']]) {
+      await hold();
       expect(screenOf(bridge)).toBe('menu');
       clock.ms += 120000;
       await app.tick();
@@ -142,6 +141,24 @@ describe('when the phone is asked', () => {
       await flush();
     }
     expect(asks()).toEqual([]);
+  });
+
+  it('select mode over Home asks as Home does: the distance still stands on the next stop, selected or not', async () => {
+    const { bridge, press, app, clock, flush, asks } = await located({ at: LATE_MORNING });
+    expect(asks()).toHaveLength(1);
+    await press(TAP);
+    expect(screenOf(bridge)).toBe('select');
+    expect(selectedOf(bridge)).toContain('About 600 m NE');
+    await press(SWIPE_DOWN);
+    expect(bridge.words().dnames).toContain('About 600 m NE');
+    for (let i = 0; i < 5; i += 1) { clock.ms += 15000; await app.tick(); await flush(); }
+    expect(asks()).toHaveLength(2);
+    // Over a day that is not today there is no next stop, and nothing is asked.
+    await press(DOUBLE_TAP);
+    await press(SWIPE_DOWN);
+    await press(TAP);
+    for (let i = 0; i < 5; i += 1) { clock.ms += 15000; await app.tick(); await flush(); }
+    expect(asks()).toHaveLength(2);
   });
 
   it('one reading when the screen comes up, and one more only once a minute has passed, noticed on the tick', async () => {
@@ -167,7 +184,7 @@ describe('when the phone is asked', () => {
   });
 
   it('the closed page drops the reading and asks nothing until the plugin is opened again', async () => {
-    const { app, bridge, clock, flush, asks } = await located({ at: LATE_MORNING });
+    const { app, bridge, clock, flush, asks, press } = await located({ at: LATE_MORNING });
     expect(asks()).toHaveLength(1);
     expect(bridge.words().anames).toContain('About 600 m NE');
     await bridge.emit(CLOSED);
@@ -178,8 +195,8 @@ describe('when the phone is asked', () => {
     await flush();
     expect(asks()).toHaveLength(1);
     expect(app.status().state).toBe('ready');
-    // Opened again half a minute later: the reading taken before is gone, so the first page drawn
-    // has no distance, and the phone is asked anew.
+    // Opened again half a minute later, on the Menu, which asks nothing; Home is one press on. The
+    // reading taken before is gone, so the first Home drawn has no distance, and the phone is asked anew.
     const drawn = [];
     for (const name of ['create', 'rebuild', 'upgrade']) {
       const real = bridge[name];
@@ -191,6 +208,10 @@ describe('when the phone is asked', () => {
     bridge.locate = async (timeoutMs) => { const reading = await answer.call(bridge, timeoutMs); await held; return reading; };
     await app.reopen();
     await flush();
+    expect(screenOf(bridge)).toBe('menu');
+    expect(asks()).toHaveLength(1);
+    await press(TAP);
+    await flush();
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.join('')).not.toMatch(/About 600 m/);
     expect(asks()).toHaveLength(2);
@@ -200,7 +221,7 @@ describe('when the phone is asked', () => {
   });
 
   it('Location switched on from the phone page while the glasses page is closed keeps no reading', async () => {
-    const { app, bridge, clock, flush, asks } = await located({ location: false, at: LATE_MORNING });
+    const { app, bridge, clock, flush, asks, press } = await located({ location: false, at: LATE_MORNING });
     await bridge.emit(CLOSED);
     // The one request of the switch is still made (the permission prompt), its answer forgotten.
     await app.setSetting('location', 'true');
@@ -214,6 +235,7 @@ describe('when the phone is asked', () => {
     bridge.locate = async (timeoutMs) => { bridge.calls.push(['locate', timeoutMs]); return never(); };
     clock.ms += 10000;
     await app.reopen();
+    await press(TAP);
     await flush();
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.join('')).not.toMatch(/About \d+ (m|km)|Here/);

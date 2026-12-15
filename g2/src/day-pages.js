@@ -6,8 +6,8 @@
 //   rows after it; no passed row when the rest of the day just fits without one); the passed rows it has no room for are paged before it, eight a page from the
 //   top of the day, and the open rows it has no room for after it.
 // ponytail: one or two passed rows left over are no page of their own (Home would open as "Page 2
-// of 2" above a page of one row, a swipe further from yesterday). They stay in Stops and in the
-// stops a swipe walks through.
+// of 2" above a page of one row, a swipe further from yesterday). They stay in the stops a
+// swipe walks through on the Stop page.
 export const DAY_LINES = 8;
 const EARLIER_MIN = 3;
 

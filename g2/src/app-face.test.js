@@ -5,9 +5,11 @@ import { describe, it, expect } from 'vitest';
 import { TAP } from './test-kit.js';
 import { setupApp, readyApp, screenOf, callNames, rowTap, heroOf } from './test-feed.js';
 import { loadDisplayFace } from './face.js';
+import { BRAND } from './art-menu.js';
 
 const heroFont = (made) => made.painter.opsOf(made.bridge.pictures.get('hero'))?.find((op) => op.op === 'text')?.font ?? null;
-const heroPaints = (made) => made.painter.painted.filter((picture) => picture.ops.some((op) => op.op === 'text' && ['display', 'narrow'].includes(op.font)));
+// The large words alone: the brand picture of the launch Menu holds a line of text too.
+const heroPaints = (made) => made.painter.painted.filter((picture) => picture.w !== BRAND.w && picture.ops.some((op) => op.op === 'text' && ['display', 'narrow'].includes(op.font)));
 async function onStop(given) {
   const made = await readyApp(given);
   await made.press(TAP);

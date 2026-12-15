@@ -30,11 +30,11 @@ const tap = (word) => `${ICON.tap} ${word}`;
 const double = (word) => `${ICON.double} ${word}`;
 
 export const WORDS = Object.freeze({
-  app: 'Trippy', none: 'None', stop: 'Stop', stops: 'Stops', days: 'Days', trips: 'Trips', menu: 'Menu',
-  ahead: 'Ahead', earlier: 'Earlier', page: 'Page', of: 'of',
+  app: 'Trippy', none: 'None', stop: 'Stop', stops: 'Stops', days: 'Days', trips: 'Trips', menu: 'Menu', select: 'Select',
+  page: 'Page', of: 'of',
   swipeDays: swipe('Days'), swipeStops: swipe('Stops'), swipeMove: swipe('Move'),
-  firstDay: 'First day', lastDay: 'Last day', oneDay: 'One day', firstStop: 'First stop', lastStop: 'Last stop', oneStop: 'One stop',
-  tapMenu: tap('Menu'), tapOpen: tap('Open'), tapNext: tap('Next'), tapRetry: tap('Retry'), tapSync: tap('Sync'),
+  firstDay: 'First day', lastDay: 'Last day', oneDay: 'One day', firstStop: 'First stop', lastStop: 'Last stop', oneStop: 'One stop', menuBelow: 'Menu below',
+  tapMenu: tap('Menu'), tapSelect: tap('Select'), tapOpen: tap('Open'), tapNext: tap('Next'), tapRetry: tap('Retry'), tapSync: tap('Sync'),
   // The walking route (screen-route.js): its page words and labels are the model's (ROUTE_WORDS in js/lib/hud-route.js).
   tapRoute: tap('Route'), tapAsk: tap('Ask'), swipeSteps: swipe('Steps'),
   back: double('Back'), exit: double('Exit'), toHome: double(HUD_WORDS.home),
@@ -47,7 +47,7 @@ export const PROBE_WORDS = Object.freeze({
   level: 'Level', border: 'Border', image: 'Image', images: 'Images', waiting: 'Waiting', failed: 'Failed', ms: 'ms',
   row: 'Row', nextPage: 'Next page', tapped: 'Tapped', tapRow: tap('Row'), endTest: swipe('End test'), icons: 'Icons',
   macron: 'Macron', kana: 'Kana', kanji: 'Kanji', marks: 'Marks', shapes: 'Shapes', digits: 'Digits',
-  tap: 'Tap', double: 'Double tap', up: 'Swipe up', down: 'Swipe down', first: 'First', events: 'Events',
+  tap: 'Tap', double: 'Double tap', up: 'Swipe up', down: 'Swipe down', hold: 'Long press', release: 'Release', first: 'First', events: 'Events',
   // The Location page: how the reading of the phone's position stands. Never the position itself.
   location: 'Location', on: 'On', off: 'Off', fix: 'Fix', yes: 'Yes', firstFix: 'First fix', accuracy: 'Accuracy', heading: 'Heading',
   age: 'Age', seconds: 's', metres: 'm',

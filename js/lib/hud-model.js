@@ -6,7 +6,7 @@
 // checked for glyphs, clipped or laid out: the plugin's screens do that with hud-text.js.
 import { tripStatus, zonedToday } from './trip-status.js';
 import { isoToUtc } from './trip-extras.js';
-import { clock, HUD_LIMITS } from './hud-text.js';
+import { clock } from './hud-text.js';
 import { HUD_WORDS, clean, dateLine, dateOnly, dayRows, isObject, listOf } from './hud-rows.js';
 
 import { tempRange, skyWord } from './hud-weather.js';
@@ -55,24 +55,6 @@ const clockIn = (date, zone) => (date ? clock(zonedMinutes(date, zone)) : '');
 export function nextRowIndex(rows, nowMinutes) {
   if (!Number.isFinite(nowMinutes)) return -1;
   return listOf(rows).findIndex((row) => row && row.minutes !== null && row.minutes >= nowMinutes);
-}
-
-// The time, the title and the first fact. The screens cut it to the width and the bytes of a list
-// item, so a long fact shows its start and is never left out whole.
-function listLabel(row) {
-  const base = [row.time, row.title].filter(Boolean).join('  ');
-  return row.facts[0] ? `${base}, ${row.facts[0]}` : base;
-}
-
-// Rows still ahead first, then the ones that have passed.
-// ponytail: at most 20 items (the list limit of the glasses); the earliest passed rows are dropped
-// first. Real days have 5 to 12 rows; page the list when a day outgrows it.
-function todayList(rows) {
-  const entries = rows.map((row, rowIndex) => ({ label: listLabel(row), rowIndex, passed: row.passed }));
-  const ahead = entries.filter((entry) => !entry.passed).slice(0, HUD_LIMITS.listItems);
-  const room = HUD_LIMITS.listItems - ahead.length;
-  const passed = entries.filter((entry) => entry.passed);
-  return [...ahead, ...(room > 0 ? passed.slice(-room) : [])].map(({ label, rowIndex }) => ({ label, rowIndex }));
 }
 
 const byDayNumber = (a, b) => (Number(a.day_number) || 0) - (Number(b.day_number) || 0);
@@ -132,10 +114,10 @@ function readyParts(feed, now, deviceZone, wanted, showEnded, { tempUnit, positi
       id: trip.id ?? null, title, phase: status.phase, dayLine: status.text, date, dateLine: day.dateLine, dayTitle: day.title,
       start, end: frame.end, zone: status.zone,
     },
-    rows, nextIndex, list: todayList(rows), day, nowMinutes, countdown, ahead, earlier,
+    rows, nextIndex, day, nowMinutes, countdown, ahead, earlier,
     pips: pipsOf(frame),
     days: daysList(frame, (other, dayNumber) => clean(rowFor(other, dayNumber)?.title), (other, dayNumber) => tempRange(rowFor(other, dayNumber)?.weather, tempUnit)),
-    menu: menuOf(day, rows, nextIndex),
+    menu: menuOf(day),
     summary: summaryOf({ title, day, next, countdown, ahead }),
   };
 }
@@ -146,7 +128,7 @@ const fixedRows = (pairs) => pairs.map(([key, label, value]) => ({ key, label, v
 
 function fixedModel(state, base, pairs) {
   return {
-    ...base, state, fixed: fixedRows(pairs), trip: null, rows: [], nextIndex: -1, list: [],
+    ...base, state, fixed: fixedRows(pairs), trip: null, rows: [], nextIndex: -1,
     day: null, nowMinutes: null, countdown: '', ahead: 0, earlier: 0, pips: null, days: [], menu: [], summary: [],
   };
 }
@@ -191,7 +173,7 @@ function build({ feed = null, now, deviceZone, syncedAt = null, syncFailed = fal
  *   trip: { id: unknown, title: string, phase: 'live'|'upcoming'|'past', dayLine: string, date: string, dateLine: string,
  *     dayTitle: string, start: string, end: string, zone: string }|null,
  *   day: object|null, rows: object[], nextIndex: number, nowMinutes: number|null, countdown: string, ahead: number,
- *   earlier: number, list: Array<{ label: string, rowIndex: number }>, pips: { count: number, shown: number, today: number }|null,
+ *   earlier: number, pips: { count: number, shown: number, today: number }|null,
  *   days: object[], menu: Array<{ id: string, label: string }>, summary: Array<[string, string]> }}
  *   trip.date, dateLine and dayTitle describe the day on screen, dayLine where the trip stands.
  *   day.weather is { range, sky } or null and days[i].weather the range or ''; each row has `point`

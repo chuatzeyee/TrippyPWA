@@ -7,15 +7,20 @@ const DOUBLE_CLICK = 3;
 const FOREGROUND_ENTER = 4;
 const ABNORMAL_EXIT = 6;
 const SYSTEM_EXIT = 7;
+// A long press and its release (SDK 0.0.14 on, Even app 2.2.9 on): always system events,
+// whichever container takes the input.
+const LONG_PRESS = 9;
+const LONG_PRESS_RELEASE = 10;
 
 const GESTURES = new Map([[CLICK, 'tap'], [SCROLL_TOP, 'up'], [SCROLL_BOTTOM, 'down'], [DOUBLE_CLICK, 'double']]);
 const isObject = (value) => Boolean(value) && typeof value === 'object';
 
 /**
  * @param {unknown} event  an EvenHubEvent
- * @returns {{ type: 'tap'|'double'|'up'|'down'|'enter'|'closed', source: 'list'|'text'|'sys', index: number } | null}
+ * @returns {{ type: 'tap'|'double'|'up'|'down'|'hold'|'release'|'enter'|'closed', source: 'list'|'text'|'sys', index: number } | null}
  *   'closed' when the system has taken the page of the plugin away (an exit, asked for or not);
- *   null for everything the plugin does not act on (motion, long press, audio)
+ *   'hold' when a long press is reported and 'release' when it is let go;
+ *   null for everything the plugin does not act on (motion, audio)
  */
 export function readEvent(event) {
   if (!isObject(event)) return null;
@@ -25,6 +30,7 @@ export function readEvent(event) {
   const code = envelope.eventType ?? CLICK;
   if (source === 'sys' && code === FOREGROUND_ENTER) return { type: 'enter', source, index: 0 };
   if (source === 'sys' && (code === ABNORMAL_EXIT || code === SYSTEM_EXIT)) return { type: 'closed', source, index: 0 };
+  if (source === 'sys' && (code === LONG_PRESS || code === LONG_PRESS_RELEASE)) return { type: code === LONG_PRESS ? 'hold' : 'release', source, index: 0 };
   const type = GESTURES.get(code);
   if (!type) return null;
   const index = Number(envelope.currentSelectItemIndex ?? 0);

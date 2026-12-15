@@ -43,11 +43,18 @@ describe('the mark of a card label', () => {
 });
 
 describe('the column of card icons', () => {
-  it('draws each mark at its line, 3 px under the line top, as the rail does', () => {
-    expect(CARD_ICONS).toMatchObject({ w: 20, pitch: 27, top: 3 });
-    expect(cardIconOps([H.day])).toEqual(iconOps('bookby', 0, 3, 255));
-    expect(cardIconOps([H.trip, H.day])).toEqual([...cardIconOps([H.trip]), ...iconOps('bookby', 0, 30, 255)]);
-    expect(cardIconOps([H.next])).toEqual(iconOps('place', 0, 3, 255));
+  it('draws each mark at its line, 3 px under the line top and 2 px in, as the marks of a Stop page', () => {
+    expect(CARD_ICONS).toMatchObject({ w: 24, left: 2, pitch: 27, top: 3, lines: 5 });
+    expect(cardIconOps([H.day])).toEqual(iconOps('bookby', 2, 3, 255));
+    expect(cardIconOps([H.trip, H.day])).toEqual([...cardIconOps([H.trip]), ...iconOps('bookby', 2, 30, 255)]);
+    expect(cardIconOps([H.next])).toEqual(iconOps('place', 2, 3, 255));
+  });
+
+  it('is one picture of five lines at most: 135 px, under the 144 a picture may be high', () => {
+    expect(CARD_ICONS.lines * CARD_ICONS.pitch).toBe(135);
+    const six = [H.trip, H.day, H.typical, H.ahead, H.next, H.trip];
+    expect(cardIconOps(six)).toEqual(cardIconOps(six.slice(0, 5)));
+    for (const op of cardIconOps(six)) expect(edges(op).bottom).toBeLessThanOrEqual(135);
   });
 
   it('leaves the line of a value that goes on from the line above empty', () => {
@@ -57,14 +64,13 @@ describe('the column of card icons', () => {
   });
 
   it('keeps every mark inside its 20 by 20 cell, with no box or ring around it', () => {
-    const labels = labelsOf(FULL);
+    const labels = labelsOf(FULL).filter(Boolean);
     labels.forEach((label, i) => {
       const ops = cardIconOps(labels.map((entry, at) => (at === i ? entry : '')));
-      if (!label) { expect(ops).toEqual([]); return; }
       const top = i * CARD_ICONS.pitch + CARD_ICONS.top;
       for (const op of ops) {
         const box = edges(op);
-        expect([label, box.left >= 0, box.right <= 20, box.top >= top, box.bottom <= top + 20]).toEqual([label, true, true, true, true]);
+        expect([label, box.left >= 2, box.right <= 22, box.top >= top, box.bottom <= top + 20]).toEqual([label, true, true, true, true]);
       }
     });
   });

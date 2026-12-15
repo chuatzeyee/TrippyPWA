@@ -27,7 +27,7 @@ const LOGO_AT = Object.freeze({ x: 2, y: 2, ...LOGO });
 const STATUS_AT = Object.freeze({ end: 506, y: 4 });
 const CLOCK = Object.freeze({ x: 512, y: 0, w: 60, h: LINE });
 const CLOCK_TEXT = Object.freeze({ x: 486, y: 0, w: 86, h: LINE });
-const FOOT = Object.freeze({ x: 4, y: 259, w: 568, h: LINE, room: 560 });
+export const FOOT = Object.freeze({ x: 4, y: 259, w: 568, h: LINE, room: 560 });
 
 /**
  * A line of facts kept apart by `gap`: each fact is made drawable on its own, so the gap survives
@@ -128,23 +128,27 @@ export function headFits(t, model, look, parts, { withPips = true } = {}) {
  * In text mode the word Trippy stands for the logo and a glyph before the time for the sync mark.
  * @param {object} model   a HudModel: clock, syncFailed, state and pips are read
  * @param {string[]} parts by column; an empty part leaves its column empty
- * @param {{ withPips?: boolean, bare?: boolean }} [given]  bare: no clock and no sync mark (the Display test)
+ * @param {{ withPips?: boolean, bare?: boolean, logo?: boolean, columns?: number[] }} [given]
+ *   bare: no clock and no sync mark (the Display test); logo false: the page word stands at the
+ *   far left with no plane and no word Trippy before it (the Menu); columns: where the parts
+ *   start, counted from the page word, in place of the fixed ones
  * @returns {{ boxes: object[], images: object[] }}
  */
-export function header(t, model, look, parts, { withPips = true, bare = false } = {}) {
+export function header(t, model, look, parts, { withPips = true, bare = false, logo = true, columns = null } = {}) {
   const linked = !bare && model.state !== 'not-linked';
   const time = t.one(model.clock);
+  const own = (place) => ({ ...place, ...(logo ? {} : { x: FOOT.x }), ...(columns ? { columns } : {}) });
   if (!isDrawn(look)) {
     const mark = linked ? (model.syncFailed === true ? ICON.syncBroken : ICON.sync) : '';
     const frame = mark ? CLOCK_TEXT : CLOCK;
-    const box = headBox(t, [WORDS.app, ...parts], HEAD_TEXT, bare ? FOOT.x + FOOT.w : frame.x, bare);
+    const box = headBox(t, logo ? [WORDS.app, ...parts] : parts, own(HEAD_TEXT), bare ? FOOT.x + FOOT.w : frame.x, bare);
     return { boxes: bare ? [box] : [box, text(2, 'clock', frame, mark ? `${mark} ${time}` : time, { color: COLOR.bright })], images: [] };
   }
   const status = linked ? [statusImage(t, model, withPips)] : [];
-  const box = headBox(t, parts, HEAD, status[0]?.x ?? (bare ? FOOT.x + FOOT.w : CLOCK.x), bare);
+  const box = headBox(t, parts, own(HEAD), status[0]?.x ?? (bare ? FOOT.x + FOOT.w : CLOCK.x), bare);
   return {
     boxes: bare ? [box] : [box, text(2, 'clock', CLOCK, time, { color: COLOR.bright })],
-    images: [image(14, 'logo', LOGO_AT, logoOps()), ...status],
+    images: [...(logo ? [image(14, 'logo', LOGO_AT, logoOps())] : []), ...status],
   };
 }
 

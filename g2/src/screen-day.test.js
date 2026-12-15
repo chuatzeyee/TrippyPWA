@@ -7,7 +7,7 @@ import { winterAt, midMorning, longDay, otherDay, beforeTrip, LOOKS, DRAWN, DOTS
 
 const draw = (model, look = DRAWN, view = VIEW) => dayScreen(model, view, fakeMeasure, look);
 const drawPage = (model, page, look = DRAWN, measure = fakeMeasure) => dayScreen(model, { ...VIEW, page }, measure, look);
-const [SWIPE, MENU, EXIT, HOME] = [WORDS.swipeDays, WORDS.tapMenu, WORDS.exit, WORDS.toHome];
+const [SWIPE, MENU, EXIT, HOME] = [WORDS.swipeDays, WORDS.tapSelect, WORDS.exit, WORDS.toHome];
 const DATES = ['2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-02-12', '2027-02-13'];
 const ended = () => winterAt('2027-02-20', '09:00', { showEnded: true });
 const MOMENTS = {
@@ -79,7 +79,7 @@ describe('Now, the day view of today', () => {
   it('heads the page with Home, the date and the day of the trip', () => {
     expect(headParts(spec)).toEqual(['Home', 'Tue 9 Feb', 'Day 2 of 6']);
     expect(box(spec, 'clock').content).toBe('10:05');
-    expect(box(spec, 'foot').content).toBe(`${ICON.swipe} Days${SEP}${ICON.tap} Menu${SEP}${ICON.double} Exit${SEP}Shinshū winter`);
+    expect(box(spec, 'foot').content).toBe(`${ICON.swipe} Days${SEP}${ICON.tap} Select${SEP}${ICON.double} Exit${SEP}Shinshū winter`);
     expect(spec).toMatchObject({ pages: 1, page: 0, home: true });
   });
 
@@ -247,6 +247,8 @@ describe('a day that is not today', () => {
   it('a day with no row says so in one labelled line that takes the input', () => {
     const spec = draw(MOMENTS.noRows());
     expect(box(spec, 'anames')).toMatchObject({ content: 'Stops   None', capture: true, h: 27 });
+    // Nothing to select there: the tap opens the Menu, and the footer says so.
+    expect(footParts(spec)[1]).toBe(WORDS.tapMenu);
     expect(spec.images.map((image) => image.name)).toEqual(['logo', 'status']);
     expect(spec).toMatchObject({ pages: 1, page: 0 });
   });
@@ -341,8 +343,10 @@ describe('the footer of the day', () => {
   it('before the trip Home carries how far off it is as a fact, and the header does not', () => {
     const spec = draw(beforeTrip());
     expect(headParts(spec)).toEqual(['Home', 'Mon 8 Feb', 'Day 1 of 6']);
-    expect(footParts(spec)).toEqual([SWIPE, MENU, EXIT, 'First day', 'In 31 days', 'Shinshū']);
-    // In the wider font the end mark gives way to the first word of the trip name: the header says "Day 1 of 6".
+    const narrow = { ...fakeMeasure, width: (words) => fakeMeasure.width(words) * 0.9 };
+    expect(footParts(dayScreen(beforeTrip(), VIEW, narrow, DRAWN))).toEqual([SWIPE, MENU, EXIT, 'First day', 'In 31 days', 'Shinshū']);
+    // In a wider font the end mark gives way to the first word of the trip name: the header says "Day 1 of 6".
+    expect(footParts(spec)).toEqual([SWIPE, MENU, EXIT, 'In 31 days', 'Shinshū']);
     expect(footParts(dayScreen(beforeTrip(), VIEW, shapedMeasure, DRAWN))).toEqual([SWIPE, MENU, EXIT, 'In 31 days', 'Shinshū']);
     const unnamed = winterAt('2027-01-08', '10:05', { trip: { title: '' } });
     expect(footParts(dayScreen(unnamed, VIEW, shapedMeasure, DRAWN))).toEqual([SWIPE, MENU, EXIT, 'First day', 'In 31 days']);
@@ -379,8 +383,8 @@ describe('the footer of the day', () => {
     // The end mark goes before the first word of the name, and the page after it.
     const end = (scale) => footParts(dayScreen(model, { page: 1 }, scaled(scale), DOTS));
     expect(end(0.8)).toEqual([SWIPE, MENU, HOME, 'Last day', 'Page 2 of 2', 'Shinshū winter']);
-    expect(end(1.2)).toEqual([SWIPE, MENU, HOME, 'Page 2 of 2', 'Shinshū']);
-    expect(end(1.5)).toEqual([SWIPE, MENU, HOME, 'Page 2 of 2']);
+    expect(end(1.1)).toEqual([SWIPE, MENU, HOME, 'Page 2 of 2', 'Shinshū']);
+    expect(end(1.4)).toEqual([SWIPE, MENU, HOME, 'Page 2 of 2']);
   });
 
   it('never gives up the swipe hint, the tap hint or the double tap hint', () => {

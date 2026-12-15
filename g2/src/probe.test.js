@@ -49,6 +49,15 @@ describe('the Display test', () => {
     expect(eventRows(many)).toHaveLength(6);
   });
 
+  it('a long press and its release are rows of the taps page too, and move no other page', () => {
+    const hold = { type: 'hold', source: 'sys', index: 0 };
+    const release = { type: 'release', source: 'sys', index: 0 };
+    const state = walk([[hold, 5000], [tap, 5040], [release, 5900]], onTaps());
+    expect(eventRows(state)).toEqual([{ label: 'Long press', value: 'First' }, { label: 'Tap', value: '40 ms' }, { label: 'Release', value: '860 ms' }]);
+    expect(state).toMatchObject({ page: 5, done: false });
+    expect(walk([[hold, 100], [release, 900]]).page).toBe(0);
+  });
+
   it('a swipe down on the last page ends the test, and nothing moves it after', () => {
     const done = probeStep(onTaps(), { type: 'down', source: 'text', index: 0 }, 9000);
     expect(done.done).toBe(true);
