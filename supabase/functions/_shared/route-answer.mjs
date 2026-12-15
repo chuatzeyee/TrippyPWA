@@ -160,9 +160,14 @@ async function askService(from, to, key, deps) {
 
 /** One request to Places for a boarding point, read to its place or a reason. Never throws. */
 async function askPlaces(from, board, key, deps) {
+  const named = await askPlacesOnce(from, board, key, deps, true);
+  return !named.ok && named.reason === "unfound" ? askPlacesOnce(from, board, key, deps, false) : named;
+}
+
+async function askPlacesOnce(from, board, key, deps, named) {
   let res;
   try {
-    res = await deps.fetchImpl(placesUrl(from, board, key), { redirect: "error", signal: deps.timeout(ROUTE_LIMITS.upstreamMs) });
+    res = await deps.fetchImpl(placesUrl(from, board, key, named), { redirect: "error", signal: deps.timeout(ROUTE_LIMITS.upstreamMs) });
     if (res.status !== 200) {
       await res.body?.cancel?.().catch(() => undefined);
       deps.log(res.status === 401 || res.status === 403 ? "key refused" : "places", res.status);

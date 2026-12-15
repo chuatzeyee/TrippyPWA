@@ -61,13 +61,16 @@ export function categoriesOf(mode) {
  * @param {{ name: string, mode: string }} board
  * @param {string} key  the GEOAPIFY_KEY secret
  */
-export function placesUrl(from, board, key) {
+export function placesUrl(from, board, key, named = true) {
   const at = `${from.lng.toFixed(5)},${from.lat.toFixed(5)}`;
   const query = [
     `categories=${categoriesOf(board.mode)}`,
     `filter=circle:${at},${BOARD_LIMITS.radiusM}`,
     `bias=proximity:${at}`,
-    `name=${encodeURIComponent(board.name)}`,
+    // ponytail: the service filters name= on the local name, so an English name finds nothing in
+    // Japan; the second ask goes without it and reads the 20 nearest. Raise the limit (a credit
+    // per 20) if busy districts miss the stop.
+    ...(named ? [`name=${encodeURIComponent(board.name)}`] : []),
     `limit=${BOARD_LIMITS.places}`,
     "lang=en",
     `apiKey=${encodeURIComponent(key)}`,
@@ -100,10 +103,14 @@ export function matchStop(asked, places) {
   const nearest = (list) => list.reduce((near, place) => (place.distance < near.distance ? place : near));
   const same = (Array.isArray(places) ? places : []).flatMap((place) => {
     if (!(place.distance <= BOARD_LIMITS.radiusM)) return [];
-    const have = nameTokens(place.name);
-    if (!wanted.every((token) => have.includes(token))) return [];
-    const more = have.filter((token) => !wanted.includes(token));
-    return more.some(telling) ? [] : [{ place, more: more.length }];
+    // Every name the map holds for the place is tried (local, English, romanised); the best one counts.
+    const fits = (place.names ?? [place.name]).flatMap((name) => {
+      const have = nameTokens(name);
+      if (!wanted.every((token) => have.includes(token))) return [];
+      const more = have.filter((token) => !wanted.includes(token));
+      return more.some(telling) ? [] : [{ place: { ...place, name }, more: more.length }];
+    });
+    return fits.length ? [fits.reduce((a, b) => (b.more < a.more ? b : a))] : [];
   });
   if (same.length === 0) return null;
   const whole = same.filter((entry) => entry.more === 0);
@@ -119,9 +126,14 @@ function placeOf(feature, from) {
   const { lat, lon } = props;
   if (typeof lat !== "number" || typeof lon !== "number" || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180 || (lat === 0 && lon === 0)) return null;
+  const clean = (text) => Array.from(text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim()).slice(0, ROUTE_LIMITS.nameChars).join("").trim();
+  const raw = isRecord(props.datasource?.raw) ? props.datasource.raw : {};
+  const other = [...Object.values(isRecord(props.name_international) ? props.name_international : {}),
+    ...Object.entries(raw).filter(([key]) => /^(name|alt_name|official_name|short_name)(:|$)/.test(key)).map(([, value]) => value)];
+  const names = [...new Set([props.name, ...other].filter((value) => typeof value === "string").map(clean).filter(Boolean))].slice(0, 12);
   const name = Array.from(props.name.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim()).slice(0, ROUTE_LIMITS.nameChars).join("").trim();
   if (!name) return null;
-  return { name, lat: round5(lat), lng: round5(lon), distance: straightMetres(from, { lat, lng: lon }) };
+  return { name, names, lat: round5(lat), lng: round5(lon), distance: straightMetres(from, { lat, lng: lon }) };
 }
 
 /**

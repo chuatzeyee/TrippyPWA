@@ -73,7 +73,17 @@ describe('a board ask', () => {
     const w = world(JSON.stringify({ features: [place('Mill Lane', 12.5002, 34.5002)] }));
     const answer = await routeAnswer({ method: 'POST', text: bodyOf() }, w.deps);
     expect(JSON.parse(answer.body)).toEqual({ v: 1, linked: true, ok: false, reason: 'unfound' });
-    expect(w.order).toEqual(['ask', 'places']);
+    expect(w.order).toEqual(['ask', 'places', 'places']);
     expect(JSON.stringify(w.log)).not.toMatch(/Harbour|12\.5|invented-key/);
+  });
+});
+
+describe('other names of a place', () => {
+  it('matches the English name the map holds beside the local one, and asks without name= when told', () => {
+    const from = { lat: 35.6938, lng: 139.7034 };
+    const body = { features: [{ properties: { name: '新宿', lat: 35.6905, lon: 139.7005, name_international: { en: 'Shinjuku' }, datasource: { raw: { 'name:en': 'Shinjuku' } } } },
+      { properties: { name: '新宿三丁目', lat: 35.6908, lon: 139.7046, datasource: { raw: { 'name:en': 'Shinjuku-sanchome' } } } }] };
+    expect(readPlaces(200, body, 'Shinjuku Station', from)).toMatchObject({ ok: true, to: { name: 'Shinjuku', lat: 35.6905 } });
+    expect(placesUrl(from, { name: 'Shinjuku', mode: 'train' }, 'k', false)).not.toContain('name=');
   });
 });
