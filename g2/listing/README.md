@@ -9,7 +9,7 @@ hub.evenrealities.com; the commands run in the `g2` folder of the clone on the M
 |---|---|---|---|
 | Name | Trippy (must equal `name` in `app.json`) | `npx evenhub update --name`, or the portal | No |
 | Tagline | The day of your trip | `npx evenhub update --tagline`, or the portal | No |
-| Description | the text of `description.txt` (1998 characters, 2000 allowed) | `npx evenhub update --description-file listing/description.txt`, or the portal, Edit description, About | No |
+| Description | the text of `description.txt` (2000 allowed; `rules.test.js` checks the length and five of its sentences) | `npx evenhub update --description-file listing/description.txt`, or the portal, Edit description, About | No |
 | Developer name | Ty Chua | portal only: Settings, Edit profile, "Developer name" (25 characters at most, public) | No |
 | Category | Travel | portal only: the app, Edit description, Category | No |
 | Tags | itinerary, trip planner, day plan, offline, dashboard card | portal only: the same box (5 at most, 20 characters each) | No |
@@ -29,16 +29,23 @@ address of the site spells its account name, not "Ty Chua".
 
 | File | What | For |
 |---|---|---|
-| `1-home.png` | Home: the day as a timeline, next stop boxed with its countdown and "About 200 m NE"; the footer reads Days, Select, Menu (by the long press mark) | upload, first |
-| `2-route.png` | Route, mid-walk: the arrow of the coming turn ("Left", "180 m"), "Onto Sakura Lane", "To go 320 m 5 min", "Then Arrive 140 m", and the map outline, north up, with the wearer as a ring and the stop as a square | upload, second |
-| `3-steps.png` | Steps of that route: four rows (Start, Right, Left, Arrive) with their distances and streets, a mark at the one under way | upload |
-| `4-trips.png` | Trips in three columns: name, start date, where it stands | upload |
-| `5-select.png` | select mode on Home: the same timeline, the next stop (20:30) at the brightest level and every other row at the lowest, "Select" in the header, Move, Open, Back in the footer | upload |
-| `6-stop.png` | one stop in two columns over a hairline: "20:30" large in the display face with "In 1h 41m" under it; a pin, the name, the place and "About 200 m NE" beside it; under the hairline its facts, each by a mark (clock, bulb, three lines), and "Options" on a tap in the footer | upload |
-| `7-days.png` | Days of the trip in columns, the typical range of each day among them (day 6 has no estimate and shows none) | upload |
-| `8-menu.png` | Menu: the word Menu and the date in the header; the Trippy plane and wordmark, "Day 4 of 6" in the display face and the day pips at the left; the page the plugin opens on, so the items are Home (in focus), All days, Trips and Tutorial, in a rounded box at the bottom left; at the right a mark for each fact (suitcase, calendar, thermometer, two stops on a rail, pin), no frame; the hints at the bottom right | upload |
+| `1-menu.png` | Menu, the page a launch opens on (after the tutorial of a new version): the trip, "Day 4 of 6", the next stop, the items Home, All days, Trips, Tutorial | upload, first |
+| `2-home.png` | Home: the day as a timeline, the next stop (20:30) boxed with its countdown and "About 200 m NE" | upload, second |
+| `3-select.png` | select mode on Home: the next stop at the brightest level, Move, Open, Back in the footer | upload |
+| `4-stop.png` | the Stop page of the next stop: "20:30" large, the name, the place, the distance, its three facts | upload |
+| `5-options.png` | Options: the three planned ways of that stop (Walk, Bus 12, Yukiguni Line train) with time and cost | upload |
+| `6-start.png` | Start of the bus: "1.7 km", Yudanaka Ekimae, the line of the plan, and Walk, Transit, Drive | upload |
+| `7-route.png` | Route, the walk to that start: the arrow of the first turn, "To go 2.4 km 31 min", the map outline, north up | upload |
+| `8-days.png` | All days: the six days with dates, typical temperatures and titles, the mark on Today | upload |
 | `description.txt` | the store description | `evenhub update --description-file` |
 | `reference/widget-expected.png` | the sample card and its expanded view (top), the Add widget card (bottom) | to compare with the portal, never to upload. Drawn before 0.3.1: its wordmark still has cell outlines, the real one is plain letters |
+
+The set of 1.0.0 (15 Dec 2026) replaces the eight pictures above the line: one sitting on the plugin
+at 1.0.0, the same invented trip and moment (code 8, Mon 14 Dec, 18:49), the commands below. Order
+shot, one press about every 1.3 seconds: four clicks through the tutorial, `1-menu.png`; down, click,
+`8-days.png`; click (Today), `2-home.png`; click, `3-select.png`; click, `4-stop.png`; click,
+`5-options.png`; down, click, wait 2.5 seconds, `6-start.png`; click (Walk), `7-route.png`. The
+notes and the table of presses that follow describe the sets of 0.6.0 and 0.7.0.
 
 The eight screenshots are the raw answer of the simulator (`/api/screenshot/glasses`, simulator
 0.9.5): 576 by 288, PNG, transparent background, one lit colour. That is what the portal accepts
@@ -104,8 +111,8 @@ D. Category, tags, description
 E. Plugin screenshots (portal)
 
 14. Portal, Trippy, Cover and screenshots, Add screenshots.
-15. Add the eight files, `listing/1-home.png` to `listing/8-menu.png`. Drag them into the order of
-    their numbers: Home first, Route second.
+15. Add the eight files, `listing/1-menu.png` to `listing/8-days.png`. Drag them into the order of
+    their numbers: Menu first, Home second.
 16. Pick one cover from the environments, wait until it has loaded (Confirm is grey until then),
     Confirm.
 

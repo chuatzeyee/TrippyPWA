@@ -1,33 +1,28 @@
-Trippy puts the trip you planned in Trippy on your Even Realities G2 glasses. Read only: nothing on the glasses changes a trip.
+Trippy shows the trip you planned in Trippy on your Even Realities G2 glasses: today, stop by stop, with the time to the next one. It only reads. Nothing you do on the glasses changes a trip.
 
-ON THE GLASSES
-Menu: Trippy opens here: the trip, the day, the next stop
+WHAT IT SHOWS
+Menu: the trip, the day and the next stop, as Trippy opens
 Home: today as a timeline, the next stop boxed with its countdown
-Days: swipe to tomorrow or yesterday, or pick from a list
-Select: tap a day, move to a stop, tap to open
-Stop: one stop in large type, with its time and countdown
-Options: tap a stop for the planned ways there: walk, bus, train
-Trips: name, start date, days to go
-Typical temperatures: the usual range of the season
-Distance: with Location on (off until you switch it), about how far the next stop is and which way
-Directions: with Directions on too, a route to a stop when you ask, or to where your bus or train leaves, on foot or by car: the next turn, the distance left, a map outline and the steps
-Offline: the trips last read open with no network
-
-ON THE DASHBOARD
-Before the trip: when it starts, what is still to book, the next date to book by
-During the trip: the day, the next stop, what is left
-Refresh: every 5 minutes
+Stop: one stop in large type with its time, place and notes
+All days: every day of the trip with its typical temperatures
+Trips: your other trips
+Options: the ways to a stop as your plan has them, such as walk, bus, train or taxi, with time and cost
+Start: where a planned bus or train is boarded and how far that is
+Directions: with Directions on too, a route to a stop when you ask, or to where a planned ride starts, on foot or by car: the next turn, the distance left, a map outline and the steps
+Public transport steps are not offered. For a bus or a train, Trippy shows the line your plan names.
+The trips last read open with no network. A Dashboard card shows the day and the next stop.
 
 GESTURES
 Swipe: move through days, stops or a list
-Tap: select, then open. Long press: Menu
-Double tap: back, or Home
+Press: select, then open
+Double press: back
+Long press: Menu
 
-SET UP
+HOW TO LINK
 1. In Trippy (https://chuatzeyee.github.io/TrippyPWA/): Settings, Calendar, turn the link on, Copy link
 2. In the Even app: open Trippy, paste the link, press Link glasses
 
-PRIVACY
-Trippy reads your own trips through your private calendar link. It sends that link, the trip chosen and the time zone of the phone. Your position stays on the phone unless you switch Directions on and ask for a route, which sends the phone's position and the stop's through Trippy's server to Geoapify. Finding your station sends its name and a place of your plan. Trippy does not store them. Booking references show only when you turn them on for the link.
+LOCATION AND PRIVACY
+Location and Directions are off until you switch them on, on the phone page of the plugin. With Location on, the distance to the next stop is worked out on the phone. Your position stays on the phone unless you switch Directions on and ask for a route or a start: only on that press, the phone's position and the stop's go to Trippy's server and from there to Geoapify. Trippy does not store them. The link and the trips last read are kept on the phone. Booking references show only if you turn them on for the link.
 Powered by Geoapify. Map data © OpenStreetMap contributors.
 Privacy policy: https://chuatzeyee.github.io/TrippyPWA/#/privacy

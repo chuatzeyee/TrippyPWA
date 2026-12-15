@@ -25,9 +25,12 @@
 //   b  not linked                   c  503, as above
 // The winter trip also carries planned ways to four stops of its long day, all invented: three to
 // the night walk (walk, bus, train), two to the brewery (one with a very long name), one to the
-// dinner and one, to the ninth bath, whose boarding point no one can find. A request with "board"
-// in place of "to" is answered as the function would: the place "found" 180 m or so north east of
-// the wearer under the name asked for, and "unfound" for a name with the word Nowhere in it.
+// dinner and one, to the ninth bath, whose boarding point no one can find. The function of today
+// is answered too (a body with "v": 2). A find ("find" and "near") answers the place alone: an
+// invented station of STARTS when it lies within 3 km of "near", else a place 200 m or so north
+// east of "near" under the name asked for, and "unfound" for a name with the word Nowhere in it.
+// A drive ("mode": "drive") is the invented walk at the pace of a car. Busy says its limit and
+// when to ask again. A request with "board" (a plugin before 0.9.0) is answered as it was.
 // A read that fails after a good one (the broken sync mark, a trip that is not stored): open
 // http://127.0.0.1:8787/mock/down and every answer is 503 until /mock/up.
 // The Dashboard card is served too, as the function serves it: /widget.json?t=<code>&trip=<id>&z=<zone>
@@ -62,10 +65,16 @@ function placed(trip, date, offset, nowMs) {
 
 // For the store screenshots: the evening stop of the long day with a place, a length and a tip, so
 // the Stop screen has its labelled rows filled. Invented, as the rest of the trip.
-const SHOT_STOP = { id: 'd10', venue_address: 'Shibu Onsen, Yamanouchi', duration_minutes: 45, tips: 'Wooden geta at the door of the ryokan', notes: 'Nine lanterns mark the nine baths', latitude: 36.7336, longitude: 138.4318 };
+// The dinner before it has a place too, so the start of a planned ride is looked for round the plan.
+const SHOT_STOPS = {
+  d9: { latitude: 36.7327, longitude: 138.4079 },
+  d10: { venue_address: 'Shibu Onsen, Yamanouchi', duration_minutes: 45, tips: 'Wooden geta at the door of the ryokan', notes: 'Nine lanterns mark the nine baths', latitude: 36.7336, longitude: 138.4318 },
+};
+// Invented places of the starts the planned ways name (never looked up).
+const STARTS = { 'Yudanaka Station': { lat: 36.7419, lng: 138.4147 }, 'Yudanaka Ekimae': { lat: 36.7416, lng: 138.4151 } };
 const WAYS = {
   d10: { transport_mode: 'walk', transport_options: [
-    { mode: 'walk', label: 'Walk 450 m', duration: '6 min', cost: 'Free' },
+    { mode: 'walk', label: 'Walk 2.2 km', duration: '29 min', cost: 'Free' },
     { mode: 'bus', label: 'Bus 12 from Yudanaka Ekimae to Shibu Onsen', duration: '4 min', cost: '210 yen' },
     { mode: 'train', label: 'Yukiguni Line from Yudanaka Station to Shibu', duration: '3 min', cost: '190 yen' }] },
   d9: { transport_mode: 'bus', transport_options: [{ mode: 'bus', label: 'Bus 12 from Shibu Onsen to Kanbayashi', duration: '8 min', cost: '260 yen' }] },
@@ -76,7 +85,7 @@ const WAYS = {
 };
 const withWays = (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => ({ ...stop, ...(WAYS[stop.id] ?? {}) })) })) });
 function withFacts(trip) {
-  const filled = (stop) => (stop.id === SHOT_STOP.id ? { ...stop, ...SHOT_STOP } : stop);
+  const filled = (stop) => ({ ...stop, ...(SHOT_STOPS[stop.id] ?? {}) });
   return { ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map(filled) })) };
 }
 
@@ -121,7 +130,7 @@ function metresBetween(a, b) {
   const h = Math.sin(((b[0] - a[0]) * RAD) / 2) ** 2 + Math.cos(a[0] * RAD) * Math.cos(b[0] * RAD) * Math.sin(((b[1] - a[1]) * RAD) / 2) ** 2;
   return 2 * EARTH_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
-function inventedRoute(from, to) {
+function inventedRoute(from, to, pace = 1.3) {
   const middle = (from.lat + to.lat) / 2;
   const corners = [[from.lat, from.lng], [middle, from.lng], [middle, to.lng], [to.lat, to.lng]];
   const line = [corners[0].map(five)];
@@ -135,7 +144,7 @@ function inventedRoute(from, to) {
   const north = to.lat >= from.lat;
   const east = to.lng >= from.lng;
   const metres = Math.max(1, length(0, line.length - 1));
-  return { metres, seconds: Math.round(metres / 1.3), line, steps: [
+  return { metres, seconds: Math.round(metres / pace), line, steps: [
     { kind: 'start', at: 0, metres: length(at[0], at[1]), name: 'Ekimae Dori' },
     { kind: north === east ? 'right' : 'left', at: at[1], metres: length(at[1], at[2]), name: '\u4e2d\u592e\u901a\u308a' },
     { kind: north === east ? 'left' : 'right', at: at[2], metres: length(at[2], at[3]), name: 'Sakura Lane' },
@@ -153,15 +162,25 @@ async function routeReply(request, response) {
   const answer = (status, body) => response.writeHead(status, ROUTE_HEADERS).end(JSON.stringify(body));
   let body = null;
   try { body = JSON.parse(text); } catch { body = null; }
-  const named = typeof body?.board?.name === 'string' && body.board.name.length > 0 && body.board.name.length <= 80 && body.to === undefined;
-  if (text.length > 1024 || !body || body.v !== 1 || !isPlace(body.from) || !(named || (isPlace(body.to) && body.board === undefined))) { answer(400, { v: 1, ok: false, reason: 'request' }); return; }
+  const board = typeof body?.board?.name === 'string' && body.board.name.length > 0 && body.board.name.length <= 80 && body.to === undefined;
+  const find = body?.v === 2 && typeof body.find?.name === 'string' && body.find.name.length > 0 && body.find.name.length <= 80 && isPlace(body.near);
+  const drive = body?.v === 2 && body.mode === 'drive' && isPlace(body.from) && isPlace(body.to);
+  const walk = body?.v === 1 && isPlace(body.from) && (board || (isPlace(body.to) && body.board === undefined));
+  if (text.length > 1024 || !(find || drive || walk)) { answer(400, { v: 1, ok: false, reason: 'request' }); return; }
   const code = typeof body.t === 'string' && /^[0-9a-f]{64}$/.test(body.t) ? body.t : '';
   if (!code || code[0] === 'b') { answer(200, { v: 1, linked: false }); return; }
   if (down || code[0] === 'c') { response.writeHead(503, { ...ROUTE_HEADERS, 'Content-Type': 'text/plain' }).end('Unavailable'); return; }
-  const reason = ROUTE_REFUSALS[code[0]];
-  if (reason || (named && /nowhere/i.test(body.board.name))) { answer(200, { v: 1, linked: true, ok: false, reason: reason ?? 'unfound' }); return; }
-  const to = named ? { lat: five(body.from.lat + 0.0016), lng: five(body.from.lng + 0.0012), name: body.board.name } : null;
-  answer(200, { v: 1, linked: true, ok: true, ...(to ? { to } : {}), route: inventedRoute(body.from, to ?? body.to) });
+  const name = find ? body.find.name : board ? body.board.name : '';
+  const reason = ROUTE_REFUSALS[code[0]] ?? (/nowhere/i.test(name) ? 'unfound' : null);
+  if (reason) { answer(200, { v: 1, linked: true, ok: false, reason, ...(reason === 'busy' ? { again: 840, limit: 'hour' } : {}) }); return; }
+  if (find) { answer(200, { v: 1, linked: true, ok: true, to: { ...startNear(name, body.near), name } }); return; }
+  const to = board ? { ...startNear(name, body.from), name } : null;
+  answer(200, { v: 1, linked: true, ok: true, ...(to ? { to } : {}), route: inventedRoute(body.from, to ?? body.to, drive ? 8 : 1.3) });
+}
+// Where a start "is": its invented station when that lies within 3 km, else 200 m or so north east.
+function startNear(name, near) {
+  const known = STARTS[name];
+  return known && metresBetween([near.lat, near.lng], [known.lat, known.lng]) <= 3000 ? known : { lat: five(near.lat + 0.0016), lng: five(near.lng + 0.0012) };
 }
 
 createServer(async (request, response) => {
