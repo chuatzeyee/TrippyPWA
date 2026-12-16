@@ -7,6 +7,7 @@ import { formatNumber, formatDateRange, formatWeekdayDate, getLocale, formatCity
 import { convert, canConvert } from '../data/currencies.js';
 import { getHomeCurrency, setHomeCurrency } from '../data/user-prefs.js';
 import { shortenTransitName } from '../data/transit-lines.js';
+import { isSingaporeTrip, sgTiles } from '../data/sg-transit.js';
 import { hotelSearchLinks, flightSearchLink, trackBookingClick } from '../services/booking-links.js';
 import { safeUrl, stayInfo, isBookedLeg, isBookedStay, flightTimeLine } from '../lib/trip-extras.js';
 import { logger } from '../lib/logger.js';
@@ -473,8 +474,13 @@ function renderTransportLeg(leg) {
   const { short, full } = shortenTransitName(leg.service);
   const label = titleCase(short);
   const titleAttr = full !== short ? ` title="${esc(titleCase(full))}"` : '';
+  // In Singapore a rail or bus leg shows its line or service tiles in place of the plain pill.
+  const tiles = _sgTrip ? sgTiles(leg) : [];
+  const pill = tiles.length
+    ? `<span class="td-line-tiles">${tiles.map((t) => `<span class="td-line-tile" style="--tile:${t.bg};--tile-ink:${t.ink}" title="${esc(t.title)}"><span aria-hidden="true">${esc(t.text)}</span><span class="td-sr-only">${esc(t.title)}</span></span>`).join('')}</span>`
+    : leg.service ? `<span class="td-transport-pill${pillClass}"${titleAttr}>${esc(label)}</span>` : '';
   return `<div class="td-getting-there-step">
-    ${leg.service ? `<span class="td-transport-pill${pillClass}"${titleAttr}>${esc(label)}</span>` : ''}
+    ${pill}
     ${leg.from && leg.to
       ? `<div class="td-transport-stops">
           <div class="td-transport-stop"><span class="td-transport-stop-icon td-transport-stop-icon--board">${mdIcon(MD.tripOrigin, 12)}</span> ${esc(leg.from)}</div>
@@ -639,6 +645,7 @@ let _canBook = false;
 // The first stop of each day that has no way yet, by activity id: the row that says where the day
 // starts from (first-stop-way.js). Empty for a reader who may not edit.
 let _firstWays = new Map();
+let _sgTrip = false;
 /** Trips this user was found to edit (fetchMyRole), so a redraw keeps the buttons. */
 const _editorTrips = new Set();
 let _parkGuides = {}; // extras.parkGuides of the trip on screen
@@ -2586,6 +2593,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   _parkGuides = trip.extras?.parkGuides || {};
   const { days, dayCount, sym, tripCode, shortTitle, totalCost, totalActivities, excludedCosts, flag, hero, dateRange } = tripHeader(trip);
   _firstWays = firstWayStates({ ...trip, itinerary_days: days }, _canBook);
+  _sgTrip = isSingaporeTrip(trip.wizard_state);
   const heroFlag = flagImg(flag, 32);
   const countdownHtml = tripCountdownHtml(trip);
   view.heroParts = {

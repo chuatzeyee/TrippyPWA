@@ -1084,6 +1084,27 @@ a.td-hero-credit:focus-visible {
   flex-shrink: 0;
 }
 
+/* Singapore line and bus tiles: the line colour with its code, the lime tile with a bus number. */
+.td-line-tiles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.td-line-tile {
+  min-width: 28px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  letter-spacing: 0.01em;
+  background: var(--tile);
+  color: var(--tile-ink);
+}
+
 .td-transport-pill--walk {
   background: rgba(95, 160, 114, 0.15);
   font-weight: 600;
