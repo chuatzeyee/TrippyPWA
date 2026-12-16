@@ -4609,3 +4609,19 @@ a.td-activity-photo-credit:hover { text-decoration: underline; }
 }
 .td-transport-fill-label { font-size: 0.85rem; color: var(--ink-secondary); }
 .td-transport-fill-btn { flex: none; min-width: 11.5rem; min-height: 40px; }
+
+/* Where the day starts from, above its first stop: label, fact, one button (first-stop-way.js). */
+.td-first-way-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.td-first-way-from { flex: none; font-size: 0.85rem; color: var(--ink-secondary); }
+.td-first-way-stay { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.td-first-way-stay--unset { font-weight: 400; color: var(--ink-secondary); }
+.td-first-way-btn { flex: none; min-width: 8.5rem; min-height: 40px; }
+@media (max-width: 420px) {
+  .td-first-way-row { flex-wrap: wrap; }
+  .td-first-way-btn { flex: 1 1 100%; }
+}

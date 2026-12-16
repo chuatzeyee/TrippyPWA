@@ -48,3 +48,24 @@ describe('fillTransport', () => {
     expect([missingCount(trip('t6', [], [{ mode: 'walk' }])), needsTransport(trip('t6', [], [{ mode: 'walk' }])), needsTransport(trip('t6', [{ mode: 'bus' }])), needsTransport(trip('t6', 'kept'))]).toEqual([1, true, false, false]);
   });
 });
+
+describe('fillFirstStops', async () => {
+  const { fillFirstStops, firstStopsProgress } = await import('./transport-fill.js');
+  it('asks for the first stops only, walks on by the cursor and remembers nothing', async () => {
+    const invoke = replies(ok(20, 5, 40), ok(5, 0, 70, false));
+    const run = fillFirstStops('f1', { invoke });
+    expect(firstStopsProgress('f1')).toBe(true);
+    expect(await run).toEqual({ state: 'done', filled: 25, left: 0 });
+    expect(firstStopsProgress('f1')).toBe(false);
+    expect(invoke.mock.calls.map(([name, { body }]) => [name, body])).toEqual([['fill-transport', { tripId: 'f1', firsts: true }], ['fill-transport', { tripId: 'f1', firsts: true, after: 40 }]]);
+    // The stops a first-stop run leaves are not counted against the Plan transport button.
+    expect((await fillFirstStops('f2', { invoke: replies(ok(0, 2, 1, false, 0, 2)) })).state).toBe('done');
+    expect(needsTransport(trip('f2', [], []))).toBe(true);
+  });
+  it('runs beside a full run of the same trip, and reports the limit', async () => {
+    const full = fillTransport('f3', { invoke: replies(ok(1, 0, 1, false)) });
+    const firsts = fillFirstStops('f3', { invoke: replies({ data: null, error: { context: { status: 429 } } }) });
+    expect((await firsts).state).toBe('limit');
+    expect((await full).state).toBe('done');
+  });
+});

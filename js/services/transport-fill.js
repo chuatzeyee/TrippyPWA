@@ -47,7 +47,7 @@ export function needsTransport(trip) {
 /** The progress of a run in flight for this trip ({ filled, total }), or null. */
 export const fillProgress = (tripId) => (running.has(tripId) ? { filled: running.get(tripId).filled, total: running.get(tripId).total } : null);
 
-async function run(tripId, { invoke, onProgress }, state) {
+async function run(tripId, { invoke, onProgress }, state, { firsts = false } = {}) {
   const call = invoke || (async (...args) => (await import('../lib/supabase.js')).supabase.functions.invoke(...args));
   let left = state.total;
   let after = null;
@@ -57,7 +57,7 @@ async function run(tripId, { invoke, onProgress }, state) {
   for (let i = 0; i < MAX_CALLS && more; i++) {
     let reply;
     try {
-      reply = await call('fill-transport', { body: after === null ? { tripId } : { tripId, after } });
+      reply = await call('fill-transport', { body: { tripId, ...(firsts ? { firsts: true } : {}), ...(after === null ? {} : { after }) } });
     } catch (err) {
       reply = { error: err || new Error('failed') };
     }
@@ -85,7 +85,8 @@ async function run(tripId, { invoke, onProgress }, state) {
   }
   // The whole trip was walked: what is left is what this run could not plan. A run cut short
   // by MAX_CALLS remembers nothing, so the button comes back for the rest.
-  if (!more) settle(tripId, left);
+  // (A first-stop run counts other stops, so it remembers nothing.)
+  if (!more && !firsts) settle(tripId, left);
   return { state: 'done', filled: state.filled, left };
 }
 
@@ -103,3 +104,24 @@ export function fillTransport(tripId, given = {}) {
   running.set(tripId, state);
   return state.promise;
 }
+
+const firstsKey = (tripId) => `${tripId}:firsts`;
+
+/**
+ * Plan the first stop of each day again, from the stay the traveller named: the function replaces
+ * the way those stops held. It runs beside a full run of the same trip; a second call joins the first.
+ * @param {string} tripId
+ * @param {{ invoke?: Function }} [given]
+ * @returns {Promise<{ state: 'done'|'failed'|'limit', filled: number, left: number }>}
+ */
+export function fillFirstStops(tripId, given = {}) {
+  const key = firstsKey(tripId);
+  if (running.has(key)) return running.get(key).promise;
+  const state = { filled: 0, total: 0, promise: null };
+  state.promise = run(tripId, given, state, { firsts: true }).finally(() => running.delete(key));
+  running.set(key, state);
+  return state.promise;
+}
+
+/** Whether a first-stop run is in flight for the trip. */
+export const firstStopsProgress = (tripId) => running.has(firstsKey(tripId));

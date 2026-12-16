@@ -2,7 +2,9 @@
 // An imported plan stores no transport options; this fills them in the generator's own shape.
 // One call fills one batch of about 20 stops; the app calls again while stops are left.
 //
-// POST { tripId, after? } with the caller's JWT (owner or editor). JWT verification stays ON.
+// POST { tripId, after?, firsts? } with the caller's JWT (owner or editor). JWT verification stays ON.
+//   firsts: true plans the first stop of each day again from the stay the traveller named, and
+//   replaces the way those stops held (they are the only stops this function ever writes over).
 //   after: the `next` of the call before, so each call asks for the stops past the last one asked
 // 200 { ok: true, filled, left, skipped, none, next, more }
 //   left: stops still without options after this call; skipped: stops with no known start;
@@ -11,9 +13,10 @@
 // 400 bad input, 401 no valid session, 403 not owner or editor,
 // 429 { ok: false, error: "limit" }, 502 { ok: false, error: "failed", retryable: true }
 //
-// Only a stop whose transport_options is empty is written, and the write itself is guarded by
-// that (and, for the four one-way fields, by their being empty), so nothing a traveller or the
-// generator wrote is ever replaced. Booking references, notes and tips never reach the prompt.
+// Without `firsts`, only a stop whose transport_options is empty is written, and the write itself
+// is guarded by that (and, for the four one-way fields, by their being empty), so nothing a
+// traveller or the generator wrote is replaced. With `firsts`, the first stop of each day that has
+// a stay to start from is written over, and no other stop is touched. Booking references, notes and tips never reach the prompt.
 // Logs carry counts and timings only.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -22,7 +25,7 @@ import { callGeminiChain } from "../_shared/generation.ts";
 import { bearerToken, corsHeadersFor, json, overDailyLimit, readJsonBody } from "../_shared/http.ts";
 import { canEditTrip } from "../_shared/replan.mjs";
 import {
-  parseRequest, flatStops, needsOf, batchOf, homeOf, buildPrompt, cleanOptions, noneOf, writeOf, SCHEMA, SYSTEM_PROMPT,
+  parseRequest, flatStops, needsOf, firstsOf, forgetWays, batchOf, homeOf, buildPrompt, cleanOptions, noneOf, writeOf, SCHEMA, SYSTEM_PROMPT,
 } from "../_shared/transport-fill.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -89,10 +92,11 @@ async function loadHome(userId: string): Promise<any | null> {
 
 // One stop: the write lands only while the row still has no options (and, when the one-way
 // fields are written too, while they are still empty). Returns whether a row was written.
-async function writeStop(stop: any, options: unknown[]): Promise<boolean> {
-  const { patch, guard } = writeOf(stop, options);
+// `replace` (a first stop planned again from the stay) writes whatever the row holds.
+async function writeStop(stop: any, options: unknown[], replace = false): Promise<boolean> {
+  const { patch, guard } = writeOf(stop, options, replace);
   let query = admin.from("activities").update(patch).eq("id", stop.id);
-  query = stop.transport_options === null ? query.is("transport_options", null) : query.eq("transport_options", "[]");
+  if (!replace) query = stop.transport_options === null ? query.is("transport_options", null) : query.eq("transport_options", "[]");
   for (const column of guard) query = stop[column] === null ? query.is(column, null) : query.eq(column, "");
   const { data, error } = await query.select("id");
   if (error) { log("warn", "write failed", { code: String(error.code || "").slice(0, 12) }); return false; }
@@ -111,8 +115,14 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
   const trip = await loadTrip(input.tripId);
   if (!trip || !(await mayEdit(trip, user))) return { status: 403, body: { ok: false, error: "access" } };
 
-  const flat = flatStops(await loadDays(trip.id));
-  const needs = needsOf(flat);
+  const stays = trip.extras?.accommodation || [];
+  // firsts: the first stop of each day, planned again from the stay. A trip with no journey to
+  // arrive by (no flights, no transport) starts its first day from the stay as well.
+  const firsts = input.firsts === true;
+  const dayOf = firsts && !trip.extras?.flights && !trip.extras?.transport;
+  const stored = flatStops(await loadDays(trip.id));
+  const needs = firsts ? firstsOf(stored, stays, dayOf) : needsOf(stored);
+  const flat = firsts ? forgetWays(stored, needs) : stored;
   const batch = batchOf(flat, needs, input.after);
   const next = batch.length ? batch[batch.length - 1] : input.after;
   const more = needs.some((i) => i > next);
@@ -124,7 +134,7 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
   const started = Date.now();
   const state = trip.wizard_state || {};
   const { prompt, asked, skipped } = buildPrompt({
-    flat, batch, stays: trip.extras?.accommodation || [],
+    flat, batch, stays, dayOf,
     home: homeOf(state, await loadHome(trip.user_id)),
     destination: [state.destination?.name, state.destination?.country].filter(Boolean).join(", "),
     currency: state.destination?.currencyCode || "", elders: state.elders === true,
@@ -139,10 +149,10 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
   if (!result.data) throw new HttpError(502, "model");
 
   const cleaned = cleanOptions(result.data, asked, flat);
-  const written = await Promise.all([...cleaned].map(([i, options]) => writeStop(flat[i].stop, options)));
+  const written = await Promise.all([...cleaned].map(([i, options]) => writeStop(stored[i].stop, options, firsts)));
   const filled = written.filter(Boolean).length;
   const none = noneOf(result.data, asked, cleaned);
-  log("info", "filled", { asked: asked.length, answered: cleaned.size, filled, none, skipped: skipped.length, left: needs.length - filled, ms: Date.now() - started });
+  log("info", "filled", { firsts, asked: asked.length, answered: cleaned.size, filled, none, skipped: skipped.length, left: needs.length - filled, ms: Date.now() - started });
   return { status: 200, body: { ok: true, filled, left: needs.length - filled, skipped: skipped.length, none, next, more } };
 }
 

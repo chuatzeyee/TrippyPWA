@@ -3,7 +3,8 @@
 // model's answer. Pure, plain .mjs (Deno and Node): no clock, no network, nothing given is changed.
 // The function (fill-transport/index.ts) loads the rows, calls the model and writes.
 // Rules held here:
-//   Only a stop whose transport_options is empty is ever named to the model or written.
+//   Only a stop whose transport_options is empty is ever named to the model or written, but for a
+//   `firsts` call: that one plans the first stop of each day again from the stay, over what it held.
 //   A flight is never named or written: the way to the airport is the stop before it.
 //   A mode is the plain word of a vehicle from MODES, never the name of a line: the answer's
 //   schema says so, and the cleaner reads any other mode from the label (transport-kind.mjs).
@@ -41,8 +42,11 @@ export const AFTER_MAX = 2000;
  */
 export function parseRequest(body) {
   if (!isObject(body) || typeof body.tripId !== 'string' || !UUID.test(body.tripId)) return { ok: false };
-  if (body.after === undefined || body.after === null) return { ok: true, tripId: body.tripId, after: -1 };
-  return Number.isInteger(body.after) && body.after >= 0 && body.after <= AFTER_MAX ? { ok: true, tripId: body.tripId, after: body.after } : { ok: false };
+  // firsts: plan the first stop of each day again from the stay (see firstsOf). Only `true` asks for it.
+  if (body.firsts !== undefined && body.firsts !== true) return { ok: false };
+  const mode = body.firsts === true ? { firsts: true } : {};
+  if (body.after === undefined || body.after === null) return { ok: true, tripId: body.tripId, after: -1, ...mode };
+  return Number.isInteger(body.after) && body.after >= 0 && body.after <= AFTER_MAX ? { ok: true, tripId: body.tripId, after: body.after, ...mode } : { ok: false };
 }
 
 /**
@@ -110,16 +114,52 @@ export function homeOf(wizardState, profile) {
  * @param {string} home  homeOf(): a city, or ''
  * @returns {{ kind: 'stop'|'stay'|'home'|'ride', name: string, address?: string, lat?: number, lng?: number }|null}
  */
-export function originOf(index, flat, stays, home) {
+export function originOf(index, flat, stays, home, { dayOf = false } = {}) {
   const here = flat[index];
   if (!here) return null;
   const before = flat[index - 1];
   if (before && before.day === here.day) return afterOf(before.stop);
-  const night = dayBefore(here.date);
-  const stay = night ? listOf(stays).filter(isObject).find((entry) => clip(entry.name, 80) && isoDay(entry.checkIn) && isoDay(entry.checkIn) <= night && night < isoDay(entry.checkOut)) : null;
+  const stay = stayFor(here.date, stays, dayOf && startsTrip(here, flat));
   if (stay) return { kind: 'stay', name: clip(stay.name, 80), address: clip(stay.address, 120) || [stay.area, stay.city].map((part) => clip(part, 60)).filter(Boolean).join(', '), ...pointOf(stay.lat, stay.lng) };
   if (before) return afterOf(before.stop);
   return home ? { kind: 'home', name: `home in ${home}` } : null;
+}
+
+// The app's reading of a booked stay (js/lib/trip-extras.js isBookedStay).
+const isBooked = (stay) => Boolean(stay.booked || clip(stay.bookingRef, 40) || /^\s*pre-?\s*booked\s*$|^\s*booked\s*$/i.test(clip(stay.badge, 40)));
+// The stay with a name and dates that holds the night `night` (checked in by then, not yet out):
+// a booked one before one that only carries dates.
+function stayOfNight(night, stays) {
+  if (!night) return null;
+  const held = listOf(stays).filter(isObject).filter((entry) => clip(entry.name, 80) && isoDay(entry.checkIn) && isoDay(entry.checkIn) <= night && night < isoDay(entry.checkOut));
+  return held.find(isBooked) || held[0] || null;
+}
+// Whether the stop is of the first day of the trip, and no journey itself: the one day that may
+// start from the stay it checks into (see stayFor).
+const startsTrip = (entry, flat) => entry.day === flat[0]?.day && !isJourney(entry.stop);
+
+/**
+ * The stay a day starts from: the one of the night before; with `dayOf`, else the one of the night
+ * of that day itself. The callers pass `dayOf` for one day only: the first day of a trip that has
+ * no journey to arrive by. A stay with no dates is never one. js/lib/trip-extras.js stayForDay is the same rule for the app.
+ */
+export const stayFor = (date, stays, dayOf = false) => stayOfNight(dayBefore(isoDay(date)), stays) || (dayOf ? stayOfNight(isoDay(date), stays) : null);
+
+/**
+ * The positions in `flat` of the first stop of each day that has a stay to start from. Never a
+ * flight. These are the stops a `firsts` call plans again, whatever way they hold.
+ */
+export const firstsOf = (flat, stays, dayOf = false) => flat.flatMap((entry, i) => (
+  flat[i - 1]?.day !== entry.day && !isFlightStop(entry.stop) && stayFor(entry.date, stays, dayOf && startsTrip(entry, flat)) ? [i] : []));
+
+/**
+ * `flat` with the stored way of the stops at `positions` blanked, so a prompt that plans them
+ * again is not led by the way they held. The other entries are the same objects; nothing given changes.
+ */
+export function forgetWays(flat, positions) {
+  const again = new Set(positions);
+  return flat.map((entry, i) => (again.has(i)
+    ? { ...entry, stop: { ...entry.stop, getting_there: '', transport_mode: '', transport_duration: '', transport_cost: '' } } : entry));
 }
 
 /** The schema of the answer, in the shape the generator's schemas take. */
@@ -159,11 +199,11 @@ const spot = (place) => [place.name, place.address, place.lat !== undefined ? `(
  * @returns {{ prompt: string, asked: number[], skipped: number[] }}  asked: the positions the prompt
  *   names (the answer's `i`); skipped: positions with no known start, which are not asked for
  */
-export function buildPrompt({ flat, batch, stays, home, destination, currency, elders }) {
+export function buildPrompt({ flat, batch, stays, home, destination, currency, elders, dayOf = false }) {
   const asked = [];
   const skipped = [];
   const lines = batch.flatMap((i) => {
-    const origin = originOf(i, flat, stays, home);
+    const origin = originOf(i, flat, stays, home, { dayOf });
     if (!origin) { skipped.push(i); return []; }
     asked.push(i);
     const { stop, date } = flat[i];
@@ -283,10 +323,12 @@ const blank = (value) => value === null || value === undefined || value === '';
  * when the row holds none of them. `guard` names the columns that must still be empty.
  * @returns {{ patch: object, guard: string[] }}
  */
-export function writeOf(stop, options) {
+export function writeOf(stop, options, replace = false) {
   const scalars = ['getting_there', 'transport_mode', 'transport_duration', 'transport_cost'];
-  if (!scalars.every((key) => blank(stop[key]))) return { patch: { transport_options: options }, guard: [] };
   const [first] = options;
+  // A first stop planned again from the stay: the old way goes, in all five fields.
+  if (replace) return { patch: { transport_options: options, getting_there: first.label, transport_mode: first.mode, transport_duration: first.duration, transport_cost: first.cost }, guard: [] };
+  if (!scalars.every((key) => blank(stop[key]))) return { patch: { transport_options: options }, guard: [] };
   return {
     patch: { transport_options: options, getting_there: first.label, transport_mode: first.mode, transport_duration: first.duration, transport_cost: first.cost },
     guard: scalars,

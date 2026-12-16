@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { safeUrl, deadlineInfo, stayInfo, sortChecklistItems, isBookedLeg, photoCreditText, flightTimeLine } from './trip-extras.js';
+import { safeUrl, deadlineInfo, stayInfo, sortChecklistItems, isBookedLeg, photoCreditText, flightTimeLine, stayForDay } from './trip-extras.js';
+import { stayFor } from '../../supabase/functions/_shared/transport-fill.mjs';
 import { formatDateRange, setLocaleFromFlag } from './locale.js';
 
 const FORBIDDEN_GLYPHS = /[\u2014\u2013\u00B7\u2022\u2192]/;
@@ -174,5 +175,28 @@ describe('isBookedStay (one rule for card, Prep and re-planning)', () => {
     expect(isBookedStay({ badge: 'Recommended' })).toBe(false);
     expect(isBookedStay({ bookingRef: '  ' })).toBe(false);
     expect(isBookedStay(null)).toBe(false);
+  });
+});
+
+describe('stayForDay', () => {
+  const hotel = { name: 'Quay Hotel', checkIn: '2027-05-01', checkOut: '2027-05-04' };
+  const CASES = [
+    [[hotel], '2027-05-02', false], [[hotel], '2027-05-01', false], [[hotel], '2027-05-01', true], [[hotel], '2027-05-04', false], [[hotel], '2027-05-04', true],
+    [[hotel], '2027-05-05', true], [[{ name: 'No dates Inn' }], '2027-05-02', true], [[{ ...hotel, name: ' ' }], '2027-05-02', false], [[{ ...hotel, checkOut: '' }], '2027-05-02', true],
+    [[null, 'x', hotel], '2027-05-03T09:00:00', false], [null, '2027-05-02', true], [[hotel], '', true], [[hotel], null, true],
+    [[{ ...hotel, name: 'Unmarked', booked: false }, { ...hotel, name: 'Ref', bookingRef: 'XYZ' }], '2027-05-02', false],
+    [[{ ...hotel, name: 'Dated' }, { ...hotel, name: 'Badge', badge: 'Pre-booked' }], '2027-05-01', true], [[{ ...hotel, name: 'Only', booked: false }], '2027-05-02', false],
+  ];
+  it('is the stay of the night before, or with dayOf the stay of that night', () => {
+    expect(stayForDay([hotel], '2027-05-02')).toBe(hotel);
+    expect(stayForDay([hotel], '2027-05-01')).toBeNull();
+    expect(stayForDay([hotel], '2027-05-01', true)).toBe(hotel);
+    expect(stayForDay([hotel], '2027-05-04', true)).toBe(hotel);
+    expect(stayForDay([hotel], '2027-05-05', true)).toBeNull();
+    expect(stayForDay([{ name: 'No dates Inn' }], '2027-05-02', true)).toBeNull();
+    expect(stayForDay([{ ...hotel, name: 'Unmarked', booked: false }, { ...hotel, name: 'Mine', booked: true }], '2027-05-02').name).toBe('Mine');
+  });
+  it('answers as the transport planner does (stayFor on the server)', () => {
+    for (const [stays, date, dayOf] of CASES) expect(stayForDay(stays, date, dayOf)).toBe(stayFor(date, stays, dayOf));
   });
 });

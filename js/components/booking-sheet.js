@@ -37,6 +37,8 @@ function tripLocation(trip) {
 function requestFrom(button, trip) {
   const d = button.dataset;
   if (d.book === 'prep') return prepRequest(trip, d.bookTarget);
+  // A stay button that names no stay (the row above a day's first stop) asks for a new one.
+  if (d.book === 'stay' && d.bookIndex === undefined) return prepRequest({ extras: {} }, 'stay');
   return {
     kind: d.book,
     index: d.bookIndex !== undefined ? Number(d.bookIndex) : undefined,

@@ -91,3 +91,73 @@ describe('the start after a journey', () => {
     expect(originOf(1, flat, [], '')).toEqual({ kind: 'ride', name: 'where the journey "Flight to Porto" ends' });
   });
 });
+
+// The first stop of each day, planned again from the stay once the traveller has said where they stay.
+describe('first stops from the stay', async () => {
+  const { firstsOf, forgetWays } = await import('./transport-fill.mjs');
+  const WHOLE = [{ name: 'Quay Hotel', address: '1 Quay Road', checkIn: '2027-05-01', checkOut: '2027-05-04' }];
+  const tripId = '55555555-5555-4555-8555-555555555555';
+  // A trip with no journey: day 1 opens with a cafe.
+  const LOCAL = flatStops([
+    { day_number: 1, date: '2027-05-01', activities: [stop('l1', 0, 'Cafe'), stop('l2', 1, 'Museum')] },
+    { day_number: 2, date: '2027-05-02', activities: [stop('l3', 0, 'Bakery')] },
+  ]);
+
+  it('lists the first stop of each day that has a stay to start from, never a flight', () => {
+    // Day 1 has no night before it in the stay: it is asked for only when the trip has no journey
+    // (dayOf), and never when its first stop is itself a journey (here a taxi to the airport).
+    expect(firstsOf(flat, WHOLE)).toEqual([2, 4]);
+    expect(firstsOf(flat, WHOLE, true)).toEqual([2, 4]);
+    expect(firstsOf(LOCAL, WHOLE)).toEqual([2]);
+    expect(firstsOf(LOCAL, WHOLE, true)).toEqual([0, 2]);
+    expect(firstsOf(flat, STAYS)).toEqual([2]);
+    expect(firstsOf(flat, [])).toEqual([]);
+    expect(firstsOf(flat, [{ name: 'No dates Inn' }], true)).toEqual([]);
+    const flying = flatStops([{ day_number: 1, date: '2027-05-02', activities: [stop('f', 0, 'Flight TR892 to Harbourtown', { category: 'flight' })] }]);
+    expect(firstsOf(flying, WHOLE, true)).toEqual([]);
+  });
+  it('starts day 1 from the stay of that day only when asked to', () => {
+    expect(originOf(0, LOCAL, WHOLE, 'Lisbon')).toEqual({ kind: 'home', name: 'home in Lisbon' });
+    expect(originOf(0, LOCAL, WHOLE, 'Lisbon', { dayOf: true })).toMatchObject({ kind: 'stay', name: 'Quay Hotel', address: '1 Quay Road' });
+    expect(originOf(1, LOCAL, WHOLE, 'Lisbon', { dayOf: true })).toMatchObject({ kind: 'stop', name: 'Cafe' });
+    // A first stop that is the journey itself (a taxi to the airport) never starts from the stay of that day.
+    expect(originOf(0, flat, WHOLE, 'Lisbon', { dayOf: true })).toEqual({ kind: 'home', name: 'home in Lisbon' });
+    const { prompt, asked } = buildPrompt({ flat: LOCAL, batch: [0, 2], stays: WHOLE, home: '', destination: 'Harbourtown', currency: 'EUR', elders: false, dayOf: true });
+    expect(asked).toEqual([0, 2]);
+    expect(prompt.match(/FROM: Quay Hotel, 1 Quay Road/g)).toHaveLength(2);
+  });
+  it('uses the stay of that day on the first day only: a later day with no stay the night before is left alone', () => {
+    const days = flatStops(['01', '02', '03', '04', '05'].map((d, n) => ({ day_number: n + 1, date: `2027-05-${d}`, activities: [stop(`g${n}`, 0, `Place ${n}`)] })));
+    const gap = [{ name: 'A Hotel', checkIn: '2027-05-01', checkOut: '2027-05-03' }, { name: 'B Hotel', checkIn: '2027-05-05', checkOut: '2027-05-07' }];
+    expect(firstsOf(days, gap, true)).toEqual([0, 1, 2]);
+    expect(originOf(4, days, gap, '', { dayOf: true })).toMatchObject({ kind: 'stop', name: 'Place 3' });
+  });
+  it('starts from the booked stay when two stays hold the same night', () => {
+    const two = [{ name: 'Hotel A', checkIn: '2027-05-01', checkOut: '2027-05-04', booked: false }, { name: 'Hotel B', checkIn: '2027-05-01', checkOut: '2027-05-04', bookingRef: 'XYZ' }];
+    expect(originOf(2, LOCAL, two, '').name).toBe('Hotel B');
+    expect(originOf(2, LOCAL, [two[0]], '').name).toBe('Hotel A');
+  });
+  it('forgets the old way of the stops it plans again, and only of those', () => {
+    const old = flatStops([{ day_number: 1, date: '2027-05-02', activities: [
+      stop('a', 0, 'Cafe', { getting_there: 'Walk from dinner', transport_mode: 'walk', transport_duration: '5 min', transport_cost: 'Free', transport_options: [{ mode: 'walk' }] }),
+      stop('b', 1, 'Museum', { getting_there: 'Bus 12', transport_mode: 'bus' }),
+    ] }]);
+    const fresh = forgetWays(old, [0]);
+    expect(fresh[0].stop).toMatchObject({ id: 'a', title: 'Cafe', getting_there: '', transport_mode: '', transport_duration: '', transport_cost: '' });
+    expect(fresh[1]).toBe(old[1]);
+    expect(old[0].stop.getting_there).toBe('Walk from dinner');
+    expect(buildPrompt({ flat: fresh, batch: [0], stays: WHOLE, home: '', destination: 'X', currency: 'EUR', elders: false }).prompt).not.toContain('Walk from dinner');
+  });
+  it('replaces all five fields with no guard when told to', () => {
+    const ways = [{ mode: 'taxi', label: 'Taxi from Quay Hotel to Cafe', duration: '4 min', cost: '6' }];
+    expect(writeOf(stop('x', 0, 'X', { getting_there: 'Walk from dinner' }), ways, true)).toEqual({
+      patch: { transport_options: ways, getting_there: 'Taxi from Quay Hotel to Cafe', transport_mode: 'taxi', transport_duration: '4 min', transport_cost: '6' }, guard: [],
+    });
+  });
+  it('takes firsts: true, and nothing else for it', () => {
+    expect(parseRequest({ tripId, firsts: true })).toEqual({ ok: true, tripId, after: -1, firsts: true });
+    expect(parseRequest({ tripId, firsts: true, after: 3 })).toEqual({ ok: true, tripId, after: 3, firsts: true });
+    expect(parseRequest({ tripId })).toEqual({ ok: true, tripId, after: -1 });
+    expect(parseRequest({ tripId, firsts: 'yes' }).ok).toBe(false);
+  });
+});

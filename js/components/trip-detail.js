@@ -55,6 +55,7 @@ import { getProfileSummary, profileSummaryReady, mergeProfileSummary } from '../
 import { nationalityName } from '../data/nationalities.js';
 import { optionKind } from '../lib/transport-kind.js';
 import { transportFillHtml, bindTransportFill } from './transport-fill-button.js';
+import { firstWayStates, firstWayHtml, bindFirstWay } from './first-stop-way.js';
 import {
   notesHtml, statusCardHtml, assemblePlanPanel, assembleSidePanels, assembleLandingWrap, shouldJumpToToday, isRebuild, openSectionFrom,
   classicSkeletonHtml, landingSkeletonHtml, buildLanding, SECTION_TARGETS, spendingFigures, budgetRingHtml,
@@ -491,7 +492,10 @@ function renderGettingThere(activity) {
   const opts = activity.transport_options;
   const hasOpts = Array.isArray(opts) && opts.length > 0;
 
-  if (!hasOpts && !activity.getting_there) return '';
+  if (!hasOpts && !activity.getting_there) {
+    const first = _firstWays.get(activity.id);
+    return first ? firstWayHtml(first, ICONS.chevronDown) : '';
+  }
 
   if (hasOpts) {
     return `
@@ -632,6 +636,9 @@ let _photoTripId = '';
 let _photoOwner = false;
 // Owner or editor (spec 003): the booking buttons are drawn. Set per render, from the cached role.
 let _canBook = false;
+// The first stop of each day that has no way yet, by activity id: the row that says where the day
+// starts from (first-stop-way.js). Empty for a reader who may not edit.
+let _firstWays = new Map();
 /** Trips this user was found to edit (fetchMyRole), so a redraw keeps the buttons. */
 const _editorTrips = new Set();
 let _parkGuides = {}; // extras.parkGuides of the trip on screen
@@ -2578,6 +2585,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   _canBook = _photoOwner || _editorTrips.has(trip.id) || (carry ? carry.role : cachedListRole(trip.id)) === 'editor';
   _parkGuides = trip.extras?.parkGuides || {};
   const { days, dayCount, sym, tripCode, shortTitle, totalCost, totalActivities, excludedCosts, flag, hero, dateRange } = tripHeader(trip);
+  _firstWays = firstWayStates({ ...trip, itinerary_days: days }, _canBook);
   const heroFlag = flagImg(flag, 32);
   const countdownHtml = tripCountdownHtml(trip);
   view.heroParts = {
@@ -2724,6 +2732,13 @@ function renderDayPicker(app, loaded, opts = {}) {
   }
   bindAirlineLogos(wrap, signal);
   bindTransportFill(wrap, trip, () => { if (_view === view) refreshTripInPlace({ force: true }); });
+  // A stay saved or changed plans the way from it to the first stop of each day; the page is read again when that ends.
+  view.cleanups.push(bindFirstWay(wrap, trip, _canBook, (result) => {
+    if (_view !== view) return;
+    if (result.state === 'limit') showToast('Planning limit reached for today. Try again tomorrow.', 'error');
+    else if (result.state === 'failed') showToast("Couldn't plan the way from your stay. Try again.", 'error');
+    refreshTripInPlace({ force: true });
+  }));
   const unpublishFooter = publishFooterHeight(app);
   if (unpublishFooter) view.cleanups.push(unpublishFooter);
   // Bookings that change days offer a re-plan of those days (spec 003, US2).

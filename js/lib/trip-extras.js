@@ -209,3 +209,27 @@ export function saysNoBookingNeeded(note) {
 export function bookByDate(item, startDate) {
   return isoToUtc(item?.by) !== null ? item.by : leadTimeBy(item, startDate);
 }
+
+const isoDay = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : '');
+const dayBefore = (iso) => (iso ? new Date(Date.parse(`${iso}T00:00:00Z`) - 86400000).toISOString().slice(0, 10) : '');
+// A booked stay before one that only carries dates.
+function stayOfNight(night, stays) {
+  if (!night) return null;
+  const held = (Array.isArray(stays) ? stays : []).filter((stay) => stay && typeof stay === 'object' && !Array.isArray(stay)
+    && String(stay.name ?? '').trim() && isoDay(stay.checkIn) && isoDay(stay.checkIn) <= night && night < isoDay(stay.checkOut));
+  return held.find(isBookedStay) || held[0] || null;
+}
+
+/**
+ * The stay a day starts from, or null: the one with a name and dates that holds the night before
+ * `date`; with `dayOf`, else the one that holds the night of `date` itself (for the first day of a
+ * trip with no journey to arrive by, and no other day). The rule of the transport planner (stayFor in
+ * supabase/functions/_shared/transport-fill.mjs); a parity test keeps the two the same.
+ * @param {object[]} stays  extras.accommodation
+ * @param {string} date     the day, YYYY-MM-DD
+ * @param {boolean} [dayOf]
+ * @returns {object|null}
+ */
+export function stayForDay(stays, date, dayOf = false) {
+  return stayOfNight(dayBefore(isoDay(date)), stays) || (dayOf ? stayOfNight(isoDay(date), stays) : null);
+}
