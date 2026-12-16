@@ -224,6 +224,16 @@ describe('states', () => {
     expect(textOf(one(trees('upcoming').hero, '.con-hero-meta'))).not.toContain('Shared with you');
   });
 
+  it('the owner gets the host of the glasses link once, between the tool row and the notes, in no region; a viewer and an editor get none', () => {
+    const host = one(trees('upcoming').hero, '[data-glasses-link]');
+    expect(isInside(host, '[data-region]')).toBe(false);
+    const { hero } = render('upcoming');
+    expect(hero.indexOf('con-toolrow')).toBeLessThan(hero.indexOf('data-glasses-link'));
+    expect(hero.indexOf('data-glasses-link')).toBeLessThan(hero.indexOf('con-notes'));
+    for (const key of ['viewer', 'editor']) expect(PARTS.map((name) => render(key)[name]).join(''), key).not.toContain('data-glasses-link');
+    expect(PARTS.filter((name) => render('upcoming')[name].includes('data-glasses-link'))).toEqual(['hero']);
+  });
+
   it('the brief words its facts: the stops across the areas, the weather with its condition spelled out', () => {
     const facts = Object.fromEntries(all(trees('upcoming').planIntro, '.tv-fact').map((el) => [attr(el, 'data-fact'), textOf(el)]));
     expect(facts.stops).toBe('Stops 31 across 3 areas');

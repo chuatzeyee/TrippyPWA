@@ -3,6 +3,7 @@
 // runs the countdown gives way to today. Then the actions row for narrow screens and the notes the
 // controller hands over. Owner: VB.
 import { button, esc, flagChip } from '../shared/html.js';
+import { glassesLinkSlot } from '../shared/glasses-link.js';
 import { coverFrameHtml } from '../shared/photo-frame.js';
 import { segmentsHtml } from '../shared/segments.js';
 import { actionButtonsHtml } from '../shared/trip-topbar.js';
@@ -73,5 +74,6 @@ export function heroHtml(model, ctx) {
     </div>
   </header>
   ${row}
+  ${glassesLinkSlot(model)}
   <div class="con-notes">${ctx.slots.notes}</div>`;
 }

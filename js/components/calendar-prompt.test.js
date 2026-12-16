@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 vi.mock('../lib/supabase.js', () => ({ supabase: null, getUser: () => null, hasLocalSession: () => false }));
 
 const {
-  PROMPT_KEY, promptPath, promptShows, promptHtml, isPromptDismissed, dismissPrompt, stageToDraw, afterStart, afterRoute, retriesWhenOnline,
+  PROMPT_KEY, promptPath, promptShows, promptHtml, isPromptDismissed, dismissPrompt, stageToDraw, afterStart, afterRoute, afterFeedMade, retriesWhenOnline,
 } = await import('./calendar-prompt.js');
 
 function fakeStorage(start = {}) {
@@ -151,6 +151,11 @@ describe('afterRoute and retriesWhenOnline', () => {
     expect(afterRoute('busy', '/', '/settings')).toBe('keep');
     expect(afterRoute('add', '/', '/')).toBe('keep');
     expect(afterRoute('offer', '/settings', '/settings')).toBe('keep');
+  });
+  it('asks again when the link was made elsewhere on the page, and goes on when the card made it itself', () => {
+    expect(afterFeedMade('offer')).toBe('fresh');
+    expect(afterFeedMade('busy')).toBe('keep');
+    expect(afterFeedMade('add')).toBe('keep');
   });
   it('retries only a read that failed', () => {
     expect(retriesWhenOnline({ feed: { data: null, error: 'failed' }, icloud: NONE })).toBe(true);

@@ -28,6 +28,7 @@ import { heroHtml, swapHeroCover } from './trip-hero.js';
 import { bindModalA11y } from '../lib/modal-a11y.js';
 import { groundJourney, journeyMode, transportJourneyHtml, transportIcon as journeyIcon } from './transport-card.js';
 import { mountEntryCard, ENTRY_ICON } from './entry-card.js';
+import { mountGlassesLink } from './trip-glasses-link.js';
 import { luggageHtml } from './trip-luggage.js';
 import { trainsHtml } from './trip-trains.js';
 import { connectivityHtml } from './trip-connectivity.js';
@@ -2887,6 +2888,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   if (landing) {
     keepNowRow(view);
     try { mountLanding(view, carry); } catch (err) { logger.warn('ui', 'Trip landing mount failed', { view: viewMod.id, error: err?.message }); }
+    mountGlassesLink(wrap.querySelector('[data-glasses-link]'), { signal, copyText });
     // The summary came late: the landing takes it, then the Spending tab prints the cost of the same model.
     if (!view.landing.facts.profile) profileSummaryReady().then((profile) => {
       if (_view !== view || !profile) return;

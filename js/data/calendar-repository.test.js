@@ -7,7 +7,7 @@ vi.mock('../lib/supabase.js', () => ({ supabase: null, getUser: () => h.user }))
 vi.mock('../lib/logger.js', () => ({ logger: { warn: h.warn, error: h.error, info: vi.fn() } }));
 
 import {
-  readFeed, startFeed, resetFeed, stopFeed, setFeedRefs, feedUrls, readIcloud, connectIcloud, syncIcloud, disconnectIcloud,
+  readFeed, startFeed, resetFeed, stopFeed, setFeedRefs, feedUrls, FEED_MADE_EVENT, readIcloud, connectIcloud, syncIcloud, disconnectIcloud,
   hasIcloudFlag, setIcloudFlag, lazySyncIcloud, ICLOUD_LAZY_MIN_MS,
 } from './calendar-repository.js';
 
@@ -77,6 +77,19 @@ describe('the calendar link', () => {
     const list = client({ data: [{ ...FEED, show_refs: true }], error: null });
     expect(await resetFeed({ client: list })).toEqual({ data: { token: TOKEN, show_refs: true }, error: null });
     expect(list.rpc).toHaveBeenCalledWith('calendar_feed_reset');
+  });
+  it('startFeed tells the page that the link exists, and only then', async () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal('window', { dispatchEvent });
+    try {
+      await startFeed({ client: client({ data: null, error: { code: 'XX000', message: 'boom' } }) });
+      await resetFeed({ client: client({ data: FEED, error: null }) });
+      expect(dispatchEvent).not.toHaveBeenCalled();
+      await startFeed({ client: client({ data: FEED, error: null }) });
+      expect(dispatchEvent).toHaveBeenCalledTimes(1);
+      expect(dispatchEvent.mock.calls[0][0].type).toBe(FEED_MADE_EVENT);
+      expect(JSON.stringify(dispatchEvent.mock.calls[0][0].detail ?? null)).not.toContain(TOKEN); // the news carries no link
+    } finally { vi.unstubAllGlobals(); }
   });
   it('a function that does not exist yet is "unavailable"; an answer without a link is a failure', async () => {
     for (const code of ['PGRST202', '42883']) {

@@ -77,8 +77,15 @@ async function feedRpc(name, what, deps) {
   return row ? { data: row, error: null } : { data: null, error: 'failed' };
 }
 
+/** Heard on window when the account's link was made: every part of the page that offers the link reads it again. It carries no link. */
+export const FEED_MADE_EVENT = 'trippy:calendar-feed';
+
 /** Makes the link when there is none, and returns it. */
-export const startFeed = (deps) => feedRpc('calendar_feed_start', 'The calendar link could not be made', deps);
+export async function startFeed(deps) {
+  const answer = await feedRpc('calendar_feed_start', 'The calendar link could not be made', deps);
+  if (answer.data) globalThis.window?.dispatchEvent?.(new Event(FEED_MADE_EVENT));
+  return answer;
+}
 /** Gives the link a new address: the old one stops working. */
 export const resetFeed = (deps) => feedRpc('calendar_feed_reset', 'The calendar link could not be reset', deps);
 

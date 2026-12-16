@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { TRIP_FIXTURES, CTX_FIXTURE } from '../fixtures/models.js';
 import { checkTripLanding } from '../fixtures/checks/trip-contract.js';
-import { all, attr, classesOf, parseHtml, textOf } from '../fixtures/checks/html-tree.js';
+import { all, attr, classesOf, isInside, parseHtml, textOf } from '../fixtures/checks/html-tree.js';
 import { renderTripLanding, mountTripLanding } from './trip.js';
 import { titleSize, readySentence, jumpItems, statusParts, glanceFacts } from './trip-words.js';
 
@@ -249,6 +249,16 @@ describe('states of the task list', () => {
     expect(textOf(part('viewer', 'hero'))).toContain('Shared with you. You can view it.');
     expect(textOf(part('editor', 'hero'))).toContain('Shared with you. You can edit it.');
     expect(textOf(part('upcoming', 'hero'))).not.toContain('Shared with you');
+  });
+  it('the owner gets the host of the glasses link once, between the actions and the ledger, in no region; a viewer and an editor get none', () => {
+    const hosts = all(part('upcoming', 'hero'), '[data-glasses-link]');
+    expect(hosts).toHaveLength(1);
+    expect(isInside(hosts[0], '[data-region]')).toBe(false);
+    const { hero } = render('upcoming');
+    expect(hero.indexOf('atl-tacts')).toBeLessThan(hero.indexOf('data-glasses-link'));
+    expect(hero.indexOf('data-glasses-link')).toBeLessThan(hero.indexOf('atl-glance'));
+    for (const key of ['viewer', 'editor']) expect(PARTS.map((name) => render(key)[name]).join(''), key).not.toContain('data-glasses-link');
+    expect(PARTS.filter((name) => render('upcoming')[name].includes('data-glasses-link'))).toEqual(['hero']);
   });
   it('while the entry check runs, its row says so', () => {
     expect(textOf(one(part('entryChecking', 'planIntro'), '.ui-ready-row[data-state="checking"]'))).toContain('Checking');

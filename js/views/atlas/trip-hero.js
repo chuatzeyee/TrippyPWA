@@ -1,10 +1,11 @@
 // The hero of the Atlas trip landing: the cover (status chip in flaps, credit, flags and title, dates,
-// length, travellers), a map slot beside it from 1024 px, the action row for phones, the glance
-// ledger and the controller's notes. Owner: VC.
+// length, travellers), a map slot beside it from 1024 px, the action row for phones, the host of the
+// glasses link, the glance ledger and the controller's notes. Owner: VC.
 import { cls, esc } from '../shared/html.js';
 import { icon } from '../shared/icons.js';
 import { flapDigitsHtml } from '../shared/flap.js';
 import { glanceHtml } from '../shared/glance.js';
+import { glassesLinkSlot } from '../shared/glasses-link.js';
 import { actionButtonsHtml } from '../shared/trip-topbar.js';
 import { coverBlockHtml, enterClass, flagsHtml, toneOf } from './parts.js';
 import { lengthText, sharedLine } from './words.js';
@@ -58,6 +59,7 @@ export function heroHtml(model, ctx) {
     ${slot}
   </div>
   ${actions ? `<p class="atl-tacts">${actions}</p>` : ''}
+  ${glassesLinkSlot(model)}
   ${glanceHtml(glanceFacts(model.glance, { live: model.phase === 'live' }), { jumps: model.readiness ? ['readiness'] : [], splitAbout: true, cls: 'atl-glance' })}
   <div class="atl-notes">${ctx?.slots?.notes ?? ''}</div>`;
 }

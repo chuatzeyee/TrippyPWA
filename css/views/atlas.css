@@ -1114,6 +1114,18 @@
 [data-view="atlas"][data-view] .atl-glance { margin-top: var(--sp-5); border: 1px solid var(--atl-rule); border-radius: var(--r-lg); background: var(--surface-solid); overflow: hidden; }
 [data-view="atlas"][data-view] .atl-glance > .tv-fact:nth-child(n) { margin: 0 -1px -1px 0; padding: var(--sp-3) var(--sp-4); border: 0 solid var(--atl-rule); border-width: 0 1px 1px 0; }
 
+/* The glasses link: a slim panel in the ledger's own frame, one step above it. */
+[data-view="atlas"][data-view] .tv-glink { margin-block: var(--sp-2) 0; border-color: var(--atl-rule); }
+[data-view="atlas"][data-view] .tv-glink:not([hidden]) + .atl-glance { margin-top: var(--sp-2); }
+[data-view="atlas"][data-view] .tv-glink-label { font: 600 14.5px/1.2 var(--font-body); }
+[data-view="atlas"][data-view] .tv-glink-btn { font-size: 14px; }
+[data-view="atlas"][data-view] .tv-glink-btn[data-done] { color: var(--atl-sage-ink); }
+[data-view="atlas"][data-view] .tv-glink-pill[data-tone="warn"] { color: var(--atl-amber-ink); }
+@container tv-landing (min-width: 960px) {
+  [data-view="atlas"][data-view] .tv-glink { margin-top: var(--sp-5); }
+  [data-view="atlas"][data-view] .tv-glink:not([hidden]) + .atl-glance { margin-top: var(--sp-3); }
+}
+
 /* ---- Flights, entry requirements and where to stay on a wide page: a row of cards, one panel under it ----
    Each card says where that part of the plan stands and opens its section as a panel directly under
    the row; the row itself never moves, and one panel is open at a time (trip.js). The plan column

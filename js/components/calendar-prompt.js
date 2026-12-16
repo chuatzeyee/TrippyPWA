@@ -14,7 +14,7 @@
 import { getUser } from '../lib/supabase.js';
 import { isSquareMode } from '../lib/square-mode.js';
 import { navigate } from '../router.js';
-import { feedUrls, hasIcloudFlag, readFeed, readIcloud, startFeed } from '../data/calendar-repository.js';
+import { FEED_MADE_EVENT, feedUrls, hasIcloudFlag, readFeed, readIcloud, startFeed } from '../data/calendar-repository.js';
 import { isAppleDevice } from '../settings/calendar.js';
 import { askSettingsSection } from '../settings/open-at.js';
 import { esc } from '../views/shared/html.js';
@@ -111,6 +111,15 @@ export function afterRoute(stage, from, to) {
   if (from === to) return 'keep';
   if (from === '/settings') return 'fresh'; // Settings may have set the calendar up or turned it off
   return stage === 'add' ? 'settle' : 'keep'; // the offer to add ends when the page is left
+}
+
+/**
+ * What the news that the link was made does to what is known.
+ * @returns {'fresh'|'keep'} fresh: another part of the page made it (the glasses link row of a trip), so the
+ *   server is asked again and the offer goes; keep: the card made it itself and start() goes on
+ */
+export function afterFeedMade(stage) {
+  return stage === 'offer' ? 'fresh' : 'keep';
 }
 
 /** True when a read failed, so the returning connection gets it another try. */
@@ -281,6 +290,12 @@ function onRoute() {
   renderCalendarPrompt();
 }
 
+function onFeedMade() {
+  if (afterFeedMade(memo.stage) !== 'fresh') return;
+  memo = freshMemo(memo.user);
+  renderCalendarPrompt();
+}
+
 function onOnline() {
   if (retriesWhenOnline(memo)) memo = freshMemo(memo.user);
   renderCalendarPrompt();
@@ -296,6 +311,7 @@ export function renderCalendarPrompt() {
     host.addEventListener('click', onClick);
     window.addEventListener('hashchange', onRoute);
     window.addEventListener('online', onOnline);
+    window.addEventListener(FEED_MADE_EVENT, onFeedMade);
     window.addEventListener('offline', renderCalendarPrompt);
   }
   const userId = getUser()?.id ?? '';

@@ -72,6 +72,9 @@ const PATHS = {
   device: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/>',
   undo: '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/>',
   suitcase: '<rect x="4" y="7.5" width="16" height="12.5" rx="2.5"/><path d="M9 7.5V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2.5M9 11v6M15 11v6"/>',
+  // The glasses link of a trip (glasses-link.js). The glasses are the glyph of js/glasses/intro-view.js, a touch taller.
+  glasses: '<rect x="2.5" y="9.5" width="7.5" height="7" rx="2.6"/><rect x="14" y="9.5" width="7.5" height="7" rx="2.6"/><path d="M10 12.5c.6-.9 3.4-.9 4 0M2.5 12 1.5 8M21.5 12l1-4"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
 };
 
 /** Every icon name, for the gallery and the tests. */

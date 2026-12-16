@@ -871,6 +871,10 @@
 
 /* ---- hero: the boarding pass ---- */
 [data-view="departures"][data-view] .dep-hero { margin-top: var(--sp-3); }
+/* The glasses link is one more panel of the pass. */
+[data-view="departures"][data-view] .tv-glink { margin-block: var(--sp-4) 0; border-color: var(--dep-hair-strong); background: var(--dep-panel); }
+/* The warning takes the skin's to-do ink, which is darker on the light page. */
+[data-view="departures"][data-view] .tv-glink-pill[data-tone="warn"] { color: color-mix(in srgb, var(--dep-todo) 78%, var(--ink)); }
 [data-view="departures"][data-view] .dep-pass--trip { grid-template-columns: minmax(0, 1fr); }
 [data-view="departures"][data-view] .dep-pass--trip > .dep-pass-photo { grid-area: 1 / 1; }
 [data-view="departures"][data-view] .dep-pass--trip .ui-frame { aspect-ratio: 16 / 10; }
@@ -1182,6 +1186,7 @@
   [data-view="departures"][data-view] .dep-pass--trip::after { bottom: -9px; }
 
   [data-view="departures"][data-view] .tv-glance { display: flex; margin-top: var(--sp-5); }
+  [data-view="departures"][data-view] .tv-glink { margin-top: var(--sp-5); }
   [data-view="departures"][data-view] .tv-fact { flex: 1 1 0; padding: var(--sp-4) var(--sp-5); }
   [data-view="departures"][data-view] .tv-fact[data-fact="cost"] { flex-grow: 1.75; }
 

@@ -3,7 +3,7 @@
 // business (js/views/view-contract.test.js); this file is about what the view itself draws.
 import { describe, expect, it } from 'vitest';
 import { TRIP_FIXTURES, CTX_FIXTURE } from '../fixtures/models.js';
-import { all, attr, classesOf, parseHtml, textOf } from '../fixtures/checks/html-tree.js';
+import { all, attr, classesOf, isInside, parseHtml, textOf } from '../fixtures/checks/html-tree.js';
 import { renderTripLanding, mountTripLanding } from './trip.js';
 
 const KEYS = Object.keys(TRIP_FIXTURES);
@@ -224,6 +224,17 @@ describe('departures trip landing, the states', () => {
     expect(page.q('hero', '.dep-strip button[data-action]').map((el) => attr(el, 'data-action'))).toEqual(['pdf']);
     expect(page.whole('a').filter((a) => /\/read$/.test(attr(a, 'href') ?? ''))).toHaveLength(1);
     expect(page.whole('[data-action="edit"]')).toHaveLength(0);
+  });
+
+  it('the owner gets the host of the glasses link once, between the pass and the facts, in no region; a viewer and an editor get none', () => {
+    const page = draw('upcoming');
+    const hosts = page.whole('[data-glasses-link]');
+    expect(hosts).toHaveLength(1);
+    expect(isInside(hosts[0], '[data-region]')).toBe(false);
+    expect(isInside(hosts[0], '.dep-hero')).toBe(false);
+    expect(page.parts.hero.indexOf('dep-strip')).toBeLessThan(page.parts.hero.indexOf('data-glasses-link'));
+    expect(page.parts.hero.indexOf('data-glasses-link')).toBeLessThan(page.parts.hero.indexOf('tv-glance'));
+    for (const key of ['viewer', 'editor']) expect(draw(key).whole('[data-glasses-link]'), key).toHaveLength(0);
   });
 
   it('an imported plan has no Regenerate and no pace or stay facts', () => {

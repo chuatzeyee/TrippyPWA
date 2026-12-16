@@ -760,6 +760,12 @@
 [data-view="concierge"][data-view] .con-toolrow { display: flex; gap: var(--sp-2); max-width: var(--con-max); margin-inline: auto; padding: var(--sp-1) 0 var(--sp-3); }
 [data-view="concierge"][data-view] .con-toolrow > .tv-action { flex: 1 1 auto; padding: 0 var(--sp-3); }
 [data-view="concierge"][data-view] .con-notes { max-width: var(--con-max); margin-inline: auto; }
+/* The glasses link keeps the column of the tool row above it; 28 px is half its height, so it matches the pill tab list under it. */
+[data-view="concierge"][data-view] .tv-glink { max-width: var(--con-max); margin-inline: auto; border-color: var(--con-rule); border-radius: 28px; background: none; }
+[data-view="concierge"][data-view] .tv-glink-url { border-radius: var(--r-pill); padding-inline: var(--sp-4); }
+/* The skin's own button and inks outrank the shared row: Copied and the warnings take the skin's done and to-do inks, which hold in both themes. */
+[data-view="concierge"][data-view] .tv-glink-btn[data-done] { border-color: color-mix(in srgb, var(--con-ok) 60%, transparent); color: var(--con-ok); }
+[data-view="concierge"][data-view] .tv-glink-pill[data-tone="warn"] { color: color-mix(in srgb, var(--con-todo) 78%, var(--ink)); }
 /* The bar shows the same buttons from 1024 px of viewport (css/views/shared/trip.css), so this follows the viewport too. */
 @media (min-width: 1024px) {
   [data-view="concierge"][data-view] .con-toolrow { display: none; }

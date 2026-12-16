@@ -11,6 +11,7 @@ import { button, esc } from '../shared/html.js';
 import { flapDigitsHtml } from '../shared/flap.js';
 import { routeLineHtml } from '../shared/route-line.js';
 import { glanceHtml } from '../shared/glance.js';
+import { glassesLinkSlot } from '../shared/glasses-link.js';
 import { actionButtonsHtml, moreTriggerHtml } from '../shared/trip-topbar.js';
 import { count, dayText, figures, mono, passPhotoHtml, pillFor, statusHtml, stopLine, titleHtml, toneOf } from './parts.js';
 
@@ -111,6 +112,7 @@ export function heroHtml(model, ctx) {
       ${stripHtml(model)}
     </div>
   </div>
+  ${glassesLinkSlot(model)}
   ${facts}
   <div class="dep-notes">${ctx.slots.notes}</div>`;
 }
