@@ -1,6 +1,6 @@
 import { navigate } from '../router.js';
 import { escapeHtml } from '../data/day-builder.js';
-import { loadWizardState, saveWizardState, updateWizardField, clearWizardState, canAdvance, fixedDayCount, MAX_TRIP_DAYS } from './wizard-state.js';
+import { loadWizardState, saveWizardState, updateWizardField, clearWizardState, canAdvance, fixedDayCount, MAX_TRIP_DAYS, haversineKm, isHomeCityTrip, withoutJourney } from './wizard-state.js';
 import { searchDestinations, getPopularDestinations, DESTINATIONS, makeCustomDestination } from './destinations.js';
 import { resolveCity } from './city-resolver.js';
 import { loadCatalogue, searchCatalogue, hydrateCity } from './city-catalogue.js';
@@ -125,25 +125,18 @@ const TRANSPORT_MODES = [
   { key: 'drive', icon: '🚗', title: 'Drive', desc: 'Self-drive / rental' },
 ];
 
-function haversineKm(lat1, lng1, lat2, lng2) {
-  const R = 6371;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLng = (lng2 - lng1) * Math.PI / 180;
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
 let _homeCoords = null;
 let _homeCoordsLoaded = false;
 let _home = { name: '', flag: '', nationality: '' };
 
 async function loadHomeCoords() {
   if (_homeCoordsLoaded) return _homeCoords;
-  _homeCoordsLoaded = true;
   try {
     const { fetchProfile } = await import('../data/profile-repository.js');
     const { data: profile } = await fetchProfile();
+    // Only a profile that was read is kept: a failed read is tried again on the next step.
+    _homeCoordsLoaded = Boolean(profile);
+    _homeCoords = null;
     _home = { name: profile?.home_city || '', flag: profile?.home_flag || '', nationality: profile?.nationality || '' };
     if (profile?.home_city) {
       const match = DESTINATIONS.find(d => d.name.toLowerCase() === profile.home_city.toLowerCase());
@@ -162,7 +155,7 @@ function computeNearby(dest) {
 // route that starts at home (Singapore, Johor Bahru & Kuala Lumpur) is judged
 // by the other cities, not by its first stop (0 km away).
 function isNearbyTrip() {
-  if (!state) return false;
+  if (!state || isSameCityTrip()) return false; // a trip at home has no journey, however its stop is named
   const stops = (state.multiCity ? state.destinations : [state.destination]) || [];
   const home = _home.name.toLowerCase();
   const away = stops.filter(d => d && d.name?.toLowerCase() !== home);
@@ -170,10 +163,7 @@ function isNearbyTrip() {
 }
 
 function isSameCityTrip() {
-  if (!state) return false;
-  const dest = state.multiCity ? state.destinations?.[0] : state.destination;
-  if (!dest?.lat || !dest?.lng || !_homeCoords) return false;
-  return haversineKm(_homeCoords.lat, _homeCoords.lng, dest.lat, dest.lng) < 10;
+  return isHomeCityTrip(state, _homeCoords);
 }
 
 let state = null;
@@ -245,6 +235,7 @@ function flagImg(code, size = 20) {
 export async function clearAndStart(preselectedDest) {
   clearWizardState();
   state = loadWizardState();
+  _homeCoordsLoaded = false; // a new trip reads the home city again: it may have changed in Settings
   await loadHomeCoords();
   if (preselectedDest) {
     state.destination = preselectedDest;
@@ -290,7 +281,7 @@ function renderFooterPills() {
   if (isNearbyTrip() && state.transport?.mode) {
     const tm = TRANSPORT_MODES.find(t => t.key === state.transport.mode);
     if (tm) pills.push(`<span class="wizard-footer-pill">${tm.icon} ${tm.title}</span>`);
-  } else if (state.flights.fareClass && state.flights.fareClass !== 'economy') {
+  } else if (!isSameCityTrip() && state.flights.fareClass && state.flights.fareClass !== 'economy') {
     pills.push(`<span class="wizard-footer-pill">✈️ ${state.flights.fareClass}</span>`);
   }
   if (state.style.activities.length > 0) {
@@ -1673,6 +1664,7 @@ function renderStep6(el) {
         <span class="summary-tile-value">${sym}${formatNumber(state.budget.dailyAmount || 0)}</span>
         <span class="summary-tile-sub">${sym}${formatNumber(totalBudget)} total</span>
       </div>
+      ${isSameCityTrip() ? '<div class="summary-pair">' : ''}
       <div class="summary-tile">
         <span class="summary-tile-icon">${accomType?.icon || '🏨'}</span>
         <span class="summary-tile-label">Stay</span>
@@ -1683,7 +1675,7 @@ function renderStep6(el) {
         <span class="summary-tile-icon">${(TRANSPORT_MODES.find(t => t.key === state.transport?.mode) || {}).icon || '🚌'}</span>
         <span class="summary-tile-label">Transport</span>
         <span class="summary-tile-value">${(TRANSPORT_MODES.find(t => t.key === state.transport?.mode) || {}).title || 'Not set'}</span>
-      </div>` : `
+      </div>` : isSameCityTrip() ? '' : `
       <div class="summary-tile">
         <span class="summary-tile-icon">✈️</span>
         <span class="summary-tile-label">Flight</span>
@@ -1694,6 +1686,7 @@ function renderStep6(el) {
         <span class="summary-tile-label">Pace</span>
         <span class="summary-tile-value">${['Chill', 'Easy', 'Balanced', 'Active', 'Packed'][state.style.pace - 1] || 'Balanced'}</span>
       </div>
+      ${isSameCityTrip() ? '</div>' : ''}
       <div class="summary-tile summary-tile--wide">
         <span class="summary-tile-icon">🎯</span>
         <span class="summary-tile-label">Interests</span>
@@ -1810,7 +1803,7 @@ async function renderGeneration() {
   app.innerHTML = `
     <div class="wizard" style="align-items: center; justify-content: center;">
       <div class="wizard-gen">
-        <div class="wizard-gen-icon" style="animation: float 3s ease-in-out infinite;">&#9992;&#65039;</div>
+        <div class="wizard-gen-icon" style="animation: float 3s ease-in-out infinite;">${isSameCityTrip() ? '&#128506;&#65039;' : '&#9992;&#65039;'}</div>
         <h2 class="wizard-step-title" style="margin-bottom: var(--sp-3); font-size: 1.5rem;">Setting up your trip...</h2>
         <p style="color: var(--ink-secondary); font-size: 0.9rem;">Saving your choices. This only takes a moment.</p>
       </div>
@@ -1822,7 +1815,9 @@ async function renderGeneration() {
     const { createTrip } = await import('../data/trip-repository.js');
     const { startGeneration } = await import('../services/generation-manager.js');
 
-    const { data: trip, error } = await createTrip(state, 'generating');
+    // A trip at home is saved and planned with no journey at all.
+    const plan = isSameCityTrip() ? withoutJourney(state) : state;
+    const { data: trip, error } = await createTrip(plan, 'generating');
     if (error || !trip) {
       logger.error('generation', 'Trip creation failed at wizard', { error });
       app.innerHTML = `
@@ -1845,7 +1840,7 @@ async function renderGeneration() {
       return;
     }
 
-    startGeneration(trip.id, state);
+    startGeneration(trip.id, plan);
     clearWizardState();
     navigate('/');
     // Confirm the request and follow the planning live (closable; planning

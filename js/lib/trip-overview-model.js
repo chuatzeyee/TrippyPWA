@@ -416,7 +416,7 @@ export function buildTripOverviewModel({ trip, now, deviceZone, prefs, profile, 
   const weather = typicalWeather(days, dates.start);
   const ready = tripReadinessInput(row, {
     status, phase: stand.phase, now, deviceZone, ticks, homeCity: profile?.home_city, countryName, entry: entryInput(entry, ticks, row.id, profile?.home_flag),
-  });
+  }, profile);
   const readinessNow = readiness(ready);
   const todayRow = rowOfToday(days, stand.live, zonedToday(now, stand.zone, deviceZone));
   const areas = areasOf(row.extras, days, showPhotos);

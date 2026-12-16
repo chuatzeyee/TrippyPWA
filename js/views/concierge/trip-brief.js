@@ -52,7 +52,9 @@ function spendHtml(model) {
   const homeLeads = Boolean(cost.homeFirst) && Boolean(cost.home);
   const local = homeLeads && cost.budget ? `${cost.local.text} of ${cost.budget.text}. ` : other ? `${capital(other)}. ` : '';
   const stops = stopsOf(model);
-  const covers = stops ? `Covers the ${countOf(stops, 'stop', 'stops')}, not flights or the stay.` : 'Flights and the stay are not part of it.';
+  // A trip at home has no flights to leave out.
+  const atHome = model.route?.kind === 'home';
+  const covers = stops ? `Covers the ${countOf(stops, 'stop', 'stops')}, not ${atHome ? '' : 'flights or '}the stay.` : atHome ? 'The stay is not part of it.' : 'Flights and the stay are not part of it.';
   return `<div class="con-spend">
     <p class="con-spend-label">Planned spend</p>
     <p class="con-spend-value">${mono(lead)} ${COST_BASIS_TEXT}${budgetWords}</p>

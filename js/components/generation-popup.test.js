@@ -22,6 +22,7 @@ describe('generation popup copy', () => {
     expect(c.heading).toBe('Sapporo, here you come');
     expect(c.lede).toBe('Your trip request is in. Trippy is planning all 13 days, 13 to 25 Jan.');
     expect(c.eta).toBe('This usually takes about 5 minutes. You can close this, planning carries on.');
+    expect(popupCopy('generating', { title: 'Singapore', days: 3, minutes: 2, home: true }).heading).toBe('Singapore, coming up');
     expect(popupCopy('done', { title: 'Sapporo', days: 13 }).heading).toBe('Your Sapporo trip is ready');
   });
 

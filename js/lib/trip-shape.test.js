@@ -106,3 +106,29 @@ describe('findActivity', () => {
     expect(findActivity({ itinerary_days: [] }, undefined)).toBeNull();
   });
 });
+
+// Regression 2026-12-17: a Singapore trip by a Singaporean living in Singapore still drew an
+// "Entry requirements" section that said "Checking entry requirements".
+describe('hasEntryCard for a trip that crosses no border', () => {
+  const SG = { home_flag: 'sg', nationality: 'sg' };
+  const local = { wizard_state: { destination: { name: 'Singapore', flag: 'sg' } } };
+
+  it('has no card when every destination and every passport is the home country', () => {
+    expect(hasEntryCard(local, SG)).toBe(false);
+    expect(hasEntryCard({ wizard_state: { ...local.wizard_state, passports: ['SG', 'sg'] } }, { home_flag: 'SG', nationality: null })).toBe(false);
+    expect(countSectionCards({}, local, SG)).toBe(0);
+  });
+
+  it('keeps the card when a border is crossed or something is not known', () => {
+    expect(hasEntryCard(local)).toBe(true);
+    expect(hasEntryCard(local, null)).toBe(true);
+    expect(hasEntryCard(local, { home_flag: 'sg', nationality: null })).toBe(true);
+    expect(hasEntryCard(local, { home_flag: null, nationality: 'sg' })).toBe(true);
+    expect(hasEntryCard({ wizard_state: { ...local.wizard_state, passports: ['sg', 'my'] } }, SG)).toBe(true);
+    expect(hasEntryCard({ wizard_state: { destination: { name: 'Tokyo', flag: 'jp' } } }, SG)).toBe(true);
+    expect(hasEntryCard({ wizard_state: { multiCity: true, destinations: [{ flag: 'sg' }, { flag: 'my' }] } }, SG)).toBe(true);
+    expect(hasEntryCard({ wizard_state: { destination: { name: 'Singapore' } } }, SG)).toBe(true);
+    expect(hasEntryCard({ ...local, extras: { flights: { outbound: { route: 'SIN > KUL > SIN' } } } }, SG)).toBe(true);
+    expect(hasEntryCard({ wizard_state: {} }, SG)).toBe(false);
+  });
+});

@@ -317,3 +317,47 @@ describe('a trip in the home city has no journey', () => {
     expect(buildExtras({ flights: real }, 'gemini').flights).toEqual(real);
   });
 });
+
+// The wizard decides a home-city trip by distance and says so with isHomeCityTrip; the saved row has
+// no departureCity, and a district of the home city has another name.
+describe('a trip the wizard marked as a home-city trip', () => {
+  const ws = { isHomeCityTrip: true, destination: { name: 'Shinjuku', currencyCode: 'JPY', currencySymbol: '¥' }, departureCity: 'Tokyo', dates: { start: '2026-12-20', end: '2026-12-21' }, travelers: 2 };
+
+  it('gets the local prompt and no journey, with or without a departure city', async () => {
+    const { buildPromptAndSchema } = await import('./generation.ts');
+    for (const state of [ws, { ...ws, departureCity: undefined }]) {
+      const { prompt, geminiSchema } = buildPromptAndSchema(state, { includeExtras: true });
+      expect(prompt).toContain('LOCAL exploration trip');
+      expect(prompt).not.toContain('Flights:');
+      expect(geminiSchema.properties.flights).toBeUndefined();
+      expect(geminiSchema.properties.transport).toBeUndefined();
+    }
+    const days = buildPromptAndSchema({ ...ws, departureCity: undefined }, { includeExtras: false, dayFrom: 2, dayTo: 2 });
+    expect(days.prompt).not.toContain('Flights:');
+  });
+
+  it('saves no flights, even ones marked booked for an earlier destination', async () => {
+    const { buildExtras } = await import('./generation.ts');
+    const stale = { ...ws, flights: { settled: true, booked: { outbound: { flightNumber: 'TR892', route: 'SIN > NRT' } } } };
+    const extras = buildExtras({ flights: { outbound: { route: 'HND > NRT' } }, transport: { outbound: { route: 'A to B' } }, accommodation: [{ name: 'Hotel' }] }, 'gemini', stale);
+    expect(extras.flights).toBeUndefined();
+    expect(extras.transport).toBeUndefined();
+    expect(extras.accommodation).toEqual([{ name: 'Hotel' }]);
+    expect(buildExtras({}, 'gemini', { ...stale, isHomeCityTrip: false }).flights.outbound.flightNumber).toBe('TR892');
+  });
+});
+
+describe('a home-city trip with several stops', () => {
+  it('names the areas and plans no route, journey or luggage', async () => {
+    const { buildPromptAndSchema } = await import('./generation.ts');
+    const ws = { isHomeCityTrip: true, multiCity: true, destinations: [{ name: 'Singapore', currencyCode: 'SGD', currencySymbol: 'S$' }, { name: 'Sentosa' }], departureCity: 'Singapore', dates: { start: '2026-12-20', end: '2026-12-22' }, travelers: 2 };
+    const { prompt, geminiSchema, jsonSchema } = buildPromptAndSchema(ws, { includeExtras: true });
+    expect(prompt).toContain('AREAS TO COVER: Singapore, Sentosa');
+    for (const words of ['MULTI-CITY ROUTING', 'the outbound journey is from', 'Include "luggage"']) expect(prompt).not.toContain(words);
+    expect(geminiSchema.properties.luggage).toBeUndefined();
+    expect(jsonSchema.luggage).toBeUndefined();
+    const away = buildPromptAndSchema({ ...ws, isHomeCityTrip: false, destinations: [{ name: 'Singapore' }, { name: 'Kuala Lumpur' }] }, { includeExtras: true });
+    expect(away.prompt).toContain('MULTI-CITY ROUTING');
+    expect(away.geminiSchema.properties.luggage).toBeDefined();
+  });
+});

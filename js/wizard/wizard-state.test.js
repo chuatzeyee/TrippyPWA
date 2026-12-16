@@ -78,3 +78,40 @@ describe('canAdvance', () => {
     expect(canAdvance(baseState({ currentStep: 6, style: { activities: ['Museums'] } }))).toBe(true);
   });
 });
+
+// Regression 2026-12-17: a Singapore trip from Singapore still showed a "Flight, economy" tile.
+describe('isHomeCityTrip', () => {
+  const HOME = { lat: 1.3521, lng: 103.8198 };
+  const SG = { name: 'Singapore', lat: 1.29, lng: 103.85 };
+  const KL = { name: 'Kuala Lumpur', lat: 3.139, lng: 101.6869 };
+
+  it('is true only when every stop is in the home city', async () => {
+    const { isHomeCityTrip } = await load();
+    expect(isHomeCityTrip(baseState({ destination: SG }), HOME)).toBe(true);
+    expect(isHomeCityTrip(baseState({ destination: KL }), HOME)).toBe(false);
+    expect(isHomeCityTrip(baseState({ multiCity: true, destinations: [SG, KL] }), HOME)).toBe(false);
+    expect(isHomeCityTrip(baseState({ multiCity: true, destinations: [SG] }), HOME)).toBe(true);
+  });
+
+  it('is false when the home or the destination is not known', async () => {
+    const { isHomeCityTrip } = await load();
+    expect(isHomeCityTrip(baseState({ destination: SG }), null)).toBe(false);
+    expect(isHomeCityTrip(baseState(), HOME)).toBe(false);
+    expect(isHomeCityTrip(baseState({ destination: { name: 'Singapore' } }), HOME)).toBe(false);
+    expect(isHomeCityTrip(null, HOME)).toBe(false);
+  });
+});
+
+describe('withoutJourney', () => {
+  it('marks a home-city trip and drops journey choices left from an earlier destination', async () => {
+    const { withoutJourney, defaultState } = await load();
+    const stale = Object.freeze({ ...baseState({ destination: { name: 'Singapore' } }),
+      flights: Object.freeze({ fareClass: 'business', settled: true, booked: { outbound: { flightNumber: 'TR892' } } }), transport: Object.freeze({ mode: 'bus' }) });
+    const made = withoutJourney(stale);
+    expect(made.isHomeCityTrip).toBe(true);
+    expect(made.flights).toEqual(defaultState().flights);
+    expect(made.transport).toEqual(defaultState().transport);
+    expect(made.destination).toEqual({ name: 'Singapore' });
+    expect(stale.flights.settled).toBe(true);
+  });
+});

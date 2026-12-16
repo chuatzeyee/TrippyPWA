@@ -9,6 +9,7 @@
 import { tripStatus, tripPhase, zonedToday } from './trip-status.js';
 import { readiness } from './readiness.js';
 import { normaliseTransportExtras } from './journey.js';
+import { hasEntryCard } from './trip-shape.js';
 import { estimateGenerationMinutes } from './trip-extras.js';
 import { listCover } from './cover-model.js';
 import { typicalWeather } from './weather.js';
@@ -73,7 +74,7 @@ function briefingOf(raw) {
   return {
     extras: normaliseTransportExtras(isObject(raw.extras) ? raw.extras : {}, ws.transport?.mode),
     settled: { flights: ws.flights?.settled === true, accommodation: ws.accommodation?.settled === true },
-    days: list(raw.days), stops: list(raw.stops),
+    days: list(raw.days), stops: list(raw.stops), passports: Array.isArray(ws.passports) ? ws.passports : null,
   };
 }
 
@@ -126,6 +127,8 @@ function planOf(row, context) {
     imported: row.wizard_state?.imported === true, savedOffline: offline.includes(id),
     readiness: briefed ? readiness({
       phase, status: row.status, extras: briefing.extras, settled: briefing.settled, destinations: places, homeCity: profile?.home_city,
+      // As on the trip page: no entry row for a trip known to cross no border.
+      entryCard: hasEntryCard({ wizard_state: { ...row.wizard_state, passports: briefing.passports }, extras: briefing.extras }, profile),
       ticks: ticks?.[id], entry: entryInput(entries?.[id], ticks?.[id], id, profile?.home_flag), now, deviceZone, days: briefing.days, startDate: dates.start, countryName,
     }) : null,
     weather: briefed ? typicalWeather(briefing.days, dates.start) : null,

@@ -158,6 +158,17 @@ describe('what a briefing adds to a card', () => {
       ['travel', 'Flights', 'todo', 'Not booked yet'], ['stay', 'Stay', 'todo', 'Not booked yet'], ['entry', 'Entry requirements', 'checking', 'Checking'], ['reservations', 'Reservations', 'todo', '2 to book'],
     ]);
   });
+  // As on the trip page (hasEntryCard): a trip known to cross no border has no entry row, whatever the check says.
+  it('has no entry row for a trip in the home country on its own passport', () => {
+    const porto = row('t-porto', 'Porto', 'seville', '2027-03-19', '2027-03-21', { wizard_state: { multiCity: false, destination: { name: 'Porto', flag: 'pt', country: 'Portugal' }, destinations: [] } });
+    const portoBriefing = briefing(porto, { extras: { accommodation: STAYS, bookingChecklist: CHECKLIST } });
+    for (const entries of [{}, { 't-porto': { reason: 'failed' } }]) {
+      const { cardsById } = build({ rows: [porto], briefings: [portoBriefing], entries });
+      expect(areas(cardsById['t-porto'].readiness).map(([area]) => area)).toEqual(['stay', 'reservations']);
+    }
+    const abroad = build({ rows: [porto], briefings: [portoBriefing], profile: { ...PROFILE, nationality: 'BR' } });
+    expect(areas(abroad.cardsById['t-porto'].readiness).map(([area]) => area)).toContain('entry');
+  });
   it('takes the entry check and the ticks of each plan', () => {
     const ticks = { 't-marrakech': { quick: { flights: true }, checklist: {}, entryDone: {} } };
     const named = build({ entries: { 't-marrakech': VISA_FREE }, ticks, countryName: (code) => ({ PT: 'Portuguese' })[code] }).cardsById['t-marrakech'].readiness;

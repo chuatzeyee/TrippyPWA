@@ -364,8 +364,8 @@ function passportsLabel(codes, countryName) {
   return `${listText(names)} passport${names.length > 1 ? 's' : ''}`;
 }
 
-function entryArea({ destinations, entry, today, countryName }) {
-  if (!Array.isArray(destinations) || destinations.length === 0) return null;                              // row 1
+function entryArea({ destinations, entryCard, entry, today, countryName }) {
+  if (entryCard === false || !Array.isArray(destinations) || destinations.length === 0) return null;                              // row 1
   const row = (state, status, detail, over) => item('entry', state, status, detail, over);
   if (entry === undefined || entry === null || entry === 'checking') return settledByData(row('checking', 'Checking', ''));   // row 2
   if (entry.reason === 'no-passport' || (!entry.reason && Array.isArray(entry.passports) && entry.passports.length === 0)) {   // row 3
@@ -479,6 +479,7 @@ function reservationsArea({ extras, quick, checklist, days, startDate, today }) 
  *                                 wizard_state.accommodation.settled
  * @property {Array<{ name?: string }>} [destinations]   the wizard's destinations; none means no entry card
  * @property {string} [homeCity]   the profile's home city
+ * @property {boolean} [entryCard]  false when the trip is known to cross no border: no entry row at all
  * @property {{ quick?: object, checklist?: object }} [ticks]   readTicks(tripId)
  * @property {'checking'|{ reason: 'no-passport'|'failed' }|object|null} [entry]   'checking' (also when left
  *                                 out), a reason, or what summariseEntry() returned
@@ -503,7 +504,7 @@ export function readiness(input = {}) {
   const context = {
     extras: isObject(input.extras) ? input.extras : {},
     settled: { flights: Boolean(input.settled?.flights), accommodation: Boolean(input.settled?.accommodation) },
-    destinations: input.destinations, homeCity: input.homeCity, entry: input.entry, countryName: input.countryName,
+    destinations: input.destinations, entryCard: input.entryCard, homeCity: input.homeCity, entry: input.entry, countryName: input.countryName,
     quick: isObject(ticks.quick) ? ticks.quick : {},
     checklist: isObject(ticks.checklist) ? ticks.checklist : {},
     days: Array.isArray(input.days) ? input.days : [],
@@ -527,15 +528,18 @@ export function readiness(input = {}) {
  * adds the rest: phase, now, ticks, entry, homeCity (and status, to override the row's own).
  * @param {object} trip   a trips row with wizard_state, extras and itinerary_days
  * @param {Partial<ReadinessInput>} [rest]
+ * @param {{ home_flag?: string|null, nationality?: string|null }|null} [traveller]  the profile summary: a trip
+ *   it shows to cross no border has no entry row (hasEntryCard)
  * @returns {ReadinessInput}
  */
-export function tripReadinessInput(trip, rest = {}) {
+export function tripReadinessInput(trip, rest = {}, traveller = null) {
   const ws = trip?.wizard_state;
   return {
     status: trip?.status,
     extras: normaliseTransportExtras(trip?.extras ?? null, ws?.transport?.mode),
     settled: { flights: Boolean(ws?.flights?.settled), accommodation: Boolean(ws?.accommodation?.settled) },
     destinations: hasEntryCard(trip) ? (ws.multiCity ? ws.destinations : [ws.destination]) : [],
+    entryCard: hasEntryCard(trip, traveller),
     days: Array.isArray(trip?.itinerary_days) ? trip.itinerary_days : [],
     startDate: trip?.start_date ?? null,
     ...rest,

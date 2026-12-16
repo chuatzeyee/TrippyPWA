@@ -1707,7 +1707,7 @@ function buildSectionCards(extras, totalCards, trip, animate = true, inView = fa
       </div>
     `);
   }
-  if (hasEntryCard(trip)) {
+  if (hasEntryCard(trip, getProfileSummary())) {
     i++;
     cards.push(`
       <div class="td-day-card td-day-card--section" data-section="entry" style="--i: ${i}; --total: ${totalCards}; ${cardAnimStyle(i - 1, animate)}">
@@ -1761,7 +1761,7 @@ function renderSidebar(trip, days, sym, totalCost, tripCode = tripCurrencyCode(t
     </div>`);
   }
 
-  if (hasEntryCard(trip)) {
+  if (hasEntryCard(trip, getProfileSummary())) {
     sectionItems.push(`<div class="td-sidebar-item td-sidebar-item--section" data-sidebar-section="entry">
       <span class="td-sidebar-item-icon td-sidebar-item-icon--entry">${ENTRY_ICON}</span>
       <span class="td-sidebar-item-label">Entry requirements</span>
@@ -2598,7 +2598,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   setTripViewFlag(landing ? viewMod.id : null);
   if (landing) view.cleanups.push(() => setTripViewFlag(null));
 
-  const offset = countSectionCards(trip.extras, trip);
+  const offset = countSectionCards(trip.extras, trip, getProfileSummary());
   const total = days.length + offset;
   const townCells = collectTownCells(trip.extras);
   const dayCardsHtml = days.map((d, i) => {
@@ -3350,7 +3350,8 @@ function tripCountdownHtml(trip) {
   if (diff < 0) return '';
   const label = diff === 0 ? 'Today!' : diff === 1 ? '1 day' : `${diff} days`;
   const ground = groundJourney(trip.extras);
-  const icon = ground ? journeyIcon(journeyMode(ground), 14) : mdIcon(MD.flightTakeoff, 14);
+  // The place pin only for a trip known to have no journey (at home); every other trip keeps the plane.
+  const icon = ground ? journeyIcon(journeyMode(ground), 14) : mdIcon(trip.wizard_state?.isHomeCityTrip === true || !hasEntryCard(trip, getProfileSummary()) ? MD.place : MD.flightTakeoff, 14);
   return `<div class="td-countdown">${icon} ${label}</div>`;
 }
 

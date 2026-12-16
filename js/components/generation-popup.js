@@ -44,7 +44,7 @@ export function dateSpan(trip) {
 }
 
 /** Copy for each state. Exported for tests. */
-export function popupCopy(state, { title, days, span, minutes }) {
+export function popupCopy(state, { title, days, span, minutes, home = false }) {
   const daysText = `${days} day${days === 1 ? '' : 's'}`;
   if (state === 'done') {
     return {
@@ -56,7 +56,7 @@ export function popupCopy(state, { title, days, span, minutes }) {
     return { heading: 'Planning stopped partway', lede: '' };
   }
   return {
-    heading: `${title}, here you come`,
+    heading: home ? `${title}, coming up` : `${title}, here you come`,
     lede: `Your trip request is in. Trippy is planning all ${daysText}${span ? `, ${span}` : ''}.`,
     eta: `This usually takes about ${minutes} minute${minutes === 1 ? '' : 's'}. You can close this, planning carries on.`,
   };
@@ -78,7 +78,9 @@ export function showGenerationPopup(trip) {
 
   const days = tripDays(trip);
   const title = trip.title || 'Your trip';
-  const ctx = { title, days, span: dateSpan(trip), minutes: estimateGenerationMinutes(days) };
+  // A trip in the traveller's own city: no plane and no "from" end on the route.
+  const home = trip.wizard_state?.isHomeCityTrip === true;
+  const ctx = { title, days, span: dateSpan(trip), minutes: estimateGenerationMinutes(days), home };
   const segments = Math.min(days, MAX_SEGMENTS);
   const copy = popupCopy('generating', ctx);
 
@@ -101,7 +103,7 @@ export function showGenerationPopup(trip) {
           </div>
           <div class="gp-track" style="--gp-progress: 0">
             ${Array.from({ length: segments }, () => '<span class="gp-seg"></span>').join('')}
-            <span class="gp-plane">${PLANE}</span>
+            ${home ? '' : `<span class="gp-plane">${PLANE}</span>`}
           </div>
         </div>
         <p class="gp-status" aria-live="polite" data-status>${progressText('generating', 0, days)}</p>
@@ -207,7 +209,7 @@ export function showGenerationPopup(trip) {
   });
 
   // The traveller's home city as the route's start (best effort).
-  fetchProfile().then(({ data }) => {
+  if (!home) fetchProfile().then(({ data }) => {
     const home = data?.home_city;
     if (home && !closed) root.querySelector('[data-from]').textContent = home;
   }).catch(() => {});

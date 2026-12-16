@@ -1818,6 +1818,14 @@
   grid-column: span 3;
 }
 
+/* A trip in the home city has no journey tile: Stay and Pace share the row. */
+.summary-pair {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: inherit;
+}
+
 .summary-tile-icon {
   font-size: 1.4rem;
   line-height: 1;
@@ -1935,6 +1943,15 @@
   }
 
   .summary-tile--wide {
+    grid-column: span 2;
+  }
+
+  /* Five tiles in two columns: Stay sits beside the budget and Pace takes the last row. */
+  .summary-pair {
+    display: contents;
+  }
+
+  .summary-pair .summary-tile:last-child {
     grid-column: span 2;
   }
 }

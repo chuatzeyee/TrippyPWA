@@ -146,6 +146,17 @@ export function summarizePriorDays(priorDays: any[]): string {
 // opts.priorDays: already-generated days (db shape) for continuity context.
 // opts.replan: re-plan blocks (BOOKED FACTS, KEEP, DAYS AFTER from replan.mjs)
 // appended to the prompt. Absent or empty, the prompt is unchanged.
+/**
+ * A trip with no journey at all (no flights, no transport): the wizard marked it (it judges by
+ * distance, so a district of the home city counts), or its single destination is the home city by name.
+ */
+export function isHomeCityState(wizardState: any): boolean {
+  if (wizardState?.isHomeCityTrip === true) return true;
+  if (wizardState?.multiCity) return false;
+  const departure = String(wizardState?.departureCity || wizardState?.profile?.homeCity || "").trim().toLowerCase();
+  return !!departure && departure === String(wizardState?.destination?.name || "").trim().toLowerCase();
+}
+
 export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number; dayTo?: number; includeExtras?: boolean; priorDays?: any[]; replan?: string } = {}) {
   const dest = wizardState.multiCity && wizardState.destinations?.length > 0
     ? wizardState.destinations.map((d: any) => d.name).join(", ")
@@ -182,6 +193,8 @@ export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number;
   // the AI should sequence them sensibly: enter at the city nearest/cheapest to
   // reach from the origin, then visit the rest by geographic proximity (shortest
   // total inter-city travel), and depart from the last city.
+  // A trip with no journey: several stops of it are areas of the home city, not a route.
+  const isSameCity = isHomeCityState(wizardState);
   const cityNames: string[] = wizardState.multiCity && wizardState.destinations?.length > 1
     ? wizardState.destinations.map((d: any) => d.name)
     : [];
@@ -190,7 +203,9 @@ export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number;
   // re-issuing "choose the optimal route" there made each chunk re-plan from
   // scratch and repeat inter-city transfers.
   const isContinuationChunk = (opts.dayFrom ?? 1) > 1;
-  const multiCityNote = cityNames.length > 1
+  const multiCityNote = cityNames.length > 1 && isSameCity
+    ? `\n- AREAS TO COVER: ${cityNames.join(", ")}. They are all parts of the traveller's home city: there is no travel between cities to plan.`
+    : cityNames.length > 1
     ? (isContinuationChunk
       ? `\n- MULTI-CITY TRIP: ${cityNames.join(", ")}. The route was already chosen in the earlier days (see TRIP SO FAR below) — continue it, do not re-plan it.`
       : `\n- MULTI-CITY ROUTING: The traveler wants to visit ${cityNames.join(", ")} (this is an unordered wish-list, NOT a fixed order).${departureCity ? ` They depart from ${departureCity}.` : ""} You MUST choose the optimal route:
@@ -214,11 +229,8 @@ export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number;
   const destName = wizardState.multiCity
     ? (wizardState.destinations?.[0]?.name || "")
     : (wizardState.destination?.name || "");
-  // A LOCAL trip only when the single destination is the home city. A
-  // multi-city route that starts at home still travels to the other cities.
-  const isSameCity = !wizardState.multiCity && departureCity && destName
-    && departureCity.toLowerCase() === destName.toLowerCase();
-  const startsAtHome = !!wizardState.multiCity && !!departureCity
+  // A multi-city route that starts at home still travels to the other cities.
+  const startsAtHome = !isSameCity && !!wizardState.multiCity && !!departureCity
     && (wizardState.destinations || []).some((d: any) => String(d?.name || "").toLowerCase() === departureCity.toLowerCase());
 
   const transportMode = wizardState.transport?.mode || null;
@@ -360,7 +372,7 @@ ${includeExtras ? `15. Include "savingsTips" — an array of 4-6 REAL, SPECIFIC 
    b) SPECIFIC to ${dest} and relevant to the travel dates/season
    c) Safe and legal for tourists to use
    d) Each tip needs: icon (emoji), title (the specific program/pass/offer name), description (what it is, how much it saves, eligibility, how to get it), and estimatedSaving (approximate savings in ${currency}, e.g. "${currencySymbol}50-80")${elders ? "\n   e) Include senior concessions that really exist here, if any." : ""}
-16. Include "souvenirs": 4 to 6 ideas of REAL local things worth bringing home from ${dest} (local food, crafts, brands the place is known for). Each needs: icon (emoji), name, where (a REAL shop, market or mall to buy it, ideally one in an area the itinerary already visits, with its area), priceRange (realistic, in ${currency}, e.g. "${currencySymbol}20 to 40"), and description (why it is special, and practical notes such as how well it travels or packs, and any customs limits for food or drink). ${souvenirBudget ? `The traveller's souvenir budget is ${currencySymbol}${souvenirBudget} for the whole trip: choose ideas so a sensible selection fits within it, mostly well under it.` : "Cover a range of prices, from small gifts to one special buy."}${cityNames.length > 1 ? `
+16. Include "souvenirs": 4 to 6 ideas of REAL local things worth bringing home from ${dest} (local food, crafts, brands the place is known for). Each needs: icon (emoji), name, where (a REAL shop, market or mall to buy it, ideally one in an area the itinerary already visits, with its area), priceRange (realistic, in ${currency}, e.g. "${currencySymbol}20 to 40"), and description (why it is special, and practical notes such as how well it travels or packs, and any customs limits for food or drink). ${souvenirBudget ? `The traveller's souvenir budget is ${currencySymbol}${souvenirBudget} for the whole trip: choose ideas so a sensible selection fits within it, mostly well under it.` : "Cover a range of prices, from small gifts to one special buy."}${cityNames.length > 1 && !isSameCity ? `
 17. Include "luggage": the traveller changes hotels, so plan how the big bags move. Where hotel-to-hotel luggage forwarding is a normal service (Japan: Yamato TA-Q-BIN from the hotel front desk or a convenience store, usually next-day, about 2,000 to 3,000 yen per case; South Korea and Taiwan have similar services), give one entry per send: "from" and "to" are the recommended hotels (the first option for each city), "sendOn" is the morning the traveller leaves the first hotel or the day before when the next stop is a day trip away, "arrives" the delivery date, "sendBy" the front desk's usual cut-off, "cost" per case in ${currency}, and "note" the practical bits (keep an overnight bag, label the cases with the booking name, ask the receiving hotel to hold them). Skip a hop when the next hotel is reached the same day with the bags in hand (a short train or taxi ride). Where no such service exists, return an empty "luggage" list. Add the send as a short "transport" activity on that day with the same cost.` : ""}` : ""}`;
   const prompt = opts.replan ? `${basePrompt}\n\n${opts.replan}` : basePrompt;
 
@@ -416,7 +428,7 @@ Respond ONLY with valid JSON. No markdown fences, no explanation — raw JSON on
     jsonSchema.bookingChecklist = [{ group: "string", items: [{ label: "string", day: "integer", note: "string", url: "string (optional)" }] }];
     jsonSchema.savingsTips = [{ icon: "string (emoji)", title: "string", description: "string", estimatedSaving: "string" }];
     jsonSchema.souvenirs = [{ icon: "string (emoji)", name: "string", where: "string", priceRange: "string", description: "string" }];
-    if (cityNames.length > 1) {
+    if (cityNames.length > 1 && !isSameCity) {
       jsonSchema.luggage = [{ from: "string (hotel the bags leave from)", to: "string (hotel they go to)", carrier: "string", sendOn: "YYYY-MM-DD", sendBy: "HH:MM", arrives: "YYYY-MM-DD", cost: "string", note: "string" }];
     }
     if (isNearbyTrip) {
@@ -535,7 +547,7 @@ Respond ONLY with valid JSON. No markdown fences, no explanation — raw JSON on
             required: ["icon", "name", "where", "priceRange", "description"]
           }
         },
-        ...(cityNames.length > 1 ? {
+        ...(cityNames.length > 1 && !isSameCity ? {
           luggage: {
             type: "array",
             items: {
@@ -951,10 +963,12 @@ export function sanitizeDbDays(days: any[]): any[] {
 
 export function buildExtras(itinerary: any, provider: string, wizardState: any = {}): Record<string, unknown> {
   const extras: Record<string, unknown> = {};
+  // A trip in the home city has no journey, whatever the model or a stale wizard state says.
+  const journey = !isHomeCityState(wizardState);
   // Booked flights replace the model's version of that direction.
-  const flights = itinerary.transport ? itinerary.flights : mergeBookedFlights(realFlights(itinerary.flights), wizardState);
+  const flights = !journey ? null : itinerary.transport ? itinerary.flights : mergeBookedFlights(realFlights(itinerary.flights), wizardState);
   if (flights) extras.flights = flights;
-  if (itinerary.transport) extras.transport = itinerary.transport;
+  if (journey && itinerary.transport) extras.transport = itinerary.transport;
   if (itinerary.accommodation) extras.accommodation = itinerary.accommodation;
   if (itinerary.bookingChecklist) extras.bookingChecklist = itinerary.bookingChecklist;
   if (itinerary.savingsTips) extras.savingsTips = itinerary.savingsTips;

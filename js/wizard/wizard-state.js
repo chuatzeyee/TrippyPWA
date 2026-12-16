@@ -73,3 +73,39 @@ export function canAdvance(state) {
     default: return false;
   }
 }
+
+export function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+const HOME_CITY_KM = 10;
+
+/**
+ * A trip with no journey at all: every stop is in the traveller's home city.
+ * A route that only starts at home (Singapore, then Kuala Lumpur) still travels,
+ * as on the server (isSameCity in _shared/generation.ts).
+ * @param {{ multiCity?: boolean, destination?: object|null, destinations?: object[] }|null} state
+ * @param {{ lat: number, lng: number }|null} home
+ * @returns {boolean}
+ */
+export function isHomeCityTrip(state, home) {
+  if (!state || !home) return false;
+  const stops = ((state.multiCity ? state.destinations : [state.destination]) || []).filter(Boolean);
+  return stops.length > 0 && stops.every(d => d.lat && d.lng && haversineKm(home.lat, home.lng, d.lat, d.lng) < HOME_CITY_KM);
+}
+
+/**
+ * The state of a home-city trip as it is saved and sent for planning: marked with
+ * `isHomeCityTrip` (the server plans no journey for it) and with the flight and transport
+ * choices back at their defaults, so nothing chosen for an earlier destination comes along.
+ * Never changes `state`.
+ */
+export function withoutJourney(state) {
+  const { flights, transport } = defaultState();
+  return { ...state, isHomeCityTrip: true, flights, transport };
+}

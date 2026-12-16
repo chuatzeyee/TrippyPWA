@@ -739,10 +739,17 @@ describe('tripReadinessInput', () => {
   };
   it('reads the parts of a full trip that the rule needs', () => {
     expect(tripReadinessInput(trip, { phase: 'upcoming', now: NOW })).toEqual({
-      status: 'generated', extras: trip.extras, settled: { flights: true, accommodation: false }, destinations: [{ name: 'Marrakech', flag: 'ma' }],
+      status: 'generated', extras: trip.extras, settled: { flights: true, accommodation: false }, destinations: [{ name: 'Marrakech', flag: 'ma' }], entryCard: true,
       days: DAYS, startDate: '2027-05-31', phase: 'upcoming', now: NOW,
     });
     expect(tripReadinessInput({ ...trip, start_date: undefined }).startDate).toBeNull();
+  });
+  it('has no entry row for a trip the profile shows to cross no border, and keeps the destinations for the stay rule', () => {
+    const local = { ...trip, extras: {}, wizard_state: { destination: { name: 'Singapore', flag: 'sg' } } };
+    const made = tripReadinessInput(local, { phase: 'upcoming', now: NOW, homeCity: 'Singapore' }, { home_flag: 'sg', nationality: 'sg' });
+    expect(made).toMatchObject({ entryCard: false, destinations: [{ name: 'Singapore', flag: 'sg' }] });
+    expect((readiness(made)?.items ?? []).map((row) => row.area)).not.toContain('entry');
+    expect(readiness(tripReadinessInput(local, { phase: 'upcoming', now: NOW, homeCity: 'Singapore' })).items.map((row) => row.area)).toContain('entry');
   });
   it('lists the cities of a multi-city plan, and none for a plan with no destination', () => {
     const cities = [{ name: 'Porto' }, { name: 'Braga' }];

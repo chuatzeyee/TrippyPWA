@@ -190,6 +190,16 @@ async function replanRange(trip: any, cleanWizard: any, days: any[], requested: 
   });
 }
 
+// The saved row has no origin (only the queued job was given one). The owner's home city puts it
+// back, so a trip in the home city is re-planned as one: no flights, no arrival day.
+// A trip that has a journey keeps its prompt as it was: the home city may have changed since it was planned.
+async function withOrigin(wizard: any, trip: any): Promise<any> {
+  if (wizard?.departureCity || !trip?.user_id || trip.extras?.flights || trip.extras?.transport) return wizard;
+  const { data, error } = await admin.from("profiles").select("home_city").eq("id", trip.user_id).maybeSingle();
+  if (error) log("warn", "home city unavailable for replan", { error: error.message });
+  return data?.home_city ? { ...wizard, departureCity: data.home_city } : wizard;
+}
+
 async function handle(req: Request): Promise<{ status: number; body: unknown }> {
   if (req.method !== "POST") return { status: 405, body: { error: "Use POST" } };
   const { body, status } = await readJsonBody(req, MAX_BODY_BYTES);
@@ -214,7 +224,7 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
 
   const started = Date.now();
   const deadline = started + AI_DEADLINE_MS;
-  const cleanWizard = stripPersonal(trip.wizard_state || {});
+  const cleanWizard = await withOrigin(stripPersonal(trip.wizard_state || {}), trip);
   const requested = new Set<number>(input.days);
   const ranges = contiguousRanges(input.days);
   const results = await Promise.all(ranges.map((r) => replanRange(trip, cleanWizard, days, requested, r, deadline)));
