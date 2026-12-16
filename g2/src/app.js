@@ -15,7 +15,7 @@
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { tripRows } from '../../js/lib/hud-trips.js';
 import { readEvent } from './events.js';
-import { parseLink } from './link.js';
+import { parseLink, DEMO_LINK } from './link.js';
 import { createData } from './data.js';
 import { knownTrips, storedIds } from './choice.js';
 import { lookOf } from './settings.js';
@@ -74,7 +74,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   });
   let stack = startStack();
   let launching = true;        // a launch not yet drawn with a trip: the first such draw opens on the Menu
-  let syncing = false;
+  let syncing = false, linking = 0;   // linking: a link is being saved and read (link below)
   let running = null;          // the read of the feed under way
   let gates = startGate();     // when the last swipe and the last tap counted (gate.js)
   let lastTripId = null;       // the trip of the last draw: another one starts at the root
@@ -204,7 +204,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       tripTitle: at.model.trip?.title ?? '', dayLine: at.model.trip?.dayLine ?? '', synced: at.synced, stored: st.stored,
       trips: pickerRows(at.trips), choice: data.resolved().source, settings: st.settings, trouble: trouble.verdict,
       probe: { running: Boolean(probe), rows: probe ? probeResults(probe) : found },
-      card: st.card,
+      card: st.card, demo: st.link === DEMO_LINK,
     };
   }
 
@@ -307,7 +307,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const step = navStep(stack, input, context);
     stack = step.stack;
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
-    if (step.effect === 'sync') return sync();
+    if (step.effect === 'sync') return shown.model.state !== 'not-linked' ? sync() : linking ? null : link(DEMO_LINK);   // Not linked: the press takes the demo trip, never over a link being saved
     if (step.effect === 'tutorial') tour.replay();
     if (step.effect === 'ask' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }
     if (step.effect === 'refresh') {
@@ -318,6 +318,21 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     return render();
   }
 
+  /** Link with what the user pasted, or with the demo trip. @returns {Promise<{ ok: boolean, reason?: string }>} */
+  async function linkNow(input) {
+    const parsed = parseLink(input, origin);
+    if (!parsed.ok) return parsed;
+    closed = false;
+    if (parsed.token !== data.state.link) {   // the link already held keeps its stored trips and is read again
+      await data.link(parsed.token);
+      stack = startStack();
+      lastTripId = null;
+      routing.drop();
+    }
+    await sync();
+    return { ok: true };
+  }
+  const link = (input) => { linking += 1; return linkNow(input).finally(() => { linking -= 1; }); };
   // An action of the phone page is an opening too: the page is drawn again if it had been closed.
   const opened = (work) => (...args) => { closed = false; return work(...args); };
 
@@ -350,21 +365,6 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       return render();
     },
     refresh: opened(() => sync()),
-    /** Link with what the user pasted. @returns {Promise<{ ok: boolean, reason?: string }>} */
-    link: async (input) => {
-      const parsed = parseLink(input, origin);
-      if (!parsed.ok) return parsed;
-      closed = false;
-      // The link already held keeps its stored trips and is read again.
-      if (parsed.token !== data.state.link) {
-        await data.link(parsed.token);
-        stack = startStack();
-        lastTripId = null;
-        routing.drop();
-      }
-      await sync();
-      return { ok: true };
-    },
     unlink: async () => {
       await data.unlink();
       position.drop();
@@ -392,7 +392,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     setFace(loaded) { const was = face; face = loaded === true; return face !== was && shown && !closed ? render() : null; },
     startProbe: opened(() => { probe = probeStart(); return render(); }),
     endProbe() { endProbe(); return render(); },
-    status,
+    status, link,
     /** Resolves when no draw and no picture is on its way (for tests). */
     settled: () => renderer.settled(),
   };

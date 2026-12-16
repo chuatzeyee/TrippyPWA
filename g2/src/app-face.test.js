@@ -102,8 +102,9 @@ describe('a font file that is missing', () => {
       expect([...made.bridge.pictures.keys()]).toEqual(['hero', 'marks', 'logo']);
       expect(heroFont(made)).toBe('narrow');
       expect(made.bridge.words().foot).toBeTruthy();
+      // The tap on Not linked takes the demo trip: the Menu of a first trip.
       await made.press(TAP);
-      expect(screenOf(made.bridge)).toBe('fixed');
+      expect(screenOf(made.bridge)).toBe('menu');
     }
   });
 

@@ -3,7 +3,7 @@
 // that was not taken. Labelled facts only.
 
 export const PHONE_WORDS = Object.freeze({
-  glasses: 'Glasses', linked: 'Linked', notLinked: 'Not linked', refused: 'Link turned off or reset',
+  glasses: 'Glasses', linked: 'Linked', linkedDemo: 'Linked, demo trip', demoSaved: 'Demo trip linked', notLinked: 'Not linked', refused: 'Link turned off or reset',
   trip: 'Trip', noTrip: 'None upcoming', day: 'Day', sync: 'Sync', syncing: 'Syncing', failed: 'Failed', synced: 'Synced',
   copy: 'Offline copy', starting: 'Starting', notStored: 'Not stored',
   shown: 'Shown', automatic: 'Automatic', chosen: 'Chosen', session: 'Chosen, until closed', byDate: 'By date',
@@ -79,7 +79,7 @@ function pickerOf(status, accepted) {
 
 /**
  * @param {object|null} status  what createApp reports (app.js); null before the plugin has started
- * @returns {{ rows: Array<{ label: string, value: string }>, canRefresh: boolean, canUnlink: boolean,
+ * @returns {{ rows: Array<{ label: string, value: string }>, canRefresh: boolean, canUnlink: boolean, canDemo: boolean,
  *   trips: Array<{ value: string, label: string, detail: string, checked: boolean, disabled: boolean }>,
  *   settings: Array<{ name: string, label: string, note: string, help?: string, options: Array<{ value: string, label: string, checked: boolean, disabled?: boolean }> }>,
  *   credit: string,
@@ -88,12 +88,12 @@ function pickerOf(status, accepted) {
  */
 export function phoneView(status) {
   if (!status) {
-    return { rows: [{ label: P.glasses, value: P.starting }], canRefresh: false, canUnlink: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } };
+    return { rows: [{ label: P.glasses, value: P.starting }], canRefresh: false, canUnlink: false, canDemo: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } };
   }
   const accepted = status.linked && !status.refused;
   const ready = status.state === 'ready';
   const rows = [
-    [P.glasses, !status.linked ? P.notLinked : accepted ? P.linked : P.refused],
+    [P.glasses, !status.linked ? P.notLinked : accepted ? (status.demo ? P.linkedDemo : P.linked) : P.refused],
     [P.trip, ready ? status.tripTitle : status.state === 'no-trip' ? P.noTrip : status.state === 'not-stored' && !status.syncing ? P.notStored : ''],
     [P.day, ready ? status.dayLine : ''],
     [P.shown, ready ? CHOICE[status.choice] ?? '' : ''],
@@ -107,6 +107,7 @@ export function phoneView(status) {
     rows: rows.filter(([, value]) => value).map(([label, value]) => ({ label, value })),
     canRefresh: status.linked && !status.syncing,
     canUnlink: status.linked,
+    canDemo: !accepted,   // the demo trip is offered wherever the glasses read Not linked
     trips: pickerOf(status, accepted),
     settings: settingsOf(status.settings, status.trouble),
     credit: status.settings ? P.credit : '',

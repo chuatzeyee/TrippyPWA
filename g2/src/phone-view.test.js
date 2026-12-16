@@ -14,19 +14,22 @@ const facts = (view) => Object.fromEntries(view.rows.map((row) => [row.label, ro
 
 describe('phoneView', () => {
   it('before the plugin has started', () => {
-    expect(phoneView(null)).toEqual({ rows: [{ label: 'Glasses', value: 'Starting' }], canRefresh: false, canUnlink: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } });
+    expect(phoneView(null)).toEqual({ rows: [{ label: 'Glasses', value: 'Starting' }], canRefresh: false, canUnlink: false, canDemo: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } });
   });
 
   it('linked with a trip', () => {
     const view = phoneView(status());
     expect(facts(view)).toEqual({ Glasses: 'Linked', Trip: 'Kyushu in spring', Day: 'Day 2 of 5', Shown: 'Automatic', Synced: '09:58', 'Offline copy': 'Saved' });
-    expect([view.canRefresh, view.canUnlink]).toEqual([true, true]);
+    expect([view.canRefresh, view.canUnlink, view.canDemo]).toEqual([true, true, false]);
+    expect(facts(phoneView(status({ demo: true }))).Glasses).toBe('Linked, demo trip');
   });
 
   it('not linked: one row, nothing to press, no picker, the settings and the test still there', () => {
     const view = phoneView(status({ linked: false, state: 'not-linked', synced: '', trips: [] }));
     expect(view.rows).toEqual([{ label: 'Glasses', value: 'Not linked' }]);
     expect([view.canRefresh, view.canUnlink, view.trips]).toEqual([false, false, []]);
+    // The one thing to press there: the demo trip.
+    expect(view.canDemo).toBe(true);
     expect(view.settings.map((group) => group.name)).toEqual(['rail', 'tapGap', 'dim', 'location', 'directions']);
   });
 
@@ -34,7 +37,7 @@ describe('phoneView', () => {
     const refused = phoneView(status({ refused: true, state: 'not-linked', synced: '' }));
     expect(facts(refused)).toEqual({ Glasses: 'Link turned off or reset' });
     expect(refused.trips).toEqual([]);
-    expect(refused.canUnlink).toBe(true);
+    expect([refused.canUnlink, refused.canDemo]).toEqual([true, true]);
     expect(facts(phoneView(status({ state: 'no-trip' }))).Trip).toBe('None upcoming');
     expect(facts(phoneView(status({ state: 'not-stored', syncFailed: true })))).toMatchObject({ Trip: 'Not stored', Sync: 'Failed' });
     expect(facts(phoneView(status({ syncFailed: true }))).Sync).toBe('Failed');

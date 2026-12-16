@@ -119,8 +119,8 @@ export function detailScreen(model, view, measure, look) {
  * broken after a read that failed); the others are facts under the rule, each by its mark. Headed
  * Home: it is the root, where a double tap exits, and the mark beside the clock says whether the
  * last read worked (there is no mark without a link). A tap reads the feed: Retry after a read
- * failed, Sync otherwise, and no tap hint on Not linked (there is nothing to read until the phone
- * links). The one sync word of the glasses stands here: "Syncing" while a read runs, the visible
+ * failed, Sync otherwise; on Not linked (nothing to read until the phone links) the tap takes the
+ * demo trip, offered as a last fact by a suitcase and as the tap hint Demo. The one sync word of the glasses stands here: "Syncing" while a read runs, the visible
  * answer to the tap that started it. In dots mode the labels are words.
  * @param {{ fixed: Array<{ key?: string, label: string, value: string }>, clock: string, state: string, syncFailed: boolean }} model
  * @param {{ syncing?: boolean }} view
@@ -132,9 +132,9 @@ export function fixedScreen(model, view, measure, look) {
   const value = t.one(first.value);
   const linked = model.state !== 'not-linked';
   const head = header(t, model, look, [H.home], { withPips: false });
-  const items = factItems(t, { pairs: others }, { cut: '', said: { key: '' } });
+  const items = factItems(t, { pairs: linked ? others : [...others, { key: 'demo', label: H.trip, value: WORDS.demoTrip }] }, { cut: '', said: { key: '' } });
   const bottom = foot(t, [
-    [linked ? (model.syncFailed ? WORDS.tapRetry : WORDS.tapSync) : '', RANK.keep], [WORDS.exit, RANK.keep],
+    [linked ? (model.syncFailed ? WORDS.tapRetry : WORDS.tapSync) : WORDS.tapDemo, RANK.keep], [WORDS.exit, RANK.keep],
     [linked && view.syncing ? WORDS.syncing : '', RANK.keep],
   ]);
   if (!drawn) {

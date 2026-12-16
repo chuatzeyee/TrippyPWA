@@ -1,0 +1,2 @@
+1.0.1: a demo trip to try without an account.
+Press once on the Not linked screen, or Try demo trip on the phone page.

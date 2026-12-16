@@ -7,6 +7,7 @@ import { buildHud } from '../../js/lib/hud-model.js';
 import { tokyo, TOKYO } from './test-winter.js';
 import { WORDS, SEP, ICON } from './words.js';
 import { BRAND_GRIDS } from './art-brand.js';
+import { iconOps } from './art-icons.js';
 import { LOOKS, DRAWN, DOTS, box, lines, picture } from './test-models.js';
 
 const at = { now: tokyo('2027-02-09', '10:05'), deviceZone: TOKYO };
@@ -40,7 +41,7 @@ describe('the fixed screens', () => {
   const lead = (spec) => picture(spec, 'hero').ops.filter((op) => op.op !== 'text');
   const frames = (spec) => spec.containers.map((entry) => [entry.id, entry.name, entry.x, entry.y, entry.w, entry.h, entry.color, entry.capture]);
 
-  it('Not linked: the state in large words beside the glasses, the two steps under the rule by their circled digits', () => {
+  it('Not linked: the state in large words beside the glasses, the two steps under the rule by their circled digits, then the demo trip by a suitcase', () => {
     const spec = draw(FIXED.notLinked);
     expect(box(spec, 'head').content).toBe('Home');
     expect(frames(spec)).toEqual([
@@ -52,12 +53,12 @@ describe('the fixed screens', () => {
     expect(heroText(spec)).toMatchObject({ text: 'Not linked', size: 34, fit: 252, x: 28, y: 50, anchor: 'ls', fill: 255, font: 'narrow', bold: true });
     expect(heroText(draw(FIXED.notLinked, { ...DRAWN, face: true })).font).toBe('display');
     expect(box(spec, 'rule').content).toBe(ICON.rule.repeat(28));
-    expect(lines(spec, 'facts')).toEqual(['Trippy, Settings, Calendar, Copy link', 'Phone, this app, Paste link', ' ', ' ']);
-    expect(picture(spec, 'marks').ops).toEqual([{ op: 'bits', x: 0, y: 1, rows: BRAND_GRIDS.one, fill: 255 }, { op: 'bits', x: 0, y: 28, rows: BRAND_GRIDS.two, fill: 255 }]);
+    expect(lines(spec, 'facts')).toEqual(['Trippy, Settings, Calendar, Copy link', 'Phone, this app, Paste link', 'Demo trip', ' ']);
+    expect(picture(spec, 'marks').ops).toEqual([{ op: 'bits', x: 0, y: 1, rows: BRAND_GRIDS.one, fill: 255 }, { op: 'bits', x: 0, y: 28, rows: BRAND_GRIDS.two, fill: 255 }, ...iconOps('luggage', 2, 57, 255)]);
     // The label words are said by the marks: no Glasses, no Step 1.
     expect(spec.containers.map((entry) => entry.content).join('\n')).not.toMatch(/Glasses|Step/);
-    // Not linked has nothing to read: no tap hint.
-    expect(box(spec, 'foot').content).toBe('\u25cf\u25cf Exit');
+    // Not linked has nothing to read: the tap takes the demo trip.
+    expect(box(spec, 'foot').content).toBe('\u25cf Demo \u2502 \u25cf\u25cf Exit');
   });
 
   it('in dots mode is eight boxes of text on one axis, the labels in words', () => {
@@ -69,8 +70,8 @@ describe('the fixed screens', () => {
     ]);
     expect(lines(spec, 'when')).toEqual([' ', 'Glasses']);
     expect(lines(spec, 'what')).toEqual([' ', 'Not linked', ' ']);
-    expect(lines(spec, 'labels')).toEqual(['Step 1', 'Step 2', ' ', ' ']);
-    expect(lines(spec, 'values')).toEqual(['Trippy, Settings, Calendar, Copy link', 'Phone, this app, Paste link', ' ', ' ']);
+    expect(lines(spec, 'labels')).toEqual(['Step 1', 'Step 2', 'Trip', ' ']);
+    expect(lines(spec, 'values')).toEqual(['Trippy, Settings, Calendar, Copy link', 'Phone, this app, Paste link', 'Demo trip', ' ']);
     const failed = draw(FIXED.syncFailed, DOTS);
     expect(failed.containers).toHaveLength(8);
     expect([lines(failed, 'when')[1], lines(failed, 'what')[1], box(failed, 'rule').content]).toEqual(['Sync', 'Failed 10:05', ' ']);
@@ -118,7 +119,7 @@ describe('the fixed screens', () => {
     for (const fixed of Object.values(FIXED)) {
       const spec = draw(fixed);
       expect(box(spec, 'head').content).toBe('Home');
-      expect(box(spec, 'foot').content).toBe(fixed.state === 'not-linked' ? WORDS.exit : `${fixed.syncFailed ? WORDS.tapRetry : WORDS.tapSync}${SEP}${WORDS.exit}`);
+      expect(box(spec, 'foot').content).toBe(`${fixed.state === 'not-linked' ? WORDS.tapDemo : fixed.syncFailed ? WORDS.tapRetry : WORDS.tapSync}${SEP}${WORDS.exit}`);
       expect(box(spec, 'foot').content).not.toMatch(/Synced|Sync failed/);
       // The logo always; the sync mark alone (never pips) whenever there is a link, broken after a failed read.
       expect(Boolean(picture(spec, 'logo'))).toBe(true);

@@ -271,7 +271,7 @@ describe('nothing of it is kept or shown beyond the glasses', () => {
     // The one request that carries a place is the POST the tap asked for; every other is the plain read of the feed.
     expect(made.server.requests.filter(({ init }) => init.method !== 'GET')).toHaveLength(1);
     for (const { init } of made.server.requests.filter((request) => request.init.method === 'GET')) expect(init.body).toBeUndefined();
-    expect(Object.keys(made.app.status()).sort()).toEqual(['card', 'choice', 'dayLine', 'linked', 'probe', 'refused', 'settings', 'state', 'stored', 'syncFailed', 'syncing', 'synced', 'tripTitle', 'trips', 'trouble'].sort());
+    expect(Object.keys(made.app.status()).sort()).toEqual(['card', 'choice', 'dayLine', 'demo', 'linked', 'probe', 'refused', 'settings', 'state', 'stored', 'syncFailed', 'syncing', 'synced', 'tripTitle', 'trips', 'trouble'].sort());
     expect([...new Set(made.bridge.writes.map(([key]) => key))].every((key) => /^trippy\.(g2\.(link|settings|choice|list|trip\.[ab])|widget\.\w+|hud\.v1)$/.test(key))).toBe(true);
     for (const spy of logs) expect(spy).not.toHaveBeenCalled();
   });

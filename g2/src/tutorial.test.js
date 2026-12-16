@@ -10,7 +10,7 @@ const slideOf = (bridge) => bridge.words().count ?? '';
 describe('the tutorial', () => {
   it('is due for a new major or minor release, not for a patch and not without a version', () => {
     expect([tutorialDue('', '0.7.0'), tutorialDue('0.6.0', '0.7.0'), tutorialDue('0.7.0', '1.0.0')]).toEqual([true, true, true]);
-    expect([tutorialDue('0.7.0', '0.7.3'), tutorialDue('0.7.0', '0.7.0'), tutorialDue('', ''), tutorialDue('0.6.0', undefined)]).toEqual([false, false, false, false]);
+    expect([tutorialDue('0.7.0', '0.7.3'), tutorialDue('0.7.0', '0.7.0'), tutorialDue('1.0.0', '1.0.1'), tutorialDue('', ''), tutorialDue('0.6.0', undefined)]).toEqual([false, false, false, false, false]);
     expect([tutorialStep(0, { type: 'tap' }), tutorialStep(SLIDE_COUNT - 1, { type: 'tap' }), tutorialStep(2, { type: 'double' }), tutorialStep(0, { type: 'up' })]).toEqual([1, null, null, 0]);
   });
 

@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { KEYS, OLD_KEY } from './store.js';
 import { CARD_KEYS } from './card.js';
 import { sampleFeed, sampleTrip, sampleTripList, tokyo, LIVE_ID, SEOUL_ID, TAIPEI_ID } from '../../js/lib/hud-test-kit.js';
-import { ORIGIN, TOKEN, OTHER_TOKEN, TAP, DOUBLE_TAP } from './test-kit.js';
+import { ORIGIN, TOKEN, OTHER_TOKEN, TAP, DOUBLE_TAP, SWIPE_DOWN } from './test-kit.js';
 import { setupApp, screenOf, threeTrips, headOf, footOf, MORNING, rowTap, rowsOf, syncMarkOf, heroOf, callNames, focusOf } from './test-feed.js';
 
 const HOUR_AGO = MORNING - 3600000;
@@ -82,11 +82,12 @@ describe('launch', () => {
 
   it('not linked: the fixed screen, and no request is made', async () => {
     const { app, bridge, server, press, painter } = await started();
-    expect(bridge.words()).toMatchObject({ head: 'Home', facts: 'Trippy, Settings, Calendar, Copy link\nPhone, this app, Paste link\n \n ', foot: '\u25cf\u25cf Exit' });
+    expect(bridge.words()).toMatchObject({ head: 'Home', facts: 'Trippy, Settings, Calendar, Copy link\nPhone, this app, Paste link\nDemo trip\n ', foot: '\u25cf Demo \u2502 \u25cf\u25cf Exit' });
     expect(heroOf({ bridge, painter })).toBe('Not linked');
     // Not linked: the large words first, the digits of the two steps, the logo, and no sync mark at all.
     expect([...bridge.pictures.keys()]).toEqual(['hero', 'marks', 'logo']);
-    await press(TAP);
+    // A tap there takes the demo trip (app-demo.test.js); nothing else is an input.
+    await press(SWIPE_DOWN);
     expect(server.urls).toEqual([]);
     expect(app.status()).toMatchObject({ linked: false, state: 'not-linked', trips: [] });
   });
@@ -316,7 +317,7 @@ describe('the phone page actions', () => {
     expect(app.status().choice).toBe('pin');
     await app.unlink();
     expect(app.status()).toMatchObject({ linked: false, state: 'not-linked', trips: [], settings: { rail: 'dots', tapGap: 400, dim: false } });
-    expect(bridge.words().foot).toBe('\u25cf\u25cf Exit');
+    expect(bridge.words().foot).toBe('\u25cf Demo \u2502 \u25cf\u25cf Exit');
     for (const key of [KEYS.link, KEYS.list, KEYS.a, KEYS.b, KEYS.choice]) expect(bridge.items.get(key) ?? '').toBe('');
     expect(read(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false });
     expect(JSON.stringify([...bridge.items.values()])).not.toMatch(/Kyushu|Seoul/);

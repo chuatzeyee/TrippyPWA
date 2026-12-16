@@ -39,7 +39,7 @@ draws from the stored trips when there is no network. A day shows its typical te
 | Menu, All days, Trips | opens the focused item | back to the day page | moves the focus | moves the focus | none |
 | Stop | its Options or its one way when the plan has ways; else Route when it may be asked for; else the same as swipe down | back to the day page | next page of the stop, else the next stop of the day | earlier page, else the last page of the stop before | "First stop" or "Last stop" as a footer fact, "One stop" in place of the swipe hint; a tap on the last does nothing |
 | No trip, sync failed, not stored | reads the feed again (the hint reads Sync, or Retry after a read failed) | Exit dialog | nothing | nothing | none |
-| Not linked | nothing to read, no hint | Exit dialog | nothing | nothing | none |
+| Not linked | links the demo trip (the hint reads Demo), then as for any link; a stored link the server refused is replaced by it (such a code is dead: turning the link off or resetting it makes a new one); nothing while the phone page is saving a link | Exit dialog | nothing | nothing | none |
 
 Home is at most two double taps away from a day page, a list or a stop, and at most five from the deepest page of the ways to a stop (the steps of a route to a start: Start, Options, Stop, day, Home); the exit dialog is one more. A swipe counts
 once in 300 ms and a tap within 400 ms of a swipe is dropped, so one gesture reported twice moves
@@ -80,7 +80,7 @@ have no pips. There is no "Synced" word on the glasses; the phone page still say
 
 A footer reads swipe, tap, double tap, then facts, with a bar between each. Each hint is an icon and
 one word: a triangle up beside a triangle down is a swipe, one dot one tap, two dots a double tap,
-so Home reads (triangles) Days, (dot) Select, (a heavy line, the long press) Menu, then the trip name (select mode: Move, Open, Back; another day page: Days, Select, Home). The long press hint follows on the other day pages and in select mode where there is room, and is the first thing to go. The fixed pages (no trip, not linked) still read Exit. The three hints
+so Home reads (triangles) Days, (dot) Select, (a heavy line, the long press) Menu, then the trip name (select mode: Move, Open, Back; another day page: Days, Select, Home). The long press hint follows on the other day pages and in select mode where there is room, and is the first thing to go. The fixed pages (no trip, not linked) still read Exit. Not linked reads Demo, then Exit: the tap there links the demo trip, a public read-only account whose code is the one constant `DEMO_LINK` of `src/link.js`; the phone page has the same offer as a button, Try demo trip, while no link is in use. The three hints
 never give way, on a list either. When a day footer is too wide these go, first to last: the trip
 name down to its first word, the end mark, that first word, the page, how far off the trip is. On
 a list the counts go first, then the page. The tap hint is left out only where a tap does nothing:

@@ -5,6 +5,11 @@
 
 /** The code of a calendar link: 64 lower-case hex characters (TOKEN_PATTERN of the feed function). */
 export const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
+/**
+ * The code of the demo account: a public, read-only calendar link made for trying the plugin
+ * without an account. The one place it is written; it is linked as a pasted link is.
+ */
+export const DEMO_LINK = 'bc3a20225f6d60fa841d257bd216d66e138a4ffbae0db62c3039990dd2b97123';
 const FEED_PATH = /^\/functions\/v1\/trip-calendar\/([0-9a-f]{64})\.(?:ics|json)$/;
 
 /**

@@ -45,6 +45,8 @@ export const WORDS = Object.freeze({
   back: double('Back'), exit: double('Exit'), toHome: double(HUD_WORDS.home),
   holdMenu: hold('Menu'),
   syncing: 'Syncing',
+  // The demo trip, offered on the Not linked page: its fact row and the press that links it (link.js).
+  demoTrip: 'Demo trip', tapDemo: tap('Demo'),
   // The planned ways to a stop (screen-options.js): the list, one way, and why it has no route.
   options: 'Options', option: 'Option', tapOptions: tap('Options'), routeLabel: 'Route', switchLabel: 'Switch',
   locationOff: 'Location off', directionsOff: 'Directions off', noBoarding: 'No boarding point', noPlace: 'No place', pickUp: 'Pick up',

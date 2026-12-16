@@ -2,6 +2,7 @@
 // settings, the Location and Directions switches with the credit under them, the Display test, and the link itself. A thin layer over phone-view.js; all text goes
 // in as text, never as markup. Each part is drawn again only when it changed, so a choice keeps
 // the focus while the status above it ticks.
+import { DEMO_LINK } from './link.js';
 import { phoneView, linkProblem, tripProblem, unlinkWords, PHONE_WORDS as P } from './phone-view.js';
 
 const byId = (id) => document.getElementById(id);
@@ -62,6 +63,7 @@ function draw(status) {
   byId('probe').dataset.running = String(view.probe.running);
   byId('refresh').disabled = !view.canRefresh;
   byId('unlink').disabled = !view.canUnlink;
+  byId('demo-row').hidden = !view.canDemo;   // the row, so a linked page keeps no empty gap
 }
 
 /** Draw the page before the plugin has started. */
@@ -83,6 +85,12 @@ export function bindPhone(app) {
     input.setAttribute('aria-invalid', String(!result.ok));
     if (result.ok) input.value = '';   // the link is a key: it does not stay on the screen
     say('link', result.ok ? P.linkSaved : linkProblem(result.reason));
+  });
+  // The demo trip in one press: linked as a pasted link is.
+  byId('demo').addEventListener('click', async () => {
+    quiet();
+    const result = await app.link(DEMO_LINK);
+    say('link', result.ok ? P.demoSaved : linkProblem(result.reason));
   });
   byId('refresh').addEventListener('click', () => { quiet(); app.refresh(); });
   byId('unlink').addEventListener('click', async (event) => {

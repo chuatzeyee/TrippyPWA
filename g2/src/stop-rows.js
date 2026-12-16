@@ -17,7 +17,7 @@ export const PER_PAGE = 4;
 const KEY_MARK = Object.freeze({
   length: 'clock', booking: 'ticket', state: 'ticket', seats: 'ticket', reference: 'ticket', venue: 'place', address: 'place', to: 'place',
   gettingThere: 'way', transport: 'way', tips: 'tip', notes: 'note', operator: 'ride', via: 'ahead', fare: 'money', cost: 'money', name: 'stay', nights: 'night',
-  sendBy: 'bookby', send: 'bookby', arrives: 'bookby', day: 'bookby', item: 'bookby', from: 'from', carrier: 'luggage', step1: 'one', step2: 'two',
+  sendBy: 'bookby', send: 'bookby', arrives: 'bookby', day: 'bookby', item: 'bookby', from: 'from', carrier: 'luggage', step1: 'one', step2: 'two', demo: 'luggage',
 });
 // A fact whose mark does not say what the value is keeps its word in front ("Arrives Sun 13 Dec";
 // "Seats No reservation", which bare beside "Booked" under the one ticket would read as its denial).

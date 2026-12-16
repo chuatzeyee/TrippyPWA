@@ -50,7 +50,7 @@ button:disabled { opacity: 0.45; }
 .message { margin: 10px 0 0; font-weight: 600; }
 .message:empty { display: none; }
 form .message { margin: 0; }
-section[hidden] { display: none; }
+section[hidden], .buttons[hidden] { display: none; }
 fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 legend small { margin-left: 12px; font-weight: 400; font-size: 0.9rem; color: var(--muted); }
