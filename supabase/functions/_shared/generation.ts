@@ -2,7 +2,7 @@
 // by the async worker (process-generation), itinerary chat and alternatives.
 
 import {
-  bookedFlightLegs, bookedFlightPrompt, mergeBookedFlights, transportInstruction,
+  bookedFlightLegs, bookedFlightPrompt, mergeBookedFlights, realFlights, transportInstruction,
   TRANSPORT_SCHEMA, TRANSPORT_EXAMPLE, FLIGHT_ROUTE_RULE,
 } from "./journey.ts";
 
@@ -344,7 +344,9 @@ CRITICAL REQUIREMENTS:
 10. The timeSlot field should still categorize as morning/afternoon/evening for grouping.
 10b. Each day's "title" is a SHORT headline: 2 to 4 words and at most 28 characters, like "Arrival and ryokan night", "Old Sapporo and vinyl" or "Otaru canal day". Never list everything that happens that day in the title. Put a one-sentence description of the day in "theme".
 11. For EVERY day, include a "weather" object with the expected weather conditions for that day based on the destination, season, and travel dates. Include condition (e.g. "sunny", "partly cloudy", "rainy"), highC and lowC temperatures in Celsius.
-${!includeExtras ? `12. Output ONLY the "days" array for days ${dayFrom}..${dayTo}. Do NOT include flights, transport, accommodation, bookingChecklist, savingsTips, souvenirs or luggage — those are generated separately.` : `${isNearbyTrip
+${!includeExtras ? `12. Output ONLY the "days" array for days ${dayFrom}..${dayTo}. Do NOT include flights, transport, accommodation, bookingChecklist, savingsTips, souvenirs or luggage — those are generated separately.` : `${isSameCity
+  ? `12. Do NOT include "flights" or "transport": the traveller lives in ${destName}, so there is no journey to plan.`
+  : isNearbyTrip
   ? `12. ${transportInstruction(transportMode ? (transportLabel[transportMode] || transportMode) : "the most common ground or sea option for this route (bus, train, ferry, car or taxi)")}`
   : flightsSettled && booked
   ? `12. Include "flights". The traveller's booked flights are listed above and are added to the trip as given; still return an "outbound" and "inbound" entry (repeat the booked ones as they are, and suggest any direction that is not booked). ${FLIGHT_ROUTE_RULE}`
@@ -476,9 +478,11 @@ Respond ONLY with valid JSON. No markdown fences, no explanation — raw JSON on
         }
       },
       ...(includeExtras ? {
+        // No journey at all for a trip in the home city: a required "flights"
+        // made the model invent "SIN > SIN" on SQ1 at S$0.
         ...(isNearbyTrip ? {
           transport: TRANSPORT_SCHEMA
-        } : {
+        } : isSameCity ? {} : {
           flights: {
             type: "object",
             properties: {
@@ -948,7 +952,7 @@ export function sanitizeDbDays(days: any[]): any[] {
 export function buildExtras(itinerary: any, provider: string, wizardState: any = {}): Record<string, unknown> {
   const extras: Record<string, unknown> = {};
   // Booked flights replace the model's version of that direction.
-  const flights = itinerary.transport ? itinerary.flights : mergeBookedFlights(itinerary.flights, wizardState);
+  const flights = itinerary.transport ? itinerary.flights : mergeBookedFlights(realFlights(itinerary.flights), wizardState);
   if (flights) extras.flights = flights;
   if (itinerary.transport) extras.transport = itinerary.transport;
   if (itinerary.accommodation) extras.accommodation = itinerary.accommodation;

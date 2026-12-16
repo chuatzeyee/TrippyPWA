@@ -257,6 +257,22 @@ describe('routeEnds', () => {
 });
 
 describe('normaliseTransportExtras', () => {
+  // Regression 2026-12-16: a Singapore trip from Singapore was saved with "SIN > SIN" flights.
+  it('drops flights that start and end at the same place', () => {
+    const nowhere = { airline: 'Singapore Airlines', flightNumber: 'SQ1', route: 'SIN > SIN', duration: '0h 00m' };
+    const extras = deepFreeze({ accommodation: [{ name: 'Hotel' }], flights: { outbound: nowhere, inbound: { ...nowhere, route: 'Singapore (SIN) to Singapore (SIN)' } } });
+    expect(normaliseTransportExtras(extras, undefined)).toEqual({ accommodation: [{ name: 'Hotel' }] });
+    expect(normaliseTransportExtras({ flights: { outbound: { route: 'Singapore to singapore' } } }, '')).toEqual({});
+    const real = { flights: { outbound: { route: 'SIN > KUL' }, inbound: { route: 'KUL > SIN' } } };
+    expect(normaliseTransportExtras(real, undefined)).toBe(real);
+    const loop = { flights: { outbound: { route: 'SIN > KUL > SIN' } } };
+    expect(normaliseTransportExtras(loop, undefined)).toBe(loop);
+    const twoAirports = { flights: { outbound: { route: 'Tokyo (NRT) to Tokyo (HND)' }, inbound: { route: 'San Jose (SJO) > San Jose (SJC)' } } };
+    expect(normaliseTransportExtras(twoAirports, undefined)).toBe(twoAirports);
+    const booked = { flights: { outbound: { route: 'SIN > SIN', bookingRef: 'ABC123' } } };
+    expect(normaliseTransportExtras(booked, undefined)).toBe(booked);
+  });
+
   const flights = {
     outbound: { airline: 'Causeway Link', flightNumber: 'CW2', route: 'Singapore to Johor Bahru', duration: '1h' },
     inbound: { route: 'Johor Bahru to Singapore', priceRange: 'MYR 5' },

@@ -291,3 +291,29 @@ describe('luggage forwarding between hotels', () => {
     expect(buildExtras({ luggage: [] }, 'gemini').luggage).toBeUndefined();
   });
 });
+
+// Regression 2026-12-16: the schema required flights even for a trip in the traveller's own
+// city, so the model made up "SIN > SIN" on SQ1 at S$0.
+describe('a trip in the home city has no journey', () => {
+  const ws = { destination: { name: 'Singapore', currencyCode: 'SGD', currencySymbol: 'S$' }, departureCity: 'Singapore', dates: { start: '2026-12-20', end: '2026-12-21' }, travelers: 2 };
+
+  it('asks for no flights or transport, in the prompt and in the schema', async () => {
+    const { buildPromptAndSchema } = await import('./generation.ts');
+    const { prompt, geminiSchema, jsonSchema } = buildPromptAndSchema(ws, { includeExtras: true });
+    expect(geminiSchema.properties.flights).toBeUndefined();
+    expect(geminiSchema.properties.transport).toBeUndefined();
+    expect(jsonSchema.flights).toBeUndefined();
+    expect(prompt).not.toContain('Include "flights"');
+    expect(geminiSchema.properties.accommodation).toBeDefined();
+    const away = buildPromptAndSchema({ ...ws, departureCity: 'Tokyo' }, { includeExtras: true });
+    expect(away.geminiSchema.properties.flights).toBeDefined();
+  });
+
+  it('never saves a flight that goes nowhere', async () => {
+    const { buildExtras } = await import('./generation.ts');
+    const nowhere = { airline: 'Singapore Airlines', flightNumber: 'SQ1', route: 'SIN > SIN' };
+    expect(buildExtras({ flights: { outbound: nowhere, inbound: nowhere } }, 'gemini').flights).toBeUndefined();
+    const real = { outbound: { route: 'SIN > KUL' }, inbound: { route: 'KUL > SIN' } };
+    expect(buildExtras({ flights: real }, 'gemini').flights).toEqual(real);
+  });
+});

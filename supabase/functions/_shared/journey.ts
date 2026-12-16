@@ -147,6 +147,21 @@ export const TRANSPORT_EXAMPLE = {
 /** The flight route rule shared by suggested flights. */
 export const FLIGHT_ROUTE_RULE = `Write each flight's "route" as IATA airport codes joined by " > ", including EVERY stop (e.g. "SIN > TPE > CTS" for a flight that connects in Taipei, "SIN > CTS" only when it is nonstop), and give "duration" as total travel time including any connection, e.g. "9h 50m, 1h 15m in Taipei".`;
 
+// The place at one end of a flight route: its airport code when it has one, else its name.
+const routeEnd = (part: string): string => (/\(([A-Z]{3})\)/.exec(part)?.[1] || part).trim().toLowerCase();
+
+/** A flight whose route starts and ends at the same place ("SIN > SIN") with nothing between. */
+export function goesNowhere(leg: any): boolean {
+  const stops = String(leg?.route || "").split(/\s*(?:->|\u2192|\u2794|>)\s*|\s+(?:to|-|\u2013|\u2014)\s+/i).filter(Boolean).map(routeEnd);
+  return stops.length === 2 && stops[0] === stops[1];
+}
+
+/** Suggested flights, or null when every leg goes nowhere: the model's stand-in for "no flight needed". */
+export function realFlights(flights: any): any {
+  const legs = [flights?.outbound, flights?.inbound].filter(Boolean);
+  return legs.length && legs.every(goesNowhere) ? null : flights;
+}
+
 /**
  * Final extras.flights: the traveller's booked legs replace the model's
  * suggestion for that direction; an unbooked direction keeps the suggestion.

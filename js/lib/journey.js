@@ -168,15 +168,34 @@ export function routeEnds(leg) {
   };
 }
 
+// Two airport codes decide alone ("Tokyo (NRT) to Tokyo (HND)" is a real flight); the place
+// names are compared only when an end has no code.
+const sameEnd = (a, b) => (a.code && b.code ? a.code === b.code : !!a.label && a.label.toLowerCase() === b.label.toLowerCase());
+
+// A stored flight that starts and ends at the same place with nothing between
+// ("SIN > SIN"): what the planner wrote for a trip in the traveller's own city.
+function goesNowhere(leg) {
+  if (leg.booked || leg.bookingRef) return false; // the traveller's own booking is never hidden
+  const ends = routeEnds(leg);
+  return !!ends && !ends.via.length && sameEnd(ends.from, ends.to);
+}
+
 /**
  * Older trips planned as a ground or sea journey kept its legs under
  * extras.flights. Returns extras with those legs under `transport` instead (no
  * `flights` key), each marked with `mode` and with the airline as its
  * operator; or the very same object when there is nothing to move. `mode` is
  * the wizard's transport mode (wizard_state.transport.mode): without one, or
- * when `transport` is already there, nothing moves. Never changes `extras`.
+ * when `transport` is already there, nothing moves. Flights that go nowhere
+ * ("SIN > SIN", a trip in the home city) are left out whatever the mode.
+ * Never changes `extras`.
  */
 export function normaliseTransportExtras(extras, mode) {
+  const legs = [extras?.flights?.outbound, extras?.flights?.inbound].filter(Boolean);
+  if (legs.length && legs.every(goesNowhere)) {
+    const { flights: _nowhere, ...rest } = extras;
+    return rest;
+  }
   if (!mode || !extras?.flights || extras.transport) return extras;
   const { flights, ...rest } = extras;
   const asTransport = (leg) => (leg ? { ...leg, mode, operator: leg.airline || '' } : undefined);
