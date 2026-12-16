@@ -1,0 +1,2 @@
+1.0.3: a double tap on the first page (the Menu, or the tutorial of a new install) opens the exit dialogue.
+The demo trip of 1.0.1 is unchanged.
