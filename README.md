@@ -17,6 +17,8 @@ The defaults lean Singapore (SGD, Scoot, weekend trips to Batam or Desaru and so
 
 Plain JavaScript, Vite and Supabase. No React, no framework. Installable as a PWA, and there is an Android wrapper also.
 
+There is also [Trippy Glasses](#trippy-glasses), a plugin that shows the day of your trip on Even Realities G2 smart glasses.
+
 <sub>All the screenshots here use a made up demo account (Sam, based in Lisbon, ten days in Seville). None of it is a real booking.</sub>
 
 ---
@@ -173,24 +175,67 @@ No migration and no new secret. Its calls count in the same daily budget as sugg
 
 Settings has a Calendar section with two ways to get your trips into a calendar app. Both show the trips you own that are current or coming: days, timed stops, stays, flights and ground legs, luggage forwarding and book-by dates, with alerts.
 
-- **Calendar link.** A private link that Apple Calendar, Google Calendar or any other calendar app subscribes to, and the app keeps itself up to date. Anyone who has the link can read the trips, so it can be reset or turned off, and booking references are left out unless you switch them on. The `trip-calendar` edge function answers the link. A link that was reset or turned off gets an empty calendar, not an error. The same link also feeds the glasses plugin below. Resetting or turning off the link ends all of it.
+- **Calendar link.** A private link that Apple Calendar, Google Calendar or any other calendar app subscribes to, and the app keeps itself up to date. Anyone who has the link can read the trips, so it can be reset or turned off, and booking references are left out unless you switch them on. The `trip-calendar` edge function answers the link. A link that was reset or turned off gets an empty calendar, not an error. The same link also feeds [Trippy Glasses](#trippy-glasses), and each trip page has a row to copy it from. Resetting or turning off the link ends all of it.
 - **iCloud Calendar.** Connect with your Apple ID email and an app-specific password, and the `icloud-calendar` edge function writes a calendar named Trippy into your iCloud account and keeps it up to date. Only what changed is sent, and it waits when Apple asks it to. The password is stored encrypted and is deleted when you disconnect or delete your account.
 
 Tables and functions are in `supabase/migrations/029_calendar.sql`. Deploy steps and the `ICLOUD_KEY` secret are in `DEVELOPMENT.md`.
 
-### Glasses
+### Trippy Glasses
 
-Trippy has a plugin for Even Realities G2 smart glasses. It lives in `g2/`, is built and packed on its own, and is not part of this site's build or deploy. It only reads: nothing on the glasses changes a trip.
+![Home on the glasses: today as a rail, the next stop boxed with its countdown](docs/screenshots/glasses/home.png)
+
+Trippy Glasses is the plugin for Even Realities G2 smart glasses. It puts the day of your trip in front of you: where you are in the day, the next stop and how long until it. It only reads. Nothing you do on the glasses changes a trip.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/glasses/menu.png" alt="Menu: the trip, the day and the next stop"></td>
+    <td width="50%"><img src="docs/screenshots/glasses/select.png" alt="Select mode: one stop of the day selected"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Menu</b><br>What opens first: the trip, the day, the next stop</td>
+    <td align="center"><b>Select</b><br>Press to select a stop, press again to open it</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/glasses/stop.png" alt="Stop: one stop in large type"></td>
+    <td><img src="docs/screenshots/glasses/days.png" alt="All days with their typical temperatures"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Stop</b><br>The time in large type, the place and the notes</td>
+    <td align="center"><b>All days</b><br>Every day with its typical temperatures</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/glasses/options.png" alt="Options: the planned ways to a stop"></td>
+    <td><img src="docs/screenshots/glasses/start.png" alt="Start: where a planned ride is boarded"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Options</b><br>The ways to a stop as the plan has them, with time and cost</td>
+    <td align="center"><b>Start</b><br>Where a planned bus or train is boarded, and how far that is</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/glasses/route.png" alt="Route: the next turn, the distance left and a map outline"></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Route</b><br>The next turn, the distance left, a map outline and the steps</td>
+    <td></td>
+  </tr>
+</table>
+
+<sub>The pictures are drawn by the plugin's own renderer from an invented trip, in the green of the G2 display.</sub>
 
 - **Home.** The day as a drawn rail: a time column, a mark per row (ride, stay, luggage, food, place), passed rows dimmed, and the next stop boxed with its countdown. Before a trip it opens on day 1.
-- **Getting around.** Swipe moves through a long day and on to the next or previous day. Tap opens the menu: Next stop or Home, Stops, All days, Trips. Double tap goes back, and exits from Home. Every header starts with the Trippy mark and the page name, with a sync mark beside the clock.
-- **Stops, Days and Trips.** Lists in aligned columns. A stop opens with a large time, its countdown and its facts. Trips lets you choose which trip the glasses show.
+- **Gestures.** Swipe moves through a day, a stop or a list, and on to the next or previous day. Press selects, then opens. Double press goes back, and on the first page and on Home it asks to exit with the glasses' own dialogue. Long press opens the Menu. The footer of every page says what each gesture does there.
+- **Ways to a stop.** Options lists what the plan says (walk, bus, train, taxi) with time and cost. Start shows where a planned ride is boarded. Public transport steps are not offered: for a bus or a train it shows the line the plan names.
+- **Directions.** Off until you switch Location and Directions on, on the plugin's phone page. Then a press asks for a route on foot or by car. Only on that press do the phone's position and the stop's go to the `trip-route` edge function and from there to Geoapify. Nothing is stored.
+- **Weather.** Typical temperatures for each day, from the seasonal estimate saved with the plan. It is a typical range, not a forecast.
 - **Dashboard card.** A widget for the glasses' main screen. Before a trip: the countdown, how much is left to book and the next book-by date. During a trip: the day, the next stop and what is left. It never shows booking references or addresses. It needs Even app 2.5.0.
-- **Offline.** The plugin keeps a copy of the trip on the phone and opens from it with no connection.
-- **Linking.** No sign-in on the glasses. You paste your calendar link (Settings, Calendar, Copy link) into Trippy's page in the Even app. The `trip-calendar` edge function answers that link with the trip as JSON for the plugin (`<link>.json`) and with the card's lines (`widget.json`). Booking references follow the same switch as the calendar link.
-- **Settings on the phone page.** Rail drawn or as dots, tap gap, dim passed rows, and a display test for checking a pair of glasses.
+- **Offline.** The plugin keeps the trips last read on the phone and opens from them with no connection.
+- **Demo trip.** With nothing linked, one press on the glasses or Try demo trip on the phone page loads an invented trip, so it can be tried without an account.
+- **Tutorial.** Four slides on the first launch of a new release, and again from the Menu.
 
-It is a Beta build on Even Hub today, not a public listing. Building, loading it by QR code, the Beta upload, the hardware checks and the store listing files are in `g2/README.md` and `g2/listing/`. The pure model the screens are drawn from is `js/lib/hud-*.js`.
+**Linking.** No sign-in on the glasses. Every trip you own has a Glasses link row under its cover: press Copy (or Make link first, if the account has none), then in the Even app open Trippy, paste and press Link glasses. It is the same private calendar link as in Settings, Calendar, so resetting or turning that off unlinks the glasses too. The `trip-calendar` edge function answers the link with the trips as JSON for the plugin (`<link>.json`) and with the card's lines (`widget.json`). Booking references follow the same switch as the calendar link.
+
+The plugin lives in `g2/`, is built and packed on its own, and is not part of this site's build or deploy. It is a Beta build on Even Hub, and the public listing is going through Even's review. Building, loading it by QR code, the upload, the hardware checks and the listing files are in `g2/README.md` and `g2/listing/`. The pure model the screens are drawn from is `js/lib/hud-*.js`.
 
 ### Site pages
 
