@@ -20,7 +20,11 @@ describe('the tutorial', () => {
     expect(first.bridge.items.get(TUTORIAL_KEY)).toBe('0.7.0');
     await first.press(TAP);
     expect(slideOf(first.bridge)).toBe('2 of 4');
+    // Played by itself it is the first page: the double press asks to exit and the slide stays.
     await first.press(DOUBLE_TAP);
+    expect(first.bridge.calls.at(-1)).toEqual(['exit', 1]);
+    expect(slideOf(first.bridge)).toBe('2 of 4');
+    for (let i = 0; i < 3; i += 1) await first.press(TAP);
     expect(screenOf(first.bridge)).toBe('menu');
     // Left halfway or not, the next launch of this release, and of a patch of it, opens on the Menu.
     for (const plugin of ['0.7.0', '0.7.1']) expect(screenOf((await launched({ plugin, stored: linkedStore({ [TUTORIAL_KEY]: '0.7.0' }) })).bridge)).toBe('menu');

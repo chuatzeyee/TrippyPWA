@@ -1,6 +1,6 @@
 # Trippy for Even Realities G2
 
-A read-only plugin for the Even Hub. It opens on the Menu (the trip, the day, the next stop; Home, All days, Trips, Tutorial, the focus on Home), and one tap there is Home. The first launch of a new version (0.7, 0.8, 0.9; not 0.7.1) shows a tutorial of four pages first, once: tap for the next page, double tap to skip, and Tutorial in the Menu shows it again. A tap on a Stop page opens the ways Trippy planned to get there (Options: walk, bus, train); picking one that names where it starts (a station, a stop, a named pick-up) opens Start: the name of that place, how far off it is, and the ways to get there (Walk, Transit, Drive); a tap asks for the route there (`LOCATION.md`). Home is the rail of today: the passed rows dim, the next stop
+A read-only plugin for the Even Hub. It opens on the Menu (the trip, the day, the next stop; Home, All days, Trips, Tutorial, the focus on Home), and one tap there is Home. The first launch of a new version (0.7, 0.8, 0.9; not 0.7.1) shows a tutorial of four pages first, once: tap for the next page; shown by itself it is the first page, so a double tap asks to exit there (opened from the Menu, a double tap skips it). A tap on a Stop page opens the ways Trippy planned to get there (Options: walk, bus, train); picking one that names where it starts (a station, a stop, a named pick-up) opens Start: the name of that place, how far off it is, and the ways to get there (Walk, Transit, Drive); a tap asks for the route there (`LOCATION.md`). Home is the rail of today: the passed rows dim, the next stop
 boxed with its countdown. Swipe walks through the days, tap selects a stop, a long press opens the Menu, double tap goes home. It
 draws from the stored trips when there is no network. A day shows its typical temperatures ("-9° to -3°", a seasonal estimate) in All days, on the Menu (by a thermometer) and, on trips without pips, in the header. With Location switched on (off by default) a stop with coordinates shows "About 400 m NE" or "Here" on its Stop page and on Home. With Directions switched on too (off by default), a tap on such a stop opens Route: on a tap on Ask the glasses show a walking route to the stop, an arrow for the next turn with its distance, the distance and time left, a map outline and the steps. The position leaves the phone only for that request (`LOCATION.md`). Powered by Geoapify, map data (c) OpenStreetMap contributors.
 
@@ -19,7 +19,7 @@ draws from the stored trips when there is no network. A day shows its typical te
    the same as swipe down (the footer says which: Options, Open, Start, Route or Next). A long press on a day
    page, plain or in select mode, opens the Menu (Home unless on Home, All days, Trips).
    A launch from the Even app opens on that Menu too, standing over Home: there Home is listed
-   first and in focus, so one tap opens the day and a double tap closes the Menu to it. Only a
+   first and in focus, so one tap opens the day; a double tap there asks to exit with the system dialogue, as on Home (Even Hub review of 1.0.1). Only a
    launch does this (the first page of a trip after the plugin starts, and after its page was
    closed and it is opened again); a trip chosen, the Home item and coming back to the front while
    it runs go where they did. The fixed screens open as before.

@@ -30,8 +30,9 @@ const SLIDES = Object.freeze([
  * @param {{ clock?: string }} model  any HudModel: the clock alone is read
  * @param {object} measure
  * @param {{ rail: 'drawn'|'dots', face?: boolean }} look
+ * @param {boolean} [exits]  the slides play by themselves at a launch: the double tap asks to exit, not Skip
  */
-export function tutorialScreen(slide, model, measure, look) {
+export function tutorialScreen(slide, model, measure, look, exits = false) {
   const t = fitter(measure);
   const at = Math.min(Math.max(slide, 0), SLIDE_COUNT - 1);
   const { title, rows } = SLIDES[at];
@@ -48,7 +49,7 @@ export function tutorialScreen(slide, model, measure, look) {
     ...(logo ? [] : [text(3, 'title', AT.title, title, { color: COLOR.bright })]),
     text(4, 'keys', { ...AT.keys, y, h }, column(rows.map(([key]) => key)), { color: COLOR.label }),
     text(5, 'vals', { ...AT.values, y, h }, column(rows.map(([, value]) => t.fit(value, AT.values.w - SLACK))), { color: COLOR.bright }),
-    { ...foot(t, last ? [[WORDS.tapStart, RANK.keep]] : [[WORDS.tapNext, RANK.keep], [WORDS.skip, RANK.keep]]), x: FOOT.x },
+    { ...foot(t, last ? [[WORDS.tapStart, RANK.keep]] : [[WORDS.tapNext, RANK.keep], [exits ? WORDS.exit : WORDS.skip, RANK.keep]]), x: FOOT.x },
   ];
   return page('tutorial', containers, logo ? [image(13, 'brand', AT.brand, brandOps({ face: look?.face === true, line: '', pips: null }))] : []);
 }

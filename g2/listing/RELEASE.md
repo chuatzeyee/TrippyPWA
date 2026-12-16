@@ -1,4 +1,4 @@
-# Releasing Trippy 1.0.1 on Even Hub
+# Releasing Trippy 1.0.2 on Even Hub
 
 The owner's steps, in order. Commands run in the `g2` folder of the clone on the Mac. The flags are
 those of `npx evenhub --help` on 15 Dec 2026. Nothing here has been run against Even Hub.
@@ -13,14 +13,14 @@ those of `npx evenhub --help` on 15 Dec 2026. Nothing here has been run against 
 
 4. `npm run pack`
    It runs `evenhub pack app.json dist -o trippy.ehpk --sdk-ver 0.0.16` and writes `trippy.ehpk`
-   at version 1.0.1. A version number cannot be used twice.
-5. `npx evenhub upload trippy.ehpk -m "$(cat listing/changelog-1.0.1.txt)"`
-   The changelog may be 500 characters at most; the file is 119.
+   at version 1.0.2. A version number cannot be used twice.
+5. `npx evenhub upload trippy.ehpk -m "$(cat listing/changelog-1.0.2.txt)"`
+   The changelog may be 500 characters at most; the file is 142.
 6. `npx evenhub update --description-file listing/description.txt`
    The command updates an unpublished app. If it refuses, paste the file in the portal (step 10).
-7. `npx evenhub promote 1.0.1 --to beta`
+7. `npx evenhub promote 1.0.2 --to beta`
    The CLI promotes to beta only. Public publishing stays in the portal.
-8. Update Trippy in the Even app and try 1.0.1 on the glasses once more before going on.
+8. Update Trippy in the Even app and try 1.0.2 on the glasses once more before going on.
 
 ## C. The listing (portal, https://hub.evenrealities.com)
 
@@ -57,7 +57,7 @@ what the plugin does:
 
 ## E. Submit for public review (portal)
 
-11. Builds, the tag of build 1.0.1, Public, Submit for review. The button stays grey until every
+11. Builds, the tag of build 1.0.2, Public, Submit for review. The button stays grey until every
     item of the checklist (screenshots, cover, category, description, privacy) is done.
     If the form has a field for notes to the reviewer, say there: no account is needed, a press on
     the Not linked screen (after the four tutorial pages, or a double press to skip them) or Try

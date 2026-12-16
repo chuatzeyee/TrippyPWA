@@ -53,10 +53,10 @@ describe('the day view', () => {
     expect(shownPage([ROOT, day('2027-03-13', 2), { view: 'menu' }])).toBe(2);
   });
 
-  it('a launch is the Menu over Home, marked so it lists Home; a double tap or its Home item leaves Home', () => {
+  it('a launch is the Menu over Home, marked so it lists Home; its Home item leaves Home, and a double tap asks to exit (it is the first page)', () => {
     expect(launchStack()).toEqual([ROOT, { view: 'menu', launch: true }]);
     expect(shownDate(launchStack())).toBe(null);
-    expect(navStep(launchStack(), { type: 'double' }, {})).toEqual({ stack: [ROOT], effect: null });
+    expect(navStep(launchStack(), { type: 'double' }, {})).toEqual({ stack: launchStack(), effect: 'exit' });
     const ctx = { picks: ['home', 'days', 'trips'], focus: 0 };
     expect(navStep(launchStack(), { type: 'tap' }, ctx)).toEqual({ stack: [ROOT], effect: null });
     expect(navStep(launchStack(), { type: 'tap' }, { ...ctx, focus: 1 }).stack).toEqual([ROOT, { view: 'days' }]);

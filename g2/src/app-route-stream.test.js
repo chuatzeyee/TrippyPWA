@@ -34,8 +34,9 @@ describe('the stream of readings', () => {
     if (name === 'the page closing') await made.app.reopen();
     if (name !== 'Unlink') {
       await made.flush();
-      // Opened again, the plugin stands on the launch Menu: a double press closes it to Home.
-      if (onRoute(made.bridge) || screenOf(made.bridge) === 'menu') await made.press(DOUBLE_TAP);
+      // Opened again, the plugin stands on the launch Menu: a press on Home opens it.
+      if (onRoute(made.bridge)) await made.press(DOUBLE_TAP);
+      if (screenOf(made.bridge) === 'menu') await made.press(TAP);
       await openRoute(made);
       expect(stateOf(made)).toBe('Ready');
     }

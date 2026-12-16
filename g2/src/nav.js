@@ -11,7 +11,7 @@
 //      planned ways there, its Options (below).
 //   3. Double tap goes back: from select mode, a menu, list or stop it closes to the day page under
 //      it; from the ways to a stop one step, to the list and then to the stop; from any day page
-//      that is not Home it goes Home; on Home it asks to exit.
+//      that is not Home it goes Home; on Home, and on the Menu a launch opens on, it asks to exit.
 //   4. Ends stop quietly: no wrap, no jump. No gesture writes anything.
 // The root is Home, the opening page of the home day (today on a live trip): a day frame with no
 // date and no page. Any other day page is { view: 'day', date, page }; a page of -1 asks for the
@@ -226,7 +226,8 @@ function hold(stack) {
 export function navStep(stack, input, ctx) {
   if (ctx.fixed) return moved(stack, input.type === 'tap' ? 'sync' : input.type === 'double' ? 'exit' : null);
   if (input.type === 'tap') return tap(stack, ctx);
-  if (input.type === 'double') return stack.length > 1 ? moved(pop(stack)) : moved(stack, 'exit');
+  // The Menu of a launch is the first page the wearer sees: a double tap there asks to exit, as on Home (Even Hub review, 1.0.1).
+  if (input.type === 'double') return stack.length > 1 && topOf(stack).launch !== true ? moved(pop(stack)) : moved(stack, 'exit');
   if (input.type === 'up' || input.type === 'down') return turn(stack, input.type === 'down' ? 1 : -1, ctx);
   return input.type === 'hold' ? hold(stack) : moved(stack);
 }

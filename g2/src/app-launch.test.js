@@ -25,13 +25,16 @@ describe('the launch page', () => {
     expect(headOf(bridge)).toBe('Home   Thu 11 Mar   Day 2 of 5');
   });
 
-  it('a double press closes it to Home, and the next one asks to exit', async () => {
+  it('a double press asks to exit with the system dialogue, here and on Home', async () => {
     const { bridge, press } = await launched();
-    await press(DOUBLE_TAP);
-    expect(screenOf(bridge)).toBe('day');
-    expect(bridge.calls.some(([name]) => name === 'exit')).toBe(false);
+    expect(bridge.words().foot).toMatch(/Exit$/);
     await press(DOUBLE_TAP);
     expect(bridge.calls.at(-1)).toEqual(['exit', 1]);
+    expect(screenOf(bridge)).toBe('menu');
+    await press(TAP);
+    expect(screenOf(bridge)).toBe('day');
+    await press(DOUBLE_TAP);
+    expect(bridge.calls.filter(([name]) => name === 'exit')).toEqual([['exit', 1], ['exit', 1]]);
   });
 
   it('its other items open as from any Menu', async () => {

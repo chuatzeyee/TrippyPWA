@@ -223,7 +223,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     shown = compose();
     // The Location page shows how the reading stands (never the reading itself).
     if (probe && PROBE_PAGES[probe.page] === 'location') probe = probeStep(probe, { location: position.stats() }, now());
-    const spec = probe ? probeScreen(probe, measure, look()) : tour.slide !== null ? tutorialScreen(tour.slide, shown.model, measure, look()) : shown.spec;
+    const spec = probe ? probeScreen(probe, measure, look()) : tour.slide !== null ? tutorialScreen(tour.slide, shown.model, measure, look(), tour.auto) : shown.spec;
     onChange(status());
     seek();
     routing.attend(topOf(stack), closed, shown.model.trip?.id ?? null);
@@ -303,7 +303,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const gated = gate(gates, input, now(), data.state.settings.tapGap);
     gates = gated.state;
     if (!gated.pass) return null;
-    if (tour.slide !== null) { tour.step(input); return render(); }   // a slide of the tutorial is up: the gesture is its own
+    if (tour.slide !== null) { if (tour.auto && input.type === 'double') return bridge.exit(EXIT_WITH_DIALOG); tour.step(input); return render(); }   // a slide is up: the gesture is its own; played by itself it is the first page, where the double tap asks to exit   // a slide of the tutorial is up: the gesture is its own
     const step = navStep(stack, input, context);
     stack = step.stack;
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);

@@ -86,8 +86,8 @@ function itemBoxes(t, menu, focus) {
 
 // The hints, ending at the right edge: the box starts where the measured words need it to, and
 // never within `clear` of the box of the items (the words are cut before that).
-function hintBox(t, boxEnd) {
-  const made = foot(t, [[WORDS.swipeMove, RANK.keep], [WORDS.tapOpen, RANK.keep], [WORDS.back, RANK.keep]]);
+function hintBox(t, boxEnd, launch) {
+  const made = foot(t, [[WORDS.swipeMove, RANK.keep], [WORDS.tapOpen, RANK.keep], [launch ? WORDS.exit : WORDS.back, RANK.keep]]);
   const least = boxEnd + MENU.foot.clear;
   const words = t.fit(made.content, RIGHT - least - MENU.foot.pad);
   const w = Math.ceil(t.width(words)) + MENU.foot.pad;
@@ -112,7 +112,7 @@ export function menuScreen(model, view, measure, look) {
   // Tutorial is the plugin's own item, the last of every Menu (tutorial.js).
   const menu = [...menuFor(model, placeOf(model, view.page).home && view.launch !== true), { id: 'tutorial', label: WORDS.tutorial }];
   const items = itemBoxes(t, menu, view.focus);
-  const hints = hintBox(t, items.frame.x + items.frame.w);
+  const hints = hintBox(t, items.frame.x + items.frame.w, view.launch === true);
   const date = t.one(model.today || model.day.dateLine);
   const dateX = centred(t, date);
   const { line, pips } = standing(model);

@@ -33,13 +33,15 @@ const quietly = async (work, otherwise) => { try { return await work(); } catch 
  */
 export function createTutorial({ bridge, backup, version }) {
   let slide = null;   // the slide that is up, null when none is
+  let auto = false;   // it plays by itself at a launch: it is the first page, so the double tap asks to exit (the app does), not Skip
   return {
     /** The slide to draw, or null. */
     get slide() { return slide; },
+    get auto() { return auto && slide !== null; },
     /** At a launch: starts the slides when this release has not shown them. */
     async launch() {
       const stored = (await quietly(() => bridge.getItem(TUTORIAL_KEY), '')) || (await quietly(() => backup?.getItem(TUTORIAL_KEY) ?? '', ''));
-      if (tutorialDue(stored, version)) slide = 0;
+      if (tutorialDue(stored, version)) { slide = 0; auto = true; }
     },
     /** The first slide is on the glasses: this release is not shown again by itself. */
     async seen() {
@@ -48,7 +50,7 @@ export function createTutorial({ bridge, backup, version }) {
       await quietly(() => backup?.setItem(TUTORIAL_KEY, version), false);
     },
     /** Picked in the Menu. */
-    replay() { slide = 0; },
+    replay() { slide = 0; auto = false; },
     step(input) { if (slide !== null) slide = tutorialStep(slide, input); },
   };
 }

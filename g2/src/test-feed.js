@@ -96,7 +96,7 @@ export function setupApp({ launch = false, stored = {}, at = MORNING, trips, ver
   const start = async () => {
     const result = await raw.start();
     await raw.settled();
-    if (screenOf(bridge) === 'menu') { await bridge.emit(DOUBLE_TAP); await raw.settled(); }
+    if (screenOf(bridge) === 'menu') { await bridge.emit(TAP); await raw.settled(); }
     return result;
   };
   const app = launch ? raw : { ...raw, start };

@@ -41,7 +41,12 @@ describe('the demo trip', () => {
   it('with the tutorial due the slides come first, then the offer, then the Menu', async () => {
     const { bridge, press } = await launched({ plugin: '1.0.1' });
     expect(screenOf(bridge)).toBe('tutorial');
+    // The slides are the first page of a fresh install: the double press asks to exit there too.
+    expect(bridge.words().foot).toBe('\u25cf Next \u2502 \u25cf\u25cf Exit');
     await press(DOUBLE_TAP);
+    expect(bridge.calls.at(-1)).toEqual(['exit', 1]);
+    expect(screenOf(bridge)).toBe('tutorial');
+    for (let i = 0; i < 4; i += 1) await press(TAP);
     expect(bridge.words().foot).toBe('\u25cf Demo \u2502 \u25cf\u25cf Exit');
     await press(TAP);
     expect(screenOf(bridge)).toBe('menu');
