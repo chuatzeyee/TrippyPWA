@@ -8,6 +8,7 @@ import { convert, canConvert } from '../data/currencies.js';
 import { getHomeCurrency, setHomeCurrency } from '../data/user-prefs.js';
 import { shortenTransitName } from '../data/transit-lines.js';
 import { isSingaporeTrip, sgTiles } from '../data/sg-transit.js';
+import { directionsHref, opensAppleMaps } from '../lib/directions-link.js';
 import { hotelSearchLinks, flightSearchLink, trackBookingClick } from '../services/booking-links.js';
 import { safeUrl, stayInfo, isBookedLeg, isBookedStay, flightTimeLine } from '../lib/trip-extras.js';
 import { logger } from '../lib/logger.js';
@@ -701,6 +702,8 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
   const mapsUrl = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0
     ? `https://maps.google.com/?q=${lat},${lng}`
     : '';
+  // From where the traveller is now to this stop, in the phone's own maps app.
+  const goUrl = directionsHref(activity, { apple: opensAppleMaps() });
 
   return `
     ${renderGettingThere(activity)}
@@ -717,7 +720,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
         </div>
         <div class="td-activity-title">${esc(activity.title)}</div>
         ${bookedFlightOf(activity) ? stopBookingHtml({ booking: { booked: true, ref: bookedFlightOf(activity).ref } }) : stopBookingHtml(activity)}
-        ${activity.venue_name ? `<div class="td-activity-venue">${esc(activity.venue_name)}${mapsUrl ? ` <a href="${mapsUrl}" target="_blank" rel="noopener" class="td-maps-link">Map ${ICONS.openInNew}</a>` : ''}</div>` : ''}
+        ${activity.venue_name ? `<div class="td-activity-venue">${esc(activity.venue_name)}${mapsUrl ? ` <a href="${mapsUrl}" target="_blank" rel="noopener" class="td-maps-link">Map ${ICONS.openInNew}</a>` : ''}${goUrl ? ` <a href="${esc(goUrl)}" target="_blank" rel="noopener" class="td-maps-link" data-directions>Directions ${ICONS.openInNew}</a>` : ''}</div>` : ''}
         ${activity.description ? `<div class="td-activity-desc">${esc(to12h(activity.description))}</div>` : ''}
         ${activity.tips ? `<div class="td-activity-tip">${esc(to12h(activity.tips))}</div>` : ''}
         ${activity.notes ? `<div class="td-activity-note"><span class="td-note-label">Your note</span> ${esc(to12h(activity.notes))}</div>` : ''}
