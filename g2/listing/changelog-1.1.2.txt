@@ -1,1 +1,0 @@
-1.1.2: With no usable position reading (indoors), a walk, a drive or a public transport journey now starts from the last position read within the hour, else from the stop before in your plan, and the page says which. A walk can also be asked for from a reading up to 500 m rough.
