@@ -10,7 +10,7 @@ const source = read('./index.ts');
 // The statements only: what a comment says is not what the code does.
 const code = source.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
 const head = source.slice(0, source.indexOf('\nimport '));
-const SHARED = ['route-request.mjs', 'route-geoapify.mjs', 'route-merge.mjs', 'route-answer.mjs', 'route-board.mjs'].map((name) => [name, read(`../_shared/${name}`)]);
+const SHARED = ['route-request.mjs', 'route-geoapify.mjs', 'route-merge.mjs', 'route-answer.mjs', 'route-board.mjs', 'route-transit.mjs', 'route-transit-google.mjs', 'route-transit-motis.mjs', 'route-transit-lines.mjs', 'route-transit-ask.mjs'].map((name) => [name, read(`../_shared/${name}`)]);
 
 describe('trip-route/index.ts: the log', () => {
   it('has one console call, the short name and code of logProblem', () => {
@@ -47,8 +47,18 @@ describe('trip-route/index.ts: secrets and settings', () => {
     expect(code).not.toMatch(/[0-9a-f]{32}/);
   });
 
-  it('reads exactly three settings', () => {
-    expect((code.match(/Deno\.env\.get\("([A-Z_]+)"\)/g) || []).sort()).toEqual(['Deno.env.get("GEOAPIFY_KEY")', 'Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")', 'Deno.env.get("SUPABASE_URL")']);
+  it('reads exactly five settings', () => {
+    expect((code.match(/Deno\.env\.get\("([A-Z_]+)"\)/g) || []).sort()).toEqual(['Deno.env.get("GEOAPIFY_KEY")', 'Deno.env.get("GOOGLE_ROUTES_KEY")', 'Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")', 'Deno.env.get("SUPABASE_URL")', 'Deno.env.get("TRANSITOUS_OFF")']);
+  });
+
+  it('reads the key for Google the same way, hands it to routeAnswer alone, and asks Transitous unless switched off', () => {
+    expect(code).toContain('const GOOGLE_ROUTES_KEY = Deno.env.get("GOOGLE_ROUTES_KEY") || "";');
+    expect(code.match(/GOOGLE_ROUTES_KEY/g).length).toBe(3);
+    expect(code).toContain('googleKey: GOOGLE_ROUTES_KEY,');
+    expect(code).toContain('const TRANSITOUS_ON = (Deno.env.get("TRANSITOUS_OFF") || "") !== "1";');
+    expect(code).toContain('transitous: TRANSITOUS_ON,');
+    expect(code).toContain('now: () => Date.now(),');
+    for (const word of ['googleapis', 'transitous.org', 'X-Goog']) expect(code, word).not.toContain(word);
   });
 
   it('makes the database client only when configured, so a missing setting answers "setup"', () => {
@@ -92,7 +102,7 @@ describe('trip-route/index.ts: what it imports and says', () => {
     expect(imports).toEqual(['https://deno.land/std@0.168.0/http/server.ts', 'https://esm.sh/@supabase/supabase-js@2', '../_shared/route-answer.mjs', '../_shared/route-request.mjs']);
     for (const [name, text] of SHARED) {
       const own = [...text.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
-      for (const path of own) expect(path, name).toMatch(/^\.\/route-(request|geoapify|merge|answer|board)\.mjs$/);
+      for (const path of own) expect(path, name).toMatch(/^\.\/route-(request|geoapify|merge|answer|board|transit|transit-google|transit-motis|transit-lines|transit-ask)\.mjs$/);
       expect(text, name).not.toMatch(/\bimport\s*\(/);
       expect(text, name).not.toMatch(/\brequire\s*\(/);
     }

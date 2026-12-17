@@ -64,7 +64,7 @@ describe('phoneView', () => {
     expect(facts(phoneView(status({ choice: 'session' }))).Shown).toBe('Chosen, until closed');
   });
 
-  const LOCATION_HELP = 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route.';
+  const LOCATION_HELP = 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route, a start or a journey.';
   const DIRECTIONS_HELP = PHONE_WORDS.directionsHelp;
 
   it('the five settings, each a pair with the stored value checked; Location and Directions have Off first and one plain line', () => {
@@ -105,7 +105,7 @@ describe('phoneView', () => {
   });
 
   it('the credit of the routing service and of the map data is always there, as plain text', () => {
-    const credit = `Powered by Geoapify (geoapify.com). Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`;
+    const credit = `Powered by Geoapify (geoapify.com). Public transport by Google and Transitous (transitous.org). Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`;
     expect(phoneView(status()).credit).toBe(credit);
     expect(phoneView(status({ linked: false, state: 'not-linked', synced: '', trips: [] })).credit).toBe(credit);
     expect(phoneView(status({ settings: { v: 1, rail: 'drawn', tapGap: 250, dim: true, location: true, directions: true } })).credit).toBe(credit);

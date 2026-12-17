@@ -1,0 +1,179 @@
+{
+ "routes": [
+  {
+   "legs": [
+    {
+     "steps": [
+      {
+       "distanceMeters": 12,
+       "staticDuration": "9s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 43,
+       "staticDuration": "36s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 5497,
+       "staticDuration": "1373s",
+       "transitDetails": {
+        "stopDetails": {
+         "arrivalStop": {
+          "name": "Hosp. Egas Moniz",
+          "location": {
+           "latLng": {
+            "latitude": 38.69847,
+            "longitude": -9.18838
+           }
+          }
+         },
+         "arrivalTime": "2026-12-17T07:42:02Z",
+         "departureStop": {
+          "name": "Rossio",
+          "location": {
+           "latLng": {
+            "latitude": 38.71331,
+            "longitude": -9.139619999999999
+           }
+          }
+         },
+         "departureTime": "2026-12-17T07:25:22Z"
+        },
+        "localizedValues": {
+         "arrivalTime": {
+          "time": {
+           "text": "7:42 AM"
+          },
+          "timeZone": "Europe/Lisbon"
+         },
+         "departureTime": {
+          "time": {
+           "text": "7:25 AM"
+          },
+          "timeZone": "Europe/Lisbon"
+         }
+        },
+        "headsign": "Caselas",
+        "transitLine": {
+         "name": "Hosp. Sta. Maria - Caselas",
+         "nameShort": "732",
+         "vehicle": {
+          "name": {
+           "text": "Bus"
+          },
+          "type": "BUS"
+         }
+        },
+        "stopCount": 13
+       },
+       "travelMode": "TRANSIT"
+      },
+      {
+       "distanceMeters": 2350,
+       "staticDuration": "569s",
+       "transitDetails": {
+        "stopDetails": {
+         "arrivalStop": {
+          "name": "Lg. Princesa",
+          "location": {
+           "latLng": {
+            "latitude": 38.695049999999995,
+            "longitude": -9.21457
+           }
+          }
+         },
+         "arrivalTime": "2026-12-17T07:56:28Z",
+         "departureStop": {
+          "name": "Hosp. Egas Moniz",
+          "location": {
+           "latLng": {
+            "latitude": 38.69847,
+            "longitude": -9.18838
+           }
+          }
+         },
+         "departureTime": "2026-12-17T07:46:59Z"
+        },
+        "localizedValues": {
+         "arrivalTime": {
+          "time": {
+           "text": "7:56 AM"
+          },
+          "timeZone": "Europe/Lisbon"
+         },
+         "departureTime": {
+          "time": {
+           "text": "7:46 AM"
+          },
+          "timeZone": "Europe/Lisbon"
+         }
+        },
+        "headsign": "Algés (Jardim)",
+        "transitLine": {
+         "name": "Pç. Figueira - Algés",
+         "nameShort": "15E",
+         "vehicle": {
+          "name": {
+           "text": "Tram"
+          },
+          "type": "TRAM"
+         }
+        },
+        "stopCount": 6
+       },
+       "travelMode": "TRANSIT"
+      },
+      {
+       "distanceMeters": 31,
+       "staticDuration": "23s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 37,
+       "staticDuration": "37s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 11,
+       "staticDuration": "10s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 71,
+       "staticDuration": "61s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 14,
+       "staticDuration": "11s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 14,
+       "staticDuration": "17s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 45,
+       "staticDuration": "51s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 51,
+       "staticDuration": "52s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 241,
+       "staticDuration": "183s",
+       "travelMode": "WALK"
+      }
+     ]
+    }
+   ],
+   "distanceMeters": 8417,
+   "duration": "2358s"
+  }
+ ]
+}

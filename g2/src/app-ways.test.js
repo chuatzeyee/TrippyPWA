@@ -26,7 +26,10 @@ describe('a ride', () => {
   it('with a named pick-up opens its facts with Pick up: no Start page, no find, nothing sent, however it is pressed', async () => {
     const made = await routed({ edit: onStop('Suizenji Garden', { transport_mode: 'taxi', transport_options: [TAXI] }) });
     await made.openStop('Suizenji Garden');
-    expect(footOf(made.bridge)).toContain(WORDS.tapOpen);
+    // The one way is listed under From here (Directions and Location are on), in focus: the second tap opens it.
+    expect(footOf(made.bridge)).toContain(WORDS.tapOptions);
+    await taps(made, TAP);
+    expect([screenOf(made.bridge), footOf(made.bridge).includes(WORDS.tapOpen)]).toEqual(['options', true]);
     await taps(made, TAP);
     expect(screenOf(made.bridge)).toBe('option');
     expect(heroOf(made)).toBe('Taxi');
@@ -43,7 +46,8 @@ describe('a way whose mode is the name of a line', () => {
     made.server.route = FOUND;
     await made.openStop('Suizenji Garden');
     await taps(made, TAP);
-    expect(rowsOf(made.bridge)[0]).toBe('Train  Wren Line  2 min');
+    // The row From here stands first; the list opens on the recommended way under it.
+    expect(rowsOf(made.bridge).slice(0, 2)).toEqual(['Transit  From here', 'Train  Wren Line  2 min']);
     expect(footOf(made.bridge)).toContain(WORDS.tapStart);
     await taps(made, TAP);
     expect(headOf(made.bridge)).toBe('Start   Suizenji Garden');
@@ -66,6 +70,8 @@ describe('a walk', () => {
   it('planned for a stop that is itself a journey is facts with no reason given: never Directions off while it is on', async () => {
     const made = await routed({ edit: onStop('Suizenji Garden', { category: 'transport', title: 'Airport bus to Harbour Terminal', transport_mode: 'walk', transport_options: [{ ...STROLL, label: 'Walk to the bus bay' }] }) });
     await made.openStop('Airport bus to Harbour Terminal');
+    expect(footOf(made.bridge)).toContain(WORDS.tapOptions);
+    await taps(made, TAP);
     expect(footOf(made.bridge)).toContain(WORDS.tapOpen);
     await taps(made, TAP);
     expect(screenOf(made.bridge)).toBe('option');
@@ -81,6 +87,8 @@ describe('a walk', () => {
     await made.openStop('Leave bags at the inn');
     expect(made.bridge.words().what).toContain('Leave bags at the inn');
     expect(JSON.stringify(made.bridge.words())).not.toContain('Not planned');
+    expect(footOf(made.bridge)).toContain(WORDS.tapOptions);
+    await taps(made, TAP);
     expect(footOf(made.bridge)).toContain(WORDS.tapRoute);
     await taps(made, TAP);
     expect(headOf(made.bridge).startsWith('Route')).toBe(true);
@@ -112,7 +120,7 @@ describe('a walk', () => {
     // The wearer is in another city: the walk of 12 minutes is hours away, and the page says so.
     const made = await routed({ reading: { latitude: 33.59, longitude: 130.41, accuracy: 9 }, edit: onStop('Suizenji Garden', { transport_mode: 'walk', transport_options: [STROLL] }) });
     await made.openStop('Suizenji Garden');
-    await taps(made, TAP);
+    await taps(made, TAP, TAP);
     expect(heroOf(made)).toBe('Ready');
     const [labels, values] = table(made);
     expect(labels[0]).toBe('Away');

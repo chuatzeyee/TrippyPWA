@@ -131,3 +131,97 @@ Probe once after the deploy, with public places only (each is one ask): a statio
 map writes with a macron and the plan without; a bus from a main station; a station by `train`
 from a square near it. Each should answer in under 3 s.
 
+
+## Public transport from where the wearer is (body version 3)
+
+A body of `"v": 3` is one thing, and anything else of that version gets 400:
+
+`{ "v": 3, "t", "from": { "lat", "lng" }, "to": { "lat", "lng" }, "mode": "transit" }`
+
+The answer is `{"v":1,"linked":true,"ok":true,"transit":{ "source", "minutes", "leave", "arrive",
+"wait", "steps": [...] }}`: walks, rides and changes in order, 8 steps at most
+(`_shared/route-transit.mjs` holds the shape). The refusals are the ones of every ask: `far`
+(more than 300 km in a straight line), `none`, `busy`, `setup`, `service`, and the unlinked answer.
+Bodies of `"v": 1` and `"v": 2` are answered as before; a plugin that asks `"v": 3` of the
+function as deployed today gets 400.
+
+- Reason with no journey: that of the last source asked. `none` only when that source answered
+  200 and had no journey; a Transitous that is over its limit, down or late reads `busy` or
+  `service`, also where Google answered that it has no timetable.
+- `minutes` of a ride: the span of its two clocks, `leaves` to `arrives`, each cut to its whole
+  minute (15:21:40 to 15:39:10 is 18; two times in one minute are 0). The glasses show the same.
+- `toward` of a ride: the name of the last stop of the run, whole. A headsign is read only when
+  the source names no last stop, or names it without a Latin letter where the headsign has one;
+  of a headsign that names both ends the last part, without a kind of service in brackets.
+- `lineName` of a ride with no `line`: the long name, or the short name that was too long to be
+  a code. Never the number of a trip.
+
+Two sources, asked in turn inside the 8 s of the function:
+
+1. Google Routes (`computeRoutes`, `travelMode` TRANSIT, 3 s at most), when `GOOGLE_ROUTES_KEY`
+   is set. It answered Singapore and Lisbon on 17 December 2026 and the body `{}` for Sapporo,
+   Tokyo and Shanghai.
+2. Transitous (`https://api.transitous.org/api/v5/plan`, no key, 5 s at most), when Google has
+   no journey, no key, refuses the key, is over its quota, fails or is late. It answered Sapporo,
+   Tokyo, Singapore and Lisbon, and nothing for Shanghai.
+3. Where the signs are not in Latin script (seven time zones, `LOCAL_TAGS` in
+   `_shared/route-transit-motis.mjs`) one more ask to Transitous in the language of the place
+   gives the name on the signs of each stop. It is left out when under 1.5 s remain; the answer
+   then has the Latin names alone.
+
+One count of `route_ask()` for such an ask, whichever sources are asked. No migration.
+
+Settings: `GOOGLE_ROUTES_KEY` (new, optional) and `TRANSITOUS_OFF` (new, optional: `1` stops
+every request to Transitous, for the day its operators ask for fewer). With no key and
+Transitous off the answer is `setup`, before the count. `GEOAPIFY_KEY` is not needed for
+version 3.
+
+Ship order (only the owner can do these):
+
+1. In the Google Cloud console: enable the Routes API for the project of the key, restrict the
+   key to the Routes API, and set a daily cap on `ComputeRoutes` requests under Quotas. The
+   function's own limit is 2500 asks a day for everyone, which is more than a free allowance
+   may hold in a month; at the cap Google answers 429 and Transitous is asked instead, so the
+   cap costs nothing but the Google answers. Check which SKU a transit request is billed as.
+2. `supabase secrets set --env-file <file holding the line GOOGLE_ROUTES_KEY=<key>>` (the key is
+   in `~/google-routes-key.txt`; keep it out of the shell history and out of the repo).
+3. `cd /home/dmgadmin/travel/dev && supabase functions deploy trip-route --no-verify-jwt`
+4. The PWA with the privacy pages (two new recipients of the two positions of an ask: Google,
+   and Transitous, a community service), then the plugin.
+
+What passes through: the position of the phone and of the stop, once per ask, to Google in the
+body of the request and to Transitous in its address, with the name of the app and a contact
+address as `User-Agent` (their usage policy asks for it). Neither is stored or logged here. The
+log holds the source, a status, a count and the milliseconds, for example
+`trip-route: transit google 200 0 steps 310 ms`, `trip-route: transit transitous 200 5 steps 1800 ms`,
+`trip-route: transit names 200 5 stops 700 ms`. A status in place of 200 on the Google line is
+the thing to look for after the deploy: 403 is a key that is refused or an API not enabled.
+
+Read from live answers of 17 December 2026 (the fixtures of `_shared/fixtures/transit`):
+
+- Google: a ride names its line, vehicle, headsign, both stops, the count of stops, both times
+  and their time zone. No stop between, so `before` is `""`; one name for a stop, so `local` is
+  `""`; no station code.
+- Transitous: `language=en` gives Latin names (`ODORI`, written `Odori` here), `language=ja`
+  the names on the signs, and no language a mix. A stop carries its code where the timetable
+  has one (`DT32`, `G16`). The Sapporo subway comes with the number of the trip in place of the
+  line, so `_shared/route-transit-lines.mjs` names the line from the two ends of the run.
+- Transitous finds nothing for Sapporo Station to the zoo with its own 15 minutes on foot at
+  either end; the request says 30.
+
+Not proven without a live call, to check once after the deploy with public places only (each is
+one ask against the account that asks):
+
+- That Google accepts the request as the function sends it from Deno (the same body and field
+  mask as the probe, which was sent from another program), and how long it takes.
+- That Transitous accepts the `User-Agent` of the app and answers inside 5 s from where the
+  function runs. The probes took 0.7 to 1.8 s from elsewhere.
+- What Google answers for a metro ride in Singapore (the three live answers were buses and a
+  tram): whether `nameShort` is a code of 6 characters or fewer. A longer one is written as the
+  line name with no code.
+- The names on the signs in Korean, Chinese and Thai: only Japanese was seen.
+- A journey past midnight, and one in a place with summer time (the clocks are worked out from
+  the time zone the source names, by the runtime).
+
+Probe: a station to an airport in Singapore (expect `"source":"google"`), a main station to a
+park in Sapporo (expect `"source":"transitous"`, lines `N`, `T` or `H`, and `local` filled).

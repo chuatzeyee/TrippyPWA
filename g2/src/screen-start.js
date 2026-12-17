@@ -17,8 +17,7 @@
 //     the tap does nothing.
 //   Too far to look (the wearer is more than 50 km from the stop and the plan gives no place): how
 //     far off the stop lies in large figures, the facts of the way, and no tap.
-//   Transit (view.transit): the service gives no steps of a ride that could be read honestly, so the
-//     page says so, with how far off the start lies and the way the plan goes on from there.
+//   Transit in the list opens the journey by public transport to the stop itself (screen-transit.js).
 // Labelled facts only; every text is fitted here.
 import { fitter } from './text-fit.js';
 import { WORDS, ICON } from './words.js';
@@ -44,9 +43,9 @@ function wayBoxes(ways, focus, edge) {
 }
 
 /**
- * The Start page of one way, or its Transit page.
+ * The Start page of one way.
  * @param {object} model  a HudModel in state 'ready'
- * @param {{ facts: object, opt: number, focus?: number, transit?: boolean, start: object }} view
+ * @param {{ facts: object, opt: number, focus?: number, start: object }} view
  *   start: { name, state, ways, away, why, retry, wait, busy } from app-route.js (busy: { limit, again }|null): state is found, asking, idle,
  *   unfound, failed, offline, busy, setup, no-position, far or off (a switch is off: why says which); wait: a tap finds again, but not yet;
  *   ways: the ways offered, [] unless found; away: { distance, words }|null; retry: a tap finds again now; again: it will once a wait is over
@@ -59,28 +58,27 @@ export function startScreen(model, view, measure, look) {
   const option = facts.options[view.opt] ?? facts.options[0];
   const room = whatRoom(drawn);
   const found = start.state === 'found';
-  const listed = found && !view.transit && start.ways.length > 1;
+  const listed = found && start.ways.length > 1;
   const focus = listed ? Math.min(Math.max(Number.isInteger(view.focus) ? view.focus : 0, 0), start.ways.length - 1) : 0;
   const far = start.state === 'far';
-  const word = view.transit ? S.transit : found || far ? start.away?.distance || S.start : start.state === 'off' ? t.one(option.word) : STATE_WORDS[start.state] ?? S.failed;
+  const word = found || far ? start.away?.distance || S.start : start.state === 'off' ? t.one(option.word) : STATE_WORDS[start.state] ?? S.failed;
   const title = titleLines(t, start.name, room).lines;
   // The facts of the way on one line; the cost gives way first, never half of it.
   const planned = (parts) => parts.map(t.one).filter(Boolean).join(GAP);
   const whole = planned([option.word, option.line, option.duration, option.cost]);
   const where = t.fit(t.width(whole) <= room ? whole : planned([option.word, option.line, option.duration]), room);
-  const pairs = view.transit ? [[S.away, start.away?.words], [S.steps, S.notOffered], [S.plan, planned([option.word, option.line])], [H.to, option.to]]
-    : found ? [[S.way, S[start.ways[0]]], [S.away, start.away?.words], [H.to, option.to]]
+  const pairs = found ? [[S.way, S[start.ways[0]]], [S.away, start.away?.words], [H.to, option.to]]
       : start.state === 'busy' ? [[R.limit, start.busy?.limit], [R.again, start.busy?.again], [H.to, option.to]]
         : start.state === 'failed' ? [[R.service, R.noAnswer], [H.to, option.to]]
           : far ? [[S.away, start.away?.words], [H.to, option.to]]
             : [[H.to, option.to], [WORDS.routeLabel, start.why?.route], [WORDS.switchLabel, start.why?.how]];
-  const waits = start.wait === true && !found && !view.transit ? [[R.retry, R.retryAfter]] : [];
+  const waits = start.wait === true && !found ? [[R.retry, R.retryAfter]] : [];
   const rows = listed ? [] : [...pairs, ...waits].map(([label, value]) => ({ label, words: t.fit(t.one(value ?? ''), VALUE_ROOM) })).filter((row) => row.words);
   // The tap stays the find while a wait runs (start.again), so it works the moment the wait is over; the footer offers it only when it finds now.
-  const picks = view.transit ? [] : found ? start.ways : start.retry || start.again ? ['find'] : [];
+  const picks = found ? start.ways : start.retry || start.again ? ['find'] : [];
   const tap = !picks.length ? '' : picks[focus] === 'find' ? (!start.retry ? '' : start.state === 'idle' ? WORDS.tapFind : WORDS.tapRetry) : picks[focus] === 'transit' ? WORDS.tapOpen : WORDS.tapRoute;
-  const top = header(t, model, look, [view.transit ? S.transit : S.start, facts.title], { withPips: false });
-  const bottom = foot(t, [[listed ? WORDS.swipeMove : '', RANK.keep], [tap, RANK.keep], [WORDS.back, RANK.keep], [(found && !view.transit && start.ways.some((way) => way !== 'transit')) || (picks[0] === 'find' && start.retry === true && start.sends === true) ? WORDS.sendsPosition : '', RANK.page]]);
+  const top = header(t, model, look, [S.start, facts.title], { withPips: false });
+  const bottom = foot(t, [[listed ? WORDS.swipeMove : '', RANK.keep], [tap, RANK.keep], [WORDS.back, RANK.keep], [(found && start.ways.some((way) => way !== 'transit')) || (picks[0] === 'find' && start.retry === true && start.sends === true) ? WORDS.sendsPosition : '', RANK.page]]);
   const edge = drawn ? GRID.edge : DOTS_GRID.edge;
   const under = listed ? wayBoxes(start.ways, focus, drawn ? GRID.gutter : DOTS_GRID.edge) : tableBoxes(rows, edge);
   const more = { picks, focus };

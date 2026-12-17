@@ -37,7 +37,7 @@ describe('a way that names where it starts', () => {
     expect([topOf(opened.stack), opened.effect]).toEqual([{ view: 'start', stop: 'stop:x', opt: 0 }, 'find']);
     const tapOn = (focus, picks = ['walk', 'transit', 'drive']) => navStep(opened.stack, TAP, { picks, focus });
     expect([topOf(tapOn(2).stack), tapOn(2).effect]).toEqual([{ view: 'route', key: 'stop:x', opt: 0, way: 'drive', page: 0 }, 'ask']);
-    expect([topOf(tapOn(1).stack), tapOn(1).effect]).toEqual([{ view: 'option', key: 'stop:x', opt: 0, transit: true }, null]);
+    expect([topOf(tapOn(1).stack), tapOn(1).effect]).toEqual([{ view: 'transit', key: 'stop:x', opt: 0, step: 0, over: true, page: 0 }, null]);
     // The tap on the page itself is another effect: it alone may look round the wearer (start.js).
     expect(tapOn(0, ['find']).effect).toBe('seek');
     expect(tapOn(0, []).stack).toBe(opened.stack);

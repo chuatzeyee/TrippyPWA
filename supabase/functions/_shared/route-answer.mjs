@@ -11,6 +11,8 @@
 import { ROUTE_LIMITS, readRequest, straightMetres } from "./route-request.mjs";
 import { geoapifyUrl, readGeoapify } from "./route-geoapify.mjs";
 import { mergeTinySteps } from "./route-merge.mjs";
+import { TRANSIT_LIMITS, transitBody } from "./route-transit.mjs";
+import { askTransit, canAskTransit } from "./route-transit-ask.mjs";
 import { placesUrl, readPlaces, BOARD_LIMITS, namesPlace, rideMode, asksByName, preferredOf } from "./route-board.mjs";
 
 /** The twelve kinds a step may have on the wire. */
@@ -233,6 +235,22 @@ async function countRefused(verdict, userId, deps) {
   }
 }
 
+const straightLimit = (mode) => (mode === "transit" ? TRANSIT_LIMITS.straightM : mode === "drive" ? ROUTE_LIMITS.driveStraightM : ROUTE_LIMITS.straightM);
+
+// Version 3, a journey by public transport: its own sources (./route-transit-ask.mjs), the same
+// link and the same count. One count, whichever sources are asked. Without a key for Google and
+// with Transitous switched off there is nothing to ask: "setup", before the count.
+async function transitReply(asked, userId, deps) {
+  if (!canAskTransit(deps) || typeof deps.now !== "function") {
+    deps.log("no transit source", "");
+    return refusedReply("setup");
+  }
+  const verdict = await counted(userId, deps);
+  if (verdict !== "ok") return countRefused(verdict, userId, deps);
+  const found = await askTransit(asked.from, asked.to, deps);
+  return found.ok ? reply(200, transitBody(found.transit)) : refusedReply(found.reason);
+}
+
 /**
  * From a request to its answer, each check failing closed, in the order of the contract:
  * method, body, token, straight line, configuration, link, key, a boarding point that can be
@@ -242,6 +260,8 @@ async function countRefused(verdict, userId, deps) {
  * twice: limit, Places, the match, limit, routing. No match answers "unfound" and routes nowhere.
  * A body of version 2 is either a find (limit, Places, the match: the place is the answer) or a
  * route by a way (walk or drive; a drive has a longer straight line): one count each.
+ * A body of version 3 is a journey by public transport (300 km in a straight line at most): link,
+ * a source to ask, limit, then Google Routes and Transitous in turn. It needs no deps.key.
  * @param {{ method: string, text: unknown }} request  text: the body read with a cap, null when
  *   it was too long or could not be read
  * @param {object} deps
@@ -252,6 +272,9 @@ async function countRefused(verdict, userId, deps) {
  * @param {(userId: string) => Promise<{ data: unknown, code?: unknown }>} deps.ask  route_ask()
  * @param {(userId: string) => Promise<{ data: unknown, code?: unknown }>} [deps.again]  route_again(),
  *   asked only after route_ask() refused at a limit
+ * @param {string} [deps.googleKey]    GOOGLE_ROUTES_KEY, '' when not set (version 3 alone)
+ * @param {boolean} [deps.transitous]  whether Transitous may be asked (version 3 alone)
+ * @param {() => number} [deps.now]    the clock in milliseconds (version 3 alone)
  * @param {Function} deps.fetchImpl
  * @param {(ms: number) => AbortSignal} deps.timeout
  * @param {(what: string, code: string | number) => void} deps.log
@@ -265,7 +288,7 @@ export async function routeAnswer(request, deps) {
   if (!asked.ok) return reply(400, BAD_REQUEST_BODY);
   if (!asked.token) return reply(200, NOT_LINKED_BODY);
   // Before the database: the function is no general router, whoever asks.
-  if (asked.to && straightMetres(asked.from, asked.to) > (asked.mode === "drive" ? ROUTE_LIMITS.driveStraightM : ROUTE_LIMITS.straightM)) return refusedReply("far");
+  if (asked.to && straightMetres(asked.from, asked.to) > straightLimit(asked.mode)) return refusedReply("far");
 
   try {
     if (!deps.configured) {
@@ -278,6 +301,7 @@ export async function routeAnswer(request, deps) {
       return refusedReply("service");
     }
     if (!link.userId) return reply(200, NOT_LINKED_BODY);
+    if (asked.mode === "transit") return await transitReply(asked, link.userId, deps);
     if (!deps.key) {
       deps.log("no key", "");
       return refusedReply("setup");

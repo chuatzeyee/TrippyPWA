@@ -91,6 +91,17 @@ function readSecond(body, token) {
   return { ok: true, token, from, to, board: null, find: null, near: null, mode: body.mode };
 }
 
+// Version 3 (the plugin that shows transit steps), one body: a journey by public transport from where the wearer is,
+//   { "v": 3, "t", "from": { lat, lng }, "to": { lat, lng }, "mode": "transit" }
+// and no other way: a walk or a drive is asked for with version 2. A function deployed before
+// version 3 answers 400, and the plugin shows the facts of the plan.
+function readThird(body, token) {
+  const from = pointOf(body.from);
+  const to = pointOf(body.to);
+  if (!from || !to || body.mode !== "transit" || body.board !== undefined || body.find !== undefined || body.near !== undefined) return BAD_REQUEST;
+  return { ok: true, token, from, to, board: null, find: null, near: null, mode: "transit" };
+}
+
 /**
  * Reads the text of a request body: { "v": 1, "t": "<64 hex>", "from": { lat, lng } } with exactly
  * one of "to": { lat, lng } (a walk to that point) and "board": { "name", "mode" } (a walk to the
@@ -98,9 +109,10 @@ function readSecond(body, token) {
  * request. No other key is read. A malformed token is no error: it reads as token '' (a link that
  * is not there), as the calendar feed does. A body of version 2 is read by readSecond above: it
  * says `find` and `near` (where a journey starts, looked for by name near a place of the plan) or
- * `mode` beside `from` and `to` (a route by that way).
+ * `mode` beside `from` and `to` (a route by that way). A body of version 3 is read by readThird:
+ * `from`, `to` and `mode` "transit".
  * @param {unknown} text  the body as sent, or anything else when it could not be read
- * @returns {{ ok: true, token: string, from: { lat: number, lng: number }, to: { lat: number, lng: number } | null, board: { name: string, mode: string } | null, find?: { name: string, mode: string } | null, near?: { lat: number, lng: number } | null, mode?: 'walk'|'drive' } | { ok: false, reason: 'request' }}
+ * @returns {{ ok: true, token: string, from: { lat: number, lng: number }, to: { lat: number, lng: number } | null, board: { name: string, mode: string } | null, find?: { name: string, mode: string } | null, near?: { lat: number, lng: number } | null, mode?: 'walk'|'drive'|'transit' } | { ok: false, reason: 'request' }}
  */
 export function readRequest(text) {
   if (typeof text !== "string") return BAD_REQUEST;
@@ -111,8 +123,9 @@ export function readRequest(text) {
   } catch {
     return BAD_REQUEST;
   }
-  if (!isRecord(body) || (body.v !== 1 && body.v !== 2)) return BAD_REQUEST;
+  if (!isRecord(body) || (body.v !== 1 && body.v !== 2 && body.v !== 3)) return BAD_REQUEST;
   if (body.v === 2) return readSecond(body, typeof body.t === "string" && ROUTE_TOKEN_PATTERN.test(body.t) ? body.t : "");
+  if (body.v === 3) return readThird(body, typeof body.t === "string" && ROUTE_TOKEN_PATTERN.test(body.t) ? body.t : "");
   const from = pointOf(body.from);
   const hasTo = body.to !== undefined;
   const hasBoard = body.board !== undefined;

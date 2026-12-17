@@ -13,7 +13,11 @@ describe('the plan on the glasses', () => {
   it('a ride option with no named pick-up opens as facts, and a tap sends nothing', async () => {
     const made = await routed({ edit: onStop({ transport_mode: 'taxi', transport_options: [{ mode: 'taxi', label: 'Taxi to Harbour St', duration: '9 min', cost: '$12-15' }] }) });
     await made.openStop('Ramen lunch');
-    expect(footOf(made.bridge)).toContain(WORDS.tapOpen);
+    // With Directions and Location on the one way is listed under From here, in focus: a second tap opens it.
+    expect(footOf(made.bridge)).toContain(WORDS.tapOptions);
+    await made.press(TAP);
+    await made.flush();
+    expect(screenOf(made.bridge)).toBe('options');
     await made.press(TAP);
     expect(screenOf(made.bridge)).toBe('option');
     const words = made.bridge.words();

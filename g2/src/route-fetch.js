@@ -3,10 +3,14 @@
 // for a planned way, the name of its boarding point in place of the stop's position) go
 // in the body of one POST to Trippy's route function, which passes them to the routing service
 // (Geoapify, working on OpenStreetMap data). Called by route.js alone, once for each tap on Ask.
+// A journey by public transport (a body of version 3, called by transit.js alone, once for each tap
+// on Ask there) carries the same two positions; the function passes them to Google and, when
+// Google has no route, to Transitous.
 // Never throws and never logs: the body holds the code of the link and two positions. The address
 // holds neither. A string body with no header is a simple request (text/plain), so no preflight.
 import { readRouteAnswer, ROUTE_LIMITS } from '../../js/lib/hud-route.js';
 import { readStartAnswer } from '../../js/lib/hud-start.js';
+import { readTransitAnswer } from '../../js/lib/hud-transit.js';
 
 const PATH = '/functions/v1/trip-route';
 
@@ -63,3 +67,18 @@ export async function fetchRoute({ origin, token, from, to, board = null, mode =
   }
 }
 
+
+/**
+ * One request for a journey by public transport from where the phone is to a stop, leaving now.
+ * A body of version 3: a function deployed before it answers 400, which reads as failed.
+ * @param {{ origin: string, token: string, from: { lat: number, lng: number }, to: { lat: number, lng: number }, fetchImpl: Function }} given
+ * @returns {Promise<{ kind: 'transit', transit: object } | { kind: 'unlinked' } | { kind: 'refused', reason: string, again?: number, limit?: string } | { kind: 'offline' } | { kind: 'failed' }>}
+ */
+export async function fetchTransit({ origin, token, from, to, fetchImpl }) {
+  try {
+    const body = JSON.stringify({ v: 3, t: token, from: pointOf(from), to: pointOf(to), mode: 'transit' });
+    return await post(origin, body, fetchImpl, readTransitAnswer);
+  } catch {
+    return { kind: 'offline' };
+  }
+}

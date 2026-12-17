@@ -7,6 +7,7 @@
 // the countdown and the distance.
 import { fitter } from './text-fit.js';
 import { WORDS } from './words.js';
+import { listsWays } from './nav.js';
 import { placeOf } from './day-pages.js';
 import { HUD_WORDS as H } from '../../js/lib/hud-rows.js';
 import { COLOR, RANK, page, header, foot, pageWords, isDrawn } from './layout.js';
@@ -55,11 +56,14 @@ function footParts(at, pages, facts, toHome, tap) {
   ];
 }
 
-// What the tap opens, when it is not the way forward: the ways to the stop, its one way, or its walk.
+// What the tap opens, when it is not the way forward: the ways to the stop (a list also for one
+// way, when From here stands over it: listsWays of nav.js), its one way, its walk,
+// or its journey by public transport when it lies beyond a walk.
 function tapWords(view) {
-  if (view.options > 1) return WORDS.tapOptions;
+  if (listsWays(view)) return WORDS.tapOptions;
   if (view.options === 1) return view.routeOpts?.includes(0) ? WORDS.tapRoute : WORDS.tapOpen;
-  return view.routable === true ? WORDS.tapRoute : null;
+  if (view.routable === true) return WORDS.tapRoute;
+  return view.transitable === true ? WORDS.tapTransit : null;
 }
 
 /**
@@ -68,7 +72,8 @@ function tapWords(view) {
  * @param {{ facts: object, page?: number, under?: number|null, routable?: boolean, options?: number, routeOpts?: number[] }} view
  *   facts from stopFacts (js/lib/hud-days.js) for the row on screen; a page below zero is the last;
  *   under: the page of the day view under the stop (null is its opening page); routable: a tap
- *   opens the walking route of the stop (app-route.js says when)
+ *   opens the walking route of the stop (app-route.js says when); transitable: it opens the
+ *   journey by public transport
  * @param {{ rail: string, dim: boolean, face?: boolean }} look  dim greys the time of a row that
  *   has passed; face says the display face has loaded
  * @returns {object} a page spec; `pages` and `page` say where the facts stand. The box of the facts

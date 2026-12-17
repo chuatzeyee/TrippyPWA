@@ -1,0 +1,695 @@
+{
+ "from": {
+  "name": "START",
+  "lat": 43.0687,
+  "lon": 141.3508,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "to": {
+  "name": "END",
+  "lat": 43.0513,
+  "lon": 141.3075,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "direct": [],
+ "itineraries": [
+  {
+   "duration": 2760,
+   "startTime": "2026-12-18T01:01:00Z",
+   "endTime": "2026-12-18T01:47:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 480,
+     "startTime": "2026-12-18T01:01:00Z",
+     "endTime": "2026-12-18T01:09:00Z",
+     "distance": 468.0,
+     "from": {
+      "name": "START",
+      "lat": 43.0687,
+      "lon": 141.3508,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:01:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "さっぽろ",
+      "stopId": "jp-japan-rail_8403",
+      "lat": 43.066254,
+      "lon": 141.35391,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:09:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 120,
+     "startTime": "2026-12-18T01:09:00Z",
+     "endTime": "2026-12-18T01:11:00Z",
+     "headsign": "福住",
+     "routeId": "jp-japan-rail_4820311",
+     "routeType": 106,
+     "agencyName": "札幌市交通局",
+     "routeShortName": "4820311",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "4820311",
+     "cancelled": false,
+     "from": {
+      "name": "さっぽろ",
+      "stopId": "jp-japan-rail_8403",
+      "lat": 43.066254,
+      "lon": 141.35391,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:09:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:11:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "栄町(北海道)",
+      "stopId": "jp-japan-rail_8432",
+      "lat": 43.113006999999996,
+      "lon": 141.36713000000003,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T00:57:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "福住",
+      "stopId": "jp-japan-rail_8443",
+      "lat": 43.02185,
+      "lon": 141.40288,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:23:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": []
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T01:11:00Z",
+     "endTime": "2026-12-18T01:13:00Z",
+     "cancelled": false,
+     "from": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:11:00Z",
+      "departure": "2026-12-18T01:11:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:13:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 300,
+     "startTime": "2026-12-18T01:13:00Z",
+     "endTime": "2026-12-18T01:18:00Z",
+     "headsign": "宮の沢",
+     "routeId": "jp-japan-rail_4818651",
+     "routeType": 106,
+     "agencyName": "札幌市交通局",
+     "routeShortName": "4818651",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "4818651",
+     "cancelled": false,
+     "from": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:13:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:18:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "新さっぽろ",
+      "stopId": "jp-japan-rail_8431",
+      "lat": 43.038857,
+      "lon": 141.47397999999998,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T00:54:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "宮の沢",
+      "stopId": "jp-japan-rail_8414",
+      "lat": 43.089504,
+      "lon": 141.27796999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:29:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "西１１丁目",
+       "stopId": "jp-japan-rail_8421",
+       "lat": 43.05872,
+       "lon": 141.34138000000002,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:15:00Z",
+       "departure": "2026-12-18T01:15:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "西１８丁目",
+       "stopId": "jp-japan-rail_8420",
+       "lat": 43.057235999999996,
+       "lon": 141.33035,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:17:00Z",
+       "departure": "2026-12-18T01:17:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 1740,
+     "startTime": "2026-12-18T01:18:00Z",
+     "endTime": "2026-12-18T01:47:00Z",
+     "distance": 2069.0,
+     "from": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:18:00Z",
+      "departure": "2026-12-18T01:18:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 43.0513,
+      "lon": 141.3075,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:47:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 3000,
+   "startTime": "2026-12-18T01:04:00Z",
+   "endTime": "2026-12-18T01:54:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 960,
+     "startTime": "2026-12-18T01:04:00Z",
+     "endTime": "2026-12-18T01:20:00Z",
+     "distance": 1096.0,
+     "from": {
+      "name": "START",
+      "lat": 43.0687,
+      "lon": 141.3508,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:04:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:20:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 300,
+     "startTime": "2026-12-18T01:20:00Z",
+     "endTime": "2026-12-18T01:25:00Z",
+     "headsign": "宮の沢",
+     "routeId": "jp-japan-rail_4818661",
+     "routeType": 106,
+     "agencyName": "札幌市交通局",
+     "routeShortName": "4818661",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "4818661",
+     "cancelled": false,
+     "from": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:20:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:25:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "新さっぽろ",
+      "stopId": "jp-japan-rail_8431",
+      "lat": 43.038857,
+      "lon": 141.47397999999998,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:01:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "宮の沢",
+      "stopId": "jp-japan-rail_8414",
+      "lat": 43.089504,
+      "lon": 141.27796999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:36:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "西１１丁目",
+       "stopId": "jp-japan-rail_8421",
+       "lat": 43.05872,
+       "lon": 141.34138000000002,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:22:00Z",
+       "departure": "2026-12-18T01:22:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "西１８丁目",
+       "stopId": "jp-japan-rail_8420",
+       "lat": 43.057235999999996,
+       "lon": 141.33035,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:24:00Z",
+       "departure": "2026-12-18T01:24:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 1740,
+     "startTime": "2026-12-18T01:25:00Z",
+     "endTime": "2026-12-18T01:54:00Z",
+     "distance": 2069.0,
+     "from": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:25:00Z",
+      "departure": "2026-12-18T01:25:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 43.0513,
+      "lon": 141.3075,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:54:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 2760,
+   "startTime": "2026-12-18T01:08:00Z",
+   "endTime": "2026-12-18T01:54:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 480,
+     "startTime": "2026-12-18T01:08:00Z",
+     "endTime": "2026-12-18T01:16:00Z",
+     "distance": 468.0,
+     "from": {
+      "name": "START",
+      "lat": 43.0687,
+      "lon": 141.3508,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:08:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "さっぽろ",
+      "stopId": "jp-japan-rail_8403",
+      "lat": 43.066254,
+      "lon": 141.35391,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:16:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 120,
+     "startTime": "2026-12-18T01:16:00Z",
+     "endTime": "2026-12-18T01:18:00Z",
+     "headsign": "福住",
+     "routeId": "jp-japan-rail_4820321",
+     "routeType": 106,
+     "agencyName": "札幌市交通局",
+     "routeShortName": "4820321",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "4820321",
+     "cancelled": false,
+     "from": {
+      "name": "さっぽろ",
+      "stopId": "jp-japan-rail_8403",
+      "lat": 43.066254,
+      "lon": 141.35391,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:16:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:18:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "栄町(北海道)",
+      "stopId": "jp-japan-rail_8432",
+      "lat": 43.113006999999996,
+      "lon": 141.36713000000003,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:05:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "福住",
+      "stopId": "jp-japan-rail_8443",
+      "lat": 43.02185,
+      "lon": 141.40288,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:30:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": []
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T01:18:00Z",
+     "endTime": "2026-12-18T01:20:00Z",
+     "cancelled": false,
+     "from": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:18:00Z",
+      "departure": "2026-12-18T01:18:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:20:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 300,
+     "startTime": "2026-12-18T01:20:00Z",
+     "endTime": "2026-12-18T01:25:00Z",
+     "headsign": "宮の沢",
+     "routeId": "jp-japan-rail_4818661",
+     "routeType": 106,
+     "agencyName": "札幌市交通局",
+     "routeShortName": "4818661",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "4818661",
+     "cancelled": false,
+     "from": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:20:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:25:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "新さっぽろ",
+      "stopId": "jp-japan-rail_8431",
+      "lat": 43.038857,
+      "lon": 141.47397999999998,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:01:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "宮の沢",
+      "stopId": "jp-japan-rail_8414",
+      "lat": 43.089504,
+      "lon": 141.27796999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:36:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "西１１丁目",
+       "stopId": "jp-japan-rail_8421",
+       "lat": 43.05872,
+       "lon": 141.34138000000002,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:22:00Z",
+       "departure": "2026-12-18T01:22:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "西１８丁目",
+       "stopId": "jp-japan-rail_8420",
+       "lat": 43.057235999999996,
+       "lon": 141.33035,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:24:00Z",
+       "departure": "2026-12-18T01:24:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 1740,
+     "startTime": "2026-12-18T01:25:00Z",
+     "endTime": "2026-12-18T01:54:00Z",
+     "distance": 2069.0,
+     "from": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:25:00Z",
+      "departure": "2026-12-18T01:25:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 43.0513,
+      "lon": 141.3075,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:54:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 3000,
+   "startTime": "2026-12-18T01:11:00Z",
+   "endTime": "2026-12-18T02:01:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 960,
+     "startTime": "2026-12-18T01:11:00Z",
+     "endTime": "2026-12-18T01:27:00Z",
+     "distance": 1096.0,
+     "from": {
+      "name": "START",
+      "lat": 43.0687,
+      "lon": 141.3508,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:11:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:27:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 300,
+     "startTime": "2026-12-18T01:27:00Z",
+     "endTime": "2026-12-18T01:32:00Z",
+     "headsign": "宮の沢",
+     "routeId": "jp-japan-rail_4818671",
+     "routeType": 106,
+     "agencyName": "札幌市交通局",
+     "routeShortName": "4818671",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "4818671",
+     "cancelled": false,
+     "from": {
+      "name": "大通",
+      "stopId": "jp-japan-rail_8404",
+      "lat": 43.060722000000005,
+      "lon": 141.35532000000003,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:27:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:32:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "新さっぽろ",
+      "stopId": "jp-japan-rail_8431",
+      "lat": 43.038857,
+      "lon": 141.47397999999998,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:08:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "宮の沢",
+      "stopId": "jp-japan-rail_8414",
+      "lat": 43.089504,
+      "lon": 141.27796999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:43:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "西１１丁目",
+       "stopId": "jp-japan-rail_8421",
+       "lat": 43.05872,
+       "lon": 141.34138000000002,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:29:00Z",
+       "departure": "2026-12-18T01:29:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "西１８丁目",
+       "stopId": "jp-japan-rail_8420",
+       "lat": 43.057235999999996,
+       "lon": 141.33035,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:31:00Z",
+       "departure": "2026-12-18T01:31:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 1740,
+     "startTime": "2026-12-18T01:32:00Z",
+     "endTime": "2026-12-18T02:01:00Z",
+     "distance": 2069.0,
+     "from": {
+      "name": "円山公園",
+      "stopId": "jp-japan-rail_8419",
+      "lat": 43.05576,
+      "lon": 141.31944000000001,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:32:00Z",
+      "departure": "2026-12-18T01:32:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 43.0513,
+      "lon": 141.3075,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T02:01:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}

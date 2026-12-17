@@ -296,3 +296,21 @@ describe('what is held, and when it is dropped', () => {
     expect(stateOf(route)).toBe('up');
   });
 });
+
+describe('a reading that comes after the wearer has left the Route page', () => {
+  it('sends nothing, for the page left and for another stop opened meanwhile', async () => {
+    for (const after of [(route) => route.leave(), (route) => { route.leave(); route.open(OTHER); }]) {
+      const world = { fix: null, sent: [], land: null };
+      const route = createRoute({
+        now: () => 5000000, fix: () => world.fix, hasGlyph: defaultHasGlyph,
+        readOnce: () => new Promise((done) => { world.land = () => { world.fix = reading(0, 0); done(); }; }),
+        fetchRoute: async (points) => { world.sent.push(points); return ROUTE; },
+      });
+      route.open(STOP);
+      const asked = route.ask();
+      after(route);
+      world.land();
+      expect([await asked, world.sent]).toEqual([false, []]);
+    }
+  });
+});

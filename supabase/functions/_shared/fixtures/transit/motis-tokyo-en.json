@@ -1,0 +1,741 @@
+{
+ "from": {
+  "name": "START",
+  "lat": 35.6812,
+  "lon": 139.7671,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "to": {
+  "name": "END",
+  "lat": 35.7148,
+  "lon": 139.7967,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "direct": [],
+ "itineraries": [
+  {
+   "duration": 1320,
+   "startTime": "2026-12-18T01:00:00Z",
+   "endTime": "2026-12-18T01:22:00Z",
+   "transfers": 2,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T01:00:00Z",
+     "endTime": "2026-12-18T01:01:00Z",
+     "distance": 9.0,
+     "from": {
+      "name": "START",
+      "lat": 35.6812,
+      "lon": 139.7671,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:00:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Tōkyō",
+      "stopId": "jp-tokyo-rail_JR-East.JobanRapid.Tokyo",
+      "stopCode": "JT01",
+      "lat": 35.6813,
+      "lon": 139.76704,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:01:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 300,
+     "startTime": "2026-12-18T01:01:00Z",
+     "endTime": "2026-12-18T01:06:00Z",
+     "headsign": "(Local) Tsuchiura",
+     "routeId": "jp-tokyo-rail_JR-East.JobanRapid",
+     "routeType": 2,
+     "agencyName": "JR East",
+     "routeShortName": "JJ",
+     "routeLongName": "JR Jōban Rapid Line",
+     "tripShortName": "1151M",
+     "displayName": "JJ",
+     "cancelled": false,
+     "from": {
+      "name": "Tōkyō",
+      "stopId": "jp-tokyo-rail_JR-East.JobanRapid.Tokyo",
+      "stopCode": "JT01",
+      "lat": 35.6813,
+      "lon": 139.76704,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:01:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Ueno",
+      "stopId": "jp-tokyo-rail_JR-East.JobanRapid.Ueno",
+      "stopCode": "JJ01",
+      "lat": 35.71351000000001,
+      "lon": 139.77675999999997,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:06:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Shinagawa",
+      "stopId": "jp-tokyo-rail_JR-East.JobanRapid.Shinagawa",
+      "stopCode": "JT03",
+      "lat": 35.628800000000005,
+      "lon": 139.73871,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T00:52:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Toride",
+      "stopId": "jp-tokyo-rail_JR-East.JobanRapid.Toride",
+      "stopCode": "JJ10",
+      "lat": 35.895450000000004,
+      "lon": 140.06284000000002,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:51:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": []
+    },
+    {
+     "mode": "WALK",
+     "duration": 180,
+     "startTime": "2026-12-18T01:06:00Z",
+     "endTime": "2026-12-18T01:09:00Z",
+     "cancelled": false,
+     "from": {
+      "name": "Ueno",
+      "stopId": "jp-tokyo-rail_JR-East.JobanRapid.Ueno",
+      "stopCode": "JJ01",
+      "lat": 35.71351000000001,
+      "lon": 139.77675999999997,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:06:00Z",
+      "departure": "2026-12-18T01:06:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Ueno",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Ueno",
+      "stopCode": "G16",
+      "lat": 35.711796,
+      "lon": 139.77607999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:09:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 180,
+     "startTime": "2026-12-18T01:09:00Z",
+     "endTime": "2026-12-18T01:12:00Z",
+     "headsign": "(Local) Asakusa",
+     "routeId": "jp-tokyo-rail_TokyoMetro.Ginza",
+     "routeType": 1,
+     "agencyName": "Tokyo Metro",
+     "routeShortName": "G",
+     "routeLongName": "Tokyo Metro Ginza Line",
+     "tripShortName": "B937",
+     "displayName": "G",
+     "cancelled": false,
+     "from": {
+      "name": "Ueno",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Ueno",
+      "stopCode": "G16",
+      "lat": 35.711796,
+      "lon": 139.77607999999998,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:09:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Tawaramachi",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Tawaramachi",
+      "stopCode": "G18",
+      "lat": 35.709843,
+      "lon": 139.79076999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:12:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Shibuya",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Shibuya",
+      "stopCode": "G01",
+      "lat": 35.659,
+      "lon": 139.70244000000002,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T00:40:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Asakusa",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Asakusa",
+      "stopCode": "G19",
+      "lat": 35.710747,
+      "lon": 139.79778,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:14:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Inaricho",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Inaricho",
+       "stopCode": "G17",
+       "lat": 35.711346,
+       "lon": 139.78267,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:11:00Z",
+       "departure": "2026-12-18T01:11:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T01:12:00Z",
+     "endTime": "2026-12-18T01:14:00Z",
+     "cancelled": false,
+     "from": {
+      "name": "Tawaramachi",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Tawaramachi",
+      "stopCode": "G18",
+      "lat": 35.709843,
+      "lon": 139.79076999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:12:00Z",
+      "departure": "2026-12-18T01:12:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "浅草寿町",
+      "stopId": "jp-Toei-Bus_0035-06",
+      "lat": 35.71031000000001,
+      "lon": 139.79146,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:14:00Z",
+      "vertexType": "TRANSIT",
+      "track": "1"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 60,
+     "startTime": "2026-12-18T01:14:00Z",
+     "endTime": "2026-12-18T01:15:00Z",
+     "headsign": "Adachi-Umedachō",
+     "routeId": "jp-Toei-Bus_101",
+     "routeType": 3,
+     "agencyName": "都営バス",
+     "routeShortName": "草４１",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "草４１",
+     "cancelled": false,
+     "from": {
+      "name": "浅草寿町",
+      "stopId": "jp-Toei-Bus_0035-06",
+      "lat": 35.71031000000001,
+      "lon": 139.79146,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:14:00Z",
+      "vertexType": "TRANSIT",
+      "track": "1"
+     },
+     "to": {
+      "name": "浅草公園六区",
+      "stopId": "jp-Toei-Bus_0034-01",
+      "lat": 35.71367,
+      "lon": 139.79224000000002,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:15:00Z",
+      "vertexType": "TRANSIT",
+      "track": "2"
+     },
+     "tripFrom": {
+      "name": "浅草寿町",
+      "stopId": "jp-Toei-Bus_0035-06",
+      "lat": 35.71031000000001,
+      "lon": 139.79146,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:14:00Z",
+      "vertexType": "TRANSIT",
+      "track": "1"
+     },
+     "tripTo": {
+      "name": "足立梅田町",
+      "stopId": "jp-Toei-Bus_0048-01",
+      "lat": 35.769466,
+      "lon": 139.79555999999997,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:57:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "浅草一丁目",
+       "stopId": "jp-Toei-Bus_0038-01",
+       "lat": 35.711918000000004,
+       "lon": 139.79194999999999,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:14:00Z",
+       "departure": "2026-12-18T01:14:00Z",
+       "vertexType": "TRANSIT",
+       "track": "2"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 420,
+     "startTime": "2026-12-18T01:15:00Z",
+     "endTime": "2026-12-18T01:22:00Z",
+     "distance": 473.0,
+     "from": {
+      "name": "浅草公園六区",
+      "stopId": "jp-Toei-Bus_0034-01",
+      "lat": 35.71367,
+      "lon": 139.79224000000002,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:15:00Z",
+      "departure": "2026-12-18T01:15:00Z",
+      "vertexType": "TRANSIT",
+      "track": "2"
+     },
+     "to": {
+      "name": "END",
+      "lat": 35.7148,
+      "lon": 139.7967,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:22:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 2400,
+   "startTime": "2026-12-18T01:01:00Z",
+   "endTime": "2026-12-18T01:41:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 720,
+     "startTime": "2026-12-18T01:01:00Z",
+     "endTime": "2026-12-18T01:13:00Z",
+     "distance": 839.0,
+     "from": {
+      "name": "START",
+      "lat": 35.6812,
+      "lon": 139.7671,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:01:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Kyobashi",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Kyobashi",
+      "stopCode": "G10",
+      "lat": 35.676704,
+      "lon": 139.77011,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:13:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 840,
+     "startTime": "2026-12-18T01:13:00Z",
+     "endTime": "2026-12-18T01:27:00Z",
+     "headsign": "(Local) Asakusa",
+     "routeId": "jp-tokyo-rail_TokyoMetro.Ginza",
+     "routeType": 1,
+     "agencyName": "Tokyo Metro",
+     "routeShortName": "G",
+     "routeLongName": "Tokyo Metro Ginza Line",
+     "tripShortName": "B949",
+     "displayName": "G",
+     "cancelled": false,
+     "from": {
+      "name": "Kyobashi",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Kyobashi",
+      "stopCode": "G10",
+      "lat": 35.676704,
+      "lon": 139.77011,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:13:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Tawaramachi",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Tawaramachi",
+      "stopCode": "G18",
+      "lat": 35.709843,
+      "lon": 139.79076999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:27:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Shibuya",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Shibuya",
+      "stopCode": "G01",
+      "lat": 35.659,
+      "lon": 139.70244000000002,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T00:55:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Asakusa",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Asakusa",
+      "stopCode": "G19",
+      "lat": 35.710747,
+      "lon": 139.79778,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:29:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Nihombashi",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Nihombashi",
+       "stopCode": "G11",
+       "lat": 35.68187699999999,
+       "lon": 139.77333,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:15:00Z",
+       "departure": "2026-12-18T01:15:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Mitsukoshimae",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Mitsukoshimae",
+       "stopCode": "G12",
+       "lat": 35.687172000000004,
+       "lon": 139.77356999999995,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:17:00Z",
+       "departure": "2026-12-18T01:17:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Kanda",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Kanda",
+       "stopCode": "G13",
+       "lat": 35.69371400000001,
+       "lon": 139.77088999999998,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:18:00Z",
+       "departure": "2026-12-18T01:18:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Suehirocho",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Suehirocho",
+       "stopCode": "G14",
+       "lat": 35.702780000000004,
+       "lon": 139.77175999999997,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:20:00Z",
+       "departure": "2026-12-18T01:20:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Ueno-hirokoji",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.UenoHirokoji",
+       "stopCode": "G15",
+       "lat": 35.707764,
+       "lon": 139.77300999999997,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:22:00Z",
+       "departure": "2026-12-18T01:22:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Ueno",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Ueno",
+       "stopCode": "G16",
+       "lat": 35.711796,
+       "lon": 139.77607999999998,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:24:00Z",
+       "departure": "2026-12-18T01:24:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Inaricho",
+       "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Inaricho",
+       "stopCode": "G17",
+       "lat": 35.711346,
+       "lon": 139.78267,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:26:00Z",
+       "departure": "2026-12-18T01:26:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 840,
+     "startTime": "2026-12-18T01:27:00Z",
+     "endTime": "2026-12-18T01:41:00Z",
+     "distance": 989.0,
+     "from": {
+      "name": "Tawaramachi",
+      "stopId": "jp-tokyo-rail_TokyoMetro.Ginza.Tawaramachi",
+      "stopCode": "G18",
+      "lat": 35.709843,
+      "lon": 139.79076999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:27:00Z",
+      "departure": "2026-12-18T01:27:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 35.7148,
+      "lon": 139.7967,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:41:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 1320,
+   "startTime": "2026-12-18T01:01:00Z",
+   "endTime": "2026-12-18T01:23:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T01:01:00Z",
+     "endTime": "2026-12-18T01:02:00Z",
+     "distance": 9.0,
+     "from": {
+      "name": "START",
+      "lat": 35.6812,
+      "lon": 139.7671,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:01:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Tōkyō",
+      "stopId": "jp-tokyo-rail_JR-East.Yamanote.Tokyo",
+      "stopCode": "JY01",
+      "lat": 35.6813,
+      "lon": 139.76704,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:02:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 240,
+     "startTime": "2026-12-18T01:02:00Z",
+     "endTime": "2026-12-18T01:06:00Z",
+     "headsign": "Inner Loop",
+     "routeId": "jp-tokyo-rail_JR-East.Yamanote",
+     "routeType": 2,
+     "agencyName": "JR East",
+     "routeShortName": "JY",
+     "routeLongName": "JR Yamanote Line",
+     "tripShortName": "916G",
+     "displayName": "JY",
+     "cancelled": false,
+     "from": {
+      "name": "Tōkyō",
+      "stopId": "jp-tokyo-rail_JR-East.Yamanote.Tokyo",
+      "stopCode": "JY01",
+      "lat": 35.6813,
+      "lon": 139.76704,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:02:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Akihabara",
+      "stopId": "jp-tokyo-rail_JR-East.Yamanote.Akihabara",
+      "stopCode": "JY03",
+      "lat": 35.698240000000006,
+      "lon": 139.77286999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:06:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Ōsaki",
+      "stopId": "jp-tokyo-rail_JR-East.Yamanote.Osaki",
+      "stopCode": "JY24",
+      "lat": 35.61964,
+      "lon": 139.72835,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T00:46:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Ōsaki",
+      "stopId": "jp-tokyo-rail_JR-East.Yamanote.Osaki",
+      "stopCode": "JY24",
+      "lat": 35.61964,
+      "lon": 139.72835,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:51:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Kanda",
+       "stopId": "jp-tokyo-rail_JR-East.Yamanote.Kanda",
+       "stopCode": "JY02",
+       "lat": 35.691570000000006,
+       "lon": 139.77064999999996,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:04:00Z",
+       "departure": "2026-12-18T01:04:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T01:06:00Z",
+     "endTime": "2026-12-18T01:08:00Z",
+     "cancelled": false,
+     "from": {
+      "name": "Akihabara",
+      "stopId": "jp-tokyo-rail_JR-East.Yamanote.Akihabara",
+      "stopCode": "JY03",
+      "lat": 35.698240000000006,
+      "lon": 139.77286999999998,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:06:00Z",
+      "departure": "2026-12-18T01:06:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Akihabara",
+      "stopId": "jp-tokyo-rail_MIR.TsukubaExpress.Akihabara",
+      "stopCode": "TX01",
+      "lat": 35.69877000000001,
+      "lon": 139.77425999999997,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:08:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "REGIONAL_RAIL",
+     "duration": 360,
+     "startTime": "2026-12-18T01:09:00Z",
+     "endTime": "2026-12-18T01:15:00Z",
+     "headsign": "(Local) Moriya",
+     "routeId": "jp-tokyo-rail_MIR.TsukubaExpress",
+     "routeType": 2,
+     "agencyName": "Metropolitan Intercity Railway",
+     "routeShortName": "TX",
+     "routeLongName": "Tsukuba Express Line",
+     "tripShortName": "5277",
+     "displayName": "TX",
+     "cancelled": false,
+     "from": {
+      "name": "Akihabara",
+      "stopId": "jp-tokyo-rail_MIR.TsukubaExpress.Akihabara",
+      "stopCode": "TX01",
+      "lat": 35.69877000000001,
+      "lon": 139.77425999999997,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:09:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Asakusa",
+      "stopId": "jp-tokyo-rail_MIR.TsukubaExpress.Asakusa",
+      "stopCode": "TX03",
+      "lat": 35.712963,
+      "lon": 139.79227,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:15:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Akihabara",
+      "stopId": "jp-tokyo-rail_MIR.TsukubaExpress.Akihabara",
+      "stopCode": "TX01",
+      "lat": 35.69877000000001,
+      "lon": 139.77425999999997,
+      "tz": "Asia/Tokyo",
+      "departure": "2026-12-18T01:09:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Moriya",
+      "stopId": "jp-tokyo-rail_MIR.TsukubaExpress.Moriya",
+      "stopCode": "TX15",
+      "lat": 35.950072999999996,
+      "lon": 139.99193000000002,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:55:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Shin-okachimachi",
+       "stopId": "jp-tokyo-rail_MIR.TsukubaExpress.ShinOkachimachi",
+       "stopCode": "TX02",
+       "lat": 35.70706,
+       "lon": 139.78204000000002,
+       "tz": "Asia/Tokyo",
+       "arrival": "2026-12-18T01:12:00Z",
+       "departure": "2026-12-18T01:12:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 480,
+     "startTime": "2026-12-18T01:15:00Z",
+     "endTime": "2026-12-18T01:23:00Z",
+     "distance": 529.0,
+     "from": {
+      "name": "Asakusa",
+      "stopId": "jp-tokyo-rail_MIR.TsukubaExpress.Asakusa",
+      "stopCode": "TX03",
+      "lat": 35.712963,
+      "lon": 139.79227,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:15:00Z",
+      "departure": "2026-12-18T01:15:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 35.7148,
+      "lon": 139.7967,
+      "tz": "Asia/Tokyo",
+      "arrival": "2026-12-18T01:23:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,8 +1,9 @@
 // The one request through which a position leaves the phone. Invented places and an invented link.
 import { describe, it, expect } from 'vitest';
-import { fetchRoute } from './route-fetch.js';
+import { fetchRoute, fetchTransit } from './route-fetch.js';
 import { ORIGIN, TOKEN } from './test-kit.js';
 import { ellRoute, answerOf } from '../../js/lib/hud-route-test-kit.js';
+import { TAMPINES, answerOf as journeyAnswer } from '../../js/lib/hud-transit-test-kit.js';
 
 const FROM = { lat: 10.123456789, lng: 20.987654321 };
 const TO = { lat: 10.127, lng: 20.99 };
@@ -66,5 +67,28 @@ describe('fetchRoute', () => {
   it('never throws, whatever it is handed', async () => {
     await expect(fetchRoute({ origin: ORIGIN, token: TOKEN, from: null, to: TO, fetchImpl: async () => json({}) })).resolves.toEqual({ kind: 'offline' });
     await expect(fetchRoute({ origin: ORIGIN, token: TOKEN, from: FROM, to: TO, fetchImpl: null })).resolves.toEqual({ kind: 'offline' });
+  });
+});
+
+describe('fetchTransit', () => {
+  const ask = (fetchImpl) => fetchTransit({ origin: ORIGIN, token: TOKEN, from: { ...FROM, accuracy: 23.4567, ageMs: 4321 }, to: TO, fetchImpl });
+
+  it('is one POST of version 3 to the same function: the link, the two points at five decimals and the mode, and nothing else', async () => {
+    const requests = [];
+    const answer = await ask(async (url, init) => { requests.push({ url, init }); return json(journeyAnswer(TAMPINES)); });
+    expect(answer).toEqual({ kind: 'transit', transit: TAMPINES });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toBe(`${ORIGIN}/functions/v1/trip-route`);
+    expect(JSON.parse(requests[0].init.body)).toEqual({ v: 3, t: TOKEN, from: { lat: 10.12346, lng: 20.98765 }, to: { lat: 10.127, lng: 20.99 }, mode: 'transit' });
+    expect([requests[0].init.method, requests[0].init.headers, requests[0].init.credentials]).toEqual(['POST', undefined, 'omit']);
+  });
+
+  it('reads the unlinked answer and each refusal; a route, a 400 of an older function and a broken body are failed; no network is offline', async () => {
+    expect(await ask(async () => json({ v: 1, linked: false }))).toEqual({ kind: 'unlinked' });
+    expect(await ask(async () => json({ v: 1, linked: true, ok: false, reason: 'none' }))).toEqual({ kind: 'refused', reason: 'none' });
+    expect(await ask(async () => json({ v: 1, linked: true, ok: false, reason: 'busy', again: 60, limit: 'hour' }))).toEqual({ kind: 'refused', reason: 'busy', again: 60, limit: 'hour' });
+    for (const reply of [json(answerOf(ellRoute())), json({}, 400), json({ v: 1, linked: true, ok: true, transit: { ...TAMPINES, steps: [] } }), { status: 200, json: async () => { throw new SyntaxError('x'); } }]) expect(await ask(async () => reply)).toEqual({ kind: 'failed' });
+    expect(await ask(async () => { throw new TypeError('Load failed'); })).toEqual({ kind: 'offline' });
+    await expect(fetchTransit({ origin: ORIGIN, token: TOKEN, from: null, to: TO, fetchImpl: async () => json({}) })).resolves.toEqual({ kind: 'offline' });
   });
 });

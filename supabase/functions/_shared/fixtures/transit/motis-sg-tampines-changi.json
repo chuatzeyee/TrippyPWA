@@ -1,0 +1,851 @@
+{
+ "from": {
+  "name": "START",
+  "lat": 1.3533,
+  "lon": 103.9452,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "to": {
+  "name": "END",
+  "lat": 1.3565,
+  "lon": 103.9866,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "direct": [],
+ "itineraries": [
+  {
+   "duration": 2160,
+   "startTime": "2026-12-18T02:01:00Z",
+   "endTime": "2026-12-18T02:37:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T02:01:00Z",
+     "endTime": "2026-12-18T02:03:00Z",
+     "distance": 80.0,
+     "from": {
+      "name": "START",
+      "lat": 1.3533,
+      "lon": 103.9452,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:01:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "TAMPINES",
+      "stopId": "sg-LTA_DT32",
+      "stopCode": "DT32",
+      "lat": 1.3533739999999999,
+      "lon": 103.94508,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:03:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 300,
+     "startTime": "2026-12-18T02:03:00Z",
+     "endTime": "2026-12-18T02:08:00Z",
+     "headsign": "BUKIT PANJANG to EXPO",
+     "routeId": "sg-LTA_DT",
+     "routeType": 1,
+     "agencyName": "SMRT",
+     "routeShortName": "DT",
+     "routeLongName": "('BUKIT PANJANG', 'EXPO')",
+     "tripShortName": "",
+     "displayName": "DT",
+     "cancelled": false,
+     "from": {
+      "name": "TAMPINES",
+      "stopId": "sg-LTA_DT32",
+      "stopCode": "DT32",
+      "lat": 1.3533739999999999,
+      "lon": 103.94508,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:03:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "UPPER CHANGI",
+      "stopId": "sg-LTA_DT34",
+      "stopCode": "DT34",
+      "lat": 1.3416899999999998,
+      "lon": 103.96126600000002,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:08:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "BUKIT PANJANG",
+      "stopId": "sg-LTA_DT1",
+      "stopCode": "DT1",
+      "lat": 1.378296,
+      "lon": 103.76214,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:03:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "EXPO",
+      "stopId": "sg-LTA_DT35",
+      "stopCode": "DT35",
+      "lat": 1.33564,
+      "lon": 103.96223400000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:10:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "TAMPINES EAST",
+       "stopId": "sg-LTA_DT33",
+       "stopCode": "DT33",
+       "lat": 1.356084,
+       "lon": 103.95498,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:05:00Z",
+       "departure": "2026-12-18T02:05:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T02:08:00Z",
+     "endTime": "2026-12-18T02:10:00Z",
+     "distance": 16.0,
+     "from": {
+      "name": "UPPER CHANGI",
+      "stopId": "sg-LTA_DT34",
+      "stopCode": "DT34",
+      "lat": 1.3416899999999998,
+      "lon": 103.96126600000002,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:08:00Z",
+      "departure": "2026-12-18T02:08:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Upp Changi Stn/Opp SUTD",
+      "stopId": "sg-LTA_96041",
+      "stopCode": "96041",
+      "lat": 1.3415518,
+      "lon": 103.96123500000002,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:10:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 1500,
+     "startTime": "2026-12-18T02:11:00Z",
+     "endTime": "2026-12-18T02:36:00Z",
+     "headsign": "Ang Mo Kio Int",
+     "routeId": "sg-LTA_24",
+     "routeType": 3,
+     "agencyName": "SBST",
+     "routeShortName": "24",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "24",
+     "cancelled": false,
+     "from": {
+      "name": "Upp Changi Stn/Opp SUTD",
+      "stopId": "sg-LTA_96041",
+      "stopCode": "96041",
+      "lat": 1.3415518,
+      "lon": 103.96123500000002,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:11:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:36:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Ang Mo Kio Int",
+      "stopId": "sg-LTA_54009",
+      "stopCode": "54009",
+      "lat": 1.3696877,
+      "lon": 103.84856400000001,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:00:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Ang Mo Kio Int",
+      "stopId": "sg-LTA_54009",
+      "stopCode": "54009",
+      "lat": 1.3696877,
+      "lon": 103.84856400000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T04:26:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Opp Changi Ct",
+       "stopId": "sg-LTA_96051",
+       "stopCode": "96051",
+       "lat": 1.3437265999999997,
+       "lon": 103.96192000000002,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:12:00Z",
+       "departure": "2026-12-18T02:12:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Opp Mera Terr P/G",
+       "stopId": "sg-LTA_96061",
+       "stopCode": "96061",
+       "lat": 1.346954,
+       "lon": 103.96294400000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:14:00Z",
+       "departure": "2026-12-18T02:14:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Airport Police Stn",
+       "stopId": "sg-LTA_95151",
+       "stopCode": "95151",
+       "lat": 1.3420964,
+       "lon": 103.98182000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:28:00Z",
+       "departure": "2026-12-18T02:28:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Bef Changi Airport PTB3",
+       "stopId": "sg-LTA_95011",
+       "stopCode": "95011",
+       "lat": 1.3471948999999999,
+       "lon": 103.98406000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:30:00Z",
+       "departure": "2026-12-18T02:30:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T02:36:00Z",
+     "endTime": "2026-12-18T02:37:00Z",
+     "distance": 11.0,
+     "from": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:36:00Z",
+      "departure": "2026-12-18T02:36:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 1.3565,
+      "lon": 103.9866,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:37:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 2400,
+   "startTime": "2026-12-18T02:04:00Z",
+   "endTime": "2026-12-18T02:44:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 240,
+     "startTime": "2026-12-18T02:04:00Z",
+     "endTime": "2026-12-18T02:08:00Z",
+     "distance": 214.0,
+     "from": {
+      "name": "START",
+      "lat": 1.3533,
+      "lon": 103.9452,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:04:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Opp Tampines Stn/Int",
+      "stopId": "sg-LTA_76149",
+      "stopCode": "76149",
+      "lat": 1.3537073,
+      "lon": 103.94636500000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:08:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 2100,
+     "startTime": "2026-12-18T02:08:00Z",
+     "endTime": "2026-12-18T02:43:00Z",
+     "headsign": "Hougang Ctrl Int",
+     "routeId": "sg-LTA_27",
+     "routeType": 3,
+     "agencyName": "SBST",
+     "routeShortName": "27",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "27",
+     "cancelled": false,
+     "from": {
+      "name": "Opp Tampines Stn/Int",
+      "stopId": "sg-LTA_76149",
+      "stopCode": "76149",
+      "lat": 1.3537073,
+      "lon": 103.94636500000001,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:08:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:43:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Hougang Ctrl Int",
+      "stopId": "sg-LTA_64009",
+      "stopCode": "64009",
+      "lat": 1.3706069,
+      "lon": 103.89267,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:19:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Hougang Ctrl Int",
+      "stopId": "sg-LTA_64009",
+      "stopCode": "64009",
+      "lat": 1.3706069,
+      "lon": 103.89267,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T04:16:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Opp Century Sq",
+       "stopId": "sg-LTA_76139",
+       "stopCode": "76139",
+       "lat": 1.3516268999999999,
+       "lon": 103.94385000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:10:00Z",
+       "departure": "2026-12-18T02:10:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Blk 147",
+       "stopId": "sg-LTA_76069",
+       "stopCode": "76069",
+       "lat": 1.3487535000000002,
+       "lon": 103.942085,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:12:00Z",
+       "departure": "2026-12-18T02:12:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Airport Police Stn",
+       "stopId": "sg-LTA_95151",
+       "stopCode": "95151",
+       "lat": 1.3420964,
+       "lon": 103.98182000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:35:00Z",
+       "departure": "2026-12-18T02:35:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Bef Changi Airport PTB3",
+       "stopId": "sg-LTA_95011",
+       "stopCode": "95011",
+       "lat": 1.3471948999999999,
+       "lon": 103.98406000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:37:00Z",
+       "departure": "2026-12-18T02:37:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T02:43:00Z",
+     "endTime": "2026-12-18T02:44:00Z",
+     "distance": 11.0,
+     "from": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:43:00Z",
+      "departure": "2026-12-18T02:43:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 1.3565,
+      "lon": 103.9866,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:44:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 2220,
+   "startTime": "2026-12-18T02:10:00Z",
+   "endTime": "2026-12-18T02:47:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T02:10:00Z",
+     "endTime": "2026-12-18T02:12:00Z",
+     "distance": 80.0,
+     "from": {
+      "name": "START",
+      "lat": 1.3533,
+      "lon": 103.9452,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:10:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "TAMPINES",
+      "stopId": "sg-LTA_DT32",
+      "stopCode": "DT32",
+      "lat": 1.3533739999999999,
+      "lon": 103.94508,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:12:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 300,
+     "startTime": "2026-12-18T02:12:00Z",
+     "endTime": "2026-12-18T02:17:00Z",
+     "headsign": "BUKIT PANJANG to EXPO",
+     "routeId": "sg-LTA_DT",
+     "routeType": 1,
+     "agencyName": "SMRT",
+     "routeShortName": "DT",
+     "routeLongName": "('BUKIT PANJANG', 'EXPO')",
+     "tripShortName": "",
+     "displayName": "DT",
+     "cancelled": false,
+     "from": {
+      "name": "TAMPINES",
+      "stopId": "sg-LTA_DT32",
+      "stopCode": "DT32",
+      "lat": 1.3533739999999999,
+      "lon": 103.94508,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:12:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "UPPER CHANGI",
+      "stopId": "sg-LTA_DT34",
+      "stopCode": "DT34",
+      "lat": 1.3416899999999998,
+      "lon": 103.96126600000002,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:17:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "BUKIT PANJANG",
+      "stopId": "sg-LTA_DT1",
+      "stopCode": "DT1",
+      "lat": 1.378296,
+      "lon": 103.76214,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:12:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "EXPO",
+      "stopId": "sg-LTA_DT35",
+      "stopCode": "DT35",
+      "lat": 1.33564,
+      "lon": 103.96223400000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:19:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "TAMPINES EAST",
+       "stopId": "sg-LTA_DT33",
+       "stopCode": "DT33",
+       "lat": 1.356084,
+       "lon": 103.95498,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:14:00Z",
+       "departure": "2026-12-18T02:14:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T02:17:00Z",
+     "endTime": "2026-12-18T02:19:00Z",
+     "distance": 16.0,
+     "from": {
+      "name": "UPPER CHANGI",
+      "stopId": "sg-LTA_DT34",
+      "stopCode": "DT34",
+      "lat": 1.3416899999999998,
+      "lon": 103.96126600000002,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:17:00Z",
+      "departure": "2026-12-18T02:17:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Upp Changi Stn/Opp SUTD",
+      "stopId": "sg-LTA_96041",
+      "stopCode": "96041",
+      "lat": 1.3415518,
+      "lon": 103.96123500000002,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:19:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 1500,
+     "startTime": "2026-12-18T02:21:00Z",
+     "endTime": "2026-12-18T02:46:00Z",
+     "headsign": "Ang Mo Kio Int",
+     "routeId": "sg-LTA_24",
+     "routeType": 3,
+     "agencyName": "SBST",
+     "routeShortName": "24",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "24",
+     "cancelled": false,
+     "from": {
+      "name": "Upp Changi Stn/Opp SUTD",
+      "stopId": "sg-LTA_96041",
+      "stopCode": "96041",
+      "lat": 1.3415518,
+      "lon": 103.96123500000002,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:21:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:46:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Ang Mo Kio Int",
+      "stopId": "sg-LTA_54009",
+      "stopCode": "54009",
+      "lat": 1.3696877,
+      "lon": 103.84856400000001,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:10:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Ang Mo Kio Int",
+      "stopId": "sg-LTA_54009",
+      "stopCode": "54009",
+      "lat": 1.3696877,
+      "lon": 103.84856400000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T04:36:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Opp Changi Ct",
+       "stopId": "sg-LTA_96051",
+       "stopCode": "96051",
+       "lat": 1.3437265999999997,
+       "lon": 103.96192000000002,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:22:00Z",
+       "departure": "2026-12-18T02:22:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Opp Mera Terr P/G",
+       "stopId": "sg-LTA_96061",
+       "stopCode": "96061",
+       "lat": 1.346954,
+       "lon": 103.96294400000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:24:00Z",
+       "departure": "2026-12-18T02:24:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Airport Police Stn",
+       "stopId": "sg-LTA_95151",
+       "stopCode": "95151",
+       "lat": 1.3420964,
+       "lon": 103.98182000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:38:00Z",
+       "departure": "2026-12-18T02:38:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Bef Changi Airport PTB3",
+       "stopId": "sg-LTA_95011",
+       "stopCode": "95011",
+       "lat": 1.3471948999999999,
+       "lon": 103.98406000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:40:00Z",
+       "departure": "2026-12-18T02:40:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T02:46:00Z",
+     "endTime": "2026-12-18T02:47:00Z",
+     "distance": 11.0,
+     "from": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:46:00Z",
+      "departure": "2026-12-18T02:46:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 1.3565,
+      "lon": 103.9866,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:47:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 2400,
+   "startTime": "2026-12-18T02:11:00Z",
+   "endTime": "2026-12-18T02:51:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 240,
+     "startTime": "2026-12-18T02:11:00Z",
+     "endTime": "2026-12-18T02:15:00Z",
+     "distance": 214.0,
+     "from": {
+      "name": "START",
+      "lat": 1.3533,
+      "lon": 103.9452,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:11:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Opp Tampines Stn/Int",
+      "stopId": "sg-LTA_76149",
+      "stopCode": "76149",
+      "lat": 1.3537073,
+      "lon": 103.94636500000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:15:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 2100,
+     "startTime": "2026-12-18T02:15:00Z",
+     "endTime": "2026-12-18T02:50:00Z",
+     "headsign": "Hougang Ctrl Int",
+     "routeId": "sg-LTA_27",
+     "routeType": 3,
+     "agencyName": "SBST",
+     "routeShortName": "27",
+     "routeLongName": "",
+     "tripShortName": "",
+     "displayName": "27",
+     "cancelled": false,
+     "from": {
+      "name": "Opp Tampines Stn/Int",
+      "stopId": "sg-LTA_76149",
+      "stopCode": "76149",
+      "lat": 1.3537073,
+      "lon": 103.94636500000001,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:15:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:50:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Hougang Ctrl Int",
+      "stopId": "sg-LTA_64009",
+      "stopCode": "64009",
+      "lat": 1.3706069,
+      "lon": 103.89267,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:26:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Hougang Ctrl Int",
+      "stopId": "sg-LTA_64009",
+      "stopCode": "64009",
+      "lat": 1.3706069,
+      "lon": 103.89267,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T04:23:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Opp Century Sq",
+       "stopId": "sg-LTA_76139",
+       "stopCode": "76139",
+       "lat": 1.3516268999999999,
+       "lon": 103.94385000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:17:00Z",
+       "departure": "2026-12-18T02:17:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Blk 147",
+       "stopId": "sg-LTA_76069",
+       "stopCode": "76069",
+       "lat": 1.3487535000000002,
+       "lon": 103.942085,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:19:00Z",
+       "departure": "2026-12-18T02:19:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Airport Police Stn",
+       "stopId": "sg-LTA_95151",
+       "stopCode": "95151",
+       "lat": 1.3420964,
+       "lon": 103.98182000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:42:00Z",
+       "departure": "2026-12-18T02:42:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Bef Changi Airport PTB3",
+       "stopId": "sg-LTA_95011",
+       "stopCode": "95011",
+       "lat": 1.3471948999999999,
+       "lon": 103.98406000000001,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:44:00Z",
+       "departure": "2026-12-18T02:44:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T02:50:00Z",
+     "endTime": "2026-12-18T02:51:00Z",
+     "distance": 11.0,
+     "from": {
+      "name": "Changi Airport PTB3",
+      "stopId": "sg-LTA_95109",
+      "stopCode": "95109",
+      "lat": 1.3565005,
+      "lon": 103.98635,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:50:00Z",
+      "departure": "2026-12-18T02:50:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 1.3565,
+      "lon": 103.9866,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:51:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}

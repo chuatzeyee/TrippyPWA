@@ -3,6 +3,11 @@
 //   Options: the ways as a list like Days and Trips (screen-lists.js), one row a way in four
 //     columns: the mode, its line and where it is boarded, how long and what it costs. The recommended way is the first
 //     row, so it has no mark. The tap opens the way in focus: Route when it may be routed to.
+//     With Directions and Location on, a stop that has a place lists one row before them, Transit
+//     From here: the journey by public transport from where the wearer is to the stop itself
+//     (screen-transit.js). It is no way of the plan, so the count of the header leaves it out.
+//     The list still opens with the focus on the recommended way, one row under it, so the taps a
+//     wearer has learnt lead where they led.
 //   Option: one way that has no route to show, in the look of a Stop page (stop-look.js): the mode
 //     in large words, the stop it leads to, its line, time and cost under that, and under the rule
 //     where it starts and ends and why there is no route (a switch that is off, with where to
@@ -14,6 +19,7 @@ import { WORDS } from './words.js';
 import { LIST, startFocus } from './list-focus.js';
 import { listPage } from './screen-lists.js';
 import { HUD_WORDS as H } from '../../js/lib/hud-rows.js';
+import { TRANSIT_WORDS as T } from '../../js/lib/hud-transit.js';
 import { GAP, SLACK, RANK, page, header, foot, isDrawn } from './layout.js';
 import { GRID, DOTS_GRID, VALUE_ROOM, whatRoom, whatStack, topWords, ruleBox, tableBoxes, heroImage } from './stop-look.js';
 import { titleLines } from './stop-rows.js';
@@ -43,7 +49,7 @@ export const wayFacts = (option) => [option.duration, option.cost].filter(Boolea
  * @param {object} model  a HudModel in state 'ready'
  * @param {{ facts: object, focus?: number, routeOpts?: number[] }} view  facts from stopFacts for
  *   the stop; routeOpts: the ways that may be routed to, startOpts: the ways that open a Start page
- *   (app-route.js). picks: the number of each way.
+ *   (app-route.js); here: the row From here is listed. picks: 'here' for that row, then the number of each way.
  */
 export function optionsScreen(model, view, measure, look) {
   const t = fitter(measure);
@@ -51,9 +57,9 @@ export function optionsScreen(model, view, measure, look) {
   const cell = (words, col) => t.fit(t.one(words), COLUMNS[col].w - SLACK);
   return listPage(t, 'options', model, look, {
     title: [`${WORDS.options} ${options.length}`, view.facts?.title ?? ''], columns: COLUMNS, withPips: false,
-    rows: options.map((option) => [cell(option.word, 0), lineOf(t, option, COLUMNS[1].w - SLACK), cell(option.duration, 2), costOf(t, option.cost, COLUMNS[3].w - SLACK)]),
-    picks: options.map((unused, i) => i), focus: startFocus(view.focus),
-    tapOf: (pick) => (view.startOpts?.includes(pick) ? WORDS.tapStart : view.routeOpts?.includes(pick) ? WORDS.tapRoute : WORDS.tapOpen),
+    rows: [...(view.here === true ? [[cell(T.transit, 0), cell(T.fromHere, 1), '', '']] : []), ...options.map((option) => [cell(option.word, 0), lineOf(t, option, COLUMNS[1].w - SLACK), cell(option.duration, 2), costOf(t, option.cost, COLUMNS[3].w - SLACK)])],
+    picks: [...(view.here === true ? ['here'] : []), ...options.map((unused, i) => i)], focus: startFocus(view.focus, view.here === true ? 1 : 0),
+    tapOf: (pick) => (pick === 'here' ? WORDS.tapTransit : view.startOpts?.includes(pick) ? WORDS.tapStart : view.routeOpts?.includes(pick) ? WORDS.tapRoute : WORDS.tapOpen),
   });
 }
 

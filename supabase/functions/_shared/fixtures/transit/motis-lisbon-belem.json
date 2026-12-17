@@ -1,0 +1,1011 @@
+{
+ "from": {
+  "name": "START",
+  "lat": 38.7139,
+  "lon": -9.1394,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "to": {
+  "name": "END",
+  "lat": 38.6916,
+  "lon": -9.216,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "direct": [],
+ "itineraries": [
+  {
+   "duration": 2760,
+   "startTime": "2026-12-18T10:00:00Z",
+   "endTime": "2026-12-18T10:46:00Z",
+   "transfers": 1,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 720,
+     "startTime": "2026-12-18T10:00:00Z",
+     "endTime": "2026-12-18T10:12:00Z",
+     "distance": 814.0,
+     "from": {
+      "name": "START",
+      "lat": 38.7139,
+      "lon": -9.1394,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:00:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Pç. Comércio",
+      "stopId": "pt-Carris_5504",
+      "stopCode": "5504",
+      "lat": 38.707954,
+      "lon": -9.138594999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:12:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 1200,
+     "startTime": "2026-12-18T10:12:00Z",
+     "endTime": "2026-12-18T10:32:00Z",
+     "headsign": "Restelo - Av. Descobertas",
+     "routeId": "pt-Carris_204_0",
+     "routeType": 3,
+     "agencyName": "Carris",
+     "routeShortName": "728",
+     "routeLongName": "Restelo - Portela",
+     "tripShortName": "",
+     "displayName": "728",
+     "cancelled": false,
+     "from": {
+      "name": "Pç. Comércio",
+      "stopId": "pt-Carris_5504",
+      "stopCode": "5504",
+      "lat": 38.707954,
+      "lon": -9.138594999999999,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:12:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9604",
+      "stopCode": "9604",
+      "lat": 38.697784,
+      "lon": -9.20443,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:32:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Portela - Av. Descobrimentos",
+      "stopId": "pt-Carris_12613",
+      "stopCode": "12613",
+      "lat": 38.781943999999996,
+      "lon": -9.113987999999999,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T09:19:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Restelo - Av. Descobertas",
+      "stopId": "pt-Carris_12409",
+      "stopCode": "12409",
+      "lat": 38.70899000000001,
+      "lon": -9.213398999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:40:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Corpo Santo",
+       "stopId": "pt-Carris_3820",
+       "stopCode": "3820",
+       "lat": 38.707275,
+       "lon": -9.141334999999998,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:13:00Z",
+       "departure": "2026-12-18T10:13:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Cais Sodré",
+       "stopId": "pt-Carris_3802",
+       "stopCode": "3802",
+       "lat": 38.70633300000001,
+       "lon": -9.1453905,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:16:00Z",
+       "departure": "2026-12-18T10:16:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Conde Barão - Av. 24 Julho",
+       "stopId": "pt-Carris_7102",
+       "stopCode": "7102",
+       "lat": 38.70639800000001,
+       "lon": -9.149092999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:16:00Z",
+       "departure": "2026-12-18T10:16:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Santos",
+       "stopId": "pt-Carris_3902",
+       "stopCode": "3902",
+       "lat": 38.706226,
+       "lon": -9.15597,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:18:00Z",
+       "departure": "2026-12-18T10:18:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Cais Rocha (Museu Nac. Arte Antiga)",
+       "stopId": "pt-Carris_3906",
+       "stopCode": "3906",
+       "lat": 38.703773000000005,
+       "lon": -9.16239,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:20:00Z",
+       "departure": "2026-12-18T10:20:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Av. Infante Santo",
+       "stopId": "pt-Carris_10202",
+       "stopCode": "10202",
+       "lat": 38.703506000000004,
+       "lon": -9.167724999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:21:00Z",
+       "departure": "2026-12-18T10:21:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Alcântara Mar",
+       "stopId": "pt-Carris_4002",
+       "stopCode": "4002",
+       "lat": 38.703045,
+       "lon": -9.173392,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:23:00Z",
+       "departure": "2026-12-18T10:23:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Hosp. Egas Moniz - Av. India",
+       "stopId": "pt-Carris_9502",
+       "stopCode": "9502",
+       "lat": 38.697765000000004,
+       "lon": -9.186974,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:27:00Z",
+       "departure": "2026-12-18T10:27:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Estação Fluvial Belém",
+       "stopId": "pt-Carris_4102",
+       "stopCode": "4102",
+       "lat": 38.696720000000006,
+       "lon": -9.19913,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:30:00Z",
+       "departure": "2026-12-18T10:30:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T10:32:00Z",
+     "endTime": "2026-12-18T10:34:00Z",
+     "distance": 109.0,
+     "from": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9604",
+      "stopCode": "9604",
+      "lat": 38.697784,
+      "lon": -9.20443,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:32:00Z",
+      "departure": "2026-12-18T10:32:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9610",
+      "stopCode": "9610",
+      "lat": 38.697227,
+      "lon": -9.20506,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:34:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 180,
+     "startTime": "2026-12-18T10:35:00Z",
+     "endTime": "2026-12-18T10:38:00Z",
+     "headsign": "Algés",
+     "routeId": "pt-Carris_221_0",
+     "routeType": 3,
+     "agencyName": "Carris",
+     "routeShortName": "79B",
+     "routeLongName": "Algés / circulação Caselas",
+     "tripShortName": "",
+     "displayName": "79B",
+     "cancelled": false,
+     "from": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9610",
+      "stopCode": "9610",
+      "lat": 38.697227,
+      "lon": -9.20506,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:35:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Lg. Princesa",
+      "stopId": "pt-Carris_13206",
+      "stopCode": "13206",
+      "lat": 38.69505000000001,
+      "lon": -9.214566999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:38:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Algés",
+      "stopId": "pt-Carris_4210",
+      "stopCode": "4210",
+      "lat": 38.698460000000004,
+      "lon": -9.227478999999999,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T09:55:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Algés",
+      "stopId": "pt-Carris_4210",
+      "stopCode": "4210",
+      "lat": 38.698460000000004,
+      "lon": -9.227478999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:45:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Centro Cultural Belém",
+       "stopId": "pt-Carris_13210",
+       "stopCode": "13210",
+       "lat": 38.696297,
+       "lon": -9.209340999999998,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:36:00Z",
+       "departure": "2026-12-18T10:36:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 480,
+     "startTime": "2026-12-18T10:38:00Z",
+     "endTime": "2026-12-18T10:46:00Z",
+     "distance": 547.0,
+     "from": {
+      "name": "Lg. Princesa",
+      "stopId": "pt-Carris_13206",
+      "stopCode": "13206",
+      "lat": 38.69505000000001,
+      "lon": -9.214566999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:38:00Z",
+      "departure": "2026-12-18T10:38:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 38.6916,
+      "lon": -9.216,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:46:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 2400,
+   "startTime": "2026-12-18T10:01:00Z",
+   "endTime": "2026-12-18T10:41:00Z",
+   "transfers": 2,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T10:01:00Z",
+     "endTime": "2026-12-18T10:02:00Z",
+     "distance": 47.0,
+     "from": {
+      "name": "START",
+      "lat": 38.7139,
+      "lon": -9.1394,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:01:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Rossio",
+      "stopId": "pt-Metro-Lisboa_RO",
+      "lat": 38.71384,
+      "lon": -9.138956999999998,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:02:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 180,
+     "startTime": "2026-12-18T10:02:00Z",
+     "endTime": "2026-12-18T10:05:00Z",
+     "headsign": "Cais Do Sodré",
+     "routeId": "pt-Metro-Lisboa_C",
+     "routeType": 1,
+     "agencyName": "Metropolitano de Lisboa, E.P.E.",
+     "routeShortName": "Vd",
+     "routeLongName": "Verde",
+     "tripShortName": "",
+     "displayName": "Vd",
+     "cancelled": false,
+     "from": {
+      "name": "Rossio",
+      "stopId": "pt-Metro-Lisboa_RO",
+      "lat": 38.71384,
+      "lon": -9.138956999999998,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:02:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Cais do Sodré",
+      "stopId": "pt-Metro-Lisboa_CS",
+      "lat": 38.706154000000005,
+      "lon": -9.145029,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:05:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Telheiras",
+      "stopId": "pt-Metro-Lisboa_TE",
+      "lat": 38.76036500000001,
+      "lon": -9.166056000000001,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T09:47:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Cais do Sodré",
+      "stopId": "pt-Metro-Lisboa_CS",
+      "lat": 38.706154000000005,
+      "lon": -9.145029,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:05:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Baixa / Chiado",
+       "stopId": "pt-Metro-Lisboa_BC4",
+       "lat": 38.71067,
+       "lon": -9.139090999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:03:00Z",
+       "departure": "2026-12-18T10:04:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T10:05:00Z",
+     "endTime": "2026-12-18T10:07:00Z",
+     "distance": 97.0,
+     "from": {
+      "name": "Cais do Sodré",
+      "stopId": "pt-Metro-Lisboa_CS",
+      "lat": 38.706154000000005,
+      "lon": -9.145029,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:05:00Z",
+      "departure": "2026-12-18T10:05:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Cais Sodré",
+      "stopId": "pt-Carris_3802",
+      "stopCode": "3802",
+      "lat": 38.70633300000001,
+      "lon": -9.1453905,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:07:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 960,
+     "startTime": "2026-12-18T10:11:00Z",
+     "endTime": "2026-12-18T10:27:00Z",
+     "headsign": "Mosteiro Jerónimos",
+     "routeId": "pt-Carris_204_4",
+     "routeType": 3,
+     "agencyName": "Carris",
+     "routeShortName": "728",
+     "routeLongName": "Belém - Alfândega (Terminal Cruzeiros)",
+     "tripShortName": "",
+     "displayName": "728",
+     "cancelled": false,
+     "from": {
+      "name": "Cais Sodré",
+      "stopId": "pt-Carris_3802",
+      "stopCode": "3802",
+      "lat": 38.70633300000001,
+      "lon": -9.1453905,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:11:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9611",
+      "stopCode": "9611",
+      "lat": 38.69795200000001,
+      "lon": -9.204514,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:27:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Estação Sta. Apolónia (Mercadorias)",
+      "stopId": "pt-Carris_2128",
+      "stopCode": "2128",
+      "lat": 38.7168,
+      "lon": -9.119152,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T09:57:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9611",
+      "stopCode": "9611",
+      "lat": 38.69795200000001,
+      "lon": -9.204514,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:27:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Conde Barão - Av. 24 Julho",
+       "stopId": "pt-Carris_7102",
+       "stopCode": "7102",
+       "lat": 38.70639800000001,
+       "lon": -9.149092999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:11:00Z",
+       "departure": "2026-12-18T10:11:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Santos",
+       "stopId": "pt-Carris_3902",
+       "stopCode": "3902",
+       "lat": 38.706226,
+       "lon": -9.15597,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:13:00Z",
+       "departure": "2026-12-18T10:13:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Cais Rocha (Museu Nac. Arte Antiga)",
+       "stopId": "pt-Carris_3906",
+       "stopCode": "3906",
+       "lat": 38.703773000000005,
+       "lon": -9.16239,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:15:00Z",
+       "departure": "2026-12-18T10:15:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Av. Infante Santo",
+       "stopId": "pt-Carris_10202",
+       "stopCode": "10202",
+       "lat": 38.703506000000004,
+       "lon": -9.167724999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:16:00Z",
+       "departure": "2026-12-18T10:16:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Alcântara Mar",
+       "stopId": "pt-Carris_4002",
+       "stopCode": "4002",
+       "lat": 38.703045,
+       "lon": -9.173392,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:18:00Z",
+       "departure": "2026-12-18T10:18:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Hosp. Egas Moniz - Av. India",
+       "stopId": "pt-Carris_9502",
+       "stopCode": "9502",
+       "lat": 38.697765000000004,
+       "lon": -9.186974,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:22:00Z",
+       "departure": "2026-12-18T10:22:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Estação Fluvial Belém",
+       "stopId": "pt-Carris_4102",
+       "stopCode": "4102",
+       "lat": 38.696720000000006,
+       "lon": -9.19913,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:25:00Z",
+       "departure": "2026-12-18T10:25:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 120,
+     "startTime": "2026-12-18T10:27:00Z",
+     "endTime": "2026-12-18T10:29:00Z",
+     "distance": 187.0,
+     "from": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9611",
+      "stopCode": "9611",
+      "lat": 38.69795200000001,
+      "lon": -9.204514,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:27:00Z",
+      "departure": "2026-12-18T10:27:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9610",
+      "stopCode": "9610",
+      "lat": 38.697227,
+      "lon": -9.20506,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:29:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 180,
+     "startTime": "2026-12-18T10:30:00Z",
+     "endTime": "2026-12-18T10:33:00Z",
+     "headsign": "Algés (Jardim)",
+     "routeId": "pt-Carris_76_0",
+     "routeType": 3,
+     "agencyName": "Carris",
+     "routeShortName": "15E",
+     "routeLongName": "Pç. Figueira - Algés",
+     "tripShortName": "",
+     "displayName": "15E",
+     "cancelled": false,
+     "from": {
+      "name": "Mosteiro Jerónimos",
+      "stopId": "pt-Carris_9610",
+      "stopCode": "9610",
+      "lat": 38.697227,
+      "lon": -9.20506,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:30:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Lg. Princesa",
+      "stopId": "pt-Carris_13206",
+      "stopCode": "13206",
+      "lat": 38.69505000000001,
+      "lon": -9.214566999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:33:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Pç. Figueira",
+      "stopId": "pt-Carris_920",
+      "stopCode": "920",
+      "lat": 38.713100000000004,
+      "lon": -9.137699,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T09:50:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Algés (Jardim)",
+      "stopId": "pt-Carris_4215",
+      "stopCode": "4215",
+      "lat": 38.699270000000006,
+      "lon": -9.231457999999998,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:42:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Centro Cultural Belém",
+       "stopId": "pt-Carris_13210",
+       "stopCode": "13210",
+       "lat": 38.696297,
+       "lon": -9.209340999999998,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:31:00Z",
+       "departure": "2026-12-18T10:31:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 480,
+     "startTime": "2026-12-18T10:33:00Z",
+     "endTime": "2026-12-18T10:41:00Z",
+     "distance": 547.0,
+     "from": {
+      "name": "Lg. Princesa",
+      "stopId": "pt-Carris_13206",
+      "stopCode": "13206",
+      "lat": 38.69505000000001,
+      "lon": -9.214566999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:33:00Z",
+      "departure": "2026-12-18T10:33:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 38.6916,
+      "lon": -9.216,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:41:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 3300,
+   "startTime": "2026-12-18T10:06:00Z",
+   "endTime": "2026-12-18T11:01:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 240,
+     "startTime": "2026-12-18T10:06:00Z",
+     "endTime": "2026-12-18T10:10:00Z",
+     "distance": 236.0,
+     "from": {
+      "name": "START",
+      "lat": 38.7139,
+      "lon": -9.1394,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:06:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "Pç. Figueira",
+      "stopId": "pt-Carris_920",
+      "stopCode": "920",
+      "lat": 38.713100000000004,
+      "lon": -9.137699,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:10:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "BUS",
+     "duration": 2580,
+     "startTime": "2026-12-18T10:10:00Z",
+     "endTime": "2026-12-18T10:53:00Z",
+     "headsign": "Algés (Jardim)",
+     "routeId": "pt-Carris_76_0",
+     "routeType": 3,
+     "agencyName": "Carris",
+     "routeShortName": "15E",
+     "routeLongName": "Pç. Figueira - Algés",
+     "tripShortName": "",
+     "displayName": "15E",
+     "cancelled": false,
+     "from": {
+      "name": "Pç. Figueira",
+      "stopId": "pt-Carris_920",
+      "stopCode": "920",
+      "lat": 38.713100000000004,
+      "lon": -9.137699,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:10:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "Lg. Princesa",
+      "stopId": "pt-Carris_13206",
+      "stopCode": "13206",
+      "lat": 38.69505000000001,
+      "lon": -9.214566999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:53:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "Pç. Figueira",
+      "stopId": "pt-Carris_920",
+      "stopCode": "920",
+      "lat": 38.713100000000004,
+      "lon": -9.137699,
+      "tz": "Europe/Lisbon",
+      "departure": "2026-12-18T10:10:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "Algés (Jardim)",
+      "stopId": "pt-Carris_4215",
+      "stopCode": "4215",
+      "lat": 38.699270000000006,
+      "lon": -9.231457999999998,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T11:02:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "Pç. Comércio",
+       "stopId": "pt-Carris_5515",
+       "stopCode": "5515",
+       "lat": 38.70817000000001,
+       "lon": -9.137107999999998,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:16:00Z",
+       "departure": "2026-12-18T10:16:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Corpo Santo",
+       "stopId": "pt-Carris_3820",
+       "stopCode": "3820",
+       "lat": 38.707275,
+       "lon": -9.141334999999998,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:18:00Z",
+       "departure": "2026-12-18T10:18:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Cais Sodré",
+       "stopId": "pt-Carris_3802",
+       "stopCode": "3802",
+       "lat": 38.70633300000001,
+       "lon": -9.1453905,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:22:00Z",
+       "departure": "2026-12-18T10:22:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Conde Barão - Av. 24 Julho",
+       "stopId": "pt-Carris_7102",
+       "stopCode": "7102",
+       "lat": 38.70639800000001,
+       "lon": -9.149092999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:23:00Z",
+       "departure": "2026-12-18T10:23:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Santos",
+       "stopId": "pt-Carris_3902",
+       "stopCode": "3902",
+       "lat": 38.706226,
+       "lon": -9.15597,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:27:00Z",
+       "departure": "2026-12-18T10:27:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Cais Rocha (Museu Nac. Arte Antiga)",
+       "stopId": "pt-Carris_3906",
+       "stopCode": "3906",
+       "lat": 38.703773000000005,
+       "lon": -9.16239,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:30:00Z",
+       "departure": "2026-12-18T10:30:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Av. Infante Santo",
+       "stopId": "pt-Carris_10202",
+       "stopCode": "10202",
+       "lat": 38.703506000000004,
+       "lon": -9.167724999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:33:00Z",
+       "departure": "2026-12-18T10:33:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Alcântara - Av. 24 Julho",
+       "stopId": "pt-Carris_4004",
+       "stopCode": "4004",
+       "lat": 38.704308000000005,
+       "lon": -9.173945,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:36:00Z",
+       "departure": "2026-12-18T10:36:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Calvário",
+       "stopId": "pt-Carris_12116",
+       "stopCode": "12116",
+       "lat": 38.70482,
+       "lon": -9.177373999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:38:00Z",
+       "departure": "2026-12-18T10:38:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Estação Sto. Amaro",
+       "stopId": "pt-Carris_12108",
+       "stopCode": "12108",
+       "lat": 38.701992000000004,
+       "lon": -9.181036,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:40:00Z",
+       "departure": "2026-12-18T10:40:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "R. Junqueira (Centro Congressos)",
+       "stopId": "pt-Carris_9504",
+       "stopCode": "9504",
+       "lat": 38.69979000000001,
+       "lon": -9.184344999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:41:00Z",
+       "departure": "2026-12-18T10:41:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Hosp. Egas Moniz",
+       "stopId": "pt-Carris_9506",
+       "stopCode": "9506",
+       "lat": 38.698440000000005,
+       "lon": -9.188356999999998,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:43:00Z",
+       "departure": "2026-12-18T10:43:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "R. Pinto Ferreira",
+       "stopId": "pt-Carris_9508",
+       "stopCode": "9508",
+       "lat": 38.697834,
+       "lon": -9.191756999999999,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:44:00Z",
+       "departure": "2026-12-18T10:44:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Altinho (MAAT)",
+       "stopId": "pt-Carris_4114",
+       "stopCode": "4114",
+       "lat": 38.697514000000005,
+       "lon": -9.196009,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:46:00Z",
+       "departure": "2026-12-18T10:46:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Belém (Museu Coches)",
+       "stopId": "pt-Carris_4112",
+       "stopCode": "4112",
+       "lat": 38.69746,
+       "lon": -9.198584,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:47:00Z",
+       "departure": "2026-12-18T10:47:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Mosteiro Jerónimos",
+       "stopId": "pt-Carris_9610",
+       "stopCode": "9610",
+       "lat": 38.697227,
+       "lon": -9.20506,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:50:00Z",
+       "departure": "2026-12-18T10:50:00Z",
+       "vertexType": "TRANSIT"
+      },
+      {
+       "name": "Centro Cultural Belém",
+       "stopId": "pt-Carris_13210",
+       "stopCode": "13210",
+       "lat": 38.696297,
+       "lon": -9.209340999999998,
+       "tz": "Europe/Lisbon",
+       "arrival": "2026-12-18T10:51:00Z",
+       "departure": "2026-12-18T10:51:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 480,
+     "startTime": "2026-12-18T10:53:00Z",
+     "endTime": "2026-12-18T11:01:00Z",
+     "distance": 547.0,
+     "from": {
+      "name": "Lg. Princesa",
+      "stopId": "pt-Carris_13206",
+      "stopCode": "13206",
+      "lat": 38.69505000000001,
+      "lon": -9.214566999999999,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T10:53:00Z",
+      "departure": "2026-12-18T10:53:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 38.6916,
+      "lon": -9.216,
+      "tz": "Europe/Lisbon",
+      "arrival": "2026-12-18T11:01:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}

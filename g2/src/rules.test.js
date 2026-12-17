@@ -172,7 +172,12 @@ describe('boundaries', () => {
     const app = FILES.find((file) => file.path === 'src/app.js').text;
     expect(app.match(/routing\.(ask|find)\(/g)).toBeNull();
     expect(app.match(/routing\[step\.effect\]\(/g)).toHaveLength(1);
-    expect(app).toContain("if (step.effect === 'ask' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }");
+    expect(app).toContain("if (step.effect === 'ask' || step.effect === 'transit' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }");
+    // A journey by public transport is fetched by transit.js alone, and asked for by its own gesture: the effect 'transit'.
+    expect(named(/\bfetchTransit\(/)).toEqual(['src/app-route.js', 'src/route-fetch.js', 'src/transit.js']);
+    expect(FILES.find((file) => file.path === 'src/transit.js').text.match(/await fetchTransit\(/g)).toHaveLength(1);
+    expect(app.match(/routing\.transit\(/g)).toBeNull();
+    expect(FILES.find((file) => file.path === 'src/nav.js').text.match(/\? 'transit' : null/g)).toHaveLength(1);
     expect(named(/\.ask\(\)/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app-route.js', 'src/app.js']);
     expect(named(/'ask'/)).toEqual(['src/app.js', 'src/nav.js']);
     // Nothing of the route or of a reading is stored: the route files name no storage.
@@ -256,12 +261,13 @@ describe('boundaries', () => {
     }
     // The phone page says the word in one place only: the line that tells what Directions sends.
     const view = FILES.find((file) => file.path === 'src/phone-view.js').text;
-    const help = "  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), when you ask for one on the glasses. Each request sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',\n";
+    const help = "  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',\n";
     expect(view).toContain(help);
     expect(view.replace(help, '')).not.toMatch(/position|locate|latitude|longitude|\blat\b|\blng\b/i);
     // Where a reading may go: into the model (app.js), through route.js into the one request, and
-    // through start.js into a find when the plan has no place to look round.
-    expect(SOURCES.filter((file) => /\bfix\(\)/.test(file.text)).map((file) => file.path)).toEqual(['src/route.js', 'src/start.js']);
+    // through start.js into a find when the plan has no place to look round, and through transit.js
+    // into the one request for a journey by public transport.
+    expect(SOURCES.filter((file) => /\bfix\(\)/.test(file.text)).map((file) => file.path)).toEqual(['src/route.js', 'src/start.js', 'src/transit.js']);
   });
 
   it('the invented reading for the simulator is a door of the dev server alone', () => {

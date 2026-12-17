@@ -55,11 +55,13 @@ describe('the ways to a stop and where they start', () => {
     expect(made.bridge.words().what).toContain('Mill Lane North');
     expect([...linesOf(made, 'focus'), ...linesOf(made, 'ways')]).toEqual([`${ICON.focus} Walk`, 'Transit', 'Drive']);
     expect(footOf(made.bridge)).toEqual([WORDS.swipeMove, WORDS.tapRoute, WORDS.back, WORDS.sendsPosition]);
-    // Transit: facts, nothing sent.
+    // Transit: the journey to the stop itself, which opens saying what it would send; nothing is sent.
     await made.press(SWIPE_DOWN);
     await made.press(TAP);
     expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
-    expect(made.bridge.words().values).toContain('Not offered');
+    expect(heroOf(made)).toBe('Ready');
+    expect(made.bridge.words().values).toContain('Trippy, then Google or Transitous');
+    expect(made.server.posts).toHaveLength(1);
     await made.press(DOUBLE_TAP);
     // Drive: the tap asks at once, a body of version 2 with the reading and the start.
     made.server.route = WALK;

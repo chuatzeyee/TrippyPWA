@@ -123,6 +123,8 @@ export function screenOf(bridge) {
   // The Stop look (a rule under the top block): a stop or the state page of its route by the page
   // word, else a fixed page.
   if (words.rule !== undefined && /^(Trippy\s+)?Option\b/.test(words.head ?? '')) return 'option';
+  // The journey by public transport: its state page, the Journey page and a Step page.
+  if (words.rule !== undefined && /^(Trippy\s+)?(Transit|Journey|Step \d)/.test(words.head ?? '')) return 'transit';
   if (words.rule !== undefined) return /^(Trippy\s+)?(Stop|Route)\b/.test(words.head ?? '') ? 'detail' : 'fixed';
   return words.anames !== undefined ? 'day' : 'other';
 }

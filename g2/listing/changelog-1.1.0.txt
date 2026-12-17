@@ -1,0 +1,1 @@
+1.1.0: Transit. With Location and Directions on, a press asks for public transport from where you are to a stop: lines, stops and times, step by step. A route is no longer asked for once you have left its page.

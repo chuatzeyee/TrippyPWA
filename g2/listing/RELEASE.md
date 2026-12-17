@@ -1,4 +1,7 @@
-# Releasing Trippy 1.0.4 on Even Hub
+# Releasing Trippy 1.1.0 on Even Hub
+
+Build 1.1.0 is the first with Transit. `listing/description.txt` and the privacy answers in section D
+describe Transit, so they go to Even Hub with this build and never with 1.0.4.
 
 The owner's steps, in order. Commands run in the `g2` folder of the clone on the Mac. The flags are
 those of `npx evenhub --help` on 15 Dec 2026. Nothing here has been run against Even Hub.
@@ -13,14 +16,14 @@ those of `npx evenhub --help` on 15 Dec 2026. Nothing here has been run against 
 
 4. `npm run pack`
    It runs `evenhub pack app.json dist -o trippy.ehpk --sdk-ver 0.0.16` and writes `trippy.ehpk`
-   at version 1.0.4. A version number cannot be used twice.
-5. `npx evenhub upload trippy.ehpk -m "$(cat listing/changelog-1.0.4.txt)"`
+   at version 1.1.0. A version number cannot be used twice.
+5. `npx evenhub upload trippy.ehpk -m "$(cat listing/changelog-1.1.0.txt)"`
    The changelog may be 500 characters at most; the file is 139.
 6. `npx evenhub update --description-file listing/description.txt`
    The command updates an unpublished app. If it refuses, paste the file in the portal (step 10).
-7. `npx evenhub promote 1.0.4 --to beta`
+7. `npx evenhub promote 1.1.0 --to beta`
    The CLI promotes to beta only. Public publishing stays in the portal.
-8. Update Trippy in the Even app and try 1.0.4 on the glasses once more before going on.
+8. Update Trippy in the Even app and try 1.1.0 on the glasses once more before going on.
 
 ## C. The listing (portal, https://hub.evenrealities.com)
 
@@ -46,18 +49,18 @@ what the plugin does:
 
 | Question | Answer |
 |---|---|
-| Location | Used. Only when the wearer has switched Location and Directions on, and only on the wearer's press for a route or a start |
-| Where it goes | To Trippy's server, and from there to Geoapify, which answers with the route |
-| Stored | No. Neither Trippy's server nor the plugin keeps the position |
+| Location | Used. Only when the wearer has switched Location and Directions on, and only on the wearer's press for a route, a start or public transport directions |
+| Where it goes | To Trippy's server, and from there to Geoapify (walking and driving routes, place search), or to Google (Routes API) and, when Google gives no route, Transitous (public transport directions) |
+| Stored | No. Neither Trippy's server nor the plugin keeps the position. Transitous keeps request logs, which include the start and the end, for up to two days (its published policy). Google processes them under its own terms |
 | Sold or shared for advertising | No. No data is sold |
 | Kept on the phone | The link code and the trips last read, cached so they open with no network |
 | Account data | The plugin reads the wearer's own trips through the private calendar link. It never changes a trip |
-| Map data | OpenStreetMap contributors, routes by Geoapify |
+| Map data | OpenStreetMap contributors, routes by Geoapify, public transport directions by Google and Transitous |
 | Privacy policy | https://chuatzeyee.github.io/TrippyPWA/#/privacy |
 
 ## E. Submit for public review (portal)
 
-11. Builds, the tag of build 1.0.4, Public, Submit for review. The button stays grey until every
+11. Builds, the tag of build 1.1.0, Public, Submit for review. The button stays grey until every
     item of the checklist (screenshots, cover, category, description, privacy) is done.
     If the form has a field for notes to the reviewer, say there: no account is needed, a press on
     the Not linked screen (after the four tutorial pages, or a double press to skip them) or Try

@@ -1,15 +1,15 @@
-Trippy shows the trip you planned in Trippy on your Even Realities G2 glasses: today, stop by stop, with the time to the next one. It only reads. Nothing you do on the glasses changes a trip.
+Trippy shows your Trippy trip on your Even Realities G2 glasses: today, stop by stop, with the time to the next one. It only reads: nothing on the glasses changes a trip.
 
 WHAT IT SHOWS
-Menu: the trip, the day and the next stop, as Trippy opens
-Home: today as a timeline, the next stop boxed with its countdown
-Stop: one stop in large type with its time, place and notes
-All days: every day of the trip with its typical temperatures
+Menu: the trip, the day and the next stop
+Home: today as a timeline, the next stop with its countdown
+Stop: one stop with its time, place and notes
+All days: every day with its typical temperatures
 Trips: your other trips
-Options: the ways to a stop as your plan has them, such as walk, bus, train or taxi, with time and cost
-Start: where a planned bus or train is boarded and how far that is
-Directions: with Directions on too, a route to a stop when you ask, or to where a planned ride starts, on foot or by car: the next turn, the distance left, a map outline and the steps
-Public transport steps are not offered. For a bus or a train, Trippy shows the line your plan names.
+Options: your plan's ways to a stop (walk, bus, train) with time and cost
+Start: where a planned bus or train is boarded and how far
+Directions: with Directions on too, a route to a stop when you ask, or to a planned ride's start, on foot or by car: next turn, distance left, map outline, steps
+Transit: with Directions on, public transport to a stop when you ask: lines, stops, times
 The trips last read open with no network. A Dashboard card shows the day and the next stop.
 
 GESTURES
@@ -23,6 +23,6 @@ HOW TO LINK
 2. In the Even app: open Trippy, paste the link, press Link glasses
 
 LOCATION AND PRIVACY
-Location and Directions are off until you switch them on, on the phone page of the plugin. With Location on, the distance to the next stop is worked out on the phone. Your position stays on the phone unless you switch Directions on and ask for a route or a start: only on that press, the phone's position and the stop's go to Trippy's server and from there to Geoapify. Trippy does not store them. The link and the trips last read are kept on the phone. Booking references show only if you turn them on for the link.
+Location and Directions are off until you switch them on in the plugin's phone page. With Location on, the distance to the next stop is worked out on the phone. Your position stays on the phone unless you switch Directions on and ask for a route, a start or public transport: only on that press, it and the stop's position go to Trippy's server, then to Geoapify (walk, drive, place search) or to Google and Transitous (public transport). Trippy does not store them. Transitous keeps request logs up to two days; Google applies its own terms. The link and the trips last read are kept on the phone. Booking references show only if you turn them on for the link.
 Powered by Geoapify. Map data © OpenStreetMap contributors.
 Privacy policy: https://chuatzeyee.github.io/TrippyPWA/#/privacy

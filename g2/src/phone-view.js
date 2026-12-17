@@ -9,12 +9,12 @@ export const PHONE_WORDS = Object.freeze({
   shown: 'Shown', automatic: 'Automatic', chosen: 'Chosen', session: 'Chosen, until closed', byDate: 'By date',
   rail: 'Rail', drawn: 'Drawn', dots: 'Dots', tapGap: 'Tap gap', ms: 'ms', dim: 'Dim passed rows', on: 'On', off: 'Off',
   railFailed: 'Dots, images failed', railSlow: 'Dots, images slow',
-  location: 'Location', locationHelp: 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route.',
+  location: 'Location', locationHelp: 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route, a start or a journey.',
   directions: 'Directions', needsLocation: 'Needs Location',
-  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), when you ask for one on the glasses. Each request sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',
+  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',
   // The credit the routing service and the map data ask for, in the words Geoapify asks for. Plain
   // text with the host names: a link may not open in the Even app, or may open over the plugin page.
-  credit: `Powered by Geoapify (geoapify.com). Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`,
+  credit: `Powered by Geoapify (geoapify.com). Public transport by Google and Transitous (transitous.org). Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`,
   card: 'Dashboard card', ready: 'Ready', notCleared: 'Not cleared',
   linkSaved: 'Link saved', unlink: 'Unlink', confirmUnlink: 'Confirm unlink', unlinked: 'Unlinked', tripShown: 'Trip shown', testStarted: 'Display test on the glasses', testEnded: 'Display test ended', test: 'Display test', endTest: 'End test',
 });

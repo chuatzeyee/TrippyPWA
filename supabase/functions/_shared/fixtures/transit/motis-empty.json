@@ -1,0 +1,18 @@
+{
+ "from": {
+  "name": "START",
+  "lat": 31.2325,
+  "lon": 121.4753,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "to": {
+  "name": "END",
+  "lat": 31.2272,
+  "lon": 121.4921,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "direct": [],
+ "itineraries": []
+}

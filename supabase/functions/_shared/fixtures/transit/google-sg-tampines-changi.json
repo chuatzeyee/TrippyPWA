@@ -1,0 +1,94 @@
+{
+ "routes": [
+  {
+   "legs": [
+    {
+     "steps": [
+      {
+       "distanceMeters": 13,
+       "staticDuration": "12s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 67,
+       "staticDuration": "56s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 73,
+       "staticDuration": "92s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 40,
+       "staticDuration": "32s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 8744,
+       "staticDuration": "1043s",
+       "transitDetails": {
+        "stopDetails": {
+         "arrivalStop": {
+          "name": "Changi Airport Ter 3",
+          "location": {
+           "latLng": {
+            "latitude": 1.35743,
+            "longitude": 103.98707999999999
+           }
+          }
+         },
+         "arrivalTime": "2026-12-17T07:39:18Z",
+         "departureStop": {
+          "name": "Opp Tampines Stn/Int",
+          "location": {
+           "latLng": {
+            "latitude": 1.353707,
+            "longitude": 103.946365
+           }
+          }
+         },
+         "departureTime": "2026-12-17T07:21:55Z"
+        },
+        "localizedValues": {
+         "arrivalTime": {
+          "time": {
+           "text": "3:39 PM"
+          },
+          "timeZone": "Asia/Singapore"
+         },
+         "departureTime": {
+          "time": {
+           "text": "3:21 PM"
+          },
+          "timeZone": "Asia/Singapore"
+         }
+        },
+        "headsign": "Hougang Ctrl Int",
+        "transitLine": {
+         "name": "Hougang Ctrl Int - Hougang Ctrl Int",
+         "nameShort": "27",
+         "vehicle": {
+          "name": {
+           "text": "Bus"
+          },
+          "type": "BUS"
+         }
+        },
+        "stopCount": 5
+       },
+       "travelMode": "TRANSIT"
+      },
+      {
+       "distanceMeters": 127,
+       "staticDuration": "102s",
+       "travelMode": "WALK"
+      }
+     ]
+    }
+   ],
+   "distanceMeters": 9064,
+   "duration": "1337s"
+  }
+ ]
+}

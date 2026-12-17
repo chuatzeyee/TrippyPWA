@@ -1,0 +1,119 @@
+{
+ "routes": [
+  {
+   "legs": [
+    {
+     "steps": [
+      {
+       "distanceMeters": 13,
+       "staticDuration": "11s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 28,
+       "staticDuration": "35s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 3294,
+       "staticDuration": "730s",
+       "transitDetails": {
+        "stopDetails": {
+         "arrivalStop": {
+          "name": "Bayfront Stn Exit B/MBS",
+          "location": {
+           "latLng": {
+            "latitude": 1.2832122,
+            "longitude": 103.8601026
+           }
+          }
+         },
+         "arrivalTime": "2026-12-17T07:28:02Z",
+         "departureStop": {
+          "name": "Bugis Stn Exit B",
+          "location": {
+           "latLng": {
+            "latitude": 1.3007415999999998,
+            "longitude": 103.85612549999999
+           }
+          }
+         },
+         "departureTime": "2026-12-17T07:15:52Z"
+        },
+        "localizedValues": {
+         "arrivalTime": {
+          "time": {
+           "text": "3:28 PM"
+          },
+          "timeZone": "Asia/Singapore"
+         },
+         "departureTime": {
+          "time": {
+           "text": "3:15 PM"
+          },
+          "timeZone": "Asia/Singapore"
+         }
+        },
+        "headsign": "Shenton Way Ter",
+        "transitLine": {
+         "name": "Ang Mo Kio Int - Shenton Way Ter",
+         "nameShort": "133",
+         "vehicle": {
+          "name": {
+           "text": "Bus"
+          },
+          "type": "BUS"
+         }
+        },
+        "stopCount": 7
+       },
+       "travelMode": "TRANSIT"
+      },
+      {
+       "distanceMeters": 215,
+       "staticDuration": "166s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 146,
+       "staticDuration": "126s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 80,
+       "staticDuration": "67s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 36,
+       "staticDuration": "26s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 79,
+       "staticDuration": "56s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 55,
+       "staticDuration": "49s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 33,
+       "staticDuration": "28s",
+       "travelMode": "WALK"
+      },
+      {
+       "distanceMeters": 17,
+       "staticDuration": "14s",
+       "travelMode": "WALK"
+      }
+     ]
+    }
+   ],
+   "distanceMeters": 3996,
+   "duration": "1309s"
+  }
+ ]
+}

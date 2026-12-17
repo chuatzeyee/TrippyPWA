@@ -1,1 +1,0 @@
-1.0.4: Find on the Start page waits for the phone's first position reading. It no longer says No position while that reading is on its way.

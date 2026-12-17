@@ -30,8 +30,12 @@ What the plugin does, and never does:
   page and at the switch the pause is five seconds: the test page takes a new reading on the
   15 second tick or on a tap, never back to back.
 - A reading that comes later than 12 seconds (a slow answer to the permission prompt) is still kept.
-- The position lives in memory (`src/position.js`). It is never stored and never logged, and it
-  leaves the phone in one case only: a walking route asked for with Directions on (below).
+- The position lives in memory (`src/position.js`). It is never stored and never logged. It
+  leaves the phone only with Directions on too, and only on the wearer's press: a tap that asks
+  for a route on foot or by car, for the start of a planned ride near the wearer, or for a journey
+  by public transport (the sections below). It goes to Trippy's server, and from there to Geoapify
+  for a walk or drive route or a start, or to Google or Transitous for a journey by public
+  transport. Never in the background, and to no one else.
   The link token, the feed address and the storage keys are as before. Closing the plugin, Unlink
   and switching Location off drop it; a reading that lands while the glasses page is closed is dropped too.
 - A reading older than 3 minutes, or with an accuracy worse than 1000 m, is not used. "Here" is
@@ -62,11 +66,15 @@ What the plugin does, and never does:
 
 - Switching Directions on sends nothing. A position is sent only on a tap on Ask (or Retry, or Ask
   when off the route): once for each tap, at most one every 15 seconds, never in the background.
+  The Transit page has its own Ask, with the same rule; where that position goes is said in the
+  Transit section below.
 - The request is a POST to the `trip-route` server function with the link code, the position of
   the phone and the position of the stop in its body, never in an address (`src/route-fetch.js`).
-  The function passes the two positions to Geoapify, which works out the walk from OpenStreetMap
-  data, and hands back the line and the steps. Trippy does not store or log either position; it
-  keeps for one day a count of route requests for each account. No Geoapify key is in the plugin.
+  For a route on foot or by car the function passes the two positions to Geoapify, which works
+  out the way from OpenStreetMap data, and hands back the line and the steps. (For a journey by
+  public transport it passes them to Google or Transitous instead, never to Geoapify: the Transit
+  section below.) Trippy does not store or log either position; it keeps for one day a count of
+  route requests for each account. No key of any of these services is in the plugin.
 - While the Route page is open the plugin reads the position as a stream
   (`startAppLocationUpdates`, every 5 seconds or 5 metres, through `src/bridge.js`), to have a
   fresh reading for a request and to follow the walk. Those readings stay on the phone. The stream
@@ -158,10 +166,8 @@ The Start page (plugin 0.9.0), step by step:
    A drive may be 300 km in a straight line and 500 km by road. A walk to a start is refused on
    the phone beyond 3 km (`Too far`, nothing sent), also when the list was shown before the phone
    had a reading.
-5. `Transit` opens facts and sends nothing: how far off the start is, `Steps  Not offered`, and the
-   planned way from there. Geoapify lists the modes `transit` and `approximated_transit`, but its
-   reference (read 15 December 2026) shows no answer of either: no line, no stop, no time of a
-   ride. Steps of a ride are never made up from an answer nobody has seen.
+5. `Transit` opens the journey by public transport to the stop itself (the next section). Opening
+   it sends nothing.
 
 - A start that is not found round the place of the plan offers `Retry` once the 15 seconds are
   over: that tap looks round the wearer and sends the position of the phone, and the footer says
@@ -213,12 +219,84 @@ by one shared rule (`js/lib/transport-kind.js`, held equal to the server's copy 
   3 km against its own position before an Ask and reads `Too far` without sending anything.
   Otherwise the Stop page reads `Transport Not planned` and a tap is Next.
 
-Without the owner's setup of the server (Geoapify key, migration, deploy) every request answers
-`Not set up`, and nothing else in the plugin changes.
+Without the owner's setup of the server (Geoapify key, migration, deploy) every request for a
+route or a start answers `Not set up`, and nothing else in the plugin changes. A journey by public
+transport needs no Geoapify key: it answers `Not set up` only when the server has no Google key
+and Transitous is switched off there (`supabase/functions/trip-route/DEPLOY.md`).
 
-Powered by Geoapify. Map data (c) OpenStreetMap contributors. The credit stands inside the map
-picture, on the Ready page before every request, on the phone page under the switches, in the
-store listing and in the privacy policy.
+Routes on foot and by car: powered by Geoapify. Map data (c) OpenStreetMap contributors. That
+credit stands inside the map picture, on the Ready page of a route before every request, on the
+phone page under the switches, in the store listing and in the privacy policy. The Ready page of
+Transit names its own recipients (`To  Trippy, then Google or Transitous`) and has no map. The
+credit line on the phone page, the store listing and the privacy policy do not name Google or
+Transitous yet: they are owed before a release that carries Transit.
+
+## Transit: the journey by public transport from here to a stop
+
+"How do I get to this stop from where I am now, by bus or train", answered with the real steps of
+a timetable. Behind the same two switches as a route: with Location or Directions off no page
+offers it and nothing is sent.
+
+1. Where it is offered, always for a stop that stores a place and always to the stop itself (never
+   to a boarding point):
+   - the first row of the Options of the stop, `Transit  From here`. The list still opens with the
+     focus on the recommended way of the plan, one row under it. A stop with one planned way has
+     this list too (`Options 1`: From here, and the way), so its journey can be asked for, also when the
+     way opens a Start page;
+   - `Transit` on a Start page;
+   - the tap on a stop with no planned way that no straight walk leads to: it is itself a journey,
+     or lies more than 3 km from the stop before it or from the reading held. The footer of the
+     Stop page then says `Transit`.
+2. The page opens on `Ready` and sends nothing. It says what a request would send and to whom:
+   `Sends  Position and stop`, `To  Trippy, then Google or Transitous`, `Times  Timetable`, and
+   the footer says `Ask` and `Sends position`. Only the tap on that page sends: one POST to
+   `trip-route` with `{ "v": 3, "t": <code of the link>, "from": { lat, lng }, "to": { lat, lng },
+   "mode": "transit" }`, the coordinates at five decimals. The function asks Google Routes first
+   and Transitous (api.transitous.org) when Google gives no route, so the two positions reach Google
+   and may reach Transitous (there in up to two requests: the journey, and the same journey asked
+   again for the stop names in the local script). They do not reach Geoapify. Nothing else of the
+   phone or the trip goes with them.
+3. Before anything is sent the phone decides: no fresh reading is `No position` (a reading still
+   under way when Ask is tapped is waited for), a stop within 25 m is `Here`, one more than 300 km
+   off is `Too far`. One request at a time, and none within 15 seconds of the last. A reading can
+   take seconds: the position is sent only while the page that was tapped is still up on the same
+   stop. A wearer who has gone back, moved to another stop, or left and come back before the
+   reading came sends nothing, and the page reads `Ready` again (`src/transit.js`).
+4. The answer is a journey of eight steps at most: `walk`, `ride` and `change` (the contract stands
+   at the top of `js/lib/hud-transit.js`; anything that is not exactly that shape reads as `Failed`).
+   - `Journey`: the whole journey large in minutes, `Leave` with the wait until then (`In 4 min`,
+     counted down each minute), `Arrive`, `Rides` with the changes, and one row for every walk,
+     wait, ride and change: its mark, the line code of a ride in a box (the name of the line in
+     plain words when it has no code), how long, where it ends.
+     The rows add up to the total: the wait at a stop before a ride is a row of its own. A ride
+     takes the minutes between its two timetable times. The last walk ends at the stop itself and
+     its row says the stop's title (the answer names no place there). Minutes the answer leaves
+     over at the end are never a `Wait`: they join the last walk, and a journey that ends on a ride
+     has one last `Walk` row to the stop for them. Four rows a page; the swipe turns the pages.
+   - `Step 2 of 4`: the verb large (`Walk`, `Ride`, `Change`) with the line code in a box, the
+     timetable facts of the step (`Leaves 15:21   18 min   5 stops`), a strip of the whole journey
+     with the step in hand marked, and `Board`, `Toward`, `Alight`. The last walk says `To` (the
+     stop's title) and `Arrive`, the time the journey arrives.
+   - What depends on the source. Transitous gives station codes where the network has them, the
+     local name of a stop (beside the Latin one when the font can draw it whole) and the stop
+     before the one to get off at (`Before`). Google gives none of the three: the rows then hold
+     the names alone and the fourth row of a ride is `Arrives` with the time. No row stands empty.
+   - A line of facts is fitted by whole facts, never cut inside one: a time of an hour or more
+     that has no room as `1 h 5 min` reads `1:05 h`, and a fact that still has no room is left out
+     whole (`src/facts-fit.js`).
+   - Tap goes from the Journey page to the step and back; swipe walks the steps; double tap goes
+     back one page. No gesture on these pages sends anything.
+5. No journey: `No route` (neither service has one), `Offline`, `No position`, `Not set up` and
+   `Failed` say the plan's own way under `Plan`, `From` and `To` when the stop has one. `Busy`
+   says the limit and the time to ask again, as a route does. In the 15 seconds after a request
+   the page says `Retry  After 15 s` in its last row; on a full page the plan's `To` (the stop of
+   the page) gives way to it.
+6. The journey is held in memory only and reaches no storage, status, phone page or log. It stays
+   while its page is up, and until it has left when the page is opened again; after that the page
+   opens on `Ready` again. Nothing follows the wearer along it: no stream of readings runs, and the
+   steps do not move by themselves.
+7. Every time is the timetable's, in the clock of the place, and the footer says `Timetable`. A
+   delay is not known to the page.
 
 ## Checks only the phone and the glasses can answer
 
@@ -244,6 +322,12 @@ Directions (the simulator showed every page, on an invented route from a develop
 12. Off route and Arrived on a real street: do 40 m and 25 m suit a phone in a city, between tall buildings?
 13. Geoapify itself was never called while this was built (it needs the owner's key): the first real
     route, its step kinds and its street names in other scripts are to be checked with the function.
+14. Transit: no page of it has been on real glasses. Do the pictures of a Step page (the verb and
+    the boxed code, the strip) and of the Journey page (the total, the marks) land fast enough,
+    and does the total, which reaches two rows over the blank top of the rule, draw clean? Is the
+    grey of the strip told from its bright piece? Do kana and kanji beside a station name draw in
+    the firmware font as the metrics say? Does the request of version 3 leave the WebView, and is
+    the first reading there in time for Ask?
 
 ## Develop
 

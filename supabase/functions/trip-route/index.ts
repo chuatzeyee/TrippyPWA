@@ -13,6 +13,12 @@
 // "lng" } }: where a planned way starts, looked for within 3 km of a place of the plan, answered
 // with the place alone; or a route by a way, { "from", "to", "mode": "walk" | "drive" }. A drive
 // may be 300 km in a straight line (../_shared/route-request.mjs).
+// A body of "v": 3 is a journey by public transport from where the wearer is, { "from", "to",
+// "mode": "transit" }: Google Routes is asked first and, when it has no journey, no key, or is
+// over its quota, Transitous (../_shared/route-transit-ask.mjs). The answer carries "transit":
+// the walks, the rides and the changes in order (../_shared/route-transit.mjs). It needs no
+// GEOAPIFY_KEY; without GOOGLE_ROUTES_KEY Transitous alone is asked, and TRANSITOUS_OFF=1
+// switches that off. One count of route_ask() for such an ask.
 //
 // Deployed with --no-verify-jwt: the plugin holds no Supabase key and no session. The token of
 // the wearer's calendar link, in the POST body, is the only credential (calendar_feeds.token,
@@ -46,6 +52,9 @@ import { ROUTE_LIMITS } from "../_shared/route-request.mjs";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const GEOAPIFY_KEY = Deno.env.get("GEOAPIFY_KEY") || "";
+const GOOGLE_ROUTES_KEY = Deno.env.get("GOOGLE_ROUTES_KEY") || "";
+// Transitous needs no key. The switch is for the day its operators ask for fewer requests.
+const TRANSITOUS_ON = (Deno.env.get("TRANSITOUS_OFF") || "") !== "1";
 
 const CONFIGURED = SUPABASE_URL !== "" && SERVICE_KEY !== "";
 // Made only when configured: createClient throws on an empty address, and the answer must be "setup".
@@ -112,6 +121,9 @@ serve(async (req: Request) => {
   const answer = await routeAnswer({ method: req.method, text }, {
     configured: CONFIGURED,
     key: GEOAPIFY_KEY,
+    googleKey: GOOGLE_ROUTES_KEY,
+    transitous: TRANSITOUS_ON,
+    now: () => Date.now(),
     lookup,
     ask,
     again,

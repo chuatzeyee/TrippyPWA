@@ -1,0 +1,125 @@
+// The journey by public transport to a stop: its state, and the one rule about sending a position.
+// The twin of route.js, and everything it touches comes in too, so it runs under fakes.
+// The rule: a request is made by `ask` alone, and `ask` is called by one gesture alone, the tap on
+// the Transit page while it says what would be sent and to whom. Never in the background and never
+// again by itself. One at a time, and at most one in 15 seconds (`askable`). Whether there is a
+// fresh position and whether the stop is here or too far is decided on the phone first, and then
+// nothing is sent at all. A reading may take seconds to come: the request is made only while the
+// page that was tapped is still up on the same stop. A wearer who has gone back, or on to another
+// stop, or away and back again, sends nothing; the page they return to reads Ready.
+// What is held, in memory only: the stop asked for, the journey that came back and when. It reaches
+// no storage, no status, no phone page and no log. It is dropped by an Ask, by `drop` (the page
+// closed, Unlink, Location or Directions switched off), when another trip is shown, when the stop
+// moved in the plan, and when its page is opened again after the journey has left: a timetable
+// answer is for one departure. While its page stays up it is kept, so a wearer on the bus still
+// reads the steps.
+import { ROUTE_LIMITS as L, askCheck } from '../../js/lib/hud-route.js';
+import { distanceMetres } from '../../js/lib/hud-geo.js';
+
+const MOVED_M = 25;
+const MINUTE = 60000;
+// A journey may be opened again this long after it left (a bus a minute late is still that bus).
+const LEFT_GRACE_MS = 2 * MINUTE;
+/** The states in which a tap asks nothing: there is nothing to ask, or an answer is on its way. */
+export const TRANSIT_QUIET = Object.freeze(['asking', 'here', 'far', 'up']);
+const REFUSED = Object.freeze({ far: 'far', none: 'none', busy: 'busy', setup: 'setup', service: 'failed' });
+
+const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.key && (distanceMetres(a.to, b.to) ?? Infinity) <= MOVED_M;
+
+/**
+ * @param {object} given
+ * @param {() => number} given.now   epoch ms
+ * @param {() => ({ lat: number, lng: number, accuracy: number|null, ageMs: number }|null)} given.fix  the reading held, or null
+ * @param {() => Promise<unknown>} given.readOnce  asks the phone for one reading, or waits for the one under way
+ * @param {(points: { from: object, to: object }) => Promise<object>} given.fetchTransit  the request (route-fetch.js)
+ * @param {() => void} [given.onChange]    the state changed: draw again
+ * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
+ */
+export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () => {}, onUnlinked = () => {} }) {
+  let held = null;        // { tripId, key, to, journey, askedAt }
+  let view = null;        // the stop of the Transit page now up: { tripId, key, to, state, againAt }
+  let flying = null;
+  let lastAskAt = -Infinity;
+  let epoch = 0;
+  let visit = 0;          // counts every time the page is opened on a stop or left
+
+  const left = (kept) => now() > kept.askedAt + kept.journey.wait * MINUTE + LEFT_GRACE_MS;
+  const stateNow = () => {
+    if (!view) return null;
+    if (held && sameStop(held, view)) return 'up';
+    return flying && sameStop(flying, view) ? 'asking' : view.state;
+  };
+  const say = (target, state, againAt = null) => { if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
+
+  function take(target, answer) {
+    if (answer?.kind === 'transit') { held = { ...target, journey: answer.transit, askedAt: now() }; return; }
+    if (answer?.kind === 'unlinked') { say(target, 'failed'); onUnlinked(); return; }
+    const state = answer?.kind === 'refused' ? REFUSED[answer.reason] ?? 'failed' : answer?.kind === 'offline' ? 'offline' : 'failed';
+    say(target, state, state === 'busy' && answer.again ? { at: now() + answer.again * 1000, limit: answer.limit } : null);
+  }
+
+  async function ask() {
+    if (!view || flying || TRANSIT_QUIET.includes(stateNow()) || now() - lastAskAt < L.askGapMs) return false;
+    const target = { tripId: view.tripId, key: view.key, to: view.to };
+    const mine = epoch;
+    const seen = visit;
+    // Whether the page the tap was made on is still the one up.
+    const stillUp = () => mine === epoch && seen === visit && Boolean(view) && sameStop(view, target);
+    let sent = false;
+    flying = target;
+    onChange();
+    try {
+      let at = fix();
+      if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
+      if (!stillUp()) return false;
+      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, maxM: L.driveMaxM });
+      if (check !== 'ok') { say(target, check); return false; }
+      lastAskAt = now();
+      sent = true;
+      const answer = await fetchTransit({ from: { lat: at.lat, lng: at.lng }, to: { lat: target.to.lat, lng: target.to.lng } });
+      if (mine === epoch) take(target, answer);
+      return true;
+    } catch {
+      if (mine === epoch) say(target, 'failed');
+      return sent;
+    } finally {
+      if (mine === epoch) { flying = null; onChange(); }
+    }
+  }
+
+  return {
+    /** The Transit page of a stop is up: { tripId, key, to }. Sends nothing; a journey held for it that has not left shows again. */
+    open(target) {
+      if (sameStop(view, target)) return;
+      if (held && (!sameStop(held, target) || left(held))) held = null;
+      view = { tripId: target.tripId, key: target.key, to: target.to, state: 'ready', againAt: null };
+      visit += 1;
+    },
+    /** The Transit page was left. A journey held stays until it has left; a failure is forgotten. */
+    leave() { if (view) visit += 1; view = null; },
+    /** The one way a position is sent: see the top of this file. Resolves to whether a request was made. */
+    ask,
+    /** Another trip is shown: a journey of the trip before is dropped. */
+    keepTrip(tripId) { if (held && held.tripId !== tripId) held = null; },
+    /** Forget everything. An answer on its way is thrown away. */
+    drop() { held = null; view = null; flying = null; epoch += 1; },
+    /**
+     * What the Transit page shows now.
+     * @returns {{ state: string|null, journey: object|null, since: number, askable: boolean, againAt: { at: number, limit: string }|null }}
+     *   state: ready, asking, up, no-position, here, far, offline, none, busy, setup or failed; null
+     *   when no Transit page is up. journey: from readTransit, with a journey up; since: the whole
+     *   minutes since it came. askable: a tap would ask now. againAt: when a busy function said it
+     *   may be asked again and which limit was reached.
+     */
+    current() {
+      const state = stateNow();
+      const shown = state === 'up' ? held : null;
+      return {
+        state, journey: shown?.journey ?? null, since: shown ? Math.floor((now() - shown.askedAt) / MINUTE) : 0,
+        askable: !flying && now() - lastAskAt >= L.askGapMs, againAt: state === 'busy' ? view?.againAt ?? null : null,
+      };
+    },
+    /** Whether a journey is held at all (for tests). */
+    holds: () => Boolean(held),
+  };
+}

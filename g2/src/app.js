@@ -11,7 +11,7 @@
 // screen that shows a distance is up (position.js holds the reading and the rule). The reading goes
 // into the model and comes back as words; it reaches no storage, no address and no status.
 // Directions (off too, and needing Location): a Stop or a planned way to it opens a Route page, and the
-// tap there asks for a walking route, the one request that carries a position (app-route.js).
+// tap there asks for a walking route (app-route.js); the tap on the Transit page for a journey by public transport. Each carries a position.
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { tripRows } from '../../js/lib/hud-trips.js';
 import { readEvent } from './events.js';
@@ -39,8 +39,8 @@ const STALE_MS = 15 * 60000;
 const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
 const SCREENS = Object.freeze({ day: dayScreen, select: selectScreen, menu: menuScreen, days: daysScreen, options: optionsScreen });
-// The frames that stand on one stop (nav.js): its page, a way to it, the route.
-const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options', 'start']);
+// The frames that stand on one stop (nav.js): its page, a way to it, the route, the journey by public transport.
+const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options', 'start', 'transit']);
 const fixedRows = (key, label, value) => [{ key, label, value }];
 
 /**
@@ -178,7 +178,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const about = { ...view, facts, opt: top.opt, ...routing.context(top, facts) };
     if (facts && top.view !== 'options') {
       const stop = { ...about, page: top.page, under: view.page, frame: top };
-      const spec = top.view === 'route' || top.view === 'start' || top.transit ? routing.screen(model, stop, look()) : (top.view === 'option' ? optionScreen : detailScreen)(model, stop, measure, look());
+      const spec = top.view === 'route' || top.view === 'start' || top.view === 'transit' ? routing.screen(model, stop, look()) : (top.view === 'option' ? optionScreen : detailScreen)(model, stop, measure, look());
       stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
       return { model, trips, facts, synced, spec };
     }
@@ -215,7 +215,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (closed || !data.state.settings.location) return;
     if (probe) { if (PROBE_PAGES[probe.page] === 'location') position.ask(QUICK_GAP_MS); return; }
     const top = topOf(stack);
-    const target = top.view === 'detail' || top.view === 'route' ? shown.facts?.point : (top.view === 'day' || top.view === 'select') && shown.spec.home ? shown.model.rows[shown.model.nextIndex]?.point : null;
+    const target = top.view === 'detail' || top.view === 'route' || top.view === 'transit' ? shown.facts?.point : (top.view === 'day' || top.view === 'select') && shown.spec.home ? shown.model.rows[shown.model.nextIndex]?.point : null;
     if (target) position.ask();
   }
 
@@ -309,7 +309,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (step.effect === 'exit') return bridge.exit(EXIT_WITH_DIALOG);
     if (step.effect === 'sync') return shown.model.state !== 'not-linked' ? sync() : linking ? null : link(DEMO_LINK);   // Not linked: the press takes the demo trip, never over a link being saved
     if (step.effect === 'tutorial') tour.replay();
-    if (step.effect === 'ask' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }
+    if (step.effect === 'ask' || step.effect === 'transit' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }
     if (step.effect === 'refresh') {
       await render();
       return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();

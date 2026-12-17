@@ -1,0 +1,400 @@
+{
+ "from": {
+  "name": "START",
+  "lat": 1.3008,
+  "lon": 103.8559,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "to": {
+  "name": "END",
+  "lat": 1.2816,
+  "lon": 103.8636,
+  "level": 0.0,
+  "vertexType": "NORMAL"
+ },
+ "direct": [],
+ "itineraries": [
+  {
+   "duration": 900,
+   "startTime": "2026-12-18T02:04:00Z",
+   "endTime": "2026-12-18T02:19:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T02:04:00Z",
+     "endTime": "2026-12-18T02:05:00Z",
+     "distance": 41.0,
+     "from": {
+      "name": "START",
+      "lat": 1.3008,
+      "lon": 103.8559,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:04:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "BUGIS",
+      "stopId": "sg-LTA_DT14",
+      "stopCode": "DT14",
+      "lat": 1.30053,
+      "lon": 103.856094,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:05:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 240,
+     "startTime": "2026-12-18T02:05:00Z",
+     "endTime": "2026-12-18T02:09:00Z",
+     "headsign": "BUKIT PANJANG to EXPO",
+     "routeId": "sg-LTA_DT",
+     "routeType": 1,
+     "agencyName": "SMRT",
+     "routeShortName": "DT",
+     "routeLongName": "('BUKIT PANJANG', 'EXPO')",
+     "tripShortName": "",
+     "displayName": "DT",
+     "cancelled": false,
+     "from": {
+      "name": "BUGIS",
+      "stopId": "sg-LTA_DT14",
+      "stopCode": "DT14",
+      "lat": 1.30053,
+      "lon": 103.856094,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:05:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "BAYFRONT",
+      "stopId": "sg-LTA_DT16",
+      "stopCode": "DT16",
+      "lat": 1.282535,
+      "lon": 103.85972999999998,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:09:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "BUKIT PANJANG",
+      "stopId": "sg-LTA_DT1",
+      "stopCode": "DT1",
+      "lat": 1.378296,
+      "lon": 103.76214,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:40:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "EXPO",
+      "stopId": "sg-LTA_DT35",
+      "stopCode": "DT35",
+      "lat": 1.33564,
+      "lon": 103.96223400000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:47:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "PROMENADE",
+       "stopId": "sg-LTA_DT15",
+       "stopCode": "DT15",
+       "lat": 1.2938539999999998,
+       "lon": 103.86015,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:07:00Z",
+       "departure": "2026-12-18T02:07:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 600,
+     "startTime": "2026-12-18T02:09:00Z",
+     "endTime": "2026-12-18T02:19:00Z",
+     "distance": 563.0,
+     "from": {
+      "name": "BAYFRONT",
+      "stopId": "sg-LTA_DT16",
+      "stopCode": "DT16",
+      "lat": 1.282535,
+      "lon": 103.85972999999998,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:09:00Z",
+      "departure": "2026-12-18T02:09:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 1.2816,
+      "lon": 103.8636,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:19:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 900,
+   "startTime": "2026-12-18T02:09:00Z",
+   "endTime": "2026-12-18T02:24:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T02:09:00Z",
+     "endTime": "2026-12-18T02:10:00Z",
+     "distance": 41.0,
+     "from": {
+      "name": "START",
+      "lat": 1.3008,
+      "lon": 103.8559,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:09:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "BUGIS",
+      "stopId": "sg-LTA_DT14",
+      "stopCode": "DT14",
+      "lat": 1.30053,
+      "lon": 103.856094,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:10:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 240,
+     "startTime": "2026-12-18T02:10:00Z",
+     "endTime": "2026-12-18T02:14:00Z",
+     "headsign": "BUKIT PANJANG to EXPO",
+     "routeId": "sg-LTA_DT",
+     "routeType": 1,
+     "agencyName": "SMRT",
+     "routeShortName": "DT",
+     "routeLongName": "('BUKIT PANJANG', 'EXPO')",
+     "tripShortName": "",
+     "displayName": "DT",
+     "cancelled": false,
+     "from": {
+      "name": "BUGIS",
+      "stopId": "sg-LTA_DT14",
+      "stopCode": "DT14",
+      "lat": 1.30053,
+      "lon": 103.856094,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:10:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "BAYFRONT",
+      "stopId": "sg-LTA_DT16",
+      "stopCode": "DT16",
+      "lat": 1.282535,
+      "lon": 103.85972999999998,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:14:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "BUKIT PANJANG",
+      "stopId": "sg-LTA_DT1",
+      "stopCode": "DT1",
+      "lat": 1.378296,
+      "lon": 103.76214,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:45:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "EXPO",
+      "stopId": "sg-LTA_DT35",
+      "stopCode": "DT35",
+      "lat": 1.33564,
+      "lon": 103.96223400000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:52:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "PROMENADE",
+       "stopId": "sg-LTA_DT15",
+       "stopCode": "DT15",
+       "lat": 1.2938539999999998,
+       "lon": 103.86015,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:12:00Z",
+       "departure": "2026-12-18T02:12:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 600,
+     "startTime": "2026-12-18T02:14:00Z",
+     "endTime": "2026-12-18T02:24:00Z",
+     "distance": 563.0,
+     "from": {
+      "name": "BAYFRONT",
+      "stopId": "sg-LTA_DT16",
+      "stopCode": "DT16",
+      "lat": 1.282535,
+      "lon": 103.85972999999998,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:14:00Z",
+      "departure": "2026-12-18T02:14:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 1.2816,
+      "lon": 103.8636,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:24:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  },
+  {
+   "duration": 900,
+   "startTime": "2026-12-18T02:14:00Z",
+   "endTime": "2026-12-18T02:29:00Z",
+   "transfers": 0,
+   "legs": [
+    {
+     "mode": "WALK",
+     "duration": 60,
+     "startTime": "2026-12-18T02:14:00Z",
+     "endTime": "2026-12-18T02:15:00Z",
+     "distance": 41.0,
+     "from": {
+      "name": "START",
+      "lat": 1.3008,
+      "lon": 103.8559,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:14:00Z",
+      "vertexType": "NORMAL"
+     },
+     "to": {
+      "name": "BUGIS",
+      "stopId": "sg-LTA_DT14",
+      "stopCode": "DT14",
+      "lat": 1.30053,
+      "lon": 103.856094,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:15:00Z",
+      "vertexType": "TRANSIT"
+     }
+    },
+    {
+     "mode": "SUBWAY",
+     "duration": 240,
+     "startTime": "2026-12-18T02:15:00Z",
+     "endTime": "2026-12-18T02:19:00Z",
+     "headsign": "BUKIT PANJANG to EXPO",
+     "routeId": "sg-LTA_DT",
+     "routeType": 1,
+     "agencyName": "SMRT",
+     "routeShortName": "DT",
+     "routeLongName": "('BUKIT PANJANG', 'EXPO')",
+     "tripShortName": "",
+     "displayName": "DT",
+     "cancelled": false,
+     "from": {
+      "name": "BUGIS",
+      "stopId": "sg-LTA_DT14",
+      "stopCode": "DT14",
+      "lat": 1.30053,
+      "lon": 103.856094,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T02:15:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "BAYFRONT",
+      "stopId": "sg-LTA_DT16",
+      "stopCode": "DT16",
+      "lat": 1.282535,
+      "lon": 103.85972999999998,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:19:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripFrom": {
+      "name": "BUKIT PANJANG",
+      "stopId": "sg-LTA_DT1",
+      "stopCode": "DT1",
+      "lat": 1.378296,
+      "lon": 103.76214,
+      "tz": "Asia/Singapore",
+      "departure": "2026-12-18T01:50:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "tripTo": {
+      "name": "EXPO",
+      "stopId": "sg-LTA_DT35",
+      "stopCode": "DT35",
+      "lat": 1.33564,
+      "lon": 103.96223400000001,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:57:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "intermediateStops": [
+      {
+       "name": "PROMENADE",
+       "stopId": "sg-LTA_DT15",
+       "stopCode": "DT15",
+       "lat": 1.2938539999999998,
+       "lon": 103.86015,
+       "tz": "Asia/Singapore",
+       "arrival": "2026-12-18T02:17:00Z",
+       "departure": "2026-12-18T02:17:00Z",
+       "vertexType": "TRANSIT"
+      }
+     ]
+    },
+    {
+     "mode": "WALK",
+     "duration": 600,
+     "startTime": "2026-12-18T02:19:00Z",
+     "endTime": "2026-12-18T02:29:00Z",
+     "distance": 563.0,
+     "from": {
+      "name": "BAYFRONT",
+      "stopId": "sg-LTA_DT16",
+      "stopCode": "DT16",
+      "lat": 1.282535,
+      "lon": 103.85972999999998,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:19:00Z",
+      "departure": "2026-12-18T02:19:00Z",
+      "vertexType": "TRANSIT"
+     },
+     "to": {
+      "name": "END",
+      "lat": 1.2816,
+      "lon": 103.8636,
+      "tz": "Asia/Singapore",
+      "arrival": "2026-12-18T02:29:00Z",
+      "vertexType": "NORMAL"
+     }
+    }
+   ]
+  }
+ ]
+}

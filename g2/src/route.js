@@ -90,7 +90,8 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       let at = fix();
       // A reading that has grown old: one single reading is awaited first.
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
-      if (mine !== epoch) return false;
+      // The reading may come late: nothing is sent once the page that was tapped is no longer up.
+      if (mine !== epoch || !view || !sameStop(view, target)) return false;
       // A stop with no planned way is walked to only when it is a sane walk from here.
       const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, byName: Boolean(target.board), maxM: target.maxM ?? (target.opt === null ? WALK_SANE_M : target.mode === 'drive' ? L.driveMaxM : L.walkMaxM) });
       // A refusal on the phone shows as itself, also over a route that was held for this stop.

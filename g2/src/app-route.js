@@ -21,7 +21,7 @@
 // (so does the Retry after a start was not found round the place of the plan). A wearer more than
 // 50 km from the stop is offered no find: the page says how far off the stop lies. The page lists
 // the ways to reach the start by how far it lies from the wearer (startWays), and the tap on Walk
-// or Drive asks for that route at once: that tap is the one that sends the position. Transit opens facts: no steps of a ride are asked for or made up.
+// or Drive asks for that route at once: that tap is the one that sends the position. Transit opens the journey to the stop itself (below).
 // A ride (taxi, car, ride hail) is never routed to and has no start to find: it comes to the
 // traveller. Its page shows its facts, with Pick up when the plan names it, and nothing is sent.
 // Before a route to a planned way is asked for, the page says how far off it lies in a straight
@@ -29,14 +29,23 @@
 // A stop with no planned way is routed to only when it is a sane walk (row.walkable).
 // ponytail: a drive is followed as a walk is (off the route at 40 m, a reading every 5 s); at
 // speed the arrow may lag a turn. Tune hud-route-progress.js for a drive once one is seen on glasses.
+// The journey by public transport (transit.js, screen-transit.js) answers how to get to a stop from
+// where the wearer is, with the real steps of a timetable. It is offered only with both switches
+// on and for a stop that has a place: as the first row of its Options, as Transit on a Start page,
+// and on the tap of a stop with no planned way that lies beyond a sane walk (or is itself a
+// journey). It always leads to the stop itself, never to a boarding point. Opening its page sends
+// nothing: the page says what would be sent and to whom, and its tap asks. No stream runs for it:
+// the steps are a timetable's and are not followed by position.
 // The map is drawn again only when the wearer's mark has moved 4 px or more, and not within ten
 // seconds of the last map: it is the largest picture the plugin sends. Two map sends slower than a
 // second switch the map alone off for the session; the arrow and the words stay.
 import { createRoute } from './route.js';
 import { createStart, mayRetry } from './start.js';
-import { fetchRoute, fetchStart } from './route-fetch.js';
+import { createTransit } from './transit.js';
+import { fetchRoute, fetchStart, fetchTransit } from './route-fetch.js';
 import { directionsOn } from './settings.js';
-import { routeScreen, startScreen, stepsPageOf } from './views.js';
+import { routeScreen, startScreen, transitScreen, stepsPageOf } from './views.js';
+import { journeyRows, TRANSIT_LIMITS } from '../../js/lib/hud-transit.js';
 import { startOf, startWays, startAway, START_RULE, START_WORDS as S } from '../../js/lib/hud-start.js';
 import { wayFacts } from './screen-options.js';
 import { WORDS } from './words.js';
@@ -88,6 +97,12 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     readOnce: async () => { if (!(await position.ask(0))) await position.pending(); },
     fetchStart: ({ find, near }) => fetchStart({ origin, token: token(), find, near, fetchImpl }),
   });
+  const transit = createTransit({
+    now, onChange: redraw, onUnlinked, fix: () => (inForce() ? position.current() : null),
+    // A reading asked for as the page opened may still be under way when Ask is tapped: wait for it.
+    readOnce: async () => { if (!(await position.ask(0))) await position.pending(); },
+    fetchTransit: ({ from, to }) => fetchTransit({ origin, token: token(), from, to, fetchImpl }),
+  });
   let map = null;        // the map last drawn: { route, mark, at, prog, fix }
   let slowMaps = 0;
   let mapOff = false;
@@ -122,6 +137,10 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   // A stop with no planned way that the reading held puts past a sane walk: its tap is Next, not a
   // Route page that could only read Too far. Without a reading the page is offered and judges.
   const tooFar = (facts) => { const metres = facts?.point ? distanceMetres(position.current(), facts.point) : null; return metres !== null && metres > WALK_SANE_M; };
+  // A stop a journey by public transport is offered for on its own tap: it has a place and no planned
+  // way, and no straight walk leads to it (it is itself a journey, or lies beyond a sane walk from
+  // the stop before or from the reading held).
+  const rideTo = (facts) => inForce() && Boolean(facts?.point) && !facts?.options?.length && (facts?.walkable === false || tooFar(facts));
   const offWhy = () => (settings()?.location === true ? { route: WORDS.directionsOff, how: WORDS.switchDirections } : { route: WORDS.locationOff, how: WORDS.switchLocation });
 
   // The Start page of a way: what is looked for, what was found and the ways there from the wearer.
@@ -175,6 +194,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
 
   function drop() {
     route.drop();
+    transit.drop();
     starts.drop();
     position.stream(false);
     map = null;
@@ -183,8 +203,13 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   return {
     /** What the navigation needs to know of the stop or route on screen (nav.js, ctx.routable and ctx.route). */
     context(top, facts) {
-      if (top.view === 'detail') return { routable: inForce() && Boolean(facts?.point) && facts?.walkable !== false && !tooFar(facts), options: facts?.options?.length ?? 0, routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts) };
-      if (top.view === 'options') return { routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts) };
+      if (top.view === 'detail') return { here: inForce() && Boolean(facts?.point), routable: inForce() && Boolean(facts?.point) && facts?.walkable !== false && !tooFar(facts), transitable: rideTo(facts), options: facts?.options?.length ?? 0, routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts) };
+      if (top.view === 'options') return { routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts), here: inForce() && Boolean(facts?.point) };
+      if (top.view === 'transit') {
+        const held = transit.current();
+        const rows = held.journey ? journeyRows(held.journey, measure.hasGlyph).rows.length : 0;
+        return { transit: { state: held.state, askable: held.askable, steps: held.journey?.steps.length ?? 0, pages: Math.max(1, Math.ceil(rows / TRANSIT_LIMITS.rows)) } };
+      }
       if (top.view === 'option') return { why: whyOf(facts, top.opt) };
       if (top.view !== 'route') return {};
       const shown = route.current();
@@ -198,19 +223,27 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
         optionCounts: Object.fromEntries(stops.map((row) => [row.key, row.options.length])),
         routeOpts: Object.fromEntries(stops.map((row) => [row.key, waysOf(row)])),
         startOpts: Object.fromEntries(stops.map((row) => [row.key, startsOf(row)])), wayOn: inForce(),
+        transitKeys: inForce() ? model.rows.filter((row) => row.point).map((row) => row.key) : [],
       };
     },
     /**
      * The Route page of the stop in `view.facts`, or of its way `view.opt`; for a frame on the start
-     * of a way (`view.frame`, nav.js) its Start page, its Transit page or the route to the start.
-     * Drawing sends nothing.
+     * of a way (`view.frame`, nav.js) its Start page or the route to the start; for a transit frame
+     * the journey by public transport to the stop. Drawing sends nothing.
      */
     screen(model, view, look) {
       const frame = view.frame ?? {};
-      if (frame.view === 'start' || frame.transit) {
+      if (frame.view === 'transit') {
+        transit.open({ tripId: model.trip.id, key: view.facts.key, to: view.facts.point });
+        const held = transit.current();
+        // The plan's own way to the stop: the one the frame was opened from, else the recommended one.
+        const plan = view.facts.options?.[frame.opt ?? 0] ?? null;
+        return transitScreen(model, { ...view, step: frame.step, over: frame.over, away: view.facts.where ? '' : awayOf(view.facts.point), plan, transit: { ...held, busy: busyOf(held.againAt) } }, measure, look);
+      }
+      if (frame.view === 'start') {
         const start = startOfWay(model, view.facts, view.opt);
-        if (frame.view === 'start') starts.open(start.target);
-        return startScreen(model, { ...view, transit: frame.transit === true, start }, measure, look);
+        starts.open(start.target);
+        return startScreen(model, { ...view, start }, measure, look);
       }
       const { target, way } = targetOf(model, view.facts, view.opt, frame.way);
       route.open(target);
@@ -228,7 +261,8 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
      * @param {string|null} tripId  the trip on screen, null when none is
      */
     attend(top, closed, tripId) {
-      if (tripId) route.keepTrip(tripId);
+      if (tripId) { route.keepTrip(tripId); transit.keepTrip(tripId); }
+      if (closed || top.view !== 'transit' || !inForce()) transit.leave();
       const up = !closed && top.view === 'route' && inForce();
       if (!up) route.leave();
       // The Start page says how far off the start lies: one reading is asked for, as a Stop page does.
@@ -239,6 +273,8 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     enter() { position.stream(false); },
     /** The tap on the Route page, or on Walk or Drive of a Start page: the one place a route request starts. */
     ask: () => (inForce() ? route.ask() : Promise.resolve(false)),
+    /** The tap on the Transit page: the one place a journey by public transport is asked for. */
+    transit: () => (inForce() ? transit.ask() : Promise.resolve(false)),
     /** The tap that opens a Start page whose place the plan knows: a find that sends no position. */
     find: () => (inForce() ? starts.find() : Promise.resolve(false)),
     /** The tap on a Start page (Find, Retry): a find that may look round the wearer. */
