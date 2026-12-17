@@ -50,6 +50,17 @@ describe('Singapore line and bus tiles', () => {
     expect(sgLinesBetween('Expo', 'Bayshore')).toEqual(['DT', 'TE']);
     expect(sgLinesBetween('Bedok South', 'Marina Bay')).toEqual(['TE']);
   });
+  it('on a trip elsewhere gives tiles only to a named Singapore line between two of its stations', () => {
+    const away = (leg) => sgTiles(leg, { local: false }).map((tile) => tile.text);
+    expect(away({ service: 'MRT Downtown Line', from: 'Tampines East', to: 'Expo' })).toEqual(['DT']);
+    expect(away({ service: 'MRT East West Line', from: 'Expo', to: 'Changi Airport' })).toEqual(['EW']);
+    // Not proven: no line named, a station of another city, one end unknown, a line that does not serve the end, a bus.
+    expect(away({ service: 'MRT', from: 'Chinatown', to: 'Stadium' })).toEqual([]);
+    expect(away({ service: 'Metro Circle Line', from: 'Victoria', to: 'Embankment' })).toEqual([]);
+    expect(away({ service: 'Circle Line', from: null, to: 'Promenade' })).toEqual([]);
+    expect(away({ service: 'MRT North East Line', from: 'Bugis', to: 'Clarke Quay' })).toEqual([]);
+    expect(away({ service: 'Bus 36', from: 'Orchard', to: 'Changi Airport' })).toEqual([]);
+  });
   it('knows a Singapore trip', () => {
     expect(isSingaporeTrip({ destination: { flag: 'sg' } })).toBe(true);
     expect(isSingaporeTrip({ destination: { flag: 'jp' } })).toBe(false);

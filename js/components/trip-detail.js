@@ -474,8 +474,9 @@ function renderTransportLeg(leg) {
   const { short, full } = shortenTransitName(leg.service);
   const label = titleCase(short);
   const titleAttr = full !== short ? ` title="${esc(titleCase(full))}"` : '';
-  // In Singapore a rail or bus leg shows its line or service tiles in place of the plain pill.
-  const tiles = _sgTrip ? sgTiles(leg) : [];
+  // In Singapore a rail or bus leg shows its line or service tiles in place of the plain pill;
+  // on a trip elsewhere only a leg on a named Singapore line between two of its stations does.
+  const tiles = sgTiles(leg, { local: _sgTrip });
   const pill = tiles.length
     ? `<span class="td-line-tiles">${tiles.map((t) => `<span class="td-line-tile" style="--tile:${t.bg};--tile-ink:${t.ink}" title="${esc(t.title)}"><span aria-hidden="true">${esc(t.text)}</span><span class="td-sr-only">${esc(t.title)}</span></span>`).join('')}</span>`
     : leg.service ? `<span class="td-transport-pill${pillClass}"${titleAttr}>${esc(label)}</span>` : '';

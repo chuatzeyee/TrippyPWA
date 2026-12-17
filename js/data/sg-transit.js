@@ -134,6 +134,7 @@ function namedLines(service) {
 }
 
 const serves = (line, station) => !AT.has(key(station)) || AT.get(key(station)).some((node) => node.code === line.code);
+const onLine = (line, station) => AT.has(key(station)) && serves(line, station);
 
 /**
  * True when the trip is in Singapore, where these tiles mean something.
@@ -153,14 +154,19 @@ const BUSES = /^(?:take\s+)?(?:(?:a|the)\s+)?bus(?:es)?\s+(?:no\.?\s*|service\s+
  * for a bus leg. [] when the leg is neither, says more than its mode, or nothing is known, so the
  * caller keeps its plain pill and no word of the leg is lost.
  * @param {{ service?: string | null, from?: string | null, to?: string | null }} leg
+ * @param {{ local?: boolean }} [given]  local: the trip is in Singapore. On any other trip (the ride
+ *   to Changi before a flight out) only a leg that proves itself gets tiles: a Singapore line named in
+ *   words, running between two stations of that line. Never a bus: a number alone proves nothing.
  * @returns {{ text: string, bg: string, ink: string, title: string }[]}
  */
-export function sgTiles(leg) {
+export function sgTiles(leg, { local = true } = {}) {
   const service = text(leg?.service).trim();
   const buses = service.match(BUSES);
+  if (buses && !local) return [];
   if (buses) return [...new Set(buses[1].toUpperCase().match(/\d{1,3}[A-Z]?/g))].map((number) => ({ text: number, ...BUS, title: `Bus ${number}` }));
   const { lines, plain, rail } = namedLines(service);
   if (!plain || !(rail || lines.length)) return [];
+  if (!local) return lines.length > 0 && onLine(lines[0], leg.from) && onLine(lines.at(-1), leg.to) ? lines.map(tileOf) : [];
   // The lines the words name are shown when they can carry the two stations; else the lines between them.
   const fits = lines.length > 0 && serves(lines[0], leg.from) && serves(lines.at(-1), leg.to);
   const between = fits ? [] : sgLinesBetween(leg.from, leg.to).map(lineOf);
