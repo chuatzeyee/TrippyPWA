@@ -190,10 +190,11 @@ describe('the states of the Transit page', () => {
     expect(table(made)).toEqual([['Limit', 'Again', 'Retry'], ['30 an hour', '11:14', 'After 15 s']]);
   });
 
-  it('No position sends nothing; a reading still under way when Ask is tapped is waited for', async () => {
+  it('with no reading the journey starts from the stop before in the plan, and says so; a reading still under way when Ask is tapped is waited for', async () => {
     const none = await state(answerOf(TAMPINES), { reading: null });
-    expect([heroOf(none), none.server.posts]).toEqual(['No position', []]);
-    expect(table(none)[0].slice(0, 3)).toEqual(['Plan', 'From', 'To']);
+    expect([none.server.posts.length, headOf(none.bridge)]).toEqual([1, 'Journey   Suizenji Garden']);
+    expect(table(none)[0]).toContain('From');
+    expect(table(none)[0]).not.toContain('Rides');
     // The host answers only when let: the tap on Ask waits for that reading and then sends it.
     let answer = () => {};
     const slow = await routed({ edit: planned, reading: () => new Promise((resolve) => { answer = resolve; }) });

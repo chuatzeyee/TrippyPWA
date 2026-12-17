@@ -30,13 +30,14 @@ const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key ===
  * @param {object} given
  * @param {() => number} given.now   epoch ms
  * @param {() => ({ lat: number, lng: number, accuracy: number|null, ageMs: number }|null)} given.fix  the reading held, or null
+ * @param {() => ({ lat: number, lng: number, ageMs: number }|null)} [given.last]  the last good reading, or null
  * @param {() => Promise<unknown>} given.readOnce  asks the phone for one reading, or waits for the one under way
  * @param {(points: { from: object, to: object }) => Promise<object>} given.fetchTransit  the request (route-fetch.js)
  * @param {() => void} [given.onChange]    the state changed: draw again
  * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
  */
-export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () => {}, onUnlinked = () => {} }) {
-  let held = null;        // { tripId, key, to, journey, askedAt }
+export function createTransit({ now, fix, last = () => null, readOnce, fetchTransit, onChange = () => {}, onUnlinked = () => {} }) {
+  let held = null;        // { tripId, key, to, journey, askedAt, origin }
   let view = null;        // the stop of the Transit page now up: { tripId, key, to, state, againAt }
   let flying = null;
   let lastAskAt = -Infinity;
@@ -51,8 +52,16 @@ export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () 
   };
   const say = (target, state, againAt = null) => { if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
 
-  function take(target, answer) {
-    if (answer?.kind === 'transit') { held = { ...target, journey: answer.transit, askedAt: now() }; return; }
+  // Where a journey starts when the phone has no reading good enough: the last good one of the
+  // hour, else the stop before in the plan (which sends no position of the phone at all).
+  function elsewhere(target) {
+    const kept = last();
+    if (kept && kept.ageMs <= L.lastGoodMs) return { point: { lat: kept.lat, lng: kept.lng }, origin: { kind: 'last', at: now() - kept.ageMs } };
+    return target.prior ? { point: { lat: target.prior.lat, lng: target.prior.lng }, origin: { kind: 'prior', name: target.prior.name ?? '' } } : null;
+  }
+
+  function take(target, answer, origin = null) {
+    if (answer?.kind === 'transit') { held = { tripId: target.tripId, key: target.key, to: target.to, journey: answer.transit, askedAt: now(), origin }; return; }
     if (answer?.kind === 'unlinked') { say(target, 'failed'); onUnlinked(); return; }
     const state = answer?.kind === 'refused' ? REFUSED[answer.reason] ?? 'failed' : answer?.kind === 'offline' ? 'offline' : 'failed';
     say(target, state, state === 'busy' && answer.again ? { at: now() + answer.again * 1000, limit: answer.limit } : null);
@@ -60,7 +69,7 @@ export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () 
 
   async function ask() {
     if (!view || flying || TRANSIT_QUIET.includes(stateNow()) || now() - lastAskAt < L.askGapMs) return false;
-    const target = { tripId: view.tripId, key: view.key, to: view.to };
+    const target = { tripId: view.tripId, key: view.key, to: view.to, prior: view.prior };
     const mine = epoch;
     const seen = visit;
     // Whether the page the tap was made on is still the one up.
@@ -72,12 +81,15 @@ export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () 
       let at = fix();
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
       if (!stillUp()) return false;
-      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, maxM: L.driveMaxM });
-      if (check !== 'ok') { say(target, check); return false; }
+      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, maxM: L.driveMaxM, roughM: L.fixRoughFarM });
+      const other = check === 'no-position' || check === 'weak' ? elsewhere(target) : null;
+      const usable = other && askCheck({ fix: { ...other.point, accuracy: null }, to: target.to, nowAge: 0, maxM: L.driveMaxM }) === 'ok' ? other : null;
+      if (check !== 'ok' && !usable) { say(target, check); return false; }
+      const from = usable ? usable.point : { lat: at.lat, lng: at.lng };
       lastAskAt = now();
       sent = true;
-      const answer = await fetchTransit({ from: { lat: at.lat, lng: at.lng }, to: { lat: target.to.lat, lng: target.to.lng } });
-      if (mine === epoch) take(target, answer);
+      const answer = await fetchTransit({ from, to: { lat: target.to.lat, lng: target.to.lng } });
+      if (mine === epoch) take(target, answer, usable?.origin ?? null);
       return true;
     } catch {
       if (mine === epoch) say(target, 'failed');
@@ -92,7 +104,7 @@ export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () 
     open(target) {
       if (sameStop(view, target)) return;
       if (held && (!sameStop(held, target) || left(held))) held = null;
-      view = { tripId: target.tripId, key: target.key, to: target.to, state: 'ready', againAt: null };
+      view = { tripId: target.tripId, key: target.key, to: target.to, prior: target.prior ?? null, state: 'ready', againAt: null };
       visit += 1;
     },
     /** The Transit page was left. A journey held stays until it has left; a failure is forgotten. */
@@ -106,7 +118,7 @@ export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () 
     /**
      * What the Transit page shows now.
      * @returns {{ state: string|null, journey: object|null, since: number, askable: boolean, againAt: { at: number, limit: string }|null }}
-     *   state: ready, asking, up, no-position, here, far, offline, none, busy, setup or failed; null
+     *   state: ready, asking, up, no-position, weak, here, far, offline, none, busy, setup or failed; null
      *   when no Transit page is up. journey: from readTransit, with a journey up; since: the whole
      *   minutes since it came. askable: a tap would ask now. againAt: when a busy function said it
      *   may be asked again and which limit was reached.
@@ -115,6 +127,7 @@ export function createTransit({ now, fix, readOnce, fetchTransit, onChange = () 
       const state = stateNow();
       const shown = state === 'up' ? held : null;
       return {
+        from: !shown?.origin ? null : shown.origin.kind === 'last' ? { kind: 'last', ago: Math.floor((shown.askedAt - shown.origin.at) / MINUTE) } : shown.origin,
         state, journey: shown?.journey ?? null, since: shown ? Math.floor((now() - shown.askedAt) / MINUTE) : 0,
         askable: !flying && now() - lastAskAt >= L.askGapMs, againAt: state === 'busy' ? view?.againAt ?? null : null,
       };

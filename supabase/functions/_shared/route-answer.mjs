@@ -13,7 +13,7 @@ import { geoapifyUrl, readGeoapify } from "./route-geoapify.mjs";
 import { mergeTinySteps } from "./route-merge.mjs";
 import { TRANSIT_LIMITS, transitBody } from "./route-transit.mjs";
 import { askTransit, canAskTransit } from "./route-transit-ask.mjs";
-import { placesUrl, readPlaces, BOARD_LIMITS, namesPlace, rideMode, asksByName, preferredOf } from "./route-board.mjs";
+import { placesUrl, readPlaces, BOARD_LIMITS, namesPlace, rideMode, asksByName, preferredOf, isRail } from "./route-board.mjs";
 
 /** The twelve kinds a step may have on the wire. */
 export const ROUTE_KINDS = Object.freeze([
@@ -314,7 +314,11 @@ export async function routeAnswer(request, deps) {
     // Version 2, a find: where a journey starts, by name, near a place of the plan (or the wearer
     // when the plan has none). One count, Places alone, and the answer is the place: no route.
     if (asked.find) {
-      const place = await askPlaces(asked.near, asked.find, deps.key, deps, BOARD_LIMITS.findRadiusM);
+      const near = await askPlaces(asked.near, asked.find, deps.key, deps, BOARD_LIMITS.findRadiusM);
+      // A station not found near there: once more by name across the city. A failure of that ask leaves the first answer.
+      const wide = !near.ok && near.reason === "unfound" && isRail(asked.find.mode, asked.find.name)
+        ? await askPlacesOnce(asked.near, asked.find, deps.key, deps, true, BOARD_LIMITS.cityRadiusM, ROUTE_LIMITS.placesNamedMs) : null;
+      const place = wide?.ok ? wide : near;
       return place.ok ? reply(200, foundBody(place.to)) : refusedReply(place.reason);
     }
     let to = null;

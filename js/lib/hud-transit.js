@@ -35,6 +35,7 @@ export const TRANSIT_WORDS = Object.freeze({
   // The vehicles, by mode. A mode the service does not name has no word: the verb stands alone.
   subway: 'Subway', train: 'Train', bus: 'Bus', tram: 'Tram', ferry: 'Ferry', other: '',
   // Labels.
+  from: 'From', lastPosition: 'Last position', ago: 'ago', stopBefore: 'Stop before',
   leave: 'Leave', leaves: 'Leaves', arrive: 'Arrive', arrives: 'Arrives', rides: 'Rides', board: 'Board', toward: 'Toward', alight: 'Alight',
   before: 'Before', to: 'To', at: 'At', then: 'Then', from: 'From', plan: 'Plan', sends: 'Sends', away: 'Away', times: 'Times', source: 'Source',
   // Fixed values.
@@ -249,7 +250,9 @@ const leaveIn = (minutes) => (minutes > 0 ? `${W.in} ${transitTime(minutes)}` : 
  *   rows: journeyRows, each with `time` ("5 min", "1 h 5 min") and `short` (the same, "1:05 h"
  *   from an hour on, for a column the long form does not fit); pages: of four rows
  */
-export function journeyView(journey, { hasGlyph, since = 0, place = '' }) {
+export function journeyView(journey, { hasGlyph, since = 0, place = '', from = null }) {
+  // Where the journey starts when not where the phone is now: in place of the count of rides, which the rows show.
+  const start = from?.kind === 'last' ? [W.lastPosition, `${transitTime(Math.max(0, from.ago))} ${W.ago}`].join(GAP) : from?.kind === 'prior' ? from.name || W.stopBefore : '';
   const { rows, adds } = journeyRows(journey, hasGlyph, place);
   const rides = journey.steps.filter((step) => step.kind === 'ride').length;
   const changes = Math.max(0, rides - 1);
@@ -259,7 +262,7 @@ export function journeyView(journey, { hasGlyph, since = 0, place = '' }) {
     facts: [
       { label: W.leave, value: [journey.leave, leaveIn(journey.wait - Math.max(0, since))].filter(Boolean).join(GAP) },
       { label: W.arrive, value: journey.arrive },
-      { label: W.rides, value: [String(rides), changes === 0 ? W.noChange : changes === 1 ? W.oneChange : `${changes} ${W.changes}`].join(GAP) },
+      start ? { label: W.from, value: start } : { label: W.rides, value: [String(rides), changes === 0 ? W.noChange : changes === 1 ? W.oneChange : `${changes} ${W.changes}`].join(GAP) },
     ],
     rows: rows.map((entry) => ({ ...entry, time: transitTime(entry.minutes), short: transitShort(entry.minutes) })), adds,
     pages: Math.max(1, Math.ceil(rows.length / TRANSIT_LIMITS.rows)), source: W[journey.source],
@@ -372,6 +375,6 @@ export function planRows(option) {
 
 /** The state words of the transit page are those of a route: one word for one state everywhere. */
 export const TRANSIT_STATES = Object.freeze({
-  ready: ROUTE_WORDS.ready, asking: ROUTE_WORDS.asking, here: ROUTE_WORDS.here, far: ROUTE_WORDS.far, 'no-position': ROUTE_WORDS.noPosition,
+  ready: ROUTE_WORDS.ready, asking: ROUTE_WORDS.asking, here: ROUTE_WORDS.here, far: ROUTE_WORDS.far, 'no-position': ROUTE_WORDS.noPosition, weak: ROUTE_WORDS.weak,
   offline: ROUTE_WORDS.offline, none: ROUTE_WORDS.none, busy: ROUTE_WORDS.busy, setup: ROUTE_WORDS.setup, failed: ROUTE_WORDS.failed,
 });

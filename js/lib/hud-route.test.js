@@ -161,7 +161,10 @@ describe('askCheck', () => {
     expect(askCheck({ fix: null, to, nowAge: 0 })).toBe('no-position');
     expect(askCheck({ fix: at(0, 0), to, nowAge: 30001 })).toBe('no-position');
     expect(askCheck({ fix: at(0, 0), to, nowAge: 30000 })).toBe('ok');
-    expect(askCheck({ fix: at(0, 0, 151), to, nowAge: 0 })).toBe('no-position');
+    expect(askCheck({ fix: at(0, 0, 151), to, nowAge: 0 })).toBe('weak');
+    // A drive or a journey by public transport starts from a rougher reading, up to 500 m.
+    expect(askCheck({ fix: at(0, 0, 500), to, nowAge: 0, roughM: ROUTE_LIMITS.fixRoughFarM })).toBe('ok');
+    expect(askCheck({ fix: at(0, 0, 501), to, nowAge: 0, roughM: ROUTE_LIMITS.fixRoughFarM })).toBe('weak');
     expect(askCheck({ fix: at(0, 0, null), to, nowAge: 0 })).toBe('ok');
     expect(askCheck({ fix: { lat: 0, lng: 0, accuracy: 5 }, to, nowAge: 0 })).toBe('no-position');
     expect(askCheck({ fix: at(0, 0), to: null, nowAge: 0 })).toBe('no-position');

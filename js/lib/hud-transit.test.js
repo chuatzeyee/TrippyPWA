@@ -57,7 +57,7 @@ describe('the words', () => {
     const bad = Object.entries(W).filter(([key, words]) => typeof words !== 'string' || (key !== 'other' && !words) || BANNED_GLYPH.test(words) || /[.!?;:→]|\s{2,}|^\s|\s$/.test(words) || words.split(' ').length > 5);
     expect(bad).toEqual([]);
     expect(TRANSIT_STATES.none).toBe('No route');
-    expect(Object.keys(TRANSIT_STATES)).toEqual(['ready', 'asking', 'here', 'far', 'no-position', 'offline', 'none', 'busy', 'setup', 'failed']);
+    expect(Object.keys(TRANSIT_STATES)).toEqual(['ready', 'asking', 'here', 'far', 'no-position', 'weak', 'offline', 'none', 'busy', 'setup', 'failed']);
   });
 
   it('say a time in minutes and from an hour on in hours, and a ride by its vehicle and line', () => {
@@ -297,5 +297,18 @@ describe('the bare form of a step line', () => {
       expect(made.bare).not.toMatch(/^Leaves /);
       expect(made.bare.split('   ')).toHaveLength(made.tight.split('   ').length);
     }
+  });
+});
+
+describe('the From fact of a journey that starts elsewhere', () => {
+  it('stands in place of Rides: the last position with its age, or the stop before by name', async () => {
+    const kit = await import('./hud-transit-test-kit.js');
+    const { journeyView } = await import('./hud-transit.js');
+    const journey = Object.values(kit).find((made) => made && Array.isArray(made.steps));
+    const third = (from) => journeyView(journey, { hasGlyph: () => true, from }).facts[2];
+    expect(third(null).label).toBe('Rides');
+    expect(third({ kind: 'last', ago: 12 })).toEqual({ label: 'From', value: 'Last position   12 min ago' });
+    expect(third({ kind: 'prior', name: 'Mill Lane Market' })).toEqual({ label: 'From', value: 'Mill Lane Market' });
+    expect(third({ kind: 'prior', name: '' })).toEqual({ label: 'From', value: 'Stop before' });
   });
 });

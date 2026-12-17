@@ -34,6 +34,11 @@ export const BOARD_LIMITS = Object.freeze({
   // ponytail: 3 km, twice the circle round the wearer, since a station may lie a short ride from
   // the stop before it. The match by name stays as strict; widen only with a live miss in hand.
   findRadiusM: 3000,
+  // A station not found there is looked for once more by its name across the city: a rail station
+  // has one name in a city, and the wearer may be far from where the journey starts (at work, with
+  // the first ride of the day from home). Live miss: a start in Tampines asked for from Science Park.
+  // ponytail: rail only, a bus stop name repeats; 50 km is the plugin's own limit for a start (START_RULE.farM).
+  cityRadiusM: 50000,
 });
 
 const RAIL = "public_transport.subway,public_transport.train,public_transport.light_rail";
@@ -96,6 +101,8 @@ export const preferredOf = (mode) => ownCategory(mode);
 
 /** Whether the ask by name is made: not for the broad search, which the service is slow to filter. */
 export const asksByName = (mode, name = "") => categoriesOf(mode, name) !== ANY;
+/** Whether the boarding point asked for is a rail station (see BOARD_LIMITS.cityRadiusM). */
+export const isRail = (mode, name = "") => categoriesOf(mode, name) === RAIL;
 
 /**
  * The address of the one Places request. It holds the key and the wearer's position: never logged.

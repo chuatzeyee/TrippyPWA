@@ -47,7 +47,7 @@ describe('createTransit', () => {
   });
 
   it('decides on the phone first: no reading, an old or rough one, a stop that is here or too far send nothing', async () => {
-    const cases = [[null, 'no-position'], [{ ...HERE, ageMs: 31000 }, 'no-position'], [{ ...HERE, accuracy: 151 }, 'no-position'], [{ ...HERE, lat: 10.05, lng: 20.05 }, 'here'], [{ ...HERE, lat: 14 }, 'far']];
+    const cases = [[null, 'no-position'], [{ ...HERE, ageMs: 31000 }, 'no-position'], [{ ...HERE, accuracy: 501 }, 'weak'], [{ ...HERE, lat: 10.05, lng: 20.05 }, 'here'], [{ ...HERE, lat: 14 }, 'far']];
     for (const [fix, state] of cases) {
       const made = setup({ fix });
       made.transit.open(STOP);
@@ -198,5 +198,46 @@ describe('createTransit', () => {
       made.land();
       expect([await asked, made.sent]).toEqual([true, [{ from: { lat: 10, lng: 20 }, to: STOP.to }]]);
     });
+  });
+});
+
+describe('a rough reading indoors', () => {
+  it('a journey is asked for from a reading good to 300 m, which a walk would refuse', async () => {
+    const sent = [];
+    const transit = createTransit({ now: () => 1000000, fix: () => ({ ...HERE, accuracy: 300 }), readOnce: async () => {}, fetchTransit: async (points) => { sent.push(points); return GOOD; } });
+    transit.open(STOP);
+    expect([await transit.ask(), sent.length, transit.current().state]).toEqual([true, 1, 'up']);
+  });
+});
+
+describe('where a journey starts when the phone has no reading good enough', () => {
+  const PRIOR = { lat: 10.02, lng: 20.02, name: 'Mill Lane Market' };
+  const LAST = { lat: 10.01, lng: 20.01, accuracy: 20 };
+  const made = ({ fix = null, last = null, prior = PRIOR } = {}) => {
+    const world = { ms: 5000000, sent: [] };
+    world.transit = createTransit({ now: () => world.ms, fix: () => fix, last: () => last, readOnce: async () => {}, fetchTransit: async (points) => { world.sent.push(points); return GOOD; } });
+    world.transit.open({ ...STOP, prior });
+    return world;
+  };
+
+  it('first the last good reading of the hour, with its age; then the stop before; else the refusal stands', async () => {
+    const recent = made({ last: { ...LAST, ageMs: 12 * 60000 } });
+    expect(await recent.transit.ask()).toBe(true);
+    expect([recent.sent[0].from, recent.transit.current().from]).toEqual([{ lat: LAST.lat, lng: LAST.lng }, { kind: 'last', ago: 12 }]);
+
+    const old = made({ last: { ...LAST, ageMs: 61 * 60000 } });
+    expect(await old.transit.ask()).toBe(true);
+    expect([old.sent[0].from, old.transit.current().from]).toEqual([{ lat: PRIOR.lat, lng: PRIOR.lng }, { kind: 'prior', name: 'Mill Lane Market' }]);
+
+    const weak = made({ fix: { ...HERE, accuracy: 900 }, prior: null });
+    expect([await weak.transit.ask(), weak.sent, weak.transit.current().state]).toEqual([false, [], 'weak']);
+    const none = made({ prior: null });
+    expect([await none.transit.ask(), none.sent, none.transit.current().state]).toEqual([false, [], 'no-position']);
+  });
+
+  it('a good fresh reading is always used, and the journey then names no other start', async () => {
+    const live = made({ fix: HERE, last: { ...LAST, ageMs: 60000 } });
+    expect(await live.transit.ask()).toBe(true);
+    expect([live.sent[0].from, live.transit.current().from]).toEqual([{ lat: HERE.lat, lng: HERE.lng }, null]);
   });
 });

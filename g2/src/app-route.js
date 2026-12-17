@@ -59,7 +59,7 @@ import { distanceMetres } from '../../js/lib/hud-geo.js';
 // The states of the Route page in which the stream runs: a reading there feeds the next Ask or the
 // route being walked. Not where no tap asks and nothing follows the wearer (Here, Too far,
 // Arrived) nor where the server refused (No route, Busy, Not set up).
-export const STREAM_STATES = Object.freeze(['ready', 'asking', 'up', 'off', 'no-position', 'offline', 'failed']);
+export const STREAM_STATES = Object.freeze(['ready', 'asking', 'up', 'off', 'no-position', 'weak', 'offline', 'failed']);
 
 // "14:02" for a moment, in the zone of the phone, as the clock of the header reads.
 function clockOf(ms, zone) {
@@ -87,7 +87,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   const inForce = () => directionsOn(settings());
   const route = createRoute({
     now, hasGlyph: measure.hasGlyph, onChange: redraw, onUnlinked,
-    fix: () => (inForce() ? position.current() : null),
+    fix: () => (inForce() ? position.current() : null), last: () => (inForce() ? position.lastGood() : null),
     readOnce: () => position.ask(0),
     fetchRoute: ({ from, to, board, mode }) => fetchRoute({ origin, token: token(), from, to, board, mode, fetchImpl }),
   });
@@ -98,7 +98,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     fetchStart: ({ find, near }) => fetchStart({ origin, token: token(), find, near, fetchImpl }),
   });
   const transit = createTransit({
-    now, onChange: redraw, onUnlinked, fix: () => (inForce() ? position.current() : null),
+    now, onChange: redraw, onUnlinked, fix: () => (inForce() ? position.current() : null), last: () => (inForce() ? position.lastGood() : null),
     // A reading asked for as the page opened may still be under way when Ask is tapped: wait for it.
     readOnce: async () => { if (!(await position.ask(0))) await position.pending(); },
     fetchTransit: ({ from, to }) => fetchTransit({ origin, token: token(), from, to, fetchImpl }),
@@ -170,7 +170,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   // start that was found for the way.
   function targetOf(model, facts, opt, by) {
     const option = Number.isInteger(opt) ? facts.options?.[opt] : null;
-    const base = { tripId: model.trip.id, key: facts.key };
+    const base = { tripId: model.trip.id, key: facts.key, prior: facts.prior ?? null };
     if (!option) return { target: { ...base, to: facts.point }, way: null };
     if (!by) return { target: { ...base, opt, to: facts.point }, way: { title: facts.title, where: [option.word, option.line, wayFacts(option)].filter(Boolean).join('   '), byName: false, away: awayOf(facts.point), limit: R.limitValue } };
     const start = startOfWay(model, facts, opt);
@@ -234,7 +234,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     screen(model, view, look) {
       const frame = view.frame ?? {};
       if (frame.view === 'transit') {
-        transit.open({ tripId: model.trip.id, key: view.facts.key, to: view.facts.point });
+        transit.open({ tripId: model.trip.id, key: view.facts.key, to: view.facts.point, prior: view.facts.prior ?? null });
         const held = transit.current();
         // The plan's own way to the stop: the one the frame was opened from, else the recommended one.
         const plan = view.facts.options?.[frame.opt ?? 0] ?? null;

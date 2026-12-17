@@ -60,7 +60,7 @@ OpenStreetMap knows. A stop without coordinates gets no Route.
 | Ready | what a tap on Ask sends (`Sends  Position and stop`), to whom (`To  Trippy, then Geoapify`) and whose map data (`Map data  OpenStreetMap`); nothing has been sent yet |
 | Route, page 1 | an arrow for the next turn, its word and the distance to it, a map outline (north up: the route, the stop as a square, the phone as a ring, a scale bar, the OpenStreetMap credit), then `Head`, `Onto`, `To go` (distance and time left) and `Then` |
 | Steps | every step of the walk, eight a page, a mark at the one under way |
-| States | `Asking`, `Arrived`, `Here`, `Off route` (tap asks again), `Too far` (more than 100 km in a straight line for a planned walk, more than 3 km for a stop with no planned way), `No route`, `No position`, `Busy`, `Not set up`, `Offline`, `Failed` |
+| States | `Asking`, `Arrived`, `Here`, `Off route` (tap asks again), `Too far` (more than 100 km in a straight line for a planned walk, more than 3 km for a stop with no planned way), `No route`, `No position` (no reading, or one older than 30 s), `Weak signal` (a fresh reading rougher than 500 m, with no last good reading of the hour and no stop before to start from instead; a tap asks again; a route that starts from one of those says `From last position` or `From stop before` in its footer), `Busy`, `Not set up`, `Offline`, `Failed` |
 
 What the plugin does, and never does:
 
@@ -79,14 +79,14 @@ What the plugin does, and never does:
   (`startAppLocationUpdates`, every 5 seconds or 5 metres, through `src/bridge.js`), to have a
   fresh reading for a request and to follow the walk. Those readings stay on the phone. The stream
   runs only while the Route or Steps page is up and a reading can change what is shown or sent:
-  Ready, Asking, a route up or off it, No position, Offline, Failed. It does not run on Here, Too
+  Ready, Asking, a route up or off it, No position, Weak signal, Offline, Failed. It does not run on Here, Too
   far, No route, Busy, Not set up or Arrived, and it stops on leaving the page, on closing the
   glasses page and when either switch goes off. If it gives nothing for 20 seconds one reading is
   asked for; a phone that stands still and answers that reading is left alone (about one single
   reading every 30 seconds), and only a phone that gives nothing at all for 60 seconds has its
   stream started again.
 - In the 15 seconds after a request the footer offers no Ask or Retry, and a tap does nothing; a
-  page that would offer Retry reads `Retry  After 15 s` meanwhile, and the hint comes back with the next tick. An Ask that the phone refuses (No position, Here, Too far)
+  page that would offer Retry reads `Retry  After 15 s` meanwhile, and the hint comes back with the next tick. An Ask that the phone refuses (No position, Weak signal, Here, Too far)
   shows that state, also when a route was up.
 - An account may ask 30 times an hour and 60 times a day; everyone together 2500 times a day
   (migration 031; 20 an hour before it). Beyond that the page reads Busy, with the limit reached
@@ -256,7 +256,12 @@ offers it and nothing is sent.
    and may reach Transitous (there in up to two requests: the journey, and the same journey asked
    again for the stop names in the local script). They do not reach Geoapify. Nothing else of the
    phone or the trip goes with them.
-3. Before anything is sent the phone decides: no fresh reading is `No position` (a reading still
+3. Before anything is sent the phone decides. With no fresh reading, or one rougher than 500 m, the
+   journey starts from the last reading good to 500 m when that is under an hour old (held in
+   memory only, `position.js` `lastGood`), else from the stop before in the plan (which sends no
+   position of the phone); the Journey page then reads `From  Last position  12 min ago` or
+   `From` and the name of that stop in place of Rides. With neither it reads `No position` or
+   `Weak signal` and sends nothing (a reading still
    under way when Ask is tapped is waited for), a stop within 25 m is `Here`, one more than 300 km
    off is `Too far`. One request at a time, and none within 15 seconds of the last. A reading can
    take seconds: the position is sent only while the page that was tapped is still up on the same
@@ -286,7 +291,7 @@ offers it and nothing is sent.
      whole (`src/facts-fit.js`).
    - Tap goes from the Journey page to the step and back; swipe walks the steps; double tap goes
      back one page. No gesture on these pages sends anything.
-5. No journey: `No route` (neither service has one), `Offline`, `No position`, `Not set up` and
+5. No journey: `No route` (neither service has one), `Offline`, `No position`, `Weak signal`, `Not set up` and
    `Failed` say the plan's own way under `Plan`, `From` and `To` when the stop has one. `Busy`
    says the limit and the time to ask again, as a route does. In the 15 seconds after a request
    the page says `Retry  After 15 s` in its last row; on a full page the plan's `To` (the stop of

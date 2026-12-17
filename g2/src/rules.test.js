@@ -240,7 +240,7 @@ describe('boundaries', () => {
     expect(wiring.match(/position\.stream\(/g)).toHaveLength(3);
     expect(wiring.match(/position\.stream\(false\)/g)).toHaveLength(2);
     expect(wiring).toContain('position.stream(up && STREAM_STATES.includes(route.current().state), L.stream);');
-    expect(wiring).toContain("export const STREAM_STATES = Object.freeze(['ready', 'asking', 'up', 'off', 'no-position', 'offline', 'failed']);");
+    expect(wiring).toContain("export const STREAM_STATES = Object.freeze(['ready', 'asking', 'up', 'off', 'no-position', 'weak', 'offline', 'failed']);");
     expect(wiring).toContain('position.stream(false);');
     expect(wiring).toContain("const up = !closed && top.view === 'route' && inForce();");
   });
@@ -261,7 +261,7 @@ describe('boundaries', () => {
     }
     // The phone page says the word in one place only: the line that tells what Directions sends.
     const view = FILES.find((file) => file.path === 'src/phone-view.js').text;
-    const help = "  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',\n";
+    const help = "  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. With no position to read, a route or a journey starts from the last one read within the hour, else from the stop before in your plan. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',\n";
     expect(view).toContain(help);
     expect(view.replace(help, '')).not.toMatch(/position|locate|latitude|longitude|\blat\b|\blng\b/i);
     // Where a reading may go: into the model (app.js), through route.js into the one request, and

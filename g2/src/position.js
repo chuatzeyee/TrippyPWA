@@ -46,9 +46,13 @@ function readingOf(answer) {
  * @param {(listener: Function, options: object) => void} [given.watch]  start the stream of the host (bridge.js)
  * @param {() => void} [given.unwatch]  stop it
  */
+// The roughest reading a drive or a journey by public transport starts from (ROUTE_LIMITS.fixRoughFarM; this file imports nothing).
+const GOOD_M = 500;
+
 export function createPosition({ locate, now, wait, onFix = () => {}, watch = null, unwatch = null }) {
   let on = false;
   let held = null;           // { lat, lng, accuracy, heading, at }
+  let good = null;           // the last reading good to GOOD_M, kept when later ones are rougher (indoors)
   let endedAt = null;        // when the last request ended
   let firstAskAt = null;     // when the first request since switching on (or a drop) started
   let firstFixMs = null;
@@ -62,6 +66,7 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
 
   function drop() {
     held = null;
+    good = null;
     endedAt = null;
     firstAskAt = null;
     firstFixMs = null;
@@ -75,6 +80,7 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
     const reading = readingOf(answer);
     if (reading) {
       held = { ...reading, at: now() };
+      if (reading.accuracy === null || reading.accuracy <= GOOD_M) good = held;
       firstFixMs ??= held.at - firstAskAt;
     }
     return Boolean(reading);
@@ -175,6 +181,10 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
     /** The reading held, with its age, for the model; null when there is none. */
     current() {
       return on && held ? { lat: held.lat, lng: held.lng, accuracy: held.accuracy, heading: held.heading, ageMs: now() - held.at } : null;
+    },
+    /** The last reading good to 500 m, with its age: where a journey may start when the phone has lost its position. In memory only, like the reading held. */
+    lastGood() {
+      return on && good ? { lat: good.lat, lng: good.lng, accuracy: good.accuracy, ageMs: now() - good.at } : null;
     },
     drop,
     /** For the Display test: how the reading stands, with no coordinates in it. */

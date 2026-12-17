@@ -30,7 +30,7 @@ describe('the Route page of a stop', () => {
     route.open(STOP);
     route.open(STOP);
     route.update();
-    expect(route.current()).toEqual({ state: 'ready', pages: 1, route: null, prog: null, progAt: null, stale: false, askable: true, found: null, againAt: null });
+    expect(route.current()).toEqual({ state: 'ready', pages: 1, route: null, prog: null, progAt: null, stale: false, askable: true, found: null, from: null, againAt: null });
     expect(world.sent).toEqual([]);
     expect(world.reads).toBe(0);
   });
@@ -182,7 +182,7 @@ describe('following the route', () => {
   });
 
   it.each([
-    ['no-position', () => null], ['far', () => reading(109000, 0, 0)], ['no-position', () => reading(150, 80, 0, 400)],
+    ['no-position', () => null], ['far', () => reading(109000, 0, 0)], ['weak', () => reading(150, 80, 0, 900)],
   ])('off route, an Ask the phone refuses shows %s and sends nothing: the old route does not hide it', async (state, at) => {
     const { route, world } = await up();
     for (const east of [60, 70, 80]) { world.fix = reading(150, east, 0); route.update(); }
@@ -312,5 +312,31 @@ describe('a reading that comes after the wearer has left the Route page', () => 
       world.land();
       expect([await asked, world.sent]).toEqual([false, []]);
     }
+  });
+});
+
+describe('where a route starts when the phone has no reading good enough', () => {
+  const PRIOR = { ...offset(CORNER, 40, 40), name: 'Mill Lane Market' };
+  const made = ({ fix = null, last = null, prior = PRIOR } = {}) => {
+    const world = { sent: [] };
+    world.route = createRoute({ now: () => 5000000, fix: () => fix, last: () => last, hasGlyph: defaultHasGlyph, readOnce: async () => {}, fetchRoute: async (points) => { world.sent.push(points); return ROUTE; } });
+    world.route.open({ ...STOP, prior });
+    return world;
+  };
+
+  it('a walk too starts from a reading good to 500 m; else from the last good one of the hour; else from the stop before; else it is refused', async () => {
+    const rough = made({ fix: reading(0, 0, 1000, 400) });
+    expect([await rough.route.ask(), rough.route.current().from]).toEqual([true, null]);
+
+    const kept = made({ fix: reading(0, 0, 1000, 900), last: { ...offset(CORNER, 10, 10), accuracy: 20, ageMs: 7 * 60000 } });
+    expect(await kept.route.ask()).toBe(true);
+    expect([kept.sent[0].from, kept.route.current().from]).toEqual([offset(CORNER, 10, 10), { kind: 'last', ago: 7 }]);
+
+    const before = made({ last: { ...offset(CORNER, 10, 10), accuracy: 20, ageMs: 61 * 60000 } });
+    expect(await before.route.ask()).toBe(true);
+    expect([before.sent[0].from, before.route.current().from]).toEqual([{ lat: PRIOR.lat, lng: PRIOR.lng }, { kind: 'prior', name: 'Mill Lane Market' }]);
+
+    const none = made({ prior: null });
+    expect([await none.route.ask(), none.sent, none.route.current().state]).toEqual([false, [], 'no-position']);
   });
 });

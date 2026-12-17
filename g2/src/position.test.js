@@ -334,3 +334,19 @@ describe('the stream of readings, for the Route page', () => {
     expect(oldest).toBeGreaterThan(0);
   });
 });
+
+describe('the last good reading', () => {
+  it('is kept when later readings are rougher than 500 m, and dropped with everything else', async () => {
+    const answers = [{ latitude: 1.3, longitude: 103.8, accuracy: 20 }, { latitude: 1.31, longitude: 103.81, accuracy: 900 }];
+    let ms = 1000;
+    const position = createPosition({ locate: async () => answers.shift() ?? null, now: () => ms, wait: () => new Promise(() => {}) });
+    position.enable(true);
+    await position.ask(0);
+    ms += 60000;
+    await position.ask(0);
+    expect(position.current().accuracy).toBe(900);
+    expect(position.lastGood()).toEqual({ lat: 1.3, lng: 103.8, accuracy: 20, ageMs: 60000 });
+    position.drop();
+    expect(position.lastGood()).toBeNull();
+  });
+});

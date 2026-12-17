@@ -34,14 +34,14 @@ const STEPS = Object.freeze({ y: 30, h: 216, mark: { x: 4, w: 24 }, number: { x:
 
 // The large word of each state the state page can show.
 const STATE_WORDS = Object.freeze({
-  ready: R.ready, asking: R.asking, arrived: R.arrived, here: R.here, far: R.far, 'no-position': R.noPosition, offline: R.offline,
+  ready: R.ready, asking: R.asking, arrived: R.arrived, here: R.here, far: R.far, 'no-position': R.noPosition, weak: R.weak, offline: R.offline,
   none: R.none, busy: R.busy, setup: R.setup, failed: R.failed, unfound: R.unfound,
 });
 // Before a request: what it sends, to whom, and whose map data the route comes from.
 const SENDS = Object.freeze([{ label: R.sends, value: R.sendsValue }, { label: R.to, value: R.toValue }, { label: R.mapData, value: R.mapValue }]);
 const QUIET = new Set(['asking', 'here', 'far', 'arrived']);
 // The states a tap asks again in: the footer says Retry, or the page says how long to wait for it.
-const RETRY = new Set(['busy', 'failed', 'offline', 'no-position', 'none', 'setup', 'unfound']);
+const RETRY = new Set(['busy', 'failed', 'offline', 'no-position', 'weak', 'none', 'setup', 'unfound']);
 
 const padded = (lines, count) => column(Array.from({ length: count }, (unused, i) => lines[i] ?? ''));
 
@@ -101,7 +101,9 @@ function stateScreen(t, model, view, look) {
 // seconds after a request, when another may not be made yet.
 function routeFoot(t, model, view, at, pages) {
   const tap = view.route.state === 'off' ? (view.route.askable === false ? '' : WORDS.tapAsk) : at < pages - 1 ? WORDS.tapNext : '';
-  return foot(t, [[WORDS.swipeSteps, RANK.keep], [tap, RANK.keep], [backWords(model, view), RANK.keep], [pageWords(at, pages), RANK.page]]);
+  // A route that starts elsewhere than where the phone is says so; the page count gives way first.
+  const from = view.route?.from?.kind === 'last' ? R.fromLast : view.route?.from?.kind === 'prior' ? R.fromBefore : '';
+  return foot(t, [[WORDS.swipeSteps, RANK.keep], [tap, RANK.keep], [backWords(model, view), RANK.keep], [from, RANK.relative], [pageWords(at, pages), RANK.page]]);
 }
 
 // Route: the arrow, its word and distance, the map, and what is left.

@@ -33,19 +33,20 @@ const REFUSED = Object.freeze({ far: 'far', none: 'none', busy: 'busy', setup: '
 // The same target: the same stop and way, and the same place (within 25 m) or the same boarding name.
 const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.key && (a.opt ?? null) === (b.opt ?? null) && (a.mode ?? 'walk') === (b.mode ?? 'walk')
   && (a.board || b.board ? a.board?.name === b.board?.name : (distanceMetres(a.to, b.to) ?? Infinity) <= MOVED_M);
-const targetOf = (given) => ({ tripId: given.tripId, key: given.key, opt: given.opt ?? null, to: given.to ?? null, board: given.board ?? null, mode: given.mode ?? 'walk', maxM: given.maxM ?? null });
+const targetOf = (given) => ({ tripId: given.tripId, key: given.key, opt: given.opt ?? null, to: given.to ?? null, board: given.board ?? null, mode: given.mode ?? 'walk', maxM: given.maxM ?? null, prior: given.prior ?? null });
 
 /**
  * @param {object} given
  * @param {() => number} given.now   epoch ms
  * @param {() => ({ lat: number, lng: number, accuracy: number|null, ageMs: number }|null)} given.fix  the reading held, or null
+ * @param {() => ({ lat: number, lng: number, ageMs: number }|null)} [given.last]  the last good reading, or null
  * @param {() => Promise<unknown>} given.readOnce  asks the phone for one reading and resolves when that ended
  * @param {(points: { from: object, to: object|null, board: object|null }) => Promise<object>} given.fetchRoute  the request (route-fetch.js)
  * @param {(codePoint: number) => boolean} given.hasGlyph  the glyph test of the glasses font
  * @param {() => void} [given.onChange]    the state changed: draw again
  * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
  */
-export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange = () => {}, onUnlinked = () => {} }) {
+export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute, hasGlyph, onChange = () => {}, onUnlinked = () => {} }) {
   let held = null;        // { tripId, key, to, askedAt, route, prog, progAt }
   let view = null;        // the stop of the Route page now up: { tripId, key, to, state }
   let flying = null;      // the stop an answer is on its way for
@@ -64,13 +65,21 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
   // `againAt`: when a busy function said it may be asked again and which limit it reached ({ at: epoch ms, limit }), else null.
   const say = (target, state, againAt = null) => { if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
 
-  function take(target, answer, at) {
+  // Where a route starts when the phone has no reading good enough: the last good one of the hour,
+  // else the stop before in the plan (which sends no position of the phone at all). As in transit.js.
+  function elsewhere(target) {
+    const kept = last();
+    if (kept && kept.ageMs <= L.lastGoodMs) return { point: { lat: kept.lat, lng: kept.lng }, origin: { kind: 'last', at: now() - kept.ageMs } };
+    return target.prior ? { point: { lat: target.prior.lat, lng: target.prior.lng }, origin: { kind: 'prior', name: target.prior.name ?? '' } } : null;
+  }
+
+  function take(target, answer, at, origin = null) {
     if (answer?.kind === 'route') {
       const route = buildRoute(answer.route, { hasGlyph });
       const prog = progress(route, at, null);
       if (prog.state === 'arrived') { say(target, 'arrived'); return; }
       say(target, 'ready');
-      held = { ...target, found: answer.to ?? null, askedAt: now(), route, prog, progAt: now() - at.ageMs };
+      held = { ...target, found: answer.to ?? null, askedAt: now(), route, prog, progAt: now() - at.ageMs, origin };
       return;
     }
     if (answer?.kind === 'unlinked') { say(target, 'failed'); onUnlinked(); return; }
@@ -92,15 +101,19 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
       // The reading may come late: nothing is sent once the page that was tapped is no longer up.
       if (mine !== epoch || !view || !sameStop(view, target)) return false;
+      const judge = (from, nowAge) => askCheck({ fix: from, to: target.to, nowAge, byName: Boolean(target.board), roughM: L.fixRoughFarM, maxM: target.maxM ?? (target.opt === null ? WALK_SANE_M : target.mode === 'drive' ? L.driveMaxM : L.walkMaxM) });
       // A stop with no planned way is walked to only when it is a sane walk from here.
-      const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, byName: Boolean(target.board), maxM: target.maxM ?? (target.opt === null ? WALK_SANE_M : target.mode === 'drive' ? L.driveMaxM : L.walkMaxM) });
+      const check = judge(at, at?.ageMs ?? Infinity);
+      const other = check === 'no-position' || check === 'weak' ? elsewhere(target) : null;
+      const usable = other && judge({ ...other.point, accuracy: null }, 0) === 'ok' ? other : null;
       // A refusal on the phone shows as itself, also over a route that was held for this stop.
-      if (check !== 'ok') { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
+      if (check !== 'ok' && !usable) { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
+      const from = usable ? { ...usable.point, accuracy: null, heading: null, ageMs: 0 } : at;
       held = null;
       lastAskAt = now();
       sent = true;
-      const answer = await fetchRoute({ from: { lat: at.lat, lng: at.lng }, to: target.board ? null : { lat: target.to.lat, lng: target.to.lng }, board: target.board, mode: target.mode });
-      if (mine === epoch) take(target, answer, at);
+      const answer = await fetchRoute({ from: { lat: from.lat, lng: from.lng }, to: target.board ? null : { lat: target.to.lat, lng: target.to.lng }, board: target.board, mode: target.mode });
+      if (mine === epoch) take(target, answer, from, usable?.origin ?? null);
       return true;
     } catch {
       if (mine === epoch) say(target, 'failed');
@@ -150,6 +163,8 @@ export function createRoute({ now, fix, readOnce, fetchRoute, hasGlyph, onChange
         state, pages: shown ? 1 + Math.ceil(shown.route.steps.length / STEPS_A_PAGE) : 1, route: shown?.route ?? null, prog: shown?.prog ?? null,
         progAt: shown?.progAt ?? null, stale: Boolean(shown) && now() - shown.progAt > L.staleShowMs,
         askable: !flying && now() - lastAskAt >= L.askGapMs, found: shown?.found ?? null,
+        // Where the route starts when not where the phone was: { kind: 'last', ago: minutes } or { kind: 'prior', name }.
+        from: !shown?.origin ? null : shown.origin.kind === 'last' ? { kind: 'last', ago: Math.floor((shown.askedAt - shown.origin.at) / 60000) } : shown.origin,
         againAt: state === 'busy' ? view?.againAt ?? null : null,
       };
     },

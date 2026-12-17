@@ -17,6 +17,8 @@ export const ROUTE_LIMITS = Object.freeze({
   ttlMs: 3600000,            // a route is kept an hour at most, in memory
   askGapMs: 15000,
   fixFreshMs: 30000, fixRoughM: 150,
+  lastGoodMs: 3600000,       // with no reading, a journey may start from the last good one of the hour
+  fixRoughFarM: 500,         // a drive or a journey by public transport starts well enough from a reading this rough (indoors)
   staleShowMs: 45000,
   stream: Object.freeze({ intervalMs: 5000, distanceFilter: 5 }),
   watchdogAskMs: 20000, watchdogRestartMs: 60000,
@@ -48,7 +50,7 @@ export const ROUTE_WORDS = Object.freeze({
   away: 'Away', again: 'Again', service: 'Service', noAnswer: 'No answer', retry: 'Retry', retryAfter: 'After 15 s',
   limitHour: '30 an hour', limitDay: '60 a day', limitAll: 'All users',
   // States.
-  ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', noPosition: 'No position', offline: 'Offline',
+  ready: 'Ready', asking: 'Asking', arrived: 'Arrived', here: 'Here', far: 'Too far', noPosition: 'No position', weak: 'Weak signal', fromLast: 'From last position', fromBefore: 'From stop before', offline: 'Offline',
   none: 'No route', unfound: 'Not found', busy: 'Busy', setup: 'Not set up', failed: 'Failed', off: 'Off route',
   // Units.
   min: 'min', h: 'h',
@@ -183,13 +185,14 @@ export const arriveRadius = (accuracy) => Math.max(ROUTE_LIMITS.arriveM, Math.mi
  *   nowAge: how old the fix is, in ms; byName: the place is known by name only (a boarding point the
  *   server looks for near the fix), so only the fix is judged here, never 'here' or 'far'
  *   maxM: the farthest the straight line may be (a stop with no planned way: WALK_SANE_M; a drive: driveMaxM; else walkMaxM)
- * @returns {'ok'|'no-position'|'here'|'far'}
+ *   roughM: the roughest reading that will do (fixRoughM on foot; fixRoughFarM for a drive or public transport)
+ * @returns {'ok'|'no-position'|'weak'|'here'|'far'} weak: there is a fresh reading, but too rough to start from
  */
-export function askCheck({ fix, to, nowAge, byName = false, maxM = ROUTE_LIMITS.walkMaxM }) {
+export function askCheck({ fix, to, nowAge, byName = false, maxM = ROUTE_LIMITS.walkMaxM, roughM = ROUTE_LIMITS.fixRoughM }) {
   const L = ROUTE_LIMITS;
   const metres = !isObject(fix) ? null : byName ? (validPoint(fix.lat, fix.lng) ? 0 : null) : distanceMetres(fix, to);
   if (metres === null || !isAmount(nowAge) || nowAge > L.fixFreshMs) return 'no-position';
-  if (isAmount(fix.accuracy) && fix.accuracy > L.fixRoughM) return 'no-position';
+  if (isAmount(fix.accuracy) && fix.accuracy > roughM) return 'weak';
   if (byName) return 'ok';
   if (metres <= arriveRadius(fix.accuracy)) return 'here';
   return metres > maxM ? 'far' : 'ok';

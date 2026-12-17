@@ -35,8 +35,8 @@ import { TRANSIT_ART as ART, totalOps, legsOps, verbOps, stripOps } from './art-
 const SENDS = Object.freeze([{ label: W.sends, value: W.sendsValue }, { label: W.to, value: W.toValue }, { label: W.times, value: W.timetable }]);
 const QUIET = new Set(['asking', 'here', 'far']);
 // The states a tap asks again in, and those that fall back to the plan's own way.
-const RETRY = new Set(['busy', 'failed', 'offline', 'no-position', 'none', 'setup']);
-const PLANNED = new Set(['failed', 'offline', 'no-position', 'none', 'setup']);
+const RETRY = new Set(['busy', 'failed', 'offline', 'no-position', 'weak', 'none', 'setup']);
+const PLANNED = new Set(['failed', 'offline', 'no-position', 'weak', 'none', 'setup']);
 // The Journey page: the facts beside the total, and the columns under the rule.
 const FACTS = Object.freeze({ labels: { x: GRID.axis, w: 76 }, values: { x: GRID.axis + 80, w: GRID.right - GRID.axis - 80 }, lines: 3 });
 const ROWS = Object.freeze({ words: { x: DOTS_GRID.edge, w: GRID.axis - DOTS_GRID.edge - 4 }, time: { x: 140, w: 96 }, to: { x: GRID.axis, w: GRID.right - GRID.axis } });
@@ -83,7 +83,7 @@ function stateScreen(t, model, view, look) {
 function journeyScreen(t, model, view, look, hasGlyph) {
   const { facts, transit } = view;
   const drawn = isDrawn(look);
-  const made = journeyView(transit.journey, { hasGlyph, since: transit.since, place: t.one(facts.title) || WORDS.stop });
+  const made = journeyView(transit.journey, { hasGlyph, since: transit.since, place: t.one(facts.title) || WORDS.stop, from: transit.from ? { ...transit.from, name: t.one(transit.from.name ?? '') } : null });
   const at = Math.min(Math.max(Number.isInteger(view.page) ? view.page : 0, 0), made.pages - 1);
   const rows = made.rows.slice(at * TRANSIT_LIMITS.rows, (at + 1) * TRANSIT_LIMITS.rows);
   const top = head(t, model, look, W.journey, facts.title);

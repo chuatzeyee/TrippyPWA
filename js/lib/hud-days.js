@@ -170,6 +170,18 @@ function pillOf(model, row) {
  *   that is not known); options are the planned ways to a stop (hud-options.js), none for any other
  *   row; before is where the plan has the traveller before a stop with ways (null when not known); journey says the stop is itself a journey (hud-rows.js). null when the key is not a row of the model. Never throws.
  */
+// The place the plan has the traveller at before a row: the nearest row above it that stores a
+// place. After a ride the place is not known (a train row holds where it is boarded): null.
+function priorOf(rows, rowIndex) {
+  for (let i = rowIndex - 1; i >= 0; i -= 1) {
+    const row = rows[i];
+    if (!isObject(row)) continue;
+    if (row.journey === true || row.kind === 'train') return null;
+    if (isObject(row.point)) return { lat: row.point.lat, lng: row.point.lng, name: typeof row.title === 'string' ? row.title : '' };
+  }
+  return null;
+}
+
 export function stopFacts(model, rowKey) {
   if (!isObject(model) || typeof rowKey !== 'string') return null;
   const rows = listOf(model.rows);
@@ -184,7 +196,7 @@ export function stopFacts(model, rowKey) {
     pairs: listOf(row.detail), position: { n: rowIndex + 1, of: rows.length }, nextKey: keyAt(rowIndex + 1), prevKey: keyAt(rowIndex - 1),
     length: typeof row.length === 'string' ? row.length : '', passed: hasPassed(model, row), word: wordOf(model, row, pill),
     options: listOf(row.options), walkable: row.walkable !== false, before: isObject(row.before) ? row.before : null,
-    journey: row.journey === true,
+    journey: row.journey === true, prior: priorOf(rows, rowIndex),
   };
 }
 

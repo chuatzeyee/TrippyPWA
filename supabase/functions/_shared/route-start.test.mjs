@@ -80,6 +80,18 @@ describe('routeAnswer, version 2', () => {
     expect(urls[0]).toBe(placesUrl(FROM, { name: 'Kita Station', mode: 'train' }, 'invented-key-1c7', true, 3000));
   });
 
+  it('a rail station not found near is looked for once more by name across the city, and a bus stop never is', async () => {
+    const far = place('Kita Station', 43.2, 141.35);
+    const rail = setup([{ features: [] }, { features: [] }, { features: [far] }]);
+    const answer = JSON.parse((await routeAnswer({ method: 'POST', text: body({ find: { name: 'Kita Station', mode: 'train' }, near: FROM }) }, rail.deps)).body);
+    expect(answer.to).toMatchObject({ name: 'Kita Station', lat: 43.2, lng: 141.35 });
+    expect(rail.urls[2]).toBe(placesUrl(FROM, { name: 'Kita Station', mode: 'train' }, 'invented-key-1c7', true, 50000));
+    expect(rail.counts).toHaveLength(1);
+    const bus = setup([{ features: [] }, { features: [] }, { features: [place('Mill Lane', 43.2, 141.35)] }]);
+    expect(JSON.parse((await routeAnswer({ method: 'POST', text: body({ find: { name: 'Mill Lane', mode: 'bus' }, near: FROM }) }, bus.deps)).body).reason).toBe('unfound');
+    expect(bus.urls).toHaveLength(2);
+  });
+
   it('a find of no such place answers unfound, and a drive is routed by car', async () => {
     const none = setup([{ features: [] }, { features: [place('Minami Station', 43.06, 141.35)] }]);
     expect(JSON.parse((await routeAnswer({ method: 'POST', text: body({ find: { name: 'Kita Station', mode: 'train' }, near: FROM }) }, none.deps)).body).reason).toBe('unfound');
