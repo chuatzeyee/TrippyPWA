@@ -56,7 +56,7 @@ import { getProfileSummary, profileSummaryReady, mergeProfileSummary } from '../
 import { nationalityName } from '../data/nationalities.js';
 import { optionKind } from '../lib/transport-kind.js';
 import { transportFillHtml, bindTransportFill } from './transport-fill-button.js';
-import { firstWayStates, firstWayHtml, bindFirstWay } from './first-stop-way.js';
+import { firstWayStates, firstWayHtml, bindFirstWay, startAskHtml } from './first-stop-way.js';
 import {
   notesHtml, statusCardHtml, assemblePlanPanel, assembleSidePanels, assembleLandingWrap, shouldJumpToToday, isRebuild, openSectionFrom,
   classicSkeletonHtml, landingSkeletonHtml, buildLanding, SECTION_TARGETS, spendingFigures, budgetRingHtml,
@@ -644,6 +644,16 @@ let _photoOwner = false;
 let _canBook = false;
 // The first stop of each day that has no way yet, by activity id: the row that says where the day
 // starts from (first-stop-way.js). Empty for a reader who may not edit.
+// A trip in the traveller's own city: the wizard's mark, else one destination named as the home city.
+function staysAtHome(trip) {
+  const state = trip?.wizard_state || {};
+  if (state.isHomeCityTrip === true) return true;
+  // The same home the planner reads (homeOf): the trip's own, else the owner's profile, never a visiting editor's.
+  const profile = getProfileSummary();
+  const home = String(state.departureCity || state.profile?.homeCity || (profile?.userId && profile.userId === trip.user_id ? profile.home_city : '') || '').trim().toLowerCase();
+  return Boolean(home) && state.multiCity !== true && String(state.destination?.name || '').trim().toLowerCase() === home;
+}
+
 let _firstWays = new Map();
 let _sgTrip = false;
 /** Trips this user was found to edit (fetchMyRole), so a redraw keeps the buttons. */
@@ -2662,7 +2672,7 @@ function renderDayPicker(app, loaded, opts = {}) {
             `;
   }).join('');
   const planPanel = assemblePlanPanel({
-    landing, sectionCardsHtml: buildSectionCards(trip.extras, total, trip, animate, Boolean(landing)), dayCardsHtml: transportFillHtml(trip, _canBook) + dayCardsHtml,
+    landing, sectionCardsHtml: buildSectionCards(trip.extras, total, trip, animate, Boolean(landing)), dayCardsHtml: transportFillHtml(trip, _canBook) + startAskHtml(trip, _canBook, { atHome: staysAtHome(trip) }) + dayCardsHtml,
     tz: trip.timezone || trip.wizard_state?.destination?.timezone || '',
     sidebarHtml: landing ? '' : renderSidebar(trip, days, sym, totalCost, tripCode),
     backButtonHtml: `<button class="td-back-inline" data-action="back">${ICONS.arrowBack} Back to Trips</button>`,

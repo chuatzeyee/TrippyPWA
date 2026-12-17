@@ -4631,6 +4631,15 @@ a.td-activity-photo-credit:hover { text-decoration: underline; }
 .td-transport-fill-label { font-size: 0.85rem; color: var(--ink-secondary); }
 .td-transport-fill-btn { flex: none; min-width: 11.5rem; min-height: 40px; }
 
+/* Where the days start from, asked once when no stay says so (first-stop-way.js startAskHtml). */
+.td-start-ask { flex-wrap: wrap; justify-content: flex-start; }
+.td-start-ask-buttons { display: flex; gap: var(--sp-2); margin-left: auto; }
+.td-start-ask .td-first-way-stay { flex: 1 0 auto; white-space: nowrap; }
+@media (max-width: 420px) {
+  .td-start-ask-buttons { flex: 1 1 100%; }
+  .td-start-ask-buttons .td-first-way-btn { flex: 1 1 0; min-width: 0; }
+}
+
 /* Where the day starts from, above its first stop: label, fact, one button (first-stop-way.js). */
 .td-first-way-row {
   display: flex;

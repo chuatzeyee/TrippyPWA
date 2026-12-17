@@ -11,7 +11,7 @@ import { isFlightStop, isJourneyStop } from '../lib/transport-kind.js';
 import { bookingActionHtml } from './booking-sheet-html.js';
 
 const BOOKING_SAVED_EVENT = 'trippy:booking-saved';
-const WORDS = Object.freeze({ label: 'Getting There', from: 'From', unset: 'Stay not set', set: 'Set stay', plan: 'Plan the way', working: 'Planning' });
+const WORDS = Object.freeze({ label: 'Getting There', from: 'From', unset: 'Stay not set', set: 'Set stay', plan: 'Plan the way', working: 'Planning', starts: 'Days start from', none: 'Not set', home: 'Home' });
 const esc = (value) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -45,6 +45,30 @@ export function firstWayStates(trip, canEdit) {
     rows.set(first.id, { stay: text(stay?.name), busy, section: stays.length > 0 });
   }
   return rows;
+}
+
+/**
+ * The question asked once a trip is planned and no stay says where its days start: one row above
+ * the day list, for the owner or an editor. Words only:
+ *   Days start from  Not set  [Set stay] [Home]
+ * Home is offered on a trip in the traveller's own city, where no stay is booked. Either answer is
+ * saved as a stay with the trip's dates, and saving it plans the first stop of each day from there
+ * (bindFirstWay), over whatever those stops held. '' once any day has a stay to start from.
+ * @param {object} trip  with itinerary_days and extras
+ * @param {boolean} canEdit
+ * @param {{ atHome?: boolean }} [given]  the trip is in the traveller's own city
+ */
+export function startAskHtml(trip, canEdit, { atHome = false } = {}) {
+  const days = list(trip?.itinerary_days).filter((day) => day?.date && list(day.activities).length);
+  if (!canEdit || !trip?.id || !days.length) return '';
+  const stays = list(trip.extras?.accommodation);
+  if (days.some((day, at) => stayForDay(stays, day.date, at === 0))) return '';
+  const button = (words, name) => bookingActionHtml({ kind: 'stay', words, look: 'ui-btn td-first-way-btn' }).replace('data-book="stay"', `data-book="stay"${name ? ` data-book-name="${esc(name)}"` : ''}`);
+  return `<div class="td-transport-fill td-start-ask" data-start-ask>
+    <span class="td-transport-fill-label">${WORDS.starts}</span>
+    <span class="td-first-way-stay td-first-way-stay--unset">${WORDS.none}</span>
+    <span class="td-start-ask-buttons">${stays.length ? `<button type="button" class="ui-btn td-first-way-btn" data-section-jump="accommodation" aria-controls="td-section-accommodation" aria-expanded="false">${WORDS.set}</button>` : button(WORDS.set, '')}${atHome ? button(WORDS.home, WORDS.home) : ''}</span>
+  </div>`;
 }
 
 /** The row for one first stop: a `.td-getting-there` block, the sibling the day list expects before a stop. */

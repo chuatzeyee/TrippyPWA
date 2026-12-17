@@ -1,6 +1,6 @@
 // The row above the first stop of a day: when it shows, what it says, and the run a saved stay starts.
 import { describe, it, expect, vi } from 'vitest';
-import { firstWayStates, firstWayHtml, staysMoved, bindFirstWay } from './first-stop-way.js';
+import { firstWayStates, firstWayHtml, staysMoved, bindFirstWay, startAskHtml } from './first-stop-way.js';
 import { fillFirstStops } from '../services/transport-fill.js';
 import { sheetModel } from './booking-sheet-html.js';
 
@@ -143,5 +143,30 @@ describe('the run and the page', () => {
     expect(html).toMatch(/data-book="stay"/);
     expect(html).not.toMatch(/data-book-index/);
     expect(sheetModel({ id: 't1', extras: {}, start_date: '2027-05-01', end_date: '2027-05-03' }, { kind: 'stay', isNew: true, city: '' })).toMatchObject({ variant: 'stay', isNew: true });
+  });
+});
+
+describe('the question of where the days start', () => {
+  const planned = (extras) => trip(extras, [{ date: '2027-05-01', activities: [stop('a1', { transport_options: [{ mode: 'taxi', label: 'Taxi from Noodle House to Garden' }] })] }, { date: '2027-05-02', activities: [stop('b1')] }]);
+
+  it('is asked when no stay starts any day, even when the first stops already hold a way', () => {
+    const html = startAskHtml(planned({}), true);
+    expect(html).toMatch(/Days start from/);
+    expect(html).toMatch(/Not set/);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toMatch(/data-book="stay"/);
+    expect(html).not.toMatch(/data-book-name/);
+  });
+  it('offers Home on a trip in the home city, and the stay section when the plan suggests stays', () => {
+    const home = startAskHtml(planned({}), true, { atHome: true });
+    expect(home.match(/<button/g)).toHaveLength(2);
+    expect(home).toMatch(/data-book="stay" data-book-name="Home"/);
+    expect(sheetModel({ ...planned({}), start_date: '2027-05-01', end_date: '2027-05-02' }, { kind: 'stay', isNew: true, city: '', name: 'Home' }).values).toMatchObject({ name: 'Home', checkIn: '2027-05-01' });
+    expect(startAskHtml(planned({ accommodation: [{ name: 'Suggested Inn' }] }), true)).toMatch(/data-section-jump="accommodation"/);
+  });
+  it('is not asked of a reader, of a trip with no days, or once a stay holds a night', () => {
+    expect(startAskHtml(planned({}), false)).toBe('');
+    expect(startAskHtml(trip({}, []), true)).toBe('');
+    expect(startAskHtml(planned({ accommodation: [hotel] }), true)).toBe('');
   });
 });

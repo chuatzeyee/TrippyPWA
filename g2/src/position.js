@@ -53,6 +53,7 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
   let firstAskAt = null;     // when the first request since switching on (or a drop) started
   let firstFixMs = null;
   let flying = false;
+  let asking = null;
   let ended = false;         // a request has ended since switching on (or a drop)
   let round = 0;             // a drop or a switch starts a new round: an answer of an older one is thrown away
   let streaming = null;      // the options of the stream while it runs
@@ -164,7 +165,12 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
      */
     ask(gapMs = ASK_GAP_MS) {
       if (!on || flying || (endedAt !== null && now() - endedAt < gapMs)) return Promise.resolve(false);
-      return request();
+      asking = request();
+      return asking;
+    },
+    /** Resolves when the request under way has ended; at once when none is. For a page that must not judge before the first reading lands. */
+    pending() {
+      return flying && asking ? asking : Promise.resolve(false);
     },
     /** The reading held, with its age, for the model; null when there is none. */
     current() {

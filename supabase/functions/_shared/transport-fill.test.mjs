@@ -1,7 +1,7 @@
 // Filling transport options: where a stop starts, which stops are asked for, and what is kept of
 // an invented model answer. Invented trip.
 import { describe, it, expect } from 'vitest';
-import { flatStops, needsOf, batchOf, originOf, homeOf, buildPrompt, cleanOptions, writeOf, parseRequest, BATCH } from './transport-fill.mjs';
+import { flatStops, needsOf, batchOf, originOf, homeOf, isHomeTrip, buildPrompt, cleanOptions, writeOf, parseRequest, BATCH } from './transport-fill.mjs';
 
 const stop = (id, sort_order, title, more = {}) => ({ id, sort_order, title, transport_options: [], getting_there: '', transport_mode: '', transport_duration: '', transport_cost: '', ...more });
 const DAYS = [
@@ -17,7 +17,8 @@ describe('the origin rule', () => {
     expect(flat.map((entry) => entry.stop.id)).toEqual(['a1', 'a2', 'b1', 'b2', 'c1']);
   });
   it('first stop of the trip: home at city level, or nothing', () => {
-    expect(originOf(0, flat, STAYS, 'Lisbon, Portugal')).toEqual({ kind: 'home', name: 'home in Lisbon, Portugal' });
+    expect(originOf(0, flat, STAYS, 'Lisbon, Portugal')).toEqual({ kind: 'home', name: 'home in Lisbon, Portugal', away: true });
+    expect(originOf(0, flat, STAYS, 'Lisbon, Portugal', { homeTrip: true })).toEqual({ kind: 'home', name: 'home in Lisbon, Portugal' });
     expect(originOf(0, flat, STAYS, '')).toBeNull();
     expect(homeOf({ profile: { homeCity: 'Porto' } }, { home_city: 'Lisbon', home_country: 'Portugal' })).toBe('Porto, Portugal');
     expect(homeOf({}, null)).toBe('');
@@ -25,9 +26,44 @@ describe('the origin rule', () => {
   it('a later stop of a day: the stop before it', () => {
     expect(originOf(3, flat, STAYS, '')).toMatchObject({ kind: 'stop', name: 'Mill Cafe', lat: 10.1235, lng: 20.5 });
   });
-  it('first stop of a day: the stay of the night before, else the last stop of the day before', () => {
+  it('first stop of a day: the stay of the night before, else nothing; home on a trip in the home city', () => {
     expect(originOf(2, flat, STAYS, '')).toMatchObject({ kind: 'stay', name: 'Quay Hotel', address: 'Harbourtown' });
-    expect(originOf(4, flat, STAYS, '')).toMatchObject({ kind: 'stop', name: 'Harbour Museum' });
+    // Where the evening before ended is not where the traveller slept.
+    expect(originOf(4, flat, STAYS, 'Lisbon')).toBeNull();
+    expect(originOf(4, flat, STAYS, 'Lisbon', { homeTrip: true })).toEqual({ kind: 'home', name: 'home in Lisbon' });
+  });
+  it('a morning after a night on the way starts where that journey arrives; a stay named Home with no place is the home city', () => {
+    const night = flatStops([
+      { day_number: 1, date: '2027-05-02', activities: [stop('n1', 0, 'Temple'), stop('n2', 1, 'Sleeper train Hanoi to Lao Cai', { category: 'transport' })] },
+      { day_number: 2, date: '2027-05-03', activities: [stop('n3', 0, 'Sapa Market')] },
+    ]);
+    expect(originOf(2, night, [], 'Lisbon')).toMatchObject({ kind: 'ride' });
+    const atHome = [{ name: 'Home', checkIn: '2027-05-02', checkOut: '2027-05-04', booked: true }];
+    expect(originOf(1, night.slice(0, 1).concat(night.slice(2)), atHome, 'Singapore', { homeTrip: true })).toEqual({ kind: 'home', name: 'home in Singapore' });
+    expect(originOf(0, night, atHome, 'Singapore', { dayOf: true, homeTrip: true })).toEqual({ kind: 'home', name: 'home in Singapore' });
+    expect(originOf(0, night, [{ ...atHome[0], address: '1 Quay Road' }], 'Singapore', { dayOf: true })).toMatchObject({ kind: 'stay', name: 'Home', address: '1 Quay Road' });
+  });
+  it('knows a trip in the home city', () => {
+    expect(isHomeTrip({ isHomeCityTrip: true, destination: { name: 'Sentosa' } }, 'Singapore')).toBe(true);
+    expect(isHomeTrip({ destination: { name: 'Singapore' } }, 'Singapore')).toBe(true);
+    expect(isHomeTrip({ destination: { name: 'lisbon ' } }, 'Lisbon, Portugal')).toBe(true);
+    expect(isHomeTrip({ destination: { name: 'Shanghai' } }, 'Singapore')).toBe(false);
+    expect(isHomeTrip({ multiCity: true, destination: { name: 'Singapore' } }, 'Singapore')).toBe(false);
+    expect(isHomeTrip({ destination: { name: '' } }, '')).toBe(false);
+    expect(isHomeTrip(null, 'Singapore')).toBe(false);
+  });
+  it('an imported trip abroad with no stay: mornings are skipped and the arrival is not planned as a ride from home', () => {
+    const abroad = flatStops([
+      { day_number: 1, date: '2026-12-19', activities: [stop('s1', 0, 'Airport transfer & hotel check-in', { category: 'transport' }), stop('s2', 1, 'Noodle House')] },
+      { day_number: 2, date: '2026-12-20', activities: [stop('s3', 0, 'Yuyuan Garden'), stop('s4', 1, 'Tea House')] },
+    ]);
+    const { prompt, asked, skipped } = buildPrompt({ flat: abroad, batch: [0, 1, 2, 3], stays: [], home: 'Singapore', destination: 'Shanghai, China', currency: 'CNY', elders: false, homeTrip: isHomeTrip({ destination: { name: 'Shanghai' } }, 'Singapore') });
+    expect([asked, skipped]).toEqual([[0, 1, 3], [2]]);
+    expect(prompt.match(/HOME IS NOT WHERE THIS TRIP GOES/g)).toHaveLength(1);
+    expect(prompt).toMatch(/i=0 .*FROM: home in Singapore \| HOME IS NOT WHERE THIS TRIP GOES/);
+    const local = buildPrompt({ flat: abroad, batch: [0, 2], stays: [], home: 'Singapore', destination: 'Singapore', currency: 'SGD', elders: false, homeTrip: true });
+    expect([local.asked, local.skipped]).toEqual([[0, 2], []]);
+    expect(local.prompt).not.toContain('HOME IS NOT WHERE');
   });
 });
 
@@ -44,7 +80,7 @@ describe('fill only what is empty', () => {
   });
   it('the prompt names only those stops, skips one with no start, and flags a ride', () => {
     const { prompt, asked, skipped } = buildPrompt({ flat, batch: needsOf(flat), stays: STAYS, home: '', destination: 'Harbourtown', currency: 'EUR', elders: false });
-    expect([asked, skipped]).toEqual([[2, 3, 4], [0]]);
+    expect([asked, skipped]).toEqual([[2, 3], [0, 4]]);
     expect(prompt).not.toContain('Dinner');
     const home = buildPrompt({ flat, batch: [0], stays: [], home: 'Lisbon', destination: '', currency: '', elders: true });
     expect(home.prompt).toContain('FROM: home in Lisbon');
@@ -117,11 +153,11 @@ describe('first stops from the stay', async () => {
     expect(firstsOf(flying, WHOLE, true)).toEqual([]);
   });
   it('starts day 1 from the stay of that day only when asked to', () => {
-    expect(originOf(0, LOCAL, WHOLE, 'Lisbon')).toEqual({ kind: 'home', name: 'home in Lisbon' });
+    expect(originOf(0, LOCAL, WHOLE, 'Lisbon', { homeTrip: true })).toEqual({ kind: 'home', name: 'home in Lisbon' });
     expect(originOf(0, LOCAL, WHOLE, 'Lisbon', { dayOf: true })).toMatchObject({ kind: 'stay', name: 'Quay Hotel', address: '1 Quay Road' });
     expect(originOf(1, LOCAL, WHOLE, 'Lisbon', { dayOf: true })).toMatchObject({ kind: 'stop', name: 'Cafe' });
     // A first stop that is the journey itself (a taxi to the airport) never starts from the stay of that day.
-    expect(originOf(0, flat, WHOLE, 'Lisbon', { dayOf: true })).toEqual({ kind: 'home', name: 'home in Lisbon' });
+    expect(originOf(0, flat, WHOLE, 'Lisbon', { dayOf: true })).toEqual({ kind: 'home', name: 'home in Lisbon', away: true });
     const { prompt, asked } = buildPrompt({ flat: LOCAL, batch: [0, 2], stays: WHOLE, home: '', destination: 'Harbourtown', currency: 'EUR', elders: false, dayOf: true });
     expect(asked).toEqual([0, 2]);
     expect(prompt.match(/FROM: Quay Hotel, 1 Quay Road/g)).toHaveLength(2);
@@ -130,7 +166,7 @@ describe('first stops from the stay', async () => {
     const days = flatStops(['01', '02', '03', '04', '05'].map((d, n) => ({ day_number: n + 1, date: `2027-05-${d}`, activities: [stop(`g${n}`, 0, `Place ${n}`)] })));
     const gap = [{ name: 'A Hotel', checkIn: '2027-05-01', checkOut: '2027-05-03' }, { name: 'B Hotel', checkIn: '2027-05-05', checkOut: '2027-05-07' }];
     expect(firstsOf(days, gap, true)).toEqual([0, 1, 2]);
-    expect(originOf(4, days, gap, '', { dayOf: true })).toMatchObject({ kind: 'stop', name: 'Place 3' });
+    expect(originOf(4, days, gap, 'Lisbon', { dayOf: true })).toBeNull();
   });
   it('starts from the booked stay when two stays hold the same night', () => {
     const two = [{ name: 'Hotel A', checkIn: '2027-05-01', checkOut: '2027-05-04', booked: false }, { name: 'Hotel B', checkIn: '2027-05-01', checkOut: '2027-05-04', bookingRef: 'XYZ' }];

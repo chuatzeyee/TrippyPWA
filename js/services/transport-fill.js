@@ -87,6 +87,9 @@ async function run(tripId, { invoke, onProgress }, state, { firsts = false } = {
   // by MAX_CALLS remembers nothing, so the button comes back for the rest.
   // (A first-stop run counts other stops, so it remembers nothing.)
   if (!more && !firsts) settle(tripId, left);
+  // A first-stop run that planned stops the full run had to skip: the count remembered no longer
+  // holds, and kept, it would hide the button for stops added later. Forget it.
+  if (firsts && state.filled > 0) settle(tripId, 0);
   return { state: 'done', filled: state.filled, left };
 }
 

@@ -61,12 +61,14 @@ const findStop = (trip, activityId) => {
 };
 const isMultiCity = (trip) => new Set((trip?.extras?.accommodation || []).map((a) => text(a?.city)).filter(Boolean)).size > 1;
 
-function stayModel(trip, { index, isNew = false, city = '' }) {
+function stayModel(trip, { index, isNew = false, city = '', name = '' }) {
   const list = Array.isArray(trip?.extras?.accommodation) ? trip.extras.accommodation : [];
   const single = !isMultiCity(trip);
-  const tripDates = { checkIn: single ? text(trip?.start_date) : '', checkOut: single ? text(trip?.end_date) : '' };
+  // A trip of one day still has its night: a stay that checks out the day it checks in holds none.
+  const lastNight = text(trip?.end_date) === text(trip?.start_date) && /^\d{4}-\d{2}-\d{2}$/.test(text(trip?.end_date)) ? new Date(Date.parse(`${text(trip.end_date)}T00:00:00Z`) + 86400000).toISOString().slice(0, 10) : text(trip?.end_date);
+  const tripDates = { checkIn: single ? text(trip?.start_date) : '', checkOut: single ? lastNight : '' };
   if (isNew) {
-    return { variant: 'stay', isNew: true, title: SHEET_TITLES.stayNew, values: { name: '', address: '', ...tripDates, bookingRef: '', url: '', booked: true, city: text(city) } };
+    return { variant: 'stay', isNew: true, title: SHEET_TITLES.stayNew, values: { name: text(name).slice(0, 120), address: '', ...tripDates, bookingRef: '', url: '', booked: true, city: text(city) } };
   }
   const stay = list[index];
   if (!Number.isInteger(index) || !isObject(stay)) return null;

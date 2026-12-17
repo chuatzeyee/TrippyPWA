@@ -10,8 +10,10 @@
 //   schema says so, and the cleaner reads any other mode from the label (transport-kind.mjs).
 //   A walk is kept only when it leads to a real place: never on a stop that is itself a journey,
 //   never on a stop that stores no place, never to a gate, a desk, a lobby or a room.
-//   The start of a stop is the stop before it that day, else the stay of the night before, else
-//   the last stop of the day before, else home at city level. No start: the stop is skipped.
+//   The start of a stop is the stop before it that day, else the stay of the night before. With
+//   no stay: home at city level for every day of a trip in the traveller's own city; on any other
+//   trip home only for the very first stop (told to answer only a ride to the departure), and a
+//   later day is skipped, never planned from where the evening before ended. No start: skipped.
 //   The model's answer is untrusted text: short, plain, capped, at most three ways a stop.
 //   A stop the model answered with no usable way is counted (noneOf), so a run that rightly
 //   fills nothing is not read as a failure.
@@ -114,15 +116,36 @@ export function homeOf(wizardState, profile) {
  * @param {string} home  homeOf(): a city, or ''
  * @returns {{ kind: 'stop'|'stay'|'home'|'ride', name: string, address?: string, lat?: number, lng?: number }|null}
  */
-export function originOf(index, flat, stays, home, { dayOf = false } = {}) {
+export function originOf(index, flat, stays, home, { dayOf = false, homeTrip = false } = {}) {
   const here = flat[index];
   if (!here) return null;
   const before = flat[index - 1];
   if (before && before.day === here.day) return afterOf(before.stop);
   const stay = stayFor(here.date, stays, dayOf && startsTrip(here, flat));
+  // "Home" saved as the stay with no place of its own is the home city, which the prompt has a rule for.
+  if (stay && home && /^home$/i.test(clip(stay.name, 80).trim()) && !clip(stay.address, 120) && !clip(stay.area, 60) && !clip(stay.city, 60)) return { kind: 'home', name: `home in ${home}` };
   if (stay) return { kind: 'stay', name: clip(stay.name, 80), address: clip(stay.address, 120) || [stay.area, stay.city].map((part) => clip(part, 60)).filter(Boolean).join(', '), ...pointOf(stay.lat, stay.lng) };
-  if (before) return afterOf(before.stop);
-  return home ? { kind: 'home', name: `home in ${home}` } : null;
+  // No stay holds the night. A trip in the traveller's own city starts every day from home. On
+  // any other trip a later day has no known start (where the evening before ended is not where
+  // the traveller slept): it is skipped until a stay is named, and the app asks for one. The very
+  // first stop may be the ride from home to the departure: `away` has the prompt say so.
+  // A night spent on the way (a sleeper train, a late flight): the morning starts where it arrives.
+  if (before && isJourney(before.stop)) return afterOf(before.stop);
+  if (!home || (before && !homeTrip)) return null;
+  return { kind: 'home', name: `home in ${home}`, ...(homeTrip ? {} : { away: true }) };
+}
+
+/**
+ * Whether the trip is in the traveller's own city: the wizard's mark, else one destination that
+ * carries the name of the home city (homeOf).
+ * @param {object} wizardState
+ * @param {string} home  homeOf(): "City" or "City, Country", or ''
+ */
+export function isHomeTrip(wizardState, home) {
+  const state = isObject(wizardState) ? wizardState : {};
+  if (state.isHomeCityTrip === true) return true;
+  const city = clip(home, 80).split(',')[0].trim().toLowerCase();
+  return Boolean(city) && state.multiCity !== true && clip(state.destination?.name, 80).trim().toLowerCase() === city;
 }
 
 // The app's reading of a booked stay (js/lib/trip-extras.js isBookedStay).
@@ -199,11 +222,11 @@ const spot = (place) => [place.name, place.address, place.lat !== undefined ? `(
  * @returns {{ prompt: string, asked: number[], skipped: number[] }}  asked: the positions the prompt
  *   names (the answer's `i`); skipped: positions with no known start, which are not asked for
  */
-export function buildPrompt({ flat, batch, stays, home, destination, currency, elders, dayOf = false }) {
+export function buildPrompt({ flat, batch, stays, home, destination, currency, elders, dayOf = false, homeTrip = false }) {
   const asked = [];
   const skipped = [];
   const lines = batch.flatMap((i) => {
-    const origin = originOf(i, flat, stays, home, { dayOf });
+    const origin = originOf(i, flat, stays, home, { dayOf, homeTrip });
     if (!origin) { skipped.push(i); return []; }
     asked.push(i);
     const { stop, date } = flat[i];
@@ -213,6 +236,7 @@ export function buildPrompt({ flat, batch, stays, home, destination, currency, e
       `i=${i}`, date ? `date ${date}` : '', clip(stop.start_time, 12) ? `at ${clip(stop.start_time, 12)}` : '',
       `stop "${clip(stop.title, 100)}"`, spot(placeOf(stop)) ? `place: ${spot(placeOf(stop))}` : '', `category ${clip(stop.category, 30) || 'none'}`,
       `FROM: ${spot(origin)}`,
+      origin.away ? 'HOME IS NOT WHERE THIS TRIP GOES: give options only if this stop is how the traveller leaves home (the ride to the airport, station or port of departure, or the journey out of the home city itself). If the stop is at the destination (an arrival, a transfer there, a check-in), give no options ("options": [])' : '',
       isJourney(stop) ? 'THIS STOP IS THE JOURNEY: give the ways to make this journey from FROM to the place the stop names, never a walk; the mode the stop names is the recommended way' : '',
       !isJourney(stop) && !hasPlace(stop) ? 'NO PLACE KNOWN: no walk option; a public or private way only if the stop names a district or a venue you know, else no options' : '',
       own ? `planned mode: ${own}` : '', said ? `the plan says: ${said}` : '',

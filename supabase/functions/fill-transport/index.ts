@@ -25,7 +25,7 @@ import { callGeminiChain } from "../_shared/generation.ts";
 import { bearerToken, corsHeadersFor, json, overDailyLimit, readJsonBody } from "../_shared/http.ts";
 import { canEditTrip } from "../_shared/replan.mjs";
 import {
-  parseRequest, flatStops, needsOf, firstsOf, forgetWays, batchOf, homeOf, buildPrompt, cleanOptions, noneOf, writeOf, SCHEMA, SYSTEM_PROMPT,
+  parseRequest, flatStops, needsOf, firstsOf, forgetWays, batchOf, homeOf, isHomeTrip, buildPrompt, cleanOptions, noneOf, writeOf, SCHEMA, SYSTEM_PROMPT,
 } from "../_shared/transport-fill.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -133,9 +133,9 @@ async function handle(req: Request): Promise<{ status: number; body: unknown }> 
 
   const started = Date.now();
   const state = trip.wizard_state || {};
+  const home = homeOf(state, await loadHome(trip.user_id));
   const { prompt, asked, skipped } = buildPrompt({
-    flat, batch, stays, dayOf,
-    home: homeOf(state, await loadHome(trip.user_id)),
+    flat, batch, stays, dayOf, home, homeTrip: isHomeTrip(state, home),
     destination: [state.destination?.name, state.destination?.country].filter(Boolean).join(", "),
     currency: state.destination?.currencyCode || "", elders: state.elders === true,
   });

@@ -83,7 +83,9 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     fetchRoute: ({ from, to, board, mode }) => fetchRoute({ origin, token: token(), from, to, board, mode, fetchImpl }),
   });
   const starts = createStart({
-    onChange: redraw, onUnlinked, now, fix: () => (inForce() ? position.current() : null), readOnce: () => position.ask(0),
+    onChange: redraw, onUnlinked, now, fix: () => (inForce() ? position.current() : null),
+    // A reading asked for as the page opened may still be under way when Find is tapped: wait for it, or the page says No position on a phone that is about to answer.
+    readOnce: async () => { if (!(await position.ask(0))) await position.pending(); },
     fetchStart: ({ find, near }) => fetchStart({ origin, token: token(), find, near, fetchImpl }),
   });
   let map = null;        // the map last drawn: { route, mark, at, prog, fix }

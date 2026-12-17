@@ -86,6 +86,22 @@ describe('the position of the phone', () => {
     expect(await first).toBe(true);
   });
 
+  it('pending waits for the request in flight, so a page can hold its verdict until the first reading lands', async () => {
+    let release;
+    const { position } = setup({ answers: [() => new Promise((resolve) => { release = resolve; })] });
+    expect(await position.pending()).toBe(false);
+    position.enable(true);
+    position.ask();
+    let landed = false;
+    const waiting = position.pending().then(() => { landed = true; });
+    await Promise.resolve();
+    expect([landed, position.current()]).toEqual([false, null]);
+    release(READING);
+    await waiting;
+    expect(position.current()).toMatchObject({ lat: READING.latitude });
+    expect(await position.pending()).toBe(false);
+  });
+
   it('a host that never answers ends as no reading after the guard of twelve seconds', async () => {
     const waits = [];
     const { position, done } = setup({ answers: [never], guard: async (ms) => { waits.push(ms); } });
