@@ -1,4 +1,4 @@
-# Releasing Trippy 1.1.3 on Even Hub
+# Releasing Trippy 1.1.4 on Even Hub
 
 Build 1.1.0 was the first with Transit. `listing/description.txt` and the privacy answers in section D
 describe Transit, so they go to Even Hub with this build and never with 1.0.4.
@@ -16,14 +16,14 @@ those of `npx evenhub --help` on 15 Dec 2026. Nothing here has been run against 
 
 4. `npm run pack`
    It runs `evenhub pack app.json dist -o trippy.ehpk --sdk-ver 0.0.16` and writes `trippy.ehpk`
-   at version 1.1.3. A version number cannot be used twice.
-5. `npx evenhub upload trippy.ehpk -m "$(cat listing/changelog-1.1.3.txt)"`
+   at version 1.1.4. A version number cannot be used twice.
+5. `npx evenhub upload trippy.ehpk -m "$(cat listing/changelog-1.1.4.txt)"`
    The changelog may be 500 characters at most; the file is 139.
 6. `npx evenhub update --description-file listing/description.txt`
    The command updates an unpublished app. If it refuses, paste the file in the portal (step 10).
-7. `npx evenhub promote 1.1.3 --to beta`
+7. `npx evenhub promote 1.1.4 --to beta`
    The CLI promotes to beta only. Public publishing stays in the portal.
-8. Update Trippy in the Even app and try 1.1.3 on the glasses once more before going on.
+8. Update Trippy in the Even app and try 1.1.4 on the glasses once more before going on.
 
 ## C. The listing (portal, https://hub.evenrealities.com)
 
@@ -31,10 +31,10 @@ those of `npx evenhub --help` on 15 Dec 2026. Nothing here has been run against 
    add the eight files of `listing/` in this order:
    1. `1-menu.png`
    2. `2-home.png`
-   3. `3-select.png`
-   4. `4-stop.png`
-   5. `5-options.png`
-   6. `6-start.png`
+   3. `3-stop.png`
+   4. `4-options.png`
+   5. `5-journey.png`
+   6. `6-step.png`
    7. `7-route.png`
    8. `8-days.png`
    Pick one cover from Even's environments, wait until it has loaded, Confirm.
@@ -60,7 +60,7 @@ what the plugin does:
 
 ## E. Submit for public review (portal)
 
-11. Builds, the tag of build 1.1.3, Public, Submit for review. The button stays grey until every
+11. Builds, the tag of build 1.1.4, Public, Submit for review. The button stays grey until every
     item of the checklist (screenshots, cover, category, description, privacy) is done.
     If the form has a field for notes to the reviewer, say there: no account is needed, a press on
     the Not linked screen (after the four tutorial pages, or a double press to skip them) or Try

@@ -93,16 +93,12 @@ describe('the ways to a stop and where they start', () => {
     await made.flush();
     expect(made.server.posts).toHaveLength(2);
     expect(heroOf(made)).toBe('Not found');
-    expect(footOf(made.bridge)).toEqual([WORDS.back]);
-    // Not found round the place of the plan: once the pause is over the tap looks round the wearer, and the footer says what that sends.
-    made.clock.ms += 15000;
+    // No start of that name: the tap opens the journey to the stop itself, and no other find is made.
+    expect(footOf(made.bridge)).toEqual([WORDS.tapTransit, WORDS.back]);
+    expect(made.bridge.words().values).not.toContain('After 15 s');
     await made.press(TAP);
     await made.flush();
-    const sent = made.server.posts.map((post) => JSON.parse(post.body).near);
-    expect(sent).toHaveLength(3);
-    expect(sent[2]).not.toEqual(sent[1]);
-    made.clock.ms += 60000;
-    await made.app.tick();
-    expect(footOf(made.bridge)).toEqual([WORDS.tapRetry, WORDS.back, WORDS.sendsPosition]);
+    expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
+    expect(made.server.posts).toHaveLength(2);
   });
 });

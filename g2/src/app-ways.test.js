@@ -157,8 +157,8 @@ describe('a start', () => {
     expect(heroOf(made)).toBe('Not found');
     expect(made.bridge.words().what).toContain('Mill Lane');
     expect(made.bridge.words().what).toContain('Bus   96   12 min   $3');
-    expect(table(made)).toEqual([['To', 'Retry'], ['Harbour St', 'After 15 s']]);
-    expect(footOf(made.bridge)).toEqual([WORDS.back]);
+    expect(table(made)).toEqual([['To'], ['Harbour St']]);
+    expect(footOf(made.bridge)).toEqual([WORDS.tapTransit, WORDS.back]);
   });
 
   it('for a stop that follows a flight is not looked for from another country: the page says how far off the stop lies and offers no tap', async () => {

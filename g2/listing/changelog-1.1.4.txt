@@ -1,0 +1,1 @@
+1.1.4: A phone far from the trip (the plan looked at from home) now starts a route or a journey from the stop before in your plan. When the start of a planned ride is not found, a tap opens the public transport journey to the stop itself.

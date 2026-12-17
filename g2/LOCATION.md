@@ -260,8 +260,9 @@ offers it and nothing is sent.
    journey starts from the last reading good to 500 m when that is under an hour old (held in
    memory only, `position.js` `lastGood`), else from the stop before in the plan (which sends no
    position of the phone); the Journey page then reads `From  Last position  12 min ago` or
-   `From` and the name of that stop in place of Rides. With neither it reads `No position` or
-   `Weak signal` and sends nothing (a reading still
+   `From` and the name of that stop in place of Rides. A phone more than 300 km from the stop (the plan looked at
+   from home) starts from the stop before in the same way. With neither it reads `No position`,
+   `Weak signal` or `Too far` and sends nothing (a reading still
    under way when Ask is tapped is waited for), a stop within 25 m is `Here`, one more than 300 km
    off is `Too far`. One request at a time, and none within 15 seconds of the last. A reading can
    take seconds: the position is sent only while the page that was tapped is still up on the same

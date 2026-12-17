@@ -103,3 +103,14 @@ describe('photoOutcome (what the worker writes)', () => {
     expect(photoOutcome({ status: 'none', reasons: [] }, act, 0, now)).toEqual({ activity: { photo_source: 'none' }, attempts: null });
   });
 });
+
+describe('photoOutcome, a map match in mainland China', () => {
+  it('saves the point moved off the shifted datum, and a point elsewhere as it came', () => {
+    const none = { latitude: null, longitude: null };
+    const shanghai = photoOutcome({ status: 'found', photo: { url: 'https://x/a.jpg', source: 'places' }, coords: { lat: 31.2345104, lng: 121.4730224 } }, none).activity;
+    expect(shanghai.longitude).toBeLessThan(121.4700);
+    expect(shanghai.latitude).toBeGreaterThan(31.2355);
+    const singapore = photoOutcome({ status: 'found', photo: { url: 'https://x/a.jpg', source: 'places' }, coords: { lat: 1.3644, lng: 103.9915 } }, none).activity;
+    expect([singapore.latitude, singapore.longitude]).toEqual([1.3644, 103.9915]);
+  });
+});

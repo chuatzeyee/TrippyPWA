@@ -10,6 +10,7 @@ import { venueIdentity } from "./photo-identity.mjs";
 import { resolvePhotoCandidates, geocodeVenue } from "./photo-resolver.mjs";
 import { visionCheck } from "./photo-web.mjs";
 import { SOURCES } from "./photo-sources/index.mjs";
+import { gcjToWgs } from "./china-offset.mjs";
 
 // Matched only by a name in a file title, so they must pass the vision check.
 const NAME_MATCHED = new Set(["commons", "openverse"]);
@@ -91,7 +92,8 @@ function kmBetween(a, b) {
 export function photoOutcome(result, act, prevAttempts = 0, now = new Date()) {
   const stored = { lat: Number(act.latitude), lng: Number(act.longitude) };
   const hasStored = Number.isFinite(stored.lat) && Number.isFinite(stored.lng) && !(stored.lat === 0 && stored.lng === 0);
-  const point = result.coords || result.geocoded;
+  // A map match comes from Google, whose points in mainland China are shifted (china-offset.mjs).
+  const point = result.coords ? gcjToWgs(result.coords) : result.geocoded;
   const coords = point && (!hasStored || kmBetween(stored, point) > MOVED_KM) ? { latitude: point.lat, longitude: point.lng } : {};
   if (result.status === "found") {
     return { activity: { photo_url: result.photo.url, photo_source: result.photo.source, ...coords }, attempts: null };

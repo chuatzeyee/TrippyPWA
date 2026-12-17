@@ -29,18 +29,37 @@ address of the site spells its account name, not "Ty Chua".
 
 | File | What | For |
 |---|---|---|
-| `1-menu.png` | Menu, the page a launch opens on (after the tutorial of a new version): the trip, "Day 4 of 6", the next stop, the items Home, All days, Trips, Tutorial | upload, first |
-| `2-home.png` | Home: the day as a timeline, the next stop (20:30) boxed with its countdown and "About 200 m NE" | upload, second |
-| `3-select.png` | select mode on Home: the next stop at the brightest level, Move, Open, Back in the footer | upload |
-| `4-stop.png` | the Stop page of the next stop: "20:30" large, the name, the place, the distance, its three facts | upload |
-| `5-options.png` | Options: the three planned ways of that stop (Walk, Bus 12, Yukiguni Line train) with time and cost | upload |
-| `6-start.png` | Start of the bus: "1.7 km", Yudanaka Ekimae, the line of the plan, and Walk, Transit, Drive | upload |
-| `7-route.png` | Route, the walk to that start: the arrow of the first turn, "To go 2.4 km 31 min", the map outline, north up | upload |
+| `1-menu.png` | Menu, the page a launch opens on (after the tutorial of a new version): the trip, "Day 4 of 6", the next stop (20:30, Night walk in yukata), the items Home, All days, Trips, Tutorial | upload, first |
+| `2-home.png` | Home: the day as a timeline, the next stop (20:30) boxed with its countdown and "About 2 km SE" | upload, second |
+| `3-stop.png` | the Stop page of the next stop: "20:30" large, the name, the place, the distance, its three facts, Options in the footer | upload |
+| `4-options.png` | Options of that stop: the row "Transit   From here" first, the mark on it, then the three planned ways (Walk, Bus 12, Yukiguni Line train) with time and cost | upload |
+| `5-journey.png` | Journey, the public transport journey from here to that stop: "10 min" large, Leave 18:53 "In 4 min", Arrive 19:03, one ride, and three rows: a walk to Yudanaka, the ride with the line badge YK to Shibu Onsen, a walk to the stop. The stations have their Japanese names beside the Latin ones | upload |
+| `6-step.png` | Step 2 of 3, the ride of that journey: "Ride", the badge YK under "Subway", "Leaves 18:57   3 min   1 stop", the strip of the journey (walk, ride, walk) with the ride marked, and Board, Toward, Alight, Arrives | upload |
+| `7-route.png` | Route, the walk to that stop: the arrow of the first turn, "Left 170 m", "To go 1.9 km 25 min", the map outline, north up | upload |
 | `8-days.png` | All days: the six days with dates, typical temperatures and titles, the mark on Today | upload |
 | `description.txt` | the store description | `evenhub update --description-file` |
 | `reference/widget-expected.png` | the sample card and its expanded view (top), the Add widget card (bottom) | to compare with the portal, never to upload. Drawn before 0.3.1: its wordmark still has cell outlines, the real one is plain letters |
 
-The set of 1.0.0 (15 Dec 2026) replaces the eight pictures above the line: one sitting on the plugin
+The set of 1.1.3 (17 Dec 2026) replaces all eight: one sitting on the plugin at 1.1.3, the same
+invented trip and moment as before (code 8, Mon 14 Dec, 18:49), every page reached by presses in the
+simulator, none drawn by hand. `3-select.png` and `6-start.png` are gone; `5-journey.png` and
+`6-step.png` are new, and Stop and Options moved up one number. The wearer now stands near Yudanaka,
+about 1.5 km from the stop in a straight line (`fix=36.7410,138.4172,20,0`), so a ride makes sense:
+Home and Stop say "About 2 km SE". The journey is invented, in the shape the route function answers
+(source Transitous): leave 18:53, 4 min on foot to Yudanaka, the Yukiguni Line (badge YK, said to be
+a subway) for one stop from 18:57 to 19:00, 3 min on foot, arrive 19:03. No such line runs there and
+no timetable was read. The mock feed of the sitting was a copy of `../dev/mock-feed.mjs` kept outside
+the checkout that also answers a body of version 3 with that journey; the mock of the checkout does
+not answer one yet. The walk of Route was asked for where the wearer stands and shot 240 m further on
+(`walk=36.7410,138.4172;36.7410,138.4172;36.73884,138.4172`), so its arrow is the first turn. Order
+shot, one press about every 1.1 seconds: four clicks through the tutorial, `1-menu.png`; down, click,
+`8-days.png`; click (Today), `2-home.png`; click, click, `3-stop.png`; click, up, `4-options.png`;
+click (Transit, the Ready page), click (Ask), wait a second, `5-journey.png`; click, down,
+`6-step.png`; double_click (Options), down, click (Walk, the Ready page), click (Ask), wait 13
+seconds, `7-route.png`. The last picture was taken 36 seconds after the first press and a look at
+Home afterwards still read 18:49. `8-days.png` came out byte for byte as the one of 1.0.0.
+
+The set of 1.0.0 (15 Dec 2026) replaced the eight pictures above the line: one sitting on the plugin
 at 1.0.0, the same invented trip and moment (code 8, Mon 14 Dec, 18:49), the commands below. Order
 shot, one press about every 1.3 seconds: four clicks through the tutorial, `1-menu.png`; down, click,
 `8-days.png`; click (Today), `2-home.png`; click, `3-select.png`; click, `4-stop.png`; click,

@@ -72,11 +72,13 @@ export function startScreen(model, view, measure, look) {
         : start.state === 'failed' ? [[R.service, R.noAnswer], [H.to, option.to]]
           : far ? [[S.away, start.away?.words], [H.to, option.to]]
             : [[H.to, option.to], [WORDS.routeLabel, start.why?.route], [WORDS.switchLabel, start.why?.how]];
-  const waits = start.wait === true && !found ? [[R.retry, R.retryAfter]] : [];
+  // No start of that name: the tap opens the journey to the stop itself (from here, else from the stop before), where the stop has a place.
+  const lost = start.state === 'unfound' && start.journey === true;
+  const waits = start.wait === true && !found && !lost ? [[R.retry, R.retryAfter]] : [];
   const rows = listed ? [] : [...pairs, ...waits].map(([label, value]) => ({ label, words: t.fit(t.one(value ?? ''), VALUE_ROOM) })).filter((row) => row.words);
   // The tap stays the find while a wait runs (start.again), so it works the moment the wait is over; the footer offers it only when it finds now.
-  const picks = found ? start.ways : start.retry || start.again ? ['find'] : [];
-  const tap = !picks.length ? '' : picks[focus] === 'find' ? (!start.retry ? '' : start.state === 'idle' ? WORDS.tapFind : WORDS.tapRetry) : picks[focus] === 'transit' ? WORDS.tapOpen : WORDS.tapRoute;
+  const picks = found ? start.ways : lost ? ['transit'] : start.retry || start.again ? ['find'] : [];
+  const tap = !picks.length ? '' : picks[focus] === 'find' ? (!start.retry ? '' : start.state === 'idle' ? WORDS.tapFind : WORDS.tapRetry) : picks[focus] === 'transit' ? (lost ? WORDS.tapTransit : WORDS.tapOpen) : WORDS.tapRoute;
   const top = header(t, model, look, [S.start, facts.title], { withPips: false });
   const bottom = foot(t, [[listed ? WORDS.swipeMove : '', RANK.keep], [tap, RANK.keep], [WORDS.back, RANK.keep], [(found && start.ways.some((way) => way !== 'transit')) || (picks[0] === 'find' && start.retry === true && start.sends === true) ? WORDS.sendsPosition : '', RANK.page]]);
   const edge = drawn ? GRID.edge : DOTS_GRID.edge;

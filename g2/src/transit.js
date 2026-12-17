@@ -54,10 +54,13 @@ export function createTransit({ now, fix, last = () => null, readOnce, fetchTran
 
   // Where a journey starts when the phone has no reading good enough: the last good one of the
   // hour, else the stop before in the plan (which sends no position of the phone at all).
+  // A phone too far from the stop (the plan looked at from home) starts from the stop before as well.
   function elsewhere(target) {
     const kept = last();
-    if (kept && kept.ageMs <= L.lastGoodMs) return { point: { lat: kept.lat, lng: kept.lng }, origin: { kind: 'last', at: now() - kept.ageMs } };
-    return target.prior ? { point: { lat: target.prior.lat, lng: target.prior.lng }, origin: { kind: 'prior', name: target.prior.name ?? '' } } : null;
+    return [
+      kept && kept.ageMs <= L.lastGoodMs ? { point: { lat: kept.lat, lng: kept.lng }, origin: { kind: 'last', at: now() - kept.ageMs } } : null,
+      target.prior ? { point: { lat: target.prior.lat, lng: target.prior.lng }, origin: { kind: 'prior', name: target.prior.name ?? '' } } : null,
+    ].filter(Boolean);
   }
 
   function take(target, answer, origin = null) {
@@ -82,8 +85,8 @@ export function createTransit({ now, fix, last = () => null, readOnce, fetchTran
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
       if (!stillUp()) return false;
       const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, maxM: L.driveMaxM, roughM: L.fixRoughFarM });
-      const other = check === 'no-position' || check === 'weak' ? elsewhere(target) : null;
-      const usable = other && askCheck({ fix: { ...other.point, accuracy: null }, to: target.to, nowAge: 0, maxM: L.driveMaxM }) === 'ok' ? other : null;
+      const others = ['no-position', 'weak', 'far'].includes(check) ? elsewhere(target) : [];
+      const usable = others.find((other) => askCheck({ fix: { ...other.point, accuracy: null }, to: target.to, nowAge: 0, maxM: L.driveMaxM }) === 'ok') ?? null;
       if (check !== 'ok' && !usable) { say(target, check); return false; }
       const from = usable ? usable.point : { lat: at.lat, lng: at.lng };
       lastAskAt = now();

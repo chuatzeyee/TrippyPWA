@@ -241,3 +241,18 @@ describe('where a journey starts when the phone has no reading good enough', () 
     expect([live.sent[0].from, live.transit.current().from]).toEqual([{ lat: HERE.lat, lng: HERE.lng }, null]);
   });
 });
+
+describe('a phone too far from the stop (the plan looked at from home)', () => {
+  it('starts the journey from the stop before, and stays Too far with none', async () => {
+    const away = { lat: 1.3, lng: 103.8, accuracy: 10, ageMs: 1000 };
+    const prior = { lat: 10.02, lng: 20.02, name: 'Mill Lane Market' };
+    const run = async (given) => {
+      const sent = [];
+      const transit = createTransit({ now: () => 5000000, fix: () => away, last: () => away, readOnce: async () => {}, fetchTransit: async (points) => { sent.push(points); return GOOD; } });
+      transit.open({ ...STOP, prior: given });
+      return [await transit.ask(), sent.map((points) => points.from), transit.current().state, transit.current().from];
+    };
+    expect(await run(prior)).toEqual([true, [{ lat: prior.lat, lng: prior.lng }], 'up', { kind: 'prior', name: 'Mill Lane Market' }]);
+    expect(await run(null)).toEqual([false, [], 'far', null]);
+  });
+});

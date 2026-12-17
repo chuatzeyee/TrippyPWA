@@ -69,8 +69,10 @@ export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute,
   // else the stop before in the plan (which sends no position of the phone at all). As in transit.js.
   function elsewhere(target) {
     const kept = last();
-    if (kept && kept.ageMs <= L.lastGoodMs) return { point: { lat: kept.lat, lng: kept.lng }, origin: { kind: 'last', at: now() - kept.ageMs } };
-    return target.prior ? { point: { lat: target.prior.lat, lng: target.prior.lng }, origin: { kind: 'prior', name: target.prior.name ?? '' } } : null;
+    return [
+      kept && kept.ageMs <= L.lastGoodMs ? { point: { lat: kept.lat, lng: kept.lng }, origin: { kind: 'last', at: now() - kept.ageMs } } : null,
+      target.prior ? { point: { lat: target.prior.lat, lng: target.prior.lng }, origin: { kind: 'prior', name: target.prior.name ?? '' } } : null,
+    ].filter(Boolean);
   }
 
   function take(target, answer, at, origin = null) {
@@ -104,8 +106,9 @@ export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute,
       const judge = (from, nowAge) => askCheck({ fix: from, to: target.to, nowAge, byName: Boolean(target.board), roughM: L.fixRoughFarM, maxM: target.maxM ?? (target.opt === null ? WALK_SANE_M : target.mode === 'drive' ? L.driveMaxM : L.walkMaxM) });
       // A stop with no planned way is walked to only when it is a sane walk from here.
       const check = judge(at, at?.ageMs ?? Infinity);
-      const other = check === 'no-position' || check === 'weak' ? elsewhere(target) : null;
-      const usable = other && judge({ ...other.point, accuracy: null }, 0) === 'ok' ? other : null;
+      // A phone too far from the stop (the plan looked at from home) starts from the stop before as well.
+      const others = ['no-position', 'weak', 'far'].includes(check) ? elsewhere(target) : [];
+      const usable = others.find((other) => judge({ ...other.point, accuracy: null }, 0) === 'ok') ?? null;
       // A refusal on the phone shows as itself, also over a route that was held for this stop.
       if (check !== 'ok' && !usable) { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
       const from = usable ? { ...usable.point, accuracy: null, heading: null, ageMs: 0 } : at;

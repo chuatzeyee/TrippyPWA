@@ -243,7 +243,8 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
       if (frame.view === 'start') {
         const start = startOfWay(model, view.facts, view.opt);
         starts.open(start.target);
-        return startScreen(model, { ...view, start }, measure, look);
+        // Not found: the journey by public transport to the stop itself is offered in place of another find.
+        return startScreen(model, { ...view, start: { ...start, journey: inForce() && Boolean(view.facts.point) } }, measure, look);
       }
       const { target, way } = targetOf(model, view.facts, view.opt, frame.way);
       route.open(target);
