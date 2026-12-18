@@ -2,15 +2,23 @@
 // journey (or no key, or refuses, or is over its quota, or is late) Transitous; when there is no
 // journey the reason is that of the last source asked: "none" only when that one answered and
 // had no journey. Then, where the signs are not in Latin script, one more ask to
-// Transitous for the names on them. All of it ends inside ROUTE_LIMITS.upstreamMs.
+// Transitous for the names on them. When neither has a journey and both points lie inside the
+// area of the metro timetable (Shanghai and Suzhou, which neither covers), a journey is planned
+// here from that file (./route-transit-metro.mjs); it is no network source, and when it has no
+// journey either the reason stays that of the last one asked. All the waiting ends inside
+// ROUTE_LIMITS.upstreamMs: the loader of the file is told how long is left of it, and the
+// planning after it takes some tens of milliseconds.
 // No clock and no network of its own (tested in route-transit-ask.test.mjs with fakes): fetch,
-// the timeout, the clock and the log are handed in. Nothing given is changed.
+// the timeout, the clock, the log and the loader of the timetable are handed in. Nothing given
+// is changed.
 //
 // NEVER LOGGED: a coordinate, a name, the address or the body of a request, an answer, an error
 // message. The log gets the short name of the source, and a status, a count of steps and the
-// milliseconds it took.
+// milliseconds it took; of the metro the name, the count and the milliseconds, or the one word
+// "error".
 import { ROUTE_LIMITS } from "./route-request.mjs";
-import { TRANSIT_LIMITS } from "./route-transit.mjs";
+import { TRANSIT_LIMITS, finishTransit } from "./route-transit.mjs";
+import { inMetroArea, inMetroReach, planMetro } from "./route-transit-metro.mjs";
 import { googleRequest, readGoogle } from "./route-transit-google.mjs";
 import { localTagOf, readTransitous, transitousLocals, transitousRequest } from "./route-transit-motis.mjs";
 
@@ -63,6 +71,27 @@ async function askLocals(from, to, startedMs, tag, msLeft, deps) {
   return locals;
 }
 
+// The metro planned from the timetable file, or null: a point far from the two cities, no
+// file, a point outside its area, no journey. The loader is asked for the file only here and
+// only for an ask near the two cities, so no other ask loads it; it is handed the log for a
+// load that fails (a short name and a code, its own business) and how long it may wait. Logged
+// here only when a journey was looked for, or when something threw.
+async function askMetro(from, to, startedMs, msLeft, deps) {
+  if (!inMetroReach(from) || !inMetroReach(to)) return null;
+  const began = deps.now();
+  try {
+    const data = await deps.metro(deps.log, msLeft);
+    if (!inMetroArea(data, from) || !inMetroArea(data, to)) return null;
+    const drafts = planMetro(data, from, to, startedMs);
+    const transit = drafts ? finishTransit("metro", drafts, startedMs) : null;
+    deps.log("transit metro", `${transit ? transit.steps.length : 0} steps ${Math.max(0, Math.round(deps.now() - began))} ms`);
+    return transit;
+  } catch {
+    deps.log("transit metro", "error");
+    return null;
+  }
+}
+
 /**
  * A journey by public transport between two points, leaving now.
  * @param {{ lat: number, lng: number }} from
@@ -74,6 +103,9 @@ async function askLocals(from, to, startedMs, tag, msLeft, deps) {
  * @param {(ms: number) => AbortSignal} deps.timeout
  * @param {() => number} deps.now     the clock, milliseconds
  * @param {(what: string, code: string | number) => void} deps.log
+ * @param {(log: Function, msLeft: number) => Promise<unknown>} [deps.metro]  the metro
+ *   timetable, parsed, or null; asked for only when the two sources have no journey near the two
+ *   cities, and handed the log and the milliseconds it may wait
  * @returns {Promise<{ ok: true, transit: object } | { ok: false, reason: 'none'|'busy'|'setup'|'service' }>}
  */
 export async function askTransit(from, to, deps) {
@@ -99,6 +131,13 @@ export async function askTransit(from, to, deps) {
       return { ok: true, transit: (locals && readTransitous(motis.data, startedMs, locals)) || motis.transit };
     }
     reason = motis.reason;
+  }
+
+  // ponytail: no metro when the two sources used all the time, though a plan from a file in
+  // memory takes tens of milliseconds. Give them less (TRANSIT_LIMITS) if that is seen.
+  if (typeof deps.metro === "function" && left() > 0) {
+    const transit = await askMetro(from, to, startedMs, left(), deps);
+    if (transit) return { ok: true, transit };
   }
   return { ok: false, reason };
 }

@@ -188,6 +188,7 @@ describe('finishTransit', () => {
   it('is null for a draft that is no draft, an unknown source or no clock', () => {
     for (const drafts of [null, 'x', [null], [ride(), 'walk'], [ride(), { kind: 'fly' }], [ride(), walk(-5, 10)], [ride(), walk(NaN, 10)], [ride(), walk(10, Infinity)]]) expect(finishTransit('google', drafts, NOW)).toBeNull();
     expect(finishTransit('bing', [ride()], NOW)).toBeNull();
+    for (const source of ['google', 'transitous', 'metro']) expect(finishTransit(source, [ride()], NOW).source).toBe(source);
     expect(finishTransit('google', [ride()], NaN)).toBeNull();
   });
 

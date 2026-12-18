@@ -172,6 +172,9 @@ describe('the Journey page', () => {
     expect([sapporo.rows.length, sapporo.pages, sapporo.source]).toEqual([5, 2, 'Transitous']);
     expect(sapporo.rows[1]).toMatchObject({ kind: 'ride', mode: 'subway', line: 'H', words: 'Subway H', to: 'Odori 大通' });
     expect(journeyView(TAMPINES, { hasGlyph: all }).source).toBe('Google');
+    // A metro journey worked out by Trippy from a timetable file (mainland China) is read and named.
+    const metro = readTransit({ ...TAMPINES, source: 'metro' });
+    expect([metro.source, journeyView(metro, { hasGlyph: all }).source]).toEqual(['metro', 'Metro']);
   });
 
   it('adds up over midnight', () => {

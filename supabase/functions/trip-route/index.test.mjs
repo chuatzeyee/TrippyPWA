@@ -10,7 +10,7 @@ const source = read('./index.ts');
 // The statements only: what a comment says is not what the code does.
 const code = source.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
 const head = source.slice(0, source.indexOf('\nimport '));
-const SHARED = ['route-request.mjs', 'route-geoapify.mjs', 'route-merge.mjs', 'route-answer.mjs', 'route-board.mjs', 'route-transit.mjs', 'route-transit-google.mjs', 'route-transit-motis.mjs', 'route-transit-lines.mjs', 'route-transit-ask.mjs'].map((name) => [name, read(`../_shared/${name}`)]);
+const SHARED = ['route-request.mjs', 'route-geoapify.mjs', 'route-merge.mjs', 'route-answer.mjs', 'route-board.mjs', 'route-transit.mjs', 'route-transit-google.mjs', 'route-transit-motis.mjs', 'route-transit-lines.mjs', 'route-transit-ask.mjs', 'route-transit-metro.mjs'].map((name) => [name, read(`../_shared/${name}`)]);
 
 describe('trip-route/index.ts: the log', () => {
   it('has one console call, the short name and code of logProblem', () => {
@@ -83,6 +83,27 @@ describe('trip-route/index.ts: the database', () => {
   });
 });
 
+describe('trip-route/index.ts: the metro timetable', () => {
+  it('downloads one file of one private bucket, and hands only the loader to routeAnswer', () => {
+    expect(code).toContain('const METRO_BUCKET = "transit-data";');
+    expect(code).toContain('const METRO_FILE = "cn-metro.json";');
+    expect(code.match(/\.storage\.[^\n;]*/g)).toEqual(['.storage.from(METRO_BUCKET).download(METRO_FILE)']);
+    expect(code).toContain('metro: loadMetro,');
+  });
+
+  it('waits 2 seconds at most and no longer than the ask has left, and tries a failed load again after ten minutes', () => {
+    expect(code).toContain('const METRO_WAIT_MS = 2000;');
+    expect(code).toContain('const METRO_RETRY_MS = 600000;');
+    expect(code).toContain('Math.max(0, Math.min(METRO_WAIT_MS, msLeft))');
+    expect(code).toContain('if (Date.now() - metroFailedAt < METRO_RETRY_MS) return null;');
+  });
+
+  it('keeps only a file of version 1, and lets go of a download that is late', () => {
+    expect(code).toContain('if (file?.v === 1) metroData = file;');
+    expect(code).toContain('if (metroLoading === loading) metroLoading = null;');
+  });
+});
+
 describe('trip-route/index.ts: the request', () => {
   it('reads the body with the cap of the contract, for POST alone, and never with req.text or req.json', () => {
     expect(code).toContain('req.method === "POST" ? await readCapped(req, ROUTE_LIMITS.bodyBytes) : null');
@@ -102,7 +123,7 @@ describe('trip-route/index.ts: what it imports and says', () => {
     expect(imports).toEqual(['https://deno.land/std@0.168.0/http/server.ts', 'https://esm.sh/@supabase/supabase-js@2', '../_shared/route-answer.mjs', '../_shared/route-request.mjs']);
     for (const [name, text] of SHARED) {
       const own = [...text.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
-      for (const path of own) expect(path, name).toMatch(/^\.\/route-(request|geoapify|merge|answer|board|transit|transit-google|transit-motis|transit-lines|transit-ask)\.mjs$/);
+      for (const path of own) expect(path, name).toMatch(/^\.\/route-(request|geoapify|merge|answer|board|transit|transit-google|transit-motis|transit-lines|transit-ask|transit-metro)\.mjs$/);
       expect(text, name).not.toMatch(/\bimport\s*\(/);
       expect(text, name).not.toMatch(/\brequire\s*\(/);
     }

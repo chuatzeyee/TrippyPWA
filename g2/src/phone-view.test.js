@@ -105,7 +105,7 @@ describe('phoneView', () => {
   });
 
   it('the credit of the routing service and of the map data is always there, as plain text', () => {
-    const credit = `Powered by Geoapify (geoapify.com). Public transport by Google and Transitous (transitous.org). Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`;
+    const credit = `Powered by Geoapify (geoapify.com). Public transport by Google, Transitous (transitous.org) and community timetables. Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`;
     expect(phoneView(status()).credit).toBe(credit);
     expect(phoneView(status({ linked: false, state: 'not-linked', synced: '', trips: [] })).credit).toBe(credit);
     expect(phoneView(status({ settings: { v: 1, rail: 'drawn', tapGap: 250, dim: true, location: true, directions: true } })).credit).toBe(credit);

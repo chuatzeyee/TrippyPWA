@@ -20,7 +20,7 @@ import { plainDashes } from './plain-text.js';
 import { againOf, routeDistance, ROUTE_WORDS } from './hud-route.js';
 
 export const TRANSIT_LIMITS = Object.freeze({ steps: 8, text: 80, line: 6, name: 16, minutes: 2880, metres: 100000, stops: 300, rows: 4 });
-export const TRANSIT_SOURCES = Object.freeze(['google', 'transitous']);
+export const TRANSIT_SOURCES = Object.freeze(['google', 'transitous', 'metro']);
 export const TRANSIT_MODES = Object.freeze(['subway', 'train', 'bus', 'tram', 'ferry', 'other']);
 const REASONS = Object.freeze(['none', 'busy', 'service', 'setup', 'far']);
 const DAY = 1440;
@@ -40,7 +40,7 @@ export const TRANSIT_WORDS = Object.freeze({
   before: 'Before', to: 'To', at: 'At', then: 'Then', from: 'From', plan: 'Plan', sends: 'Sends', away: 'Away', times: 'Times', source: 'Source',
   // Fixed values.
   sendsValue: 'Position and stop', toValue: 'Trippy, then Google or Transitous', timetable: 'Timetable', now: 'Now', in: 'In',
-  google: 'Google', transitous: 'Transitous', noChange: 'No change', oneChange: '1 change', changes: 'changes', firstStep: 'First step', lastStep: 'Last step',
+  google: 'Google', transitous: 'Transitous', metro: 'Metro', noChange: 'No change', oneChange: '1 change', changes: 'changes', firstStep: 'First step', lastStep: 'Last step',
   // Units.
   min: 'min', h: 'h', stop: 'stop', stops: 'stops',
 });
@@ -82,7 +82,7 @@ const stepOf = (step) => (!isObject(step) ? null : step.kind === 'ride' ? rideOf
 /**
  * A journey as the function sends it, checked field by field; null for anything that is not one.
  * @param {unknown} wire  the `transit` of an answer
- * @returns {{ source: 'google'|'transitous', minutes: number, leave: string, arrive: string, wait: number, steps: object[] }|null}
+ * @returns {{ source: 'google'|'transitous'|'metro', minutes: number, leave: string, arrive: string, wait: number, steps: object[] }|null}
  *   a copy that holds the agreed fields alone; the steps are those of the contract (walk, change, ride)
  */
 export function readTransit(wire) {

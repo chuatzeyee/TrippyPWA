@@ -225,3 +225,86 @@ one ask against the account that asks):
 
 Probe: a station to an airport in Singapore (expect `"source":"google"`), a main station to a
 park in Sapporo (expect `"source":"transitous"`, lines `N`, `T` or `H`, and `local` filled).
+
+
+## The metro of Shanghai and Suzhou, planned in the function (source "metro")
+
+Neither Google nor Transitous has a journey in mainland China. When both have none, and both
+points of the ask lie inside the area of a timetable file, the function plans a metro journey
+itself (`_shared/route-transit-metro.mjs`) and answers it with `"source": "metro"`. The body of
+the ask and the shape of the answer are those of version 3, unchanged. When the metro has no
+journey either, the reason is still that of the last of the two sources asked. One count of
+`route_ask()`, as before. No new secret, no migration, no new setting.
+
+The file is `cn-metro.json` in the private Storage bucket `transit-data`. It is not in the
+repo (the repo is public, the data stays private) and the function works without it: the
+answer is then what the two sources said, and the log says `trip-route: metro file 404` (or
+`400`, as Storage words a missing object) once every ten minutes at most.
+
+Build the file (about 470 KB from the two feeds of 18 December 2026; no network):
+
+    cd /home/dmgadmin/travel/dev
+    node scripts/build-cn-metro.mjs /tmp/cn-metro/cn-metro.json <sh.gtfs.zip> <su.gtfs.zip>
+    node scripts/check-cn-metro.mjs /tmp/cn-metro/cn-metro.json
+
+The feeds are the GTFS of the two metros as `TheGreatRambler/china_gtfs` makes them; the
+monthly job `.github/workflows/metro-refresh.yml` makes them afresh, builds, checks and uploads,
+so nothing has to be kept by hand. The copies this file was first built from lie in
+`/tmp/cn-trial/motis/` of the development machine, which does not last: keep them somewhere
+private if the job is not used. The builder reads the name of a line from its route id, so a
+feed needs no relabelling. It prints the size and the counts; `--date=YYYY-MM-DD` sets the
+build date, which is otherwise the newest change time of the feeds. The check says whether the
+file may replace the one in Storage.
+
+The holidays: a feed lists its holidays and make-up working days only so far ahead, and the
+builder warns when a list ended before the build date. On 18 December 2026 Shanghai's ran to
+9 October 2027 and Suzhou's had ended on 10 October 2026, so a holiday in Suzhou is planned by
+the plain weekday or weekend timetable until a newer feed has them.
+
+Ship order (only the owner can do these):
+
+1. In the Supabase dashboard, Storage: create the bucket `transit-data` with Public OFF and no
+   policy. The function reads it with the service role, which needs none; nobody else can.
+2. Upload `/tmp/cn-metro/cn-metro.json` into the bucket under exactly that name.
+3. `cd /home/dmgadmin/travel/dev && supabase functions deploy trip-route --no-verify-jwt`
+   (`--no-verify-jwt` as ever: the plugin holds no Supabase key and no session).
+4. The plugin must know the source `metro` (`TRANSIT_SOURCES` in `js/lib/hud-transit.js`):
+   one that does not (the published 1.1.4 and older) refuses the answer and shows the journey
+   as failed, where it showed none before. So have the plugin that knows it out before step 2,
+   or accept that for wearers of an older one in the two cities. Without the file in the bucket
+   nothing changes.
+
+A new timetable: build, upload over the old file, and deploy again (or wait: an instance keeps
+the file in memory for as long as it lives, and a new instance reads the new one).
+
+How it loads: the first ask near the two cities that reaches the metro step downloads the
+file (2 s at most and no longer than the ask has left, 4 MB at most) and the instance keeps
+it. An ask that Google or Transitous answers never loads it, nor does one outside the box
+`METRO.reach` of the planner. A download that fails, is too long, is no file of version 1 or
+takes longer than the wait is not tried again for ten minutes.
+
+What it plans: the earliest arrival leaving now over the exact timetable of the service day
+(and the trains of the day before that run past midnight), 30 minutes on foot at most to and
+from a station (1.3 times the straight line at 75 m a minute), 2 minutes from the street to
+the platform before the first train, 4 minutes for a change in a station, 8 for the changes that leave the station (Shanghai Railway Station; Longyang Road and
+the airport for the Maglev; the two airports for the Airport Link Line), a walk plus 4 minutes
+between two stops no more than 500 m apart (Huaqiao, between the two cities), five rides at
+most, one ride more only to be there 3 minutes sooner, and no train waited for longer than two
+hours. No journey where walking the whole way is no slower, and none when Google and
+Transitous used all 8 s between them. The metro alone: no bus, and no railway between the two cities, so Shanghai to
+Suzhou reads three hours by Line 11.
+
+What passes through: nothing new leaves the function. The two positions are compared with the
+file in memory. The log holds `trip-route: transit metro 5 steps 12 ms` (a count and the
+milliseconds), `trip-route: transit metro error` when the planning threw, and, for a load that
+fails, `trip-route: metro file` with a status of Storage or one of `late`, `long`, `parse`,
+`shape`, `error`, `not configured`.
+
+Not checked here: `index.ts` as a whole by `deno check` (no Deno on the development machine;
+the loader alone passed `tsc --strict`). Run it before the deploy.
+
+Not proven without a live call, to check once after the deploy with public places only: that
+the download works from the function with the service role and how long it takes on a cold
+start (the plan itself took 50 ms at most on the 14 trial journeys); and the status Storage
+gives for a missing file. Probe: People's Square to Lujiazui in Shanghai (expect
+`"source":"metro"`, line `2`, `local` filled).

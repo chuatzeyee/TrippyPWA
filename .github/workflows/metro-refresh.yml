@@ -1,0 +1,114 @@
+# Monthly refresh of cn-metro.json, the timetable of the Shanghai and Suzhou metros that the
+# edge function trip-route plans from (supabase/functions/trip-route/DEPLOY.md). Makes the
+# feeds of the two cities afresh, builds the file, and uploads it to the private Storage
+# bucket transit-data only when scripts/check-cn-metro.mjs finds it fit. A file that is not
+# fit fails the run, so GitHub emails the owner, and the old file stays in place.
+#
+# Secrets: VITE_SUPABASE_URL (the one the Pages build uses) and METRO_UPLOAD_KEY, a service
+# role key of the Supabase project, which the owner adds by hand. It can write everything in
+# the project, so it is given to the one upload step and to nothing else.
+name: Metro refresh
+
+on:
+  schedule:
+    - cron: '0 1 3 * *' # the 3rd of each month, 09:00 Singapore time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metro-refresh
+  cancel-in-progress: false
+
+env:
+  # The feeds are made by third-party code (and the Go modules its go.sum names), run in the
+  # job "feeds", which has no secret. This pin is moved by hand, after reading the upstream
+  # diff from the old commit to the new one. Never a branch or a tag here.
+  CHINA_GTFS_COMMIT: b10b530222f0630944e56118e6b57f9d41423598 # 2026-12-02
+
+jobs:
+  # Third-party code only: no secret, no checkout of this repo, read-only token.
+  feeds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: TheGreatRambler/china_gtfs
+          ref: ${{ env.CHINA_GTFS_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Make the feeds of Shanghai and Suzhou
+        run: |
+          printf 'metroman_code\nsh\nsu\n' > "$RUNNER_TEMP/cities.csv"
+          rm -rf build
+          go run ./cmd/server --metroman-load-all --city-csv="$RUNNER_TEMP/cities.csv"
+          # The generator only logs a city it could not load: one feed of each, or no run.
+          for city in sh su; do
+            if [ "$(ls build/"$city".*.gtfs.zip 2>/dev/null | wc -l)" != 1 ]; then
+              echo "::error::no feed of $city"
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feeds
+          path: build/*.gtfs.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # This repo's code only. The feeds arrive as data and are read, never run.
+  publish:
+    needs: feeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: feeds
+          path: ${{ runner.temp }}/feeds
+      - name: Build the file
+        run: |
+          node scripts/build-cn-metro.mjs "$RUNNER_TEMP/cn-metro.json" \
+            "$RUNNER_TEMP"/feeds/sh.*.gtfs.zip "$RUNNER_TEMP"/feeds/su.*.gtfs.zip \
+            --date="$(date -u +%F)"
+      - name: Guard
+        run: node scripts/check-cn-metro.mjs "$RUNNER_TEMP/cn-metro.json"
+      - name: Upload to Storage
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          METRO_UPLOAD_KEY: ${{ secrets.METRO_UPLOAD_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$METRO_UPLOAD_KEY" ]; then
+            echo "::error::the secret VITE_SUPABASE_URL or METRO_UPLOAD_KEY is not set"
+            exit 1
+          fi
+          # The body of a refusal is not shown: only the status.
+          status=$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' -X POST \
+            "${SUPABASE_URL%/}/storage/v1/object/transit-data/cn-metro.json" \
+            -H "Authorization: Bearer ${METRO_UPLOAD_KEY}" \
+            -H "apikey: ${METRO_UPLOAD_KEY}" \
+            -H 'Content-Type: application/json' \
+            -H 'x-upsert: true' \
+            --data-binary "@$RUNNER_TEMP/cn-metro.json") || { echo "::error::Storage did not answer"; exit 1; }
+          if [ "$status" != 200 ]; then
+            echo "::error::Storage answered $status, the old file stays"
+            exit 1
+          fi
+          echo "uploaded $(wc -c < "$RUNNER_TEMP/cn-metro.json") bytes"

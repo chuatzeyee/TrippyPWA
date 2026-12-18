@@ -2,7 +2,8 @@
 // first, Transitous when Google has no journey, the names on the signs after, the count, the
 // refusals, and that no position reaches the log. Fakes for the database, the network, the clock
 // and the log; an invented token, key and account. The answers of the sources are the live ones
-// of the fixtures; the positions asked from are invented.
+// of the fixtures; the positions asked from are invented. Last, the metro planned here from a
+// timetable file, asked only when neither of the two has a journey: an invented timetable.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { BAD_REQUEST_BODY, NOT_LINKED_BODY, ROUTE_HEADERS, routeAnswer } from './route-answer.mjs';
@@ -267,5 +268,139 @@ describe('askTransit: the requests, the time and the log', () => {
     expect(canAskTransit({ googleKey: 'k', transitous: false })).toBe(true);
     expect(canAskTransit({ googleKey: '', transitous: true })).toBe(true);
     for (const deps of [{ googleKey: '', transitous: false }, {}, { googleKey: 7, transitous: 'yes' }]) expect(canAskTransit(deps)).toBe(false);
+  });
+});
+
+// One invented line between the two points of an ask in the fields west of Shanghai, every
+// day at 09:05 and 09:35 of the zone; the ask is at 09:00. The stops are 6.9 km apart.
+const NEAR = { lat: 31.00007, lng: 121.00003 };
+const FAR = { lat: 31.06183, lng: 121.00204 };
+const metroBody = () => bodyOf({ from: NEAR, to: FAR });
+const METRO = {
+  v: 1, built: '2026-12-18', zone: 'Asia/Shanghai', box: [30.9, 120.9, 31.1, 121.1],
+  stops: [['Larch Row', '落叶松', NEAR.lat, NEAR.lng], ['Alder Gate', '桤木门', FAR.lat, FAR.lng]],
+  lines: [['XXMW02A', 'Line 2', 'To Alder Gate']], services: [['1111111', 20000101, 99991231, [], []]], seqs: [[0, 1]],
+  patterns: [[0, 0, 0, [545, 575], [0, 10]]],
+};
+// A world whose loader of the timetable answers `file` (or throws it), noted in the order of the asks.
+function metroWorld(file, over = {}) {
+  const w = world({ motis: ok('motis-empty'), ...over });
+  const metro = async (...args) => {
+    w.calls.order.push('metro');
+    w.calls.metro = args;
+    if (file instanceof Error) throw file;
+    return file;
+  };
+  return { ...w, deps: { ...w.deps, metro } };
+}
+const metroLogs = (w) => w.calls.log.filter(([what]) => what === 'transit metro');
+
+describe('askTransit: the metro, after Google and Transitous', () => {
+  it('plans from the timetable when neither has a journey', async () => {
+    const w = metroWorld(METRO);
+    const answer = json(await post(metroBody(), w));
+    expect(w.calls.order).toEqual(['lookup', 'ask', 'google', 'motis en', 'metro']);
+    // The loader gets the log, for a load that fails, the time that is left, and nothing of the ask.
+    expect(w.calls.metro).toEqual([w.deps.log, 7200]);
+    expect(answer.transit).toEqual({
+      source: 'metro', minutes: 10, leave: '09:05', arrive: '09:15', wait: 5,
+      steps: [{ kind: 'ride', mode: 'subway', line: '2', lineName: 'Line 2', board: { name: 'Larch Row', local: '落叶松', code: '' }, alight: { name: 'Alder Gate', local: '桤木门', code: '' }, toward: 'Alder Gate', stops: 1, minutes: 10, leaves: '09:05', arrives: '09:15', before: '' }],
+    });
+  });
+
+  it('leaves at the moment of the ask, whatever the two took', async () => {
+    // 09:00 and 2.8 s with each: still the 09:05. An ask that began at 09:06 gets the 09:35.
+    expect(json(await post(metroBody(), metroWorld(METRO, { tick: 2800 }))).transit).toMatchObject({ leave: '09:05', wait: 5 });
+    expect(json(await post(metroBody(), metroWorld(METRO, { now: '2026-12-18T01:06:00Z' }))).transit).toMatchObject({ leave: '09:35', wait: 29 });
+  });
+
+  it('is not asked when either of the two has a journey', async () => {
+    const motis = metroWorld(METRO, { motis: ok('motis-sapporo-en') });
+    expect(json(await post(metroBody(), motis)).transit.source).toBe('transitous');
+    const google = metroWorld(METRO, { google: ok('google-sg-tampines-changi'), now: '2026-12-17T07:14:00Z' });
+    expect(json(await post(metroBody(), google)).transit.source).toBe('google');
+    expect(motis.calls.order.concat(google.calls.order)).not.toContain('metro');
+  });
+
+  it('is asked whatever the reason the two had no journey, and alone when only it is left', async () => {
+    for (const over of [{ motis: status(429) }, { google: status(403), motis: new DOMException('late', 'TimeoutError') }, { deps: { transitous: false } }, { deps: { googleKey: '' } }]) {
+      expect(json(await post(metroBody(), metroWorld(METRO, over))).transit.source, JSON.stringify(over)).toBe('metro');
+    }
+  });
+
+  it('plans only when both points are inside the area of the timetable', async () => {
+    for (const box of [[31.02, 120.9, 31.1, 121.1], [30.9, 120.9, 31.02, 121.1], [1, 2, 3, 4]]) {
+      const w = metroWorld({ ...METRO, box });
+      expect(json(await post(metroBody(), w))).toEqual(refusedWith('none'));
+      expect(metroLogs(w)).toEqual([]);
+    }
+  });
+
+  it('does not load the timetable for an ask far from the two cities, at either end', async () => {
+    for (const [from, to] of [[FROM, TO], [FROM, FAR], [NEAR, TO], [{ lat: 35.68, lng: 139.77 }, { lat: 35.7, lng: 139.7 }]]) {
+      const w = metroWorld(METRO);
+      expect(await askTransit(from, to, w.deps)).toEqual({ ok: false, reason: 'none' });
+      expect(w.calls.order).toEqual(['google', 'motis en']);
+    }
+  });
+
+  it('hands the loader no more time than is left', async () => {
+    const w = metroWorld(METRO, { tick: 3900 });
+    expect(json(await post(metroBody(), w)).transit.source).toBe('metro');
+    expect(w.calls.metro).toEqual([w.deps.log, 200]);
+  });
+
+  it('keeps the reason of the last source asked when the metro has no journey', async () => {
+    const late = { now: '2026-12-18T02:00:00Z' };
+    expect(json(await post(metroBody(), metroWorld(METRO, late)))).toEqual(refusedWith('none'));
+    expect(json(await post(metroBody(), metroWorld(METRO, { ...late, motis: status(429) })))).toEqual(refusedWith('busy'));
+    expect(json(await post(metroBody(), metroWorld(METRO, { ...late, motis: status(500) })))).toEqual(refusedWith('service'));
+    expect(json(await post(metroBody(), metroWorld(METRO, { ...late, google: status(403), deps: { transitous: false } })))).toEqual(refusedWith('setup'));
+  });
+
+  it('is quiet when the timetable cannot be loaded or is none', async () => {
+    for (const file of [null, undefined, 'x', {}, { ...METRO, v: 2 }, { ...METRO, patterns: [[0, 0, 9, [545], [0, 10]]] }]) {
+      const w = metroWorld(file);
+      expect(json(await post(metroBody(), w))).toEqual(refusedWith('none'));
+      expect(w.calls.order.at(-1)).toBe('metro');
+      expect(metroLogs(w)).toEqual([]);
+    }
+  });
+
+  it('says one fixed word when the step throws, and keeps the reason', async () => {
+    const thrown = metroWorld(new TypeError(`no file for ${NEAR.lat}`));
+    expect(json(await post(metroBody(), thrown))).toEqual(refusedWith('none'));
+    expect(metroLogs(thrown)).toEqual([['transit metro', 'error']]);
+    const busy = metroWorld(new Error('down'), { motis: status(429) });
+    expect(json(await post(metroBody(), busy))).toEqual(refusedWith('busy'));
+  });
+
+  it('is not asked without a loader, or with no time left', async () => {
+    for (const metro of [undefined, null, METRO, 'cn-metro.json']) {
+      expect(json(await post(metroBody(), world({ motis: ok('motis-empty'), deps: { metro } })))).toEqual(refusedWith('none'));
+    }
+    const spent = metroWorld(METRO, { tick: 4000 });
+    expect(await askTransit(NEAR, FAR, spent.deps)).toEqual({ ok: false, reason: 'none' });
+    expect(spent.calls.order).toEqual(['google', 'motis en']);
+  });
+
+  it('does not make a source of the metro: without Google and Transitous the answer is setup', async () => {
+    const w = metroWorld(METRO, { deps: { googleKey: '', transitous: false } });
+    expect(canAskTransit(w.deps)).toBe(false);
+    expect(json(await post(metroBody(), w))).toEqual(refusedWith('setup'));
+    expect(w.calls.order).toEqual(['lookup']);
+  });
+
+  it('logs the name, a count of steps and the milliseconds, and nothing else', async () => {
+    const w = metroWorld(METRO);
+    await post(metroBody(), w);
+    expect(w.calls.log).toEqual([['transit google', '200 0 steps 400 ms'], ['transit transitous', '200 0 steps 400 ms'], ['transit metro', '1 steps 0 ms']]);
+    const none = metroWorld(METRO, { now: '2026-12-18T02:00:00Z' });
+    await post(metroBody(), none);
+    expect(metroLogs(none)).toEqual([['transit metro', '0 steps 0 ms']]);
+    for (const asked of [w, none]) {
+      const logged = JSON.stringify(asked.calls.log);
+      for (const secret of ['31.0', '121.0', TOKEN, GOOGLE_KEY, USER, 'http', 'Larch', 'Alder', '落叶松', 'Line']) expect(logged, secret).not.toContain(secret);
+    }
   });
 });

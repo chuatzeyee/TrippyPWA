@@ -19,6 +19,11 @@
 // the walks, the rides and the changes in order (../_shared/route-transit.mjs). It needs no
 // GEOAPIFY_KEY; without GOOGLE_ROUTES_KEY Transitous alone is asked, and TRANSITOUS_OFF=1
 // switches that off. One count of route_ask() for such an ask.
+// When neither has a journey, a metro journey in Shanghai or Suzhou is planned here from a
+// timetable file (../_shared/route-transit-metro.mjs): cn-metro.json of the private Storage
+// bucket "transit-data", read with the service role the first time such an ask comes and kept
+// in memory. Without the file the answer is what the two sources said. No request leaves for it
+// but that one download, which carries no position.
 //
 // Deployed with --no-verify-jwt: the plugin holds no Supabase key and no session. The token of
 // the wearer's calendar link, in the POST body, is the only credential (calendar_feeds.token,
@@ -63,6 +68,62 @@ const admin = CONFIGURED ? createClient(SUPABASE_URL, SERVICE_KEY, { auth: { per
 // A short name and a code, never a message: see the header.
 function logProblem(what: string, code: unknown): void {
   console.error("trip-route:", what, typeof code === "string" || typeof code === "number" ? code : "");
+}
+
+// The metro timetable (see the header): asked for only when an ask near Shanghai and Suzhou
+// reaches the metro step, so trips elsewhere never download it. Kept for the life of the
+// instance; a load that failed, was no timetable or took longer than the wait is not tried
+// again for ten minutes. Never throws. It logs through the log it is handed, a short name and a
+// code: a status of Storage, or one fixed word.
+const METRO_BUCKET = "transit-data";
+const METRO_FILE = "cn-metro.json";
+const METRO_WAIT_MS = 2000;
+const METRO_RETRY_MS = 600000;
+const METRO_MAX_BYTES = 4000000;
+type Log = (what: string, code: unknown) => void;
+let metroData: unknown = null;
+let metroFailedAt = 0;
+let metroLoading: Promise<void> | null = null;
+
+function metroFailed(log: Log, code: unknown): void {
+  metroFailedAt = Date.now();
+  log("metro file", code);
+}
+
+async function downloadMetro(log: Log): Promise<void> {
+  try {
+    if (!admin) return metroFailed(log, "not configured");
+    const { data, error } = await admin.storage.from(METRO_BUCKET).download(METRO_FILE);
+    const status = (error as { status?: unknown } | null)?.status;
+    if (error || !data) return metroFailed(log, typeof status === "number" ? status : "error");
+    if (data.size > METRO_MAX_BYTES) return metroFailed(log, "long");
+    const text = await data.text();
+    try {
+      const file = JSON.parse(text);
+      // A file of another version is said once here: the planner would only find no journey.
+      if (file?.v === 1) metroData = file;
+      else metroFailed(log, "shape");
+    } catch {
+      metroFailed(log, "parse");
+    }
+  } catch {
+    metroFailed(log, "error");
+  }
+}
+
+// `msLeft` is what is left of the time of the ask: the wait is no longer than that.
+async function loadMetro(log: Log, msLeft: number): Promise<unknown> {
+  if (metroData !== null) return metroData;
+  if (Date.now() - metroFailedAt < METRO_RETRY_MS) return null;
+  const loading = metroLoading ??= downloadMetro(log);
+  let timer: number | undefined;
+  const late = new Promise<"late">((done) => { timer = setTimeout(() => done("late"), Math.max(0, Math.min(METRO_WAIT_MS, msLeft))); });
+  // A download still on its way after the wait goes on, and its file is there for a later ask.
+  // One that never ends is let go of: the next try, ten minutes on, starts another.
+  if (await Promise.race([loading, late]) === "late") metroFailed(log, "late");
+  clearTimeout(timer);
+  if (metroLoading === loading) metroLoading = null;
+  return metroData;
 }
 
 // The body as text, or null when it is longer than the cap or cannot be read. Reading stops at the cap.
@@ -123,6 +184,7 @@ serve(async (req: Request) => {
     key: GEOAPIFY_KEY,
     googleKey: GOOGLE_ROUTES_KEY,
     transitous: TRANSITOUS_ON,
+    metro: loadMetro,
     now: () => Date.now(),
     lookup,
     ask,

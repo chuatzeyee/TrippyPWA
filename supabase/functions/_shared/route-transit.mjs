@@ -1,9 +1,11 @@
 // Public transport for the glasses plugin, the part every source shares: the limits, the words
 // of the wire, how a name, a line and a clock time are written, and the one place a journey read
 // from a source is held to the contract ("transit" in the answer of trip-route, body version 3).
-// A source (./route-transit-google.mjs, ./route-transit-motis.mjs) hands in a draft: walks and
-// rides in order, with times as milliseconds and the time zone of each stop. finishTransit folds,
-// merges, names the changes, writes the clocks and refuses what the contract does not allow.
+// A source (./route-transit-google.mjs, ./route-transit-motis.mjs, ./route-transit-metro.mjs)
+// hands in a draft: walks and
+// rides in order, with times as milliseconds and the time zone of each stop. finishTransit
+// folds, merges, names the changes, writes the clocks and refuses what the contract does not
+// allow.
 // Pure (Deno and Node, tested in route-transit.test.mjs): no clock, no storage, no network, and
 // nothing given is changed.
 
@@ -19,7 +21,8 @@ export const TRANSIT_LIMITS = Object.freeze({
   maxStops: 300,
   maxWalkM: 100000,
   // The whole ask ends inside ROUTE_LIMITS.upstreamMs: the first source gets 3 s of it, the
-  // second what is left (5 s at most), and the local names are asked for only with 1.5 s to spare.
+  // second what is left (5 s at most), the local names are asked for only with 1.5 s to spare,
+  // and the file of the metro is waited for no longer than what is left.
   googleMs: 3000,
   motisMs: 5000,
   namesMs: 2500,
@@ -31,7 +34,7 @@ export const TRANSIT_LIMITS = Object.freeze({
 export const TRANSIT_MODES = Object.freeze(["subway", "train", "bus", "tram", "ferry", "other"]);
 
 /** Where an answer may come from. */
-export const TRANSIT_SOURCES = Object.freeze(["google", "transitous"]);
+export const TRANSIT_SOURCES = Object.freeze(["google", "transitous", "metro"]);
 
 const MINUTE_MS = 60000;
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -206,7 +209,7 @@ function readDrafts(drafts) {
 
 /**
  * Holds a journey read from a source to the contract.
- * @param {'google'|'transitous'} source
+ * @param {'google'|'transitous'|'metro'} source
  * @param {object[]} drafts  in order: { kind: 'walk', metres, seconds, to } and { kind: 'ride',
  *   mode, line, lineName, board: { name, local, code }, alight, toward (the name of the last stop
  *   of the run, kept whole), headsign (read only when toward is '': may name both ends), stops,
