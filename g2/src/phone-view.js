@@ -1,16 +1,20 @@
-// What the phone page says about the plugin. Pure: the labelled rows, the trip picker, the five
-// settings, the Display test and the buttons that make sense, and the words for a link or a trip
-// that was not taken. Labelled facts only.
+// What the phone page says about the plugin. Pure: the labelled rows and the summary made of them,
+// the trip picker, the five settings, the Display test and the buttons that make sense, and the
+// words for a link or a trip that was not taken. Labelled facts first; the long texts are shown on
+// a press, a sentence to a paragraph (sentencesOf).
 
 export const PHONE_WORDS = Object.freeze({
-  glasses: 'Glasses', linked: 'Linked', linkedDemo: 'Linked, demo trip', demoSaved: 'Demo trip linked', notLinked: 'Not linked', refused: 'Link turned off or reset',
-  trip: 'Trip', noTrip: 'None upcoming', day: 'Day', sync: 'Sync', syncing: 'Syncing', failed: 'Failed', synced: 'Synced',
+  glasses: 'Glasses', linked: 'Linked', linkGlasses: 'Link glasses', replaceLink: 'Replace link', linkedDemo: 'Linked, demo trip', demoSaved: 'Demo trip linked', notLinked: 'Not linked', refused: 'Link turned off or reset',
+  trip: 'Trip', noTrip: 'None upcoming', day: 'Day', sync: 'Sync', syncing: 'Syncing', failed: 'Failed', synced: 'Synced', lastSynced: 'Last synced',
   copy: 'Offline copy', starting: 'Starting', notStored: 'Not stored',
   shown: 'Shown', automatic: 'Automatic', chosen: 'Chosen', session: 'Chosen, until closed', byDate: 'By date',
   rail: 'Rail', drawn: 'Drawn', dots: 'Dots', tapGap: 'Tap gap', ms: 'ms', dim: 'Dim passed rows', on: 'On', off: 'Off',
   railFailed: 'Dots, images failed', railSlow: 'Dots, images slow',
   location: 'Location', locationHelp: 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route, a start or a journey.',
+  locationGist: 'Uses where this phone is to show how far a stop is, and which way.',
   directions: 'Directions', needsLocation: 'Needs Location',
+  directionsGist: 'A route or a journey when you ask on the glasses. Asking sends where this phone is.',
+  sent: 'What leaves the phone',
   directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. With no position to read, a route or a journey starts from the last one read within the hour, else from the stop before in your plan. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',
   // The credit the routing service and the map data ask for, in the words Geoapify asks for. Plain
   // text with the host names: a link may not open in the Even app, or may open over the plugin page.
@@ -39,6 +43,8 @@ export const linkProblem = (reason) => REASONS[reason] ?? REASONS.unknown;
 /** The words for a trip that could not be shown. */
 export const tripProblem = (reason) => (reason === 'offline' ? P.notStored : P.notLinked);
 
+/** The words of the link button: with a link in use, a new one takes its place. */
+export const linkWords = (accepted) => (accepted ? P.replaceLink : P.linkGlasses);
 /** The words of the Unlink button: it acts on the second press only. */
 export const unlinkWords = (armed) => (armed ? P.confirmUnlink : P.unlink);
 
@@ -46,8 +52,9 @@ const option = (value, label, current, disabled = false) => ({ value: String(val
 
 // The four settings, each a pair of choices. A rail that fell back to dots this session shows
 // Dots as the choice in force and says why beside its name; a press on Drawn tries pictures again.
-// Location is a consent, not a look: Off stands first and is the default, and the one plain line
-// under its name (`help`) says what switching it on does. Directions is a second consent, for
+// Location is a consent, not a look: Off stands first and is the default, the one plain line
+// under its name (`gist`) says what switching it on does, and the whole of it (`help`) opens on a
+// press. Directions is a second consent, for
 // what a request for a walking route sends: it needs Location, and says so, its choices inert,
 // while Location is off (the stored choice still shows, and is not in force).
 function settingsOf(settings, trouble) {
@@ -60,8 +67,8 @@ function settingsOf(settings, trouble) {
     { name: 'rail', label: P.rail, note, options: [option('drawn', P.drawn, rail), option('dots', P.dots, rail)] },
     { name: 'tapGap', label: P.tapGap, note: '', options: [option(250, `250 ${P.ms}`, settings.tapGap), option(400, `400 ${P.ms}`, settings.tapGap)] },
     { name: 'dim', label: P.dim, note: '', options: [option(true, P.on, settings.dim), option(false, P.off, settings.dim)] },
-    { name: 'location', label: P.location, note: '', help: P.locationHelp, options: [option(false, P.off, locationOn), option(true, P.on, locationOn)] },
-    { name: 'directions', label: P.directions, note: locationOn ? '' : P.needsLocation, help: P.directionsHelp, options: [option(false, P.off, routesOn, !locationOn), option(true, P.on, routesOn, !locationOn)] },
+    { name: 'location', label: P.location, note: '', gist: P.locationGist, help: P.locationHelp, options: [option(false, P.off, locationOn), option(true, P.on, locationOn)] },
+    { name: 'directions', label: P.directions, note: locationOn ? '' : P.needsLocation, gist: P.directionsGist, help: P.directionsHelp, options: [option(false, P.off, routesOn, !locationOn), option(true, P.on, routesOn, !locationOn)] },
   ];
 }
 
@@ -77,18 +84,37 @@ function pickerOf(status, accepted) {
   ];
 }
 
+/** A long text as its sentences, in order and with every word: one paragraph each on the page. */
+export const sentencesOf = (text) => text.split(/(?<=\.) (?=[A-Z])/);
+
+// The calm reading of the rows: what the glasses are, the trip and its day, how the sync stands,
+// and the lesser facts, which the page keeps behind a press.
+function summaryOf(rows) {
+  const value = (label) => rows.find((row) => row.label === label)?.value ?? '';
+  const among = (labels) => rows.filter((row) => labels.includes(row.label));
+  return {
+    state: value(P.glasses), title: value(P.trip), day: value(P.day),
+    // After a failed sync the time is that of the last good one, and says so.
+    sync: among([P.sync, P.synced]).map((row) => (row.value === P.failed ? { ...row, failed: true } : row.label === P.synced && value(P.sync) === P.failed ? { ...row, label: P.lastSynced } : row)),
+    more: among([P.shown, P.copy, P.card, P.rail]),
+  };
+}
+
 /**
  * @param {object|null} status  what createApp reports (app.js); null before the plugin has started
- * @returns {{ rows: Array<{ label: string, value: string }>, canRefresh: boolean, canUnlink: boolean, canDemo: boolean,
+ * @returns {{ rows: Array<{ label: string, value: string }>,
+ *   summary: { state: string, title: string, day: string, sync: Array<{ label: string, value: string, failed?: boolean }>, more: Array<{ label: string, value: string }> },
+ *   started: boolean, accepted: boolean, canRefresh: boolean, canUnlink: boolean, canDemo: boolean,
  *   trips: Array<{ value: string, label: string, detail: string, checked: boolean, disabled: boolean }>,
- *   settings: Array<{ name: string, label: string, note: string, help?: string, options: Array<{ value: string, label: string, checked: boolean, disabled?: boolean }> }>,
+ *   settings: Array<{ name: string, label: string, note: string, gist?: string, help?: string, options: Array<{ value: string, label: string, checked: boolean, disabled?: boolean }> }>,
  *   credit: string,
  *   probe: { running: boolean, rows: Array<{ label: string, value: string }> } }}
  *   the rows of the Display test stay after it ended, until the next one starts
  */
 export function phoneView(status) {
   if (!status) {
-    return { rows: [{ label: P.glasses, value: P.starting }], canRefresh: false, canUnlink: false, canDemo: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } };
+    const rows = [{ label: P.glasses, value: P.starting }];
+    return { rows, summary: summaryOf(rows), started: false, accepted: false, canRefresh: false, canUnlink: false, canDemo: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } };
   }
   const accepted = status.linked && !status.refused;
   const ready = status.state === 'ready';
@@ -102,9 +128,9 @@ export function phoneView(status) {
     [P.copy, ready && status.synced ? STORED[status.stored] ?? '' : ''],
     [P.card, cardWords(status, accepted)],
     [P.rail, TROUBLE[status.trouble] ?? ''],
-  ];
+  ].filter(([, value]) => value).map(([label, value]) => ({ label, value }));
   return {
-    rows: rows.filter(([, value]) => value).map(([label, value]) => ({ label, value })),
+    rows, summary: summaryOf(rows), started: true, accepted,
     canRefresh: status.linked && !status.syncing,
     canUnlink: status.linked,
     canDemo: !accepted,   // the demo trip is offered wherever the glasses read Not linked

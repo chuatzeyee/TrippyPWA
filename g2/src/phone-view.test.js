@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { phoneView, linkProblem, tripProblem, unlinkWords, PHONE_WORDS } from './phone-view.js';
+import { phoneView, linkProblem, tripProblem, unlinkWords, linkWords, sentencesOf, PHONE_WORDS } from './phone-view.js';
 import { DEFAULT_SETTINGS } from './settings.js';
 
 const TRIPS = [
@@ -14,7 +14,7 @@ const facts = (view) => Object.fromEntries(view.rows.map((row) => [row.label, ro
 
 describe('phoneView', () => {
   it('before the plugin has started', () => {
-    expect(phoneView(null)).toEqual({ rows: [{ label: 'Glasses', value: 'Starting' }], canRefresh: false, canUnlink: false, canDemo: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } });
+    expect(phoneView(null)).toEqual({ rows: [{ label: 'Glasses', value: 'Starting' }], summary: { state: 'Starting', title: '', day: '', sync: [], more: [] }, started: false, accepted: false, canRefresh: false, canUnlink: false, canDemo: false, trips: [], settings: [], credit: '', probe: { running: false, rows: [] } });
   });
 
   it('linked with a trip', () => {
@@ -66,15 +66,51 @@ describe('phoneView', () => {
 
   const LOCATION_HELP = 'Distance and direction to a stop, worked out on this phone. Never stored by Trippy. Sent only when Directions is on and you ask for a route, a start or a journey.';
   const DIRECTIONS_HELP = PHONE_WORDS.directionsHelp;
+  const LOCATION_GIST = 'Uses where this phone is to show how far a stop is, and which way.';
+  const DIRECTIONS_GIST = 'A route or a journey when you ask on the glasses. Asking sends where this phone is.';
+
+  it('the summary: the state, the trip and its day up front, the sync beside them, the lesser rows apart', () => {
+    expect(phoneView(status()).summary).toEqual({
+      state: 'Linked', title: 'Kyushu in spring', day: 'Day 2 of 5',
+      sync: [{ label: 'Synced', value: '09:58' }],
+      more: [{ label: 'Shown', value: 'Automatic' }, { label: 'Offline copy', value: 'Saved' }],
+    });
+    const failed = phoneView(status({ syncFailed: true, trouble: 'slow', card: false })).summary;
+    expect(failed.sync).toEqual([{ label: 'Sync', value: 'Failed', failed: true }, { label: 'Last synced', value: '09:58' }]);
+    expect(failed.more.map((row) => row.label)).toEqual(['Shown', 'Offline copy', 'Dashboard card', 'Rail']);
+    const bare = phoneView(status({ linked: false, state: 'not-linked', synced: '', trips: [] }));
+    expect(bare.summary).toEqual({ state: 'Not linked', title: '', day: '', sync: [], more: [] });
+    expect([bare.started, bare.accepted, phoneView(status()).accepted, phoneView(status({ refused: true })).accepted]).toEqual([true, false, true, false]);
+    // Every row has one place in the summary: none is dropped and none is shown twice.
+    for (const view of [phoneView(status()), phoneView(status({ syncFailed: true, trouble: 'failed', card: true, choice: 'pin' })), bare]) {
+      const { state, title, day, sync, more } = view.summary;
+      expect([state, title, day].filter(Boolean).length + sync.length + more.length).toBe(view.rows.length);
+    }
+  });
+
+  it('a long text is shown a sentence to a paragraph, with every word and in order', () => {
+    for (const text of [LOCATION_HELP, DIRECTIONS_HELP, PHONE_WORDS.credit]) expect(sentencesOf(text).join(' ')).toBe(text);
+    expect([LOCATION_HELP, DIRECTIONS_HELP, PHONE_WORDS.credit].map((text) => sentencesOf(text).length)).toEqual([3, 6, 3]);
+    expect(sentencesOf(DIRECTIONS_HELP)[5]).toBe('Not stored by Trippy.');
+  });
+
+  it('the line that stands open under a consent says what it does, and Directions that asking sends where the phone is', () => {
+    expect([PHONE_WORDS.locationGist, PHONE_WORDS.directionsGist, PHONE_WORDS.sent]).toEqual([LOCATION_GIST, DIRECTIONS_GIST, 'What leaves the phone']);
+    // Neither line is a sentence of the text behind the press: opened, nothing is read twice.
+    for (const [gist, help] of [[LOCATION_GIST, LOCATION_HELP], [DIRECTIONS_GIST, DIRECTIONS_HELP]]) for (const sentence of sentencesOf(gist)) expect(sentencesOf(help)).not.toContain(sentence);
+    expect(DIRECTIONS_GIST).toMatch(/when you ask/);
+    expect(DIRECTIONS_GIST).toMatch(/sends where this phone is/);
+    expect(`${LOCATION_GIST} ${DIRECTIONS_GIST}`).not.toMatch(/never sent/i);
+  });
 
   it('the five settings, each a pair with the stored value checked; Location and Directions have Off first and one plain line', () => {
     expect(phoneView(status()).settings).toEqual([
       { name: 'rail', label: 'Rail', note: '', options: [{ value: 'drawn', label: 'Drawn', checked: true }, { value: 'dots', label: 'Dots', checked: false }] },
       { name: 'tapGap', label: 'Tap gap', note: '', options: [{ value: '250', label: '250 ms', checked: true }, { value: '400', label: '400 ms', checked: false }] },
       { name: 'dim', label: 'Dim passed rows', note: '', options: [{ value: 'true', label: 'On', checked: true }, { value: 'false', label: 'Off', checked: false }] },
-      { name: 'location', label: 'Location', note: '', help: LOCATION_HELP, options: [{ value: 'false', label: 'Off', checked: true }, { value: 'true', label: 'On', checked: false }] },
+      { name: 'location', label: 'Location', note: '', gist: LOCATION_GIST, help: LOCATION_HELP, options: [{ value: 'false', label: 'Off', checked: true }, { value: 'true', label: 'On', checked: false }] },
       {
-        name: 'directions', label: 'Directions', note: 'Needs Location', help: DIRECTIONS_HELP,
+        name: 'directions', label: 'Directions', note: 'Needs Location', gist: DIRECTIONS_GIST, help: DIRECTIONS_HELP,
         options: [{ value: 'false', label: 'Off', checked: true, disabled: true }, { value: 'true', label: 'On', checked: false, disabled: true }],
       },
     ]);
@@ -88,7 +124,7 @@ describe('phoneView', () => {
 
   it('Directions needs Location: with Location on its choices can be pressed and the note is gone', () => {
     const on = phoneView(status({ settings: { v: 1, rail: 'drawn', tapGap: 250, dim: true, location: true, directions: false } })).settings[4];
-    expect(on).toEqual({ name: 'directions', label: 'Directions', note: '', help: DIRECTIONS_HELP, options: [{ value: 'false', label: 'Off', checked: true }, { value: 'true', label: 'On', checked: false }] });
+    expect(on).toEqual({ name: 'directions', label: 'Directions', note: '', gist: DIRECTIONS_GIST, help: DIRECTIONS_HELP, options: [{ value: 'false', label: 'Off', checked: true }, { value: 'true', label: 'On', checked: false }] });
     // A record of 0.4.1 with Location on: Directions is off, and can be switched.
     const old = phoneView(status({ settings: { v: 1, rail: 'drawn', tapGap: 250, dim: true, location: true } })).settings[4];
     expect(old.options.map((entry) => [entry.checked, entry.disabled])).toEqual([[true, undefined], [false, undefined]]);
@@ -135,6 +171,8 @@ describe('phoneView', () => {
   it('Unlink asks twice: the words of the button before and after the first press', () => {
     expect(unlinkWords(false)).toBe('Unlink');
     expect(unlinkWords(true)).toBe('Confirm unlink');
+    // With a link in use the link button says that a new one takes its place.
+    expect([linkWords(false), linkWords(true)]).toEqual(['Link glasses', 'Replace link']);
   });
 
   it('the Display test: running or not, with what it has found', () => {

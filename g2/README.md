@@ -322,6 +322,14 @@ the licence. The plugin loads it under a family name of its own, "Trippy Display
 and the listing do not carry the name of the font. Nothing is fetched: Vite puts the file into the
 script as text (`?inline`), so it needs no network and no whitelisted origin.
 
+The phone page sets its wordmark and titles in DM Serif Display, copyright Adobe and Google LLC,
+under the same licence (`public/fonts/OFL-serif.txt`, packed as `dist/fonts/OFL-serif.txt`). The file is
+`src/fonts/TrippySerif-Regular.woff2`, 15,748 bytes: the Latin file of version 17 from Google Fonts
+with U+0020 to U+007E, U+00A0 to U+00FF and U+2019 only (`pyftsubset`, `kern` and `liga`, no hinting),
+a Modified Version, loaded by `src/style.css` under the family name "Trippy Serif". Vite packs it
+beside the page (`dist/assets/`): no request leaves the phone. A title in another script falls back to Georgia.
+`node dev/phone-shots.mjs` writes pictures of the phone page in every state, dark and light, to `/tmp/phone-shots/round1`.
+
 How the file was made, with fonttools (`fontTools.varLib.instancer`, then `fontTools.subset`), from
 the variable font of the Google Fonts repository (`ofl/googlesansflex`): one instance at weight 400,
 width 100, optical size 18, upright, not rounded; then only U+0020 to U+007E kept, with the `kern`

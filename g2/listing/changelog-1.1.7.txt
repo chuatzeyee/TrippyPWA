@@ -1,0 +1,1 @@
+1.1.7: A new Trippy page in the Even app: a short introduction, the trip first once linked, simpler settings, and the long text opens on a press.

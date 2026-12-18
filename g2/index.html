@@ -8,51 +8,88 @@
   <title>Trippy for glasses</title>
 </head>
 <body>
-  <main>
-    <h1>Trippy for glasses</h1>
+  <main class="enter" data-linked="start">
+    <header>
+      <h1 class="mark" aria-label="Trippy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg><span class="flaps" aria-hidden="true"><span style="--n:0">T</span><span style="--n:1">R</span><span style="--n:2">I</span><span style="--n:3">P</span><span style="--n:4">P</span><span style="--n:5">Y</span></span></h1>
+      <p id="state" class="state"></p>
+    </header>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
 
-    <section aria-labelledby="status-title">
-      <h2 id="status-title">Status</h2>
-      <dl id="status"></dl>
-      <div class="buttons">
-        <button type="button" id="refresh" disabled>Refresh</button>
+    <details id="about" class="fold about" hidden>
+      <summary>About Trippy</summary>
+      <div class="fold-body">
+        <p class="lede">Your Trippy trip on Even G2 glasses, stop by stop.</p>
+        <dl class="facts">
+          <dt>Today</dt><dd>Next stop at a glance</dd>
+          <dt>Each stop</dt><dd>Time, place and notes</dd>
+          <dt>Getting there</dt><dd>Walk, bus or train</dd>
+          <dt>Offline</dt><dd>Works with no network</dd>
+          <dt>Reads only</dt><dd>Never changes a trip</dd>
+        </dl>
       </div>
-      <p id="message" class="message" role="status" aria-live="polite"></p>
+    </details>
+
+    <section id="status-section" class="plate" aria-labelledby="status-title" hidden>
+      <h2 id="status-title">On the glasses</h2>
+      <p id="now-title" class="title"></p>
+      <p id="now-day" class="day"></p>
+      <dl id="sync" class="inline"></dl>
+      <button type="button" id="refresh" disabled>Refresh</button>
+      <details id="more" class="fold small" hidden>
+        <summary>More</summary>
+        <dl id="status" class="facts fold-body"></dl>
+      </details>
     </section>
 
     <section id="trip-section" aria-labelledby="trip-title" hidden>
-      <h2 id="trip-title">Trip on the glasses</h2>
+      <h2 id="trip-title">Choose trip</h2>
       <div id="trips" role="radiogroup" aria-labelledby="trip-title" aria-describedby="trip-message" class="choices"></div>
       <p id="trip-message" class="message" role="status" aria-live="polite"></p>
     </section>
 
-    <section aria-labelledby="link-title">
-      <h2 id="link-title">Link</h2>
-      <form id="link-form" novalidate>
-        <label for="link">Trippy calendar link</label>
-        <p id="link-hint" class="hint">Trippy, Settings, Calendar, Copy link</p>
-        <input id="link" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="none"
-               autocorrect="off" spellcheck="false" aria-describedby="link-hint link-message">
-        <p id="link-message" class="message" role="status" aria-live="polite"></p>
-        <button type="submit" class="primary">Link glasses</button>
-      </form>
-      <div class="buttons" id="demo-row" hidden>
-        <button type="button" id="demo">Try demo trip</button>
-      </div>
-      <div class="buttons">
-        <button type="button" id="unlink" data-armed="false" disabled>Unlink</button>
-      </div>
+    <section id="display-section" aria-labelledby="display-title" hidden>
+      <h2 id="display-title">Settings</h2>
+      <div id="settings" class="settings"></div>
     </section>
 
-    <section id="display-section" aria-labelledby="display-title" hidden>
-      <h2 id="display-title">Display</h2>
-      <div id="settings" class="settings"></div>
-      <div class="buttons">
-        <button type="button" id="probe" aria-pressed="false" aria-describedby="probe-message">Display test</button>
+    <details id="link-section" class="fold" hidden>
+      <summary>Link</summary>
+      <div class="fold-body">
+        <h2 id="link-title">Link your glasses</h2>
+        <form id="link-form" novalidate aria-labelledby="link-title">
+          <label for="link">Trippy calendar link</label>
+          <input id="link" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="none"
+                 autocorrect="off" spellcheck="false" aria-describedby="link-hint link-message">
+          <p id="link-message" class="message" role="status" aria-live="polite"></p>
+          <details class="fold small">
+            <summary>Where to find the link</summary>
+            <ol id="link-hint" class="fold-body">
+              <li>Open the Trippy app or website</li>
+              <li>Settings</li>
+              <li>Calendar</li>
+              <li>Copy link</li>
+            </ol>
+          </details>
+          <button type="submit" id="link-go" class="primary">Link glasses</button>
+        </form>
+        <button type="button" id="demo" hidden>Try demo trip</button>
+        <button type="button" id="unlink" data-armed="false" hidden>Unlink</button>
       </div>
-      <p id="probe-message" class="message" role="status" aria-live="polite"></p>
-      <dl id="probe-results" aria-live="polite"></dl>
-    </section>
+    </details>
+
+    <details id="advanced" class="fold" hidden>
+      <summary>Advanced</summary>
+      <div class="fold-body">
+        <button type="button" id="probe" aria-pressed="false" aria-describedby="probe-message">Display test</button>
+        <p id="probe-message" class="message" role="status" aria-live="polite"></p>
+        <dl id="probe-results" class="facts" aria-live="polite"></dl>
+      </div>
+    </details>
+
+    <details id="credits" class="fold" open hidden>
+      <summary>Credits</summary>
+      <div id="credit" class="fold-body"></div>
+    </details>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>

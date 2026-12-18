@@ -1,72 +1,187 @@
-/* The phone page of the glasses plugin. Trippy's tokens: terracotta on parchment, hairline borders. */
+/* The phone page of the glasses plugin. Trippy's night ground, one plate, hairlines, terracotta for
+   the one thing to press. Flat colour only. The motion is the intro reel's (public/intro/intro.css):
+   its curves, durations, step and rise, used small: the wordmark and the parts rise once, a fold
+   eases open, a button gives under the thumb. Nothing loops, and nothing moves with reduced motion. */
+@font-face {
+  /* DM Serif Display, Latin only, under the SIL Open Font License (public/fonts/OFL-serif.txt). */
+  font-family: 'Trippy Serif'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('./fonts/TrippySerif-Regular.woff2') format('woff2');
+}
 :root {
-  --ink: #f3efe7;
-  --muted: #b5ada0;
+  --ink: #e5e1d8;
+  --muted: #a9a195;
   --page: #1b1a17;
   --surface: #252320;
+  --track: #121110;
+  --thumb: #4a453e;
   --line: #3a3733;
   --accent: #ea580c;
+  --alert: #f08a4f;
   --on-accent: #1b1a17;
+  --serif: 'Trippy Serif', 'DM Serif Display', Georgia, serif;
+  --arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 200ms; --dur-long: 420ms; --step: 56ms; --rise: 12px;
+  --gap: 28px;
   font-family: Figtree, system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 17px;
   line-height: 1.4;
 }
 @media (prefers-color-scheme: light) {
-  :root { --ink: #1b1a17; --muted: #5d574e; --page: #f7f3ec; --surface: #fffdf9; --line: #ddd5c8; --accent: #c2410c; --on-accent: #fffdf9; }
+  :root { --ink: #1b1a17; --muted: #5d574e; --page: #f7f3ec; --surface: #fffdf9; --track: #e9e2d5; --thumb: #fffdf9; --line: #ddd5c8; --accent: #c2410c; --alert: #b23a0a; --on-accent: #fffdf9; }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
-  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: max(24px, env(safe-area-inset-top)) max(clamp(16px, 5vw, 20px), env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(clamp(16px, 5vw, 20px), env(safe-area-inset-left));
   background: var(--page);
   color: var(--ink);
+  -webkit-text-size-adjust: 100%;
 }
-main { max-width: 34rem; margin: 0 auto; display: grid; gap: 20px; }
-h1 { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; font-size: 1.7rem; margin: 0; }
-h2 { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin: 0 0 10px; }
-section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-dl { display: grid; grid-template-columns: 7.5rem 1fr; gap: 8px 12px; margin: 0; }
-dt { color: var(--muted); }
+main { max-width: 34rem; margin: 0 auto; display: grid; gap: var(--gap); }
+main > * { min-width: 0; }
+p, dl, ol, h1, h2 { margin: 0; }
+p:empty, dl:empty { display: none; }
+
+/* The logo, and what the glasses are, beside it. */
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; }
+/* Trippy's logo, as the app and the reel draw it: the plane, then TRIPPY on six split-flap cells, dark in both modes. */
+.mark { display: inline-flex; align-items: center; gap: 0.4em; font: 700 1.7rem/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.mark svg { width: 1.25em; height: 1.25em; fill: #ea580c; }
+.flaps { display: inline-flex; gap: 0.125em; perspective: 300px; }
+.flaps span { position: relative; display: grid; place-items: center; width: 0.78em; height: 1.25em; border-radius: 0.16em; background: #141311; color: #e5e1d8; }
+.flaps span::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.35); }
+.state { color: var(--muted); }
+h2 { font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+/* An answer of the page, beside what caused it. */
+.message { font-weight: 600; }
+main > .message { margin-top: -16px; }
+
+/* Labelled facts: one column of names, one of values, a hairline between the rows. */
+.facts { display: grid; grid-template-columns: minmax(5.8rem, max-content) 1fr; }
+.facts dt, .facts dd { padding: 9px 0; border-top: 1px solid var(--line); }
+.facts dt { color: var(--muted); padding-right: 16px; }
 dd { margin: 0; overflow-wrap: anywhere; }
-.buttons { display: flex; gap: 10px; margin-top: 16px; }
-.buttons button { flex: 1; }
+.failed { color: var(--alert); font-weight: 600; }
+
+/* The one plate of the page: the trip on the glasses, or the link form while there is none. */
+.plate, main[data-linked='no'] #link-section { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.plate { display: grid; }
+.title, #link-title { font: 400 1.55rem/1.15 var(--serif); color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
+.day { margin-top: 4px; }
+.inline { display: flex; flex-wrap: wrap; gap: 2px 6px; margin-top: 10px; font-size: 0.92rem; }
+.inline dt { color: var(--muted); }
+.inline dd { margin-right: 12px; }
+/* After a failed sync: two rows, so that a time never parts from its label. */
+.inline:has(.failed) { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; }
+.plate button { margin-top: 16px; }
+.plate > .fold { margin-top: 8px; margin-bottom: -10px; }
+
+button {
+  font: inherit; font-weight: 600; min-height: 48px; width: 100%; padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink); touch-action: manipulation;
+}
+button:active { background: var(--line); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.primary:active { background: var(--accent); opacity: 0.85; }
+/* With a link in use the link button is a quiet one: a new link takes the place of the old. */
+main[data-linked='yes'] button.primary { background: transparent; border-color: var(--line); color: var(--ink); }
+button[data-armed='true'] { border-color: var(--accent); color: var(--alert); }
+button:disabled { opacity: 0.45; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* A fold: a row to press, and what it holds under it. */
+summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px;
+  font-weight: 600; list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin: 0 4px 4px 0;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
+.fold-body { padding-bottom: 14px; }
+main > .fold { border-top: 1px solid var(--line); }
+main > .fold:last-child { border-bottom: 1px solid var(--line); }
+.fold.small > summary { font-weight: 400; font-size: 0.92rem; color: var(--muted); }
+.fold.small > .fold-body, #credit { font-size: 0.92rem; }
+.fold-body > p + p { margin-top: 8px; }
+ol.fold-body { padding-left: 1.3em; }
+ol li { padding: 3px 0 3px 4px; }
+ol li::marker { color: var(--muted); }
+
+/* What Trippy is: open, with no row to press, until a link is in use; then a quiet row under the wordmark. */
+main > .about { border: 0; }
+main[data-linked='yes'] > .about { margin-top: -24px; }
+main[data-linked='yes'] > .about > summary { font-weight: 400; font-size: 0.92rem; color: var(--muted); }
+main[data-linked='no'] > :is(.about, #link-section) > summary { display: none; }
+main[data-linked='no'] > .about { margin-top: -12px; }
+main[data-linked='no'] > .about > .fold-body { padding-bottom: 0; }
+.lede { font-size: 1.12rem; line-height: 1.35; margin-bottom: 14px; text-wrap: balance; }
+.about .facts { border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.about .facts dt, .about .facts dd { padding-top: 7px; padding-bottom: 7px; }
+
+/* The link: the plate while there is none, a fold at the foot of the page once there is. */
+main[data-linked='yes'] #link-title { display: none; }
+main[data-linked='yes'] > #link-section + #advanced, #advanced + #credits { margin-top: calc(-1 * var(--gap)); }
+#link-title { margin-bottom: 14px; }
+#link-section > .fold-body, #advanced > .fold-body { display: grid; gap: 10px; }
+main[data-linked='no'] #link-section > .fold-body { padding-bottom: 0; }
 form { display: grid; gap: 8px; }
 label { font-weight: 600; }
-.hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
-input {
+form .fold-body { padding-bottom: 8px; }
+input[type='text'] {
   font: inherit; color: var(--ink); background: var(--page);
   border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 48px; width: 100%;
 }
 input[aria-invalid='true'] { border-color: var(--accent); border-width: 2px; }
-button {
-  font: inherit; font-weight: 600; min-height: 48px; padding: 0 16px; border-radius: 10px;
-  border: 1px solid var(--line); background: transparent; color: var(--ink);
-}
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-button[data-armed='true'] { border-color: var(--accent); color: var(--accent); }
-button:disabled { opacity: 0.45; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-/* An answer of the page, beside what caused it. */
-.message { margin: 10px 0 0; font-weight: 600; }
-.message:empty { display: none; }
-form .message { margin: 0; }
-section[hidden], .buttons[hidden] { display: none; }
-fieldset { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
-legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
-legend small { margin-left: 12px; font-weight: 400; font-size: 0.9rem; color: var(--muted); }
-.choices { display: grid; gap: 8px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.choice {
-  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px;
-  border: 1px solid var(--line); border-radius: 10px; font-weight: 400;
-}
-.choice input { width: 22px; min-height: 22px; height: 22px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
-.choice span { display: grid; overflow-wrap: anywhere; }
-.pair .choice { gap: 8px; padding: 6px 8px; }
-.pair .choice span { white-space: nowrap; overflow-wrap: normal; }
+
+/* The trips: one list, a hairline between the rows. */
+.choice { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-weight: 400; }
+.choices .choice + .choice { border-top: 1px solid var(--line); }
+.choice input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; flex: none; border: 1.5px solid var(--muted); border-radius: 50%; }
+.choice input:checked { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 4px var(--page); }
+.choice > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .choice small { color: var(--muted); font-size: 0.9rem; white-space: pre-wrap; }
-.choice:has(input:checked) { border-color: var(--accent); }
 .choice:has(input:disabled) { opacity: 0.45; }
 .choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-#probe-results:empty { display: none; }
-#probe-results { margin-top: 14px; }
+
+/* A setting: its name at the left, its two choices at the right, all five on one right edge. */
+.setting + .setting { border-top: 1px solid var(--line); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 8px 0; }
+.name { display: grid; min-width: 0; }
+.name small, .gist { color: var(--muted); font-size: 0.9rem; }
+.gist { margin-top: -2px; }
+.row:has(.name small) { padding-bottom: 16px; }   /* a name of two lines: the line under the row keeps its distance */
+.pair { flex: none; display: grid; grid-template-columns: 1fr 1fr; width: 152px; padding: 3px; border-radius: 10px; background: var(--track); }
+.pair .choice { position: relative; justify-content: center; min-height: 42px; padding: 0; border-radius: 8px; font-size: 0.9rem; color: var(--muted); white-space: nowrap; }
+.pair .choice::after { content: ''; position: absolute; inset: -3px 0; }   /* 48 px under the thumb */
+.pair .choice input { position: absolute; opacity: 0; border: 0; }
+.pair .choice:has(input:checked) { background: var(--thumb); color: var(--ink); font-weight: 600; }
+/* A choice that is stored but not in force (Directions with Location off): the word, without the thumb. */
+.pair .choice:has(input:checked:disabled) { background: transparent; color: inherit; font-weight: 400; }   /* inert: the stored choice is not shown as on */
+@media (max-width: 340px) { .pair { width: 140px; } .pair .choice { font-size: 0.85rem; } }
+#probe-results { margin-top: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rise { from { opacity: 0; transform: translateY(var(--from, var(--rise))); } }
+  @keyframes unfold { from { opacity: 0; transform: translateY(-4px); } }
+  /* The wordmark comes in as the reel's does: from twice the rise. It is never drawn again, so it never comes in twice. */
+  .mark { --from: calc(2 * var(--rise)); animation: rise var(--dur-long) var(--arrive) both; }
+  /* Each cell flips down into place, one step after the last, once. */
+  @keyframes flip { from { transform: rotateX(-90deg); } }
+  .flaps span { transform-origin: 50% 0; animation: flip var(--dur-long) var(--arrive) calc(var(--step) * var(--n)) both; }
+  /* The parts rise one step apart, at the first status only: phone.js takes `enter` away after it. */
+  main.enter > :nth-child(n + 3) { animation: rise var(--dur-long) var(--arrive) calc(var(--step) * var(--i, 6)) both; }
+  main.enter > :nth-child(3) { --i: 1; }
+  main.enter > :nth-child(4) { --i: 2; }
+  main.enter > :nth-child(5) { --i: 3; }
+  main.enter > :nth-child(6) { --i: 4; }
+  main.enter > :nth-child(7) { --i: 5; }
+  [open] > .fold-body { animation: unfold var(--dur-short) var(--arrive) both; }
+  summary::after { transition: transform var(--dur-short) var(--arrive); }
+  button { transition: transform var(--dur-micro) var(--arrive), background-color var(--dur-short) var(--arrive); }
+  button:active { transform: scale(0.98); }
+  .pair .choice { transition: background-color var(--dur-short) var(--arrive), color var(--dur-short) var(--arrive); }
+}
