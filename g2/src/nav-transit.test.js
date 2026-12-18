@@ -97,3 +97,48 @@ describe('settle', () => {
     expect(settle(started, { ...SETTLED, startOpts: { 'stop:x': [] } })).toEqual(stop);
   });
 });
+
+describe('settle of a start that was not found', () => {
+  // The second way of the stop, opened from the list of its ways.
+  const START = { view: 'start', stop: 'stop:x', opt: 1 };
+  const onStart = [...list, START];
+  const LOST = { ...SETTLED, startOpts: { 'stop:x': [0, 1] }, lostStarts: ['stop:x|1'] };
+
+  it('puts the journey to the stop in its place, with the way it was opened from, over what was under it', () => {
+    const settled = settle(onStart, LOST);
+    expect(settled).toEqual([...list, { ...FRAME, opt: 1 }]);
+    // Back leads to the list, and the tap on the page is the one that asks.
+    expect(navStep(settled, DOUBLE, {}).stack).toEqual(list);
+    expect(navStep(settled, TAP, { transit: { state: 'ready', askable: true } })).toEqual({ stack: settled, effect: 'transit' });
+  });
+
+  it('leaves the journey as it stands when settled again', () => {
+    const settled = settle(onStart, LOST);
+    expect(settle(settled, LOST)).toBe(settled);
+    // The pages turned on it are kept too.
+    const turned = [...list, { ...FRAME, opt: 1, over: false, step: 2 }];
+    expect(settle(turned, LOST)).toBe(turned);
+  });
+
+  it('leaves a start that is not the top of the stack: a route or a journey opened from it stands', () => {
+    const walked = [...onStart, { view: 'route', key: 'stop:x', opt: 1, way: 'walk', page: 0 }];
+    const ridden = [...onStart, { ...FRAME, opt: 1 }];
+    expect(settle(walked, LOST)).toBe(walked);
+    expect(settle(ridden, LOST)).toBe(ridden);
+  });
+
+  it('leaves the start when no journey may be asked for to its stop: a switch off, or a stop with no place', () => {
+    expect(settle(onStart, { ...LOST, transitKeys: [] })).toBe(onStart);
+    expect(settle(onStart, { ...LOST, transitKeys: ['stop:y'] })).toBe(onStart);
+    expect(settle(onStart, { ...LOST, transitKeys: undefined })).toBe(onStart);
+  });
+
+  it('leaves the start of another way, of another stop, and any start when none is lost', () => {
+    expect(settle(onStart, { ...LOST, lostStarts: ['stop:x|0'] })).toBe(onStart);
+    expect(settle(onStart, { ...LOST, lostStarts: ['stop:y|1'] })).toBe(onStart);
+    expect(settle(onStart, { ...LOST, lostStarts: [] })).toBe(onStart);
+    expect(settle(onStart, { ...LOST, lostStarts: undefined })).toBe(onStart);
+    const first = [...list, { view: 'start', stop: 'stop:x', opt: 0 }];
+    expect(settle(first, LOST)).toBe(first);
+  });
+});

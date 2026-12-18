@@ -9,6 +9,8 @@ import { screenOf, footOf, headOf, rowsOf, heroOf } from './test-feed.js';
 import { routed, WALK } from './test-routed.js';
 import { WORDS } from './words.js';
 import { PLACES } from '../../js/lib/hud-test-kit.js';
+import { located, LATE_MORNING } from './test-located.js';
+import { TAMPINES, answerOf } from '../../js/lib/hud-transit-test-kit.js';
 
 const onStop = (title, change) => (trip) => ({ ...trip, itinerary_days: trip.itinerary_days.map((day) => ({ ...day, activities: day.activities.map((stop) => (stop.title === title ? { ...stop, ...change } : stop)) })) });
 const both = (...edits) => (trip) => edits.reduce((made, edit) => edit(made), trip);
@@ -18,6 +20,9 @@ const BUS = { mode: 'bus', label: 'Bus 96 from Mill Lane to Harbour St', duratio
 const GATE = { mode: 'walk', label: 'Walk to departure gate', duration: '5 min', cost: 'Free' };
 const STROLL = { mode: 'walk', label: 'Walk to Suizenji Garden', duration: '12 min', cost: 'Free' };
 const FOUND = { v: 1, linked: true, ok: true, to: { lat: 32.8171, lng: 130.7035, name: 'Elm Park' } };
+const UNFOUND = { v: 1, linked: true, ok: false, reason: 'unfound' };
+const TRAM = { ...BUS, mode: 'tram', label: 'Tram 4 from Old Market to Harbour St', duration: '9 min', cost: '$2' };
+const GARDEN = { lat: PLACES.b4.latitude, lng: PLACES.b4.longitude };
 const bodies = (made) => made.server.posts.map((post) => JSON.parse(post.body));
 const table = (made) => { const words = made.bridge.words(); return [words.labels ?? '', words.values ?? ''].map((column) => column.split('\n').map((line) => line.trim()).filter(Boolean)); };
 async function taps(made, ...events) { for (const event of events) { await made.press(event); await made.flush(); } }
@@ -140,25 +145,24 @@ describe('a start', () => {
     expect(heroOf(made)).toBe('2.0 km');
     made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
     await taps(made, DOUBLE_TAP, SWIPE_DOWN, TAP);
-    expect(heroOf(made)).toBe('Not found');
+    // Not found: the journey to the stop stands in its place.
+    expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
     // Back to the first way, and to the second again: both remembered, found and not found alike.
     await taps(made, DOUBLE_TAP, SWIPE_UP, TAP);
     expect(heroOf(made)).toBe('2.0 km');
     await taps(made, DOUBLE_TAP, SWIPE_DOWN, TAP);
-    expect(heroOf(made)).toBe('Not found');
+    expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
     expect(bodies(made).map((body) => body.find.name)).toEqual(['Mill Lane', 'Old Market']);
   });
 
-  it('that is not on the map keeps the facts of the way on the page: the line, the time, the cost, where it leads', async () => {
+  it('that is not on the map gives way to the journey to the stop itself, which asks on its own tap alone', async () => {
     const made = await routed({ edit });
     made.server.route = { v: 1, linked: true, ok: false, reason: 'unfound' };
     await made.openStop('Suizenji Garden');
     await taps(made, TAP, TAP);
-    expect(heroOf(made)).toBe('Not found');
-    expect(made.bridge.words().what).toContain('Mill Lane');
-    expect(made.bridge.words().what).toContain('Bus   96   12 min   $3');
-    expect(table(made)).toEqual([['To'], ['Harbour St']]);
-    expect(footOf(made.bridge)).toEqual([WORDS.tapTransit, WORDS.back]);
+    expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
+    expect(heroOf(made)).toBe('Ready');
+    expect(bodies(made)).toHaveLength(1);
   });
 
   it('for a stop that follows a flight is not looked for from another country: the page says how far off the stop lies and offers no tap', async () => {
@@ -198,6 +202,94 @@ describe('a start', () => {
     await taps(made, TAP);
     expect(heroOf(made)).toBe('2.0 km');
     expect(made.server.posts).toHaveLength(2);
+  });
+});
+
+describe('a start that no one finds, of a stop that has a place', () => {
+  const edit = onStop('Suizenji Garden', { transport_mode: 'bus', transport_options: [BUS, TRAM, TAXI] });
+  // The Options of the garden, the focus on the bus; the tram is one row down.
+  async function lost(given = {}) {
+    const made = await routed({ edit, ...given });
+    made.server.route = UNFOUND;
+    await made.openStop('Suizenji Garden');
+    await taps(made, TAP, SWIPE_DOWN, TAP);
+    return made;
+  }
+
+  it('sends nothing for another way when it is tapped again: the find of that tap has no Start page to look for', async () => {
+    const made = await lost();
+    expect([headOf(made.bridge), made.server.posts.length]).toEqual(['Transit   Suizenji Garden', 1]);
+    // The bus is looked for while the function is down, and may be looked for again after 15 seconds.
+    made.server.route = 'down';
+    await taps(made, DOUBLE_TAP, SWIPE_UP, TAP);
+    expect([headOf(made.bridge), heroOf(made), made.server.posts.length]).toEqual(['Start   Suizenji Garden', 'Failed', 2]);
+    made.clock.ms += 20000;
+    // Back, and the tram again: its journey stands in the same draw, and the bus is not asked for behind it.
+    await taps(made, DOUBLE_TAP, SWIPE_DOWN, TAP);
+    expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
+    expect(bodies(made).map((body) => body.find.name)).toEqual(['Old Market', 'Mill Lane']);
+    expect(made.server.posts).toHaveLength(2);
+  });
+
+  it('asks for the journey on the tap of that page alone: one body of version 3 to the stop itself, and no draw sends any', async () => {
+    const made = await lost();
+    // The find sent the name and the place of the plan, no position; the draws that follow send nothing.
+    expect(bodies(made)).toEqual([{ v: 2, t: expect.any(String), find: { name: 'Old Market', mode: 'tram' }, near: { lat: PLACES.b3.latitude, lng: PLACES.b3.longitude } }]);
+    made.clock.ms += 60000;
+    await made.app.tick();
+    await made.flush();
+    await taps(made, SWIPE_DOWN, SWIPE_UP);
+    expect([headOf(made.bridge), heroOf(made), made.server.posts.length]).toEqual(['Transit   Suizenji Garden', 'Ready', 1]);
+    expect(footOf(made.bridge)).toEqual([WORDS.tapAsk, WORDS.back, WORDS.sendsPosition]);
+    made.server.route = answerOf(TAMPINES);
+    await taps(made, TAP);
+    expect(bodies(made).slice(1)).toEqual([{ v: 3, t: expect.any(String), from: { lat: 32.79912, lng: 130.70346 }, to: GARDEN, mode: 'transit' }]);
+    expect(headOf(made.bridge)).toBe('Journey   Suizenji Garden');
+  });
+
+  it('keeps the way it was opened from: the plan under No route is that way, not the first of the list', async () => {
+    const made = await lost();
+    made.server.route = { v: 1, linked: true, ok: false, reason: 'none' };
+    await taps(made, TAP);
+    expect(heroOf(made)).toBe('No route');
+    expect(table(made)).toEqual([['Plan', 'From', 'To', 'Retry'], ['Tram 4   9 min', 'Old Market', 'Harbour St', 'After 15 s']]);
+  });
+
+  it('goes back to the Options of the stop, not to a Start page', async () => {
+    const made = await lost();
+    expect([screenOf(made.bridge), headOf(made.bridge)]).toEqual(['transit', 'Transit   Suizenji Garden']);
+    await taps(made, DOUBLE_TAP);
+    expect([screenOf(made.bridge), headOf(made.bridge)]).toEqual(['options', 'Options 3   Suizenji Garden']);
+    expect(rowsOf(made.bridge)).toEqual(['Transit  From here', 'Bus  96 from Mill Lane  12 min', 'Tram  4 from Old Market  9 min', 'Taxi  from Elm Park Station  8 min']);
+    expect(made.server.posts).toHaveLength(1);
+  });
+
+  it('of a stop with no place stays Not found: there is no journey to stand in its place', async () => {
+    // The 0,0 of a stop whose place was never set.
+    const made = await lost({ edit: both(edit, onStop('Suizenji Garden', { latitude: 0, longitude: 0 })) });
+    expect([headOf(made.bridge), heroOf(made), made.server.posts.length]).toEqual(['Start   Suizenji Garden', 'Not found', 1]);
+    expect(made.bridge.words().what).toContain('Old Market');
+    expect(footOf(made.bridge)).not.toContain(WORDS.tapTransit);
+  });
+
+  it('with Directions or Location off the Start page of the way stays, and nothing is asked', async () => {
+    for (const switches of [{ location: true, directions: false }, { location: false, directions: true }, { location: false, directions: false }]) {
+      const made = await located({ ...switches, at: LATE_MORNING, edit });
+      made.server.route = UNFOUND;
+      await made.openStop('Suizenji Garden');
+      await taps(made, TAP, SWIPE_DOWN, TAP);
+      expect([headOf(made.bridge), made.server.posts]).toEqual(['Start   Suizenji Garden', []]);
+      expect(made.bridge.words().what).toContain('Old Market');
+    }
+  });
+
+  it('gives way to the Options when a switch goes off while its journey is up, and the way opens its Start page again', async () => {
+    const made = await lost();
+    await made.app.setSetting('directions', false);
+    await made.flush();
+    expect(headOf(made.bridge)).toBe('Options 3   Suizenji Garden');
+    await taps(made, TAP);
+    expect([headOf(made.bridge), made.server.posts.length]).toEqual(['Start   Suizenji Garden', 1]);
   });
 });
 

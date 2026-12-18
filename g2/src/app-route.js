@@ -224,6 +224,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
         routeOpts: Object.fromEntries(stops.map((row) => [row.key, waysOf(row)])),
         startOpts: Object.fromEntries(stops.map((row) => [row.key, startsOf(row)])), wayOn: inForce(),
         transitKeys: inForce() ? model.rows.filter((row) => row.point).map((row) => row.key) : [],
+        lostStarts: inForce() ? stops.filter((row) => row.point).flatMap((row) => startsOf(row).filter((opt) => startOfWay(model, row, opt).state === 'unfound').map((opt) => `${row.key}|${opt}`)) : [],
       };
     },
     /**
@@ -264,6 +265,8 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     attend(top, closed, tripId) {
       if (tripId) { route.keepTrip(tripId); transit.keepTrip(tripId); }
       if (closed || top.view !== 'transit' || !inForce()) transit.leave();
+      // A start not found gave way to its journey in this draw (settle of nav.js): the find of the tap has no page.
+      if (closed || top.view !== 'start') starts.leave();
       const up = !closed && top.view === 'route' && inForce();
       if (!up) route.leave();
       // The Start page says how far off the start lies: one reading is asked for, as a Stop page does.

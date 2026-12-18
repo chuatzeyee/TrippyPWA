@@ -1,6 +1,6 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { buildHud, countdownWords, stateWord, stopFacts, menuFor } from './hud-model.js';
-import { sampleFeed, sampleTrip, tokyo, TOKYO, SINGAPORE } from './hud-test-kit.js';
+import { sampleFeed, sampleTrip, placedFeed, PLACES, tokyo, TOKYO, SINGAPORE } from './hud-test-kit.js';
 
 // The machine is in UTC for the whole file; the model never reads its zone.
 const MACHINE_ZONE = process.env.TZ;
@@ -326,6 +326,61 @@ describe('stopFacts', () => {
     const many = hud(DAY2_NOON, {}, sampleFeed({}, { extras: {}, itinerary_days: [{ day_number: 2, date: '2027-03-11', activities }] }));
     expect(stopFacts(many, 'stop:s0')).toMatchObject({ pill: 'Earlier', position: { n: 1, of: 26 }, nextKey: many.rows[1].key, prevKey: '' });
     expect(many).toMatchObject({ ahead: 12, earlier: 14 });
+  });
+});
+
+describe('stopFacts: the place the plan has the traveller at before a stop', () => {
+  // The second day of the placed trip: the shrine, the train, the lunch (b3) and the garden (b4), which has planned ways.
+  const WAYS = [{ mode: 'bus', label: 'Bus 96 from Mill Lane to Harbour St', duration: '12 min', cost: '$3' }];
+  const GARDEN = { lat: PLACES.b4.latitude, lng: PLACES.b4.longitude };
+  // 220 m north of the garden: a walk from it.
+  const DOOR = { latitude: PLACES.b4.latitude + 0.002, longitude: PLACES.b4.longitude };
+  const onDay2 = (changes) => {
+    const trip = placedFeed().trip;
+    const days = trip.itinerary_days.map((day) => (day.id === 'd2' ? { ...day, activities: day.activities.flatMap((stop) => (changes[stop.id] === null ? [] : [{ ...stop, ...(changes[stop.id] ?? {}) }])) } : day));
+    return hud(DAY2_NOON, {}, placedFeed({}, { itinerary_days: days }));
+  };
+  const rowOf = (model, key) => model.rows.find((row) => row.key === key);
+
+  it('after a transfer that stores a place within a walk of the stop is that place, under the name of the transfer', () => {
+    const model = onDay2({ b3: { category: 'transport', title: 'Airport transfer to the inn', ...DOOR }, b4: { transport_options: WAYS } });
+    // The rows as they are built: the transfer is a journey, and the garden says where the plan has the traveller.
+    expect(rowOf(model, 'stop:b3')).toMatchObject({ journey: true, point: { lat: DOOR.latitude, lng: DOOR.longitude } });
+    expect(rowOf(model, 'stop:b4').before).toEqual({ lat: DOOR.latitude, lng: DOOR.longitude });
+    expect(stopFacts(model, 'stop:b4').prior).toEqual({ lat: DOOR.latitude, lng: DOOR.longitude, name: 'Airport transfer to the inn' });
+  });
+
+  it('after a transfer whose place is beyond a walk of the stop, or that stores none, is not known', () => {
+    // The place of the shrine, in another city: where the transfer set out, not where it ends.
+    const far = onDay2({ b3: { category: 'transport', title: 'Airport transfer to the inn', ...PLACES.b1 }, b4: { transport_options: WAYS } });
+    expect(rowOf(far, 'stop:b3')).toMatchObject({ journey: true, point: { lat: PLACES.b1.latitude, lng: PLACES.b1.longitude } });
+    expect([rowOf(far, 'stop:b4').before, stopFacts(far, 'stop:b4').prior]).toEqual([undefined, null]);
+    const unplaced = onDay2({ b3: { category: 'transport', title: 'Airport transfer to the inn', latitude: 0, longitude: 0 }, b4: { transport_options: WAYS } });
+    expect(stopFacts(unplaced, 'stop:b4').prior).toBe(null);
+  });
+
+  it('after a flight stays unknown, however near the stop its place is stored', () => {
+    const model = onDay2({ b3: { category: 'flight', title: 'KX12 to Brook', ...DOOR }, b4: { transport_options: WAYS } });
+    expect(rowOf(model, 'stop:b3')).toMatchObject({ journey: true, point: { lat: DOOR.latitude, lng: DOOR.longitude } });
+    expect(stopFacts(model, 'stop:b4')).toMatchObject({ before: null, prior: null });
+  });
+
+  it('after a train stays unknown: its row holds where it is boarded', () => {
+    // The lunch is gone, so the garden follows the train, whose stop stores a place beside it.
+    const model = onDay2({ b2: DOOR, b3: null, b4: { transport_options: WAYS } });
+    expect(stopFacts(model, 'stop:b4')).toMatchObject({ prevKey: 'train:b2', before: null, prior: null });
+    expect(rowOf(model, 'train:b2').point).toEqual({ lat: DOOR.latitude, lng: DOOR.longitude });
+  });
+
+  it('is the stop above when that is a place, with or without planned ways on the row, and a transfer further up changes nothing', () => {
+    const LUNCH = { lat: PLACES.b3.latitude, lng: PLACES.b3.longitude, name: 'Ramen lunch' };
+    expect(stopFacts(onDay2({ b4: { transport_options: WAYS } }), 'stop:b4').prior).toEqual(LUNCH);
+    expect(stopFacts(onDay2({}), 'stop:b4').prior).toEqual(LUNCH);
+    const model = onDay2({ b1: { category: 'transport', title: 'Airport transfer to the inn', ...DOOR }, b2: null, b4: { transport_options: WAYS } });
+    expect(rowOf(model, 'stop:b1').journey).toBe(true);
+    expect(stopFacts(model, 'stop:b4').prior).toEqual(LUNCH);
+    // The garden itself is the place before the dinner, which stores none.
+    expect(stopFacts(model, 'stop:b5').prior).toEqual({ ...GARDEN, name: 'Suizenji Garden' });
   });
 });
 

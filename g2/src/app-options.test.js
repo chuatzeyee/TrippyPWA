@@ -92,13 +92,14 @@ describe('the ways to a stop and where they start', () => {
     await made.press(TAP);
     await made.flush();
     expect(made.server.posts).toHaveLength(2);
-    expect(heroOf(made)).toBe('Not found');
-    // No start of that name: the tap opens the journey to the stop itself, and no other find is made.
-    expect(footOf(made.bridge)).toEqual([WORDS.tapTransit, WORDS.back]);
-    expect(made.bridge.words().values).not.toContain('After 15 s');
-    await made.press(TAP);
-    await made.flush();
+    // No start of that name: the journey to the stop itself stands in place of a page that says Not found,
+    // nothing more is sent until its own tap, and back leads to the ways, not to the start.
     expect(headOf(made.bridge)).toBe('Transit   Suizenji Garden');
+    expect(heroOf(made)).toBe('Ready');
     expect(made.server.posts).toHaveLength(2);
+    await made.press(DOUBLE_TAP);
+    await made.flush();
+    expect(headOf(made.bridge).startsWith('Start')).toBe(false);
+    expect(headOf(made.bridge).startsWith('Transit')).toBe(false);
   });
 });

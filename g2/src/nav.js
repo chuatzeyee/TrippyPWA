@@ -325,7 +325,8 @@ function transitGone(frame, ctx) {
  *   that day is not the home day; routeKeys: the rows that may be routed to (none with Directions off);
  *   optionCounts and routeOpts, by row key: how many ways a stop has and which may be routed to;
  *   startOpts, by row key: the ways that name where they start; wayOn: Location and Directions are on;
- *   transitKeys: the rows a journey by public transport may be asked for (none with a switch off)
+ *   transitKeys: the rows a journey by public transport may be asked for (none with a switch off);
+ *   lostStarts: "key|opt" of the ways whose start was looked for and not found, of stops with a place
  */
 export function settle(stack, ctx) {
   if (!ctx.ready || !ctx.sameTrip) return startStack();
@@ -333,6 +334,8 @@ export function settle(stack, ctx) {
   if (date !== null && (date < ctx.start || date > ctx.end)) return startStack();
   let kept = placed(stack, ctx);
   while ((isWay(topOf(kept)) && wayGone(topOf(kept), ctx)) || (topOf(kept).view === 'transit' && transitGone(topOf(kept), ctx))) kept = pop(kept);
+  // A start no one finds, of a stop with a place: the journey to the stop stands in place of a page that says Not found.
+  if (topOf(kept).view === 'start' && ctx.transitKeys?.includes(topOf(kept).stop) && ctx.lostStarts?.includes(`${topOf(kept).stop}|${topOf(kept).opt}`)) kept = replaceTop(kept, journey(topOf(kept).stop, { opt: topOf(kept).opt }));
   while (topOf(kept).view === 'detail' && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
   if (topOf(kept).view === 'select' && topOf(kept).key !== MENU_KEY && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
   if (topOf(kept).view === 'route' && topOf(kept).opt === undefined && !(ctx.rowKeys.includes(topOf(kept).key) && ctx.routeKeys?.includes(topOf(kept).key))) kept = pop(kept);

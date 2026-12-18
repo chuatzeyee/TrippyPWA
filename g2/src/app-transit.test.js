@@ -209,6 +209,17 @@ describe('the states of the Transit page', () => {
     expect([slow.server.posts.length, headOf(slow.bridge)]).toEqual([1, 'Journey   Suizenji Garden']);
   });
 
+  it('with no reading, after a transfer that ends within a walk of the stop, the journey starts from the place of the transfer and says From with its name', async () => {
+    // The row above the garden is a transfer that stores a place 220 m from it: where the plan has the traveller.
+    const INN = { lat: GARDEN.lat + 0.002, lng: GARDEN.lng };
+    const transfer = onStop('Ramen lunch', { category: 'transport', title: 'Transfer to Elm Inn', latitude: INN.lat, longitude: INN.lng });
+    const made = await state(answerOf(TAMPINES), { reading: null, edit: (trip) => transfer(planned(trip)) });
+    expect(bodies(made)).toEqual([{ v: 3, t: expect.any(String), from: INN, to: GARDEN, mode: 'transit' }]);
+    expect(headOf(made.bridge)).toBe('Journey   Suizenji Garden');
+    const [labels, values] = table(made);
+    expect([labels.at(-1), values.at(-1)]).toEqual(['From', 'Transfer to Elm Inn']);
+  });
+
   it('a reading that comes after the wearer has left the page sends no position', async () => {
     let answer = () => {};
     const made = await routed({ edit: planned, reading: () => new Promise((resolve) => { answer = resolve; }) });

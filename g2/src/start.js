@@ -115,6 +115,8 @@ export function createStart({ fix, readOnce, fetchStart, onChange = () => {}, on
   return {
     /** The Start page of a way is up. Sends nothing; what was found for it shows again. */
     open(target) { view = target; },
+    /** No Start page is up: a find has no way to look for (what was found stays remembered). */
+    leave() { view = null; },
     /**
      * @param {{ wide?: boolean }} [given]  wide: the tap on the page itself, which may send the position
      * @returns {Promise<boolean>} whether a request was made

@@ -118,6 +118,29 @@ describe('planMetro: one ride', () => {
     expect(planMetro(DATA, at('Jade'), past, ms('2026-12-18T10:01'))).toBeNull();
   });
 
+  it('is given though walking the whole way would be there a little sooner: a ride was asked for', () => {
+    // Alder to Birch is 2478 m on foot, 33 minutes. At 23:27 the walk is there at 00:00, the 23:58 at 00:01.
+    const drafts = planMetro(DATA, at('Alder'), at('Birch'), ms('2026-12-18T23:27'));
+    expect(drafts).not.toBeNull();
+    expect(drafts.map((draft) => [draft.kind, draft.seconds ?? clock(draft.arrivesMs)])).toEqual([['walk', 0], ['ride', '00:01'], ['walk', 0]]);
+    expect(finishTransit('metro', drafts, ms('2026-12-18T23:27'))).toMatchObject({ leave: '23:58', arrive: '00:01' });
+    // With a walk at each end, too, the two shorter than the whole way: 578 m to Alder and 578 m from Birch, there at 00:09.
+    const north = planMetro(DATA, { lat: 31.004, lng: 121.0 }, { lat: 31.004, lng: 121.02 }, ms('2026-12-18T23:27'));
+    expect(north.map((draft) => [draft.kind, draft.seconds ?? clock(draft.arrivesMs)])).toEqual([['walk', 463], ['ride', '00:01'], ['walk', 463]]);
+  });
+
+  it('has none whose own walks add up to the walk of the whole way, or more', () => {
+    // 1001 m north of Alder and of Birch: 17 minutes on foot at each end, 33 the whole way.
+    const from = { lat: 31.009, lng: 121.0 };
+    const to = { lat: 31.009, lng: 121.02 };
+    expect(planMetro(DATA, from, to, FRIDAY_0958)).toBeNull();
+    expect(planMetro(DATA, from, to, ms('2026-12-18T09:30'))).toBeNull();
+    // A little nearer the stations the walks are the shorter, and the 10:20 is the journey.
+    const drafts = planMetro(DATA, { lat: 31.008, lng: 121.0 }, { lat: 31.008, lng: 121.02 }, FRIDAY_0958);
+    expect(drafts.map((draft) => draft.kind)).toEqual(['walk', 'ride', 'walk']);
+    expect(rides(drafts)[0]).toMatchObject({ board: { name: 'Alder' }, alight: { name: 'Birch' }, leavesMs: ms('2026-12-18T10:20') });
+  });
+
   it('names a loop by its direction, and a line with a name by the name', () => {
     expect(rides(planMetro(DATA, at('Jade'), at('Lime'), FRIDAY_0958))[0]).toMatchObject({ mode: 'subway', line: '4', lineName: 'Line 4', toward: 'Outer loop', stops: 2, before: 'Kite' });
     expect(rides(planMetro(DATA, at('Longyang Road'), at('Pudong'), FRIDAY_0958))[0]).toMatchObject({ mode: 'train', line: '', lineName: 'Maglev', toward: 'Pudong', stops: 1 });

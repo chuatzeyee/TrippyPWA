@@ -182,6 +182,17 @@ function priorOf(rows, rowIndex) {
   return null;
 }
 
+// After a ride that ends within a walk of the stop (a transfer to the hotel, then lunch nearby) the
+// rows say where the plan has the traveller (`before`, hud-rows.js): that place, named by the row
+// above when it is that row's own.
+function beforeOf(rows, rowIndex) {
+  const before = rows[rowIndex]?.before;
+  if (!isObject(before) || !Number.isFinite(before.lat) || !Number.isFinite(before.lng)) return null;
+  const above = rows[rowIndex - 1];
+  const own = isObject(above) && isObject(above.point) && above.point.lat === before.lat && above.point.lng === before.lng;
+  return { lat: before.lat, lng: before.lng, name: own && typeof above.title === 'string' ? above.title : '' };
+}
+
 export function stopFacts(model, rowKey) {
   if (!isObject(model) || typeof rowKey !== 'string') return null;
   const rows = listOf(model.rows);
@@ -196,7 +207,7 @@ export function stopFacts(model, rowKey) {
     pairs: listOf(row.detail), position: { n: rowIndex + 1, of: rows.length }, nextKey: keyAt(rowIndex + 1), prevKey: keyAt(rowIndex - 1),
     length: typeof row.length === 'string' ? row.length : '', passed: hasPassed(model, row), word: wordOf(model, row, pill),
     options: listOf(row.options), walkable: row.walkable !== false, before: isObject(row.before) ? row.before : null,
-    journey: row.journey === true, prior: priorOf(rows, rowIndex),
+    journey: row.journey === true, prior: priorOf(rows, rowIndex) ?? beforeOf(rows, rowIndex),
   };
 }
 

@@ -48,6 +48,8 @@ export const METRO = Object.freeze({
   // The walk from the last station weighs this much more than its minutes (CHOICE.walk of
   // ./route-transit-motis.mjs): a change is taken before a long walk that is hardly sooner.
   walkWeight: 0.5,
+  // A journey may be this much slower than walking the whole way (a ride was asked for), no more.
+  slowerMin: 10,
   // ponytail: no file has more stops (660 in December 2026); the stops near one another are
   // worked out pair by pair.
   maxStops: 5000,
@@ -272,8 +274,8 @@ function rideDraft(data, label) {
  * @param {number} nowMs
  * @returns {object[] | null} the drafts for finishTransit of ./route-transit.mjs (a walk, rides
  *   with a walk between them where a change is on foot, a walk); null when there is no journey
- *   (no station within 30 minutes on foot, no train within two hours of reaching a platform, walking the whole way is
- *   no slower) or the file is no timetable
+ *   (no station within 30 minutes on foot, no train within two hours of reaching a platform, the journey walks as long as
+ *   the whole way on foot or is there more than ten minutes after such a walk) or the file is no timetable
  */
 export function planMetro(data, from, to, nowMs) {
   const near = linksIn(data);
@@ -291,12 +293,18 @@ export function planMetro(data, from, to, nowMs) {
   const egress = walks(to);
   if (access.length === 0 || egress.length === 0) return null;
   const end = search(data, near, runsOf(data, days), access, egress);
-  if (!end || nowMs + walkOf(from, to).seconds * 1000 <= end.ms) return null;
+  if (!end) return null;
 
   const chain = [];
   for (let label = end.label; label; label = label.prev) chain.unshift(label);
-  return [
+  const drafts = [
     ...chain.map((label) => (label.kind === "ride" ? rideDraft(data, label) : { kind: "walk", metres: label.metres, seconds: label.seconds, to: data.stops[label.stop][0] })),
     { kind: "walk", metres: end.walk.metres, seconds: end.walk.seconds, to: "" },
   ];
+  // No journey when it has the traveller walk as long as walking the whole way would take: asked
+  // for a ride, a journey that is a little slower than the walk is still the answer.
+  const walked = drafts.reduce((sum, draft) => sum + (draft.kind === "walk" ? draft.seconds : 0), 0);
+  const whole = walkOf(from, to).seconds;
+  // Nor one that is there more than METRO.slowerMin after a walk of the whole way would be.
+  return walked >= whole || end.ms - nowMs > (whole + METRO.slowerMin * 60) * 1000 ? null : drafts;
 }
