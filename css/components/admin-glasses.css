@@ -1,0 +1,165 @@
+/* The Glasses section of the Admin console (js/admin/admin-glasses.js). It continues admin.css: the
+   same scope (.adm and one more class, at least 0,2,0), the same tokens, phone first, no coloured
+   edge on any card. Its own pieces: labelled facts in two aligned columns, the matrix of requests by
+   page visibility, the probe steps and the timeline of a launch. */
+
+/* ---- Summary: four figures, then the finding beside its matrix ---- */
+.adm .adm-gl-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); min-width: 0; }
+.adm .adm-gl-summary:empty,
+.adm .adm-glasses > .adm-chip-groups:empty { display: none; }
+.adm .adm-finding { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+.adm .adm-finding-text { display: grid; align-content: start; gap: var(--sp-3); min-width: 0; }
+.adm .adm-finding-matrix { min-width: 0; }
+
+/* ---- A verdict and labelled facts ---- */
+.adm .adm-verdict { display: grid; justify-items: start; gap: var(--sp-3); min-width: 0; }
+.adm .adm-verdict > .adm-pill { font-size: 0.875rem; padding: 6px 12px 6px 10px; }
+.adm .adm-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-4); margin: 0; min-width: 0; }
+.adm .adm-fact { display: contents; }
+.adm .adm-fact > dt { font: var(--text-caption); font-weight: 600; line-height: 1.5rem; color: var(--ink-secondary); white-space: nowrap; }
+.adm .adm-fact > dd { margin: 0; min-width: 0; font: 400 0.8125rem/1.5rem var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); overflow-wrap: anywhere; }
+.adm .adm-facts--wide { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); }
+/* What the verdict means and what to do next: words, so the text face, above the counted evidence. */
+.adm .adm-facts--lead > .adm-fact > dd { font: var(--text-small); line-height: 1.5rem; color: var(--ink); }
+.adm .adm-facts--lead:empty { display: none; }
+.adm .adm-verdict > .adm-facts { width: 100%; }
+.adm .adm-gl-state > .adm-facts { margin-top: var(--sp-2); }
+
+/* ---- The matrix: visible or hidden against answered or none ---- */
+.adm .adm-matrix,
+.adm .adm-steps { width: 100%; border-collapse: collapse; }
+.adm .adm-matrix th,
+.adm .adm-steps th { padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; font: var(--text-caption); font-weight: 600; color: var(--ink-secondary); text-align: left; vertical-align: middle; }
+.adm .adm-matrix thead th { white-space: nowrap; }
+.adm .adm-matrix tbody th { font: var(--text-small); font-weight: 600; color: var(--ink); white-space: nowrap; }
+.adm .adm-steps tbody th { font: var(--text-small); color: var(--ink); white-space: nowrap; }
+.adm .adm-matrix td,
+.adm .adm-steps td { padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; vertical-align: middle; }
+.adm .adm-matrix :is(th, td):last-child,
+.adm .adm-steps :is(th, td):last-child { padding-right: 0; }
+.adm .adm-matrix tbody > tr > *,
+.adm .adm-steps tbody > tr > * { border-top: 1px solid var(--border); }
+.adm .adm-matrix-n { font: 400 1.75rem/1 var(--font-heading); font-variant-numeric: tabular-nums; color: var(--ink-secondary); }
+.adm .adm-matrix-n[data-tone="ok"] { color: var(--adm-ok-ink); }
+.adm .adm-matrix-n[data-tone="bad"] { color: var(--adm-bad-ink); }
+.adm .adm-matrix-share { width: 38%; }
+.adm .adm-share { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.adm .adm-share > .adm-meter { flex: 1 1 40px; min-width: 24px; margin-top: 0; }
+.adm .adm-share > .adm-mono { flex: none; min-width: 4ch; text-align: right; }
+
+/* ---- An opened launch ---- */
+.adm .adm-detail--launch { gap: var(--sp-5); }
+.adm .adm-launch-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--sp-4) var(--sp-6); min-width: 0; }
+.adm .adm-launch-top > .adm-verdict { flex: 1 1 260px; }
+.adm .adm-launch-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); flex: 1 1 100%; margin: 0; }
+.adm .adm-copy { justify-content: center; min-height: 44px; }
+.adm .adm-launch-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); min-width: 0; }
+.adm .adm-launch-part { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; }
+.adm .adm-launch-part > .adm-sub-title { margin-bottom: 0; }
+.adm .adm-launch-part > .adm-facts { margin-top: var(--sp-2); }
+
+/* ---- Timeline ---- */
+.adm .adm-tl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); min-width: 0; }
+.adm .adm-tl-head > .adm-sub-title { margin-bottom: 0; }
+.adm .adm-tl-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.adm .adm-tl-line { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); align-items: center; padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+.adm .adm-tl-line > :not(.adm-tl-clock) { grid-column: 2; }
+.adm .adm-tl-clock { align-self: start; padding-top: 3px; color: var(--ink-secondary); }
+.adm .adm-tl-what,
+.adm .adm-tl-where { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.adm .adm-tl-where:empty,
+.adm .adm-tl-facts:empty { display: none; }
+.adm .adm-tl-kind { font: var(--text-small); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.adm .adm-tl-kind--raw { font: 400 0.8125rem/1.4 var(--font-mono); }
+.adm .adm-tag.adm-tl-vis { font-weight: 600; color: var(--ink); }
+.adm .adm-tl-facts { display: flex; flex-wrap: wrap; gap: 2px var(--sp-4); min-width: 0; font: 400 0.8125rem/1.5 var(--font-mono); color: var(--ink); }
+.adm .adm-tl-fact { min-width: 0; overflow-wrap: anywhere; }
+.adm .adm-tl-key { font: var(--text-caption); color: var(--ink-secondary); }
+.adm .adm-tl-repeat { font: var(--text-small); font-weight: 600; color: var(--ink); }
+.adm .adm-tl-note { margin-top: var(--sp-1); font: var(--text-caption); }
+
+/* ---- The launch table ---- */
+.adm .adm-gl-phone { display: grid; gap: 2px; min-width: 0; font: var(--text-small); }
+
+/* A state card (none yet, not allowed, no table) has nothing to search or refresh. */
+.adm .adm-glasses:has(.adm-gl-state) > .adm-toolbar { display: none; }
+
+@media (max-width: 359.98px) {
+  /* 320 px: the copy buttons keep one line without their icons, and the time of a card takes the row. */
+  .adm .adm-copy > .ui-icon { display: none; }
+  .adm .adm-table--glasses td.adm-td--time { grid-column: 1 / -1; }
+}
+
+@media (max-width: 759.98px) {
+  /* A launch card: the verdict on top with the toggle beside it, then six labelled facts. The
+     version and the source are in the opened launch. */
+  .adm .adm-table--glasses td.adm-td--verdict { display: flex; align-items: center; min-height: 44px; padding-right: 48px; }
+  .adm .adm-table--glasses td.adm-td--end { position: absolute; top: 10px; right: var(--sp-2); padding: 0; border: 0; }
+  .adm .adm-table--glasses td:is(:nth-child(5), :nth-child(6)) { display: none; }
+}
+
+@media (min-width: 640px) {
+  .adm .adm-figures.adm-figures--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .adm .adm-launch-actions { flex: 0 0 auto; grid-template-columns: repeat(2, 168px); }
+  /* What it means, what to do and the evidence share one label column. */
+  .adm .adm-verdict > .adm-facts { grid-template-columns: 120px minmax(0, 1fr); }
+}
+
+@media (min-width: 760px) {
+  .adm .adm-finding { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--sp-8); align-items: start; }
+  .adm .adm-table--glasses th.adm-th--plain { padding: var(--sp-3); }
+  .adm .adm-table--glasses td { padding: var(--sp-2) var(--sp-3); }
+  /* A sortable head is a button with its own inset (8 px and a 1 px edge): the cell gives the rest, so the words stand over the cells. */
+  .adm .adm-table--glasses th:not(.adm-th--plain) { padding-left: calc(var(--sp-3) - var(--sp-2) - 1px); }
+  .adm .adm-table--glasses :is(th, td):first-child { padding-left: var(--sp-4); }
+  .adm .adm-table--glasses th:first-child:not(.adm-th--plain) { padding-left: calc(var(--sp-4) - var(--sp-2) - 1px); }
+  .adm .adm-table--glasses .adm-detail-row > td:first-child { padding: 0; }
+  .adm .adm-table--glasses .adm-linkish { font: var(--text-small); }
+  .adm .adm-table--glasses .adm-detail { padding: var(--sp-5) var(--sp-4) var(--sp-6); }
+  .adm .adm-tl-line { grid-template-columns: 64px minmax(0, 1fr); }
+}
+/* Between 760 and 1100 px the launch table drops the version and the source: both are in the opened launch. */
+@media (min-width: 760px) and (max-width: 1099.98px) {
+  .adm .adm-table--glasses :is(th, td):is(:nth-child(5), :nth-child(6)) { display: none; }
+}
+
+@media (min-width: 1024px) {
+  /* The evidence of the finding in two pairs of columns, so the card is as tall as the matrix beside it. */
+  .adm .adm-verdict > .adm-facts--pairs { grid-template-columns: 120px minmax(0, 1fr) max-content minmax(0, 1fr); }
+  .adm .adm-glasses > .adm-chip-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-8); }
+  .adm .adm-launch-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--sp-8); }
+  /* One event, one row: the clock, what happened, where, and its facts, each in its own column. */
+  .adm .adm-tl-line { grid-template-columns: 64px 250px 150px minmax(0, 1fr); align-items: center; }
+  .adm .adm-tl-line > :not(.adm-tl-clock) { grid-column: auto; }
+  .adm .adm-tl-line > .adm-tl-what { grid-column: 2; }
+  .adm .adm-tl-line > .adm-tl-where { grid-column: 3; }
+  .adm .adm-tl-line > .adm-tl-facts { grid-column: 4; }
+  .adm .adm-tl-where:empty { display: block; }
+  .adm .adm-tl-clock { align-self: center; padding-top: 0; }
+}
+
+/* On a wide screen the four figures stand beside the finding, so the launches start on the first screen. */
+@media (min-width: 1400px) {
+  .adm .adm-gl-summary { grid-template-columns: 216px minmax(0, 1fr); align-items: stretch; }
+  .adm .adm-gl-summary > .adm-figures.adm-figures--four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adm .adm-gl-summary > .adm-figures--four > .adm-figure { justify-content: center; }
+  .adm .adm-finding { grid-template-columns: minmax(0, 1fr) 316px; }
+}
+
+@media (forced-colors: active) {
+  .adm .adm-matrix-n { color: CanvasText; }
+}
+
+/* The small tables inside an opened launch keep their own cells: the rules of the launch table
+   around them (admin.css) are for its own rows, and under 760 px its card layout is too. */
+.adm .adm-table :is(.adm-matrix, .adm-steps) :is(th, td) { padding: var(--sp-2) var(--sp-3) var(--sp-2) 0; border-bottom: 0; }
+.adm .adm-table :is(.adm-matrix, .adm-steps) :is(th, td):last-child { padding-right: 0; }
+.adm .adm-table :is(.adm-matrix, .adm-steps) thead :is(th, td) { border-top: 0; }
+@media (max-width: 759.98px) {
+  .adm .adm-table :is(.adm-matrix, .adm-steps) { display: table; }
+  .adm .adm-table :is(.adm-matrix, .adm-steps) thead { display: table-header-group; }
+  .adm .adm-table :is(.adm-matrix, .adm-steps) tbody { display: table-row-group; }
+  .adm .adm-table :is(.adm-matrix, .adm-steps) :is(thead, tbody) tr { display: table-row; margin: 0; padding: 0; overflow: visible; }
+  .adm .adm-table :is(.adm-matrix, .adm-steps) thead tr::before { content: none; }
+  .adm .adm-table :is(.adm-matrix, .adm-steps) :is(th, td) { display: table-cell; }
+}

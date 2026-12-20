@@ -22,7 +22,7 @@ vi.mock('../lib/supabase.js', () => ({
   getUser: () => ({ id: 'me' }),
 }));
 
-const { LIMITS, adminStatus, deleteOldLogs, fetchErrorCounts, fetchGenerationJobs, fetchLogFacts, fetchLogs, fetchPeople, fetchTrips, isAdmin, updateUserRole } = await import('./admin-repository.js');
+const { LIMITS, adminStatus, deleteOldLogs, fetchErrorCounts, fetchGenerationJobs, fetchGlassesDiag, fetchLogFacts, fetchLogs, fetchPeople, fetchTrips, isAdmin, updateUserRole } = await import('./admin-repository.js');
 
 const step = (call, name) => call.steps.find(([n]) => n === name);
 const NOW = Date.parse('2027-03-10T08:00:00Z');
@@ -135,5 +135,33 @@ describe('countAdmins', () => {
     expect(step(calls[0], 'eq')).toEqual(['eq', 'role', 'admin']);
     answer = { data: null, error: { message: 'offline' }, count: null };
     expect(await countAdmins()).toBeNull();
+  });
+});
+
+describe('the glasses diagnostics', () => {
+  it('reads the batches of the last 14 days, newest first, named columns, 500 at most, and never writes', async () => {
+    answer = { data: [{ id: 1 }], error: null };
+    const out = await fetchGlassesDiag({ now: NOW });
+    expect(out).toEqual({ data: [{ id: 1 }], limit: 500, truncated: false, error: null, refused: false, missing: false });
+    expect(calls[0].table).toBe('glasses_diag');
+    expect(step(calls[0], 'select')).toEqual(['select', 'id, created_at, user_id, ver, sid, seq, env, events']);
+    expect(step(calls[0], 'gte')).toEqual(['gte', 'created_at', '2027-02-24T08:00:00.000Z']);
+    expect(step(calls[0], 'order')).toEqual(['order', 'created_at', { ascending: false }]);
+    expect(step(calls[0], 'limit')).toEqual(['limit', LIMITS.glasses]);
+    expect(calls[0].steps.map(([name]) => name)).toEqual(['select', 'gte', 'order', 'limit']);
+  });
+
+  it('says when the limit was reached', async () => {
+    answer = { data: [{}, {}], error: null };
+    expect((await fetchGlassesDiag({ limit: 2, now: NOW })).truncated).toBe(true);
+  });
+
+  it('tells a read that was refused (migration 033 missing) and a table that is not there from any other failure', async () => {
+    answer = { data: null, error: { code: '42501', message: 'permission denied for table glasses_diag' } };
+    expect(await fetchGlassesDiag({ now: NOW })).toMatchObject({ data: [], refused: true, missing: false, error: 'permission denied for table glasses_diag' });
+    answer = { data: null, error: { code: 'PGRST205', message: 'not found' } };
+    expect(await fetchGlassesDiag({ now: NOW })).toMatchObject({ refused: false, missing: true });
+    answer = { data: null, error: { message: 'fetch failed' } };
+    expect(await fetchGlassesDiag({ now: NOW })).toMatchObject({ refused: false, missing: false, error: 'fetch failed' });
   });
 });

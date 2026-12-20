@@ -1,10 +1,10 @@
 // What the admin console reads and writes. Every read names its columns and is bounded: nothing here
 // fetches a whole table. An admin sees these rows through row level security (profiles, trips,
-// itinerary_days, app_logs, generation_jobs); llm_usage has no policy for anyone and is not read.
+// itinerary_days, app_logs, generation_jobs, glasses_diag); llm_usage has no policy for anyone and is not read.
 import { supabase, getUser } from '../lib/supabase.js';
 
 /** The most rows one request asks for. 1,000 is also the cap of the API. */
-export const LIMITS = Object.freeze({ people: 1000, trips: 1000, jobs: 200, facts: 1000, logs: 50, personLogs: 8 });
+export const LIMITS = Object.freeze({ people: 1000, trips: 1000, jobs: 200, facts: 1000, logs: 50, personLogs: 8, glasses: 500 });
 
 const DAY_MS = 86400000;
 const LOG_COLUMNS = 'id, level, category, message, metadata, user_id, trip_id, source, user_agent, created_at, profiles(display_name), trips(title)';
@@ -144,6 +144,25 @@ export async function fetchLogs({ level, category, source, q, userId, limit = LI
   const { data, error, count } = await query;
   const rows = data || [];
   return { data: rows, error: message(error), count: Number.isFinite(count) ? count : offset + rows.length };
+}
+
+/**
+ * The batches the glasses plugin sent in the last `days` days (table glasses_diag), newest first,
+ * `limit` at most. An admin reads them through the policy of migration 033; before it is applied
+ * the read is refused (`refused`), and before migration 032 the table is not there (`missing`).
+ * The rows are unauthenticated input: whoever holds a calendar link can post one.
+ */
+export async function fetchGlassesDiag({ days = 14, limit = LIMITS.glasses, now = Date.now() } = {}) {
+  const { data, error } = await supabase
+    .from('glasses_diag')
+    .select('id, created_at, user_id, ver, sid, seq, env, events')
+    .gte('created_at', new Date(now - days * DAY_MS).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  const rows = data || [];
+  const code = String(error?.code ?? '');
+  return { data: rows, limit, truncated: rows.length >= limit, error: message(error), refused: code === '42501', missing: code === '42P01' || code === 'PGRST205' };
 }
 
 /** How many admins there are right now, read fresh; null when it could not be read. */

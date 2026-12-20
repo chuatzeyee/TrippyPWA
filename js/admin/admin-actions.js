@@ -10,6 +10,7 @@ import { displayName, logJson } from './admin-format.js';
 import { roleChange } from './admin-people.js';
 import { deletePrompt, retryPrompt, tripTitle } from './admin-trips.js';
 import { purgePrompt } from './admin-logs.js';
+import { launchJson, summaryText } from './admin-glasses-timeline.js';
 
 const COPIED_MS = 2000;
 
@@ -134,5 +135,27 @@ export async function copyLog(page, logId) {
     if (!page.alive || page.activity.copiedId !== logId) return;
     page.activity = { ...page.activity, copiedId: null };
     page.patch(['logs-results']);
+  }, COPIED_MS);
+}
+
+/** Copies one launch of the glasses plugin, as a plain text summary or as JSON, and says so on the button. */
+export async function copyLaunch(page, launchId, kind) {
+  const launch = page.glasses.launches.find((row) => row.id === launchId);
+  if (!launch) return;
+  try {
+    await navigator.clipboard.writeText(kind === 'json' ? launchJson(launch) : summaryText(launch));
+  } catch {
+    showToast('The launch could not be copied. Your browser did not allow it.', 'error');
+    return;
+  }
+  if (!page.alive) return;
+  const mark = `${kind}:${launchId}`;
+  page.glasses = { ...page.glasses, copied: mark };
+  page.patch(['glasses-results']);
+  clearTimeout(page.copiedTimer);
+  page.copiedTimer = setTimeout(() => {
+    if (!page.alive || page.glasses.copied !== mark) return;
+    page.glasses = { ...page.glasses, copied: null };
+    page.patch(['glasses-results']);
   }, COPIED_MS);
 }

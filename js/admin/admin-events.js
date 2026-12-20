@@ -4,12 +4,15 @@ import { showToast } from '../components/toast.js';
 import { scrollBehavior } from '../lib/motion.js';
 import { toggleSort } from './admin-filters.js';
 import { SECTIONS } from './admin-parts.js';
-import { changeRole, copyLog, deleteTrip, purgeLogs, retryTrip } from './admin-actions.js';
+import { GLASSES_NO_FILTER, glassesChipValue } from './admin-glasses.js';
+import { changeRole, copyLaunch, copyLog, deleteTrip, purgeLogs, retryTrip } from './admin-actions.js';
 
 const SEARCH_WAIT_MS = 350;
 const MARK_MS = 2400;
 const LOG_CHIPS = Object.freeze({ 'log-level': 'level', 'log-category': 'category', 'log-source': 'source' });
-const FIRST_DIR = Object.freeze({ trips: 'desc', joined: 'desc', active: 'desc', created: 'desc', dates: 'desc', days: 'desc' });
+const GLASSES_CHIPS = Object.freeze({ 'gl-verdict': 'verdict', 'gl-person': 'person', 'gl-version': 'version', 'gl-system': 'system' });
+const GLASSES_REGIONS = Object.freeze(['glasses-summary', 'glasses-chips', 'glasses-results']);
+const FIRST_DIR = Object.freeze({ trips: 'desc', joined: 'desc', active: 'desc', created: 'desc', dates: 'desc', days: 'desc', time: 'desc', duration: 'desc', hidden: 'desc' });
 
 function rowOf(page, id) {
   return id ? page.root.querySelector(`[data-adm-row="${CSS.escape(id)}"]`) : null;
@@ -65,11 +68,17 @@ function onChip(page, name, value) {
     page.activity = { ...page.activity, [LOG_CHIPS[name]]: value, openId: null };
     page.patch(['logs-chips']);
     page.reloadLogs();
+  } else if (Object.hasOwn(GLASSES_CHIPS, name)) {
+    page.glasses = { ...page.glasses, [GLASSES_CHIPS[name]]: name === 'gl-verdict' ? value : glassesChipValue(value) };
+    page.patch(GLASSES_REGIONS);
+  } else if (name === 'gl-mode') {
+    page.glasses = { ...page.glasses, mode: value === 'all' ? 'all' : 'key' };
+    page.patch(['glasses-results']);
   }
 }
 
 function onSort(page, table, key) {
-  if (table !== 'people' && table !== 'trips') return;
+  if (table !== 'people' && table !== 'trips' && table !== 'glasses') return;
   page[table] = { ...page[table], sort: toggleSort(page[table].sort, key, FIRST_DIR[key] ?? 'asc') };
   page.patch([`${table}-results`]);
 }
@@ -87,6 +96,9 @@ function clearFilters(page) {
     page.activity = { ...page.activity, q: '', level: 'all', category: 'all', source: 'all' };
     page.patch(['logs-chips']);
     page.reloadLogs();
+  } else if (page.section === 'glasses') {
+    page.glasses = { ...page.glasses, ...GLASSES_NO_FILTER };
+    page.patch(GLASSES_REGIONS);
   }
   field?.focus({ preventScroll: true });
 }
@@ -114,6 +126,13 @@ function onAction(page, action, id) {
     case 'more-logs': page.loadLogs({ reset: false }); break;
     case 'reload-logs': page.reloadLogs(); break;
     case 'purge-logs': purgeLogs(page); break;
+    case 'toggle-launch':
+      page.glasses = { ...page.glasses, openId: page.glasses.openId === id ? null : id, mode: 'key', copied: null };
+      page.patch(['glasses-results']);
+      break;
+    case 'copy-launch': copyLaunch(page, id, 'summary'); break;
+    case 'copy-launch-json': copyLaunch(page, id, 'json'); break;
+    case 'reload-glasses': page.reloadGlasses(); break;
     default: break;
   }
 }
@@ -125,6 +144,9 @@ function onSearch(page, name, value) {
   } else if (name === 'trips') {
     page.trips = { ...page.trips, q: value };
     page.patch(['trips-results']);
+  } else if (name === 'glasses') {
+    page.glasses = { ...page.glasses, q: value };
+    page.patch(['glasses-summary', 'glasses-results']);
   } else if (name === 'logs') {
     page.activity = { ...page.activity, q: value, openId: null };
     clearTimeout(page.searchTimer);
@@ -177,7 +199,7 @@ export function bindEvents(page) {
   }, sig);
 
   root.addEventListener('change', (event) => {
-    if (event.target.matches?.('[data-adm-auto]')) page.setAuto(event.target.checked);
+    if (event.target.matches?.('[data-adm-auto]')) page.setAuto(event.target.checked, event.target.dataset.admAuto || 'activity');
   }, sig);
 
   root.addEventListener('keydown', (event) => onTabKey(page, event), sig);

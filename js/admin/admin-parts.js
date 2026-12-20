@@ -11,6 +11,7 @@ export const SECTIONS = Object.freeze([
   Object.freeze({ key: 'people', label: 'People' }),
   Object.freeze({ key: 'trips', label: 'Trips' }),
   Object.freeze({ key: 'activity', label: 'Activity' }),
+  Object.freeze({ key: 'glasses', label: 'Glasses' }),
 ]);
 
 export const isSection = (key) => SECTIONS.some((section) => section.key === key);

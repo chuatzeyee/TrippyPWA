@@ -1,6 +1,6 @@
 // The Admin route: an operator's console over what an admin can already read. This file loads the
 // data, keeps the state of the page and draws it; the markup of each section is its own file
-// (admin-overview.js, admin-people.js, admin-trips.js, admin-logs.js), the numbers are pure
+// (admin-overview.js, admin-people.js, admin-trips.js, admin-logs.js, admin-glasses.js), the numbers are pure
 // (admin-stats.js, admin-filters.js, admin-format.js), what a click does is admin-events.js and
 // admin-actions.js.
 import '../views/shared/styles.js';
@@ -8,17 +8,20 @@ import { onRouteLeave } from '../router.js';
 import { getUser } from '../lib/supabase.js';
 import { logger } from '../lib/logger.js';
 import { showToast } from '../components/toast.js';
-import { adminStatus, fetchErrorCounts, fetchGenerationJobs, fetchLogFacts, fetchLogs, fetchPeople, fetchTrips, LIMITS } from '../data/admin-repository.js';
+import { adminStatus, fetchErrorCounts, fetchGenerationJobs, fetchGlassesDiag, fetchLogFacts, fetchLogs, fetchPeople, fetchTrips, LIMITS } from '../data/admin-repository.js';
 import { statusLine } from './admin-stats.js';
 import { deniedPageHtml, failedPageHtml, headHtml, isSection, loadingPageHtml, tabsHtml } from './admin-parts.js';
 import { overviewHtml } from './admin-overview.js';
 import { peopleHtml } from './admin-people.js';
 import { tripsHtml } from './admin-trips.js';
 import { AUTO_REFRESH_MS, activityHtml } from './admin-logs.js';
+import { GLASSES_REFRESH_MS, glassesHtml, glassesState } from './admin-glasses.js';
+import { groupLaunches } from './admin-glasses-model.js';
 import { bindEvents } from './admin-events.js';
 
 const SECTION_KEY = 'trippy-admin-section';
-const SECTION_HTML = Object.freeze({ overview: overviewHtml, people: peopleHtml, trips: tripsHtml, activity: activityHtml });
+const GLASSES_REGIONS = Object.freeze(['glasses-summary', 'glasses-chips', 'glasses-results']);
+const SECTION_HTML = Object.freeze({ overview: overviewHtml, people: peopleHtml, trips: tripsHtml, activity: activityHtml, glasses: glassesHtml });
 
 /** The one mounted page, or null. */
 let mounted = null;
@@ -57,8 +60,12 @@ function createPage(app) {
     people: { q: '', chip: 'all', sort: { key: 'joined', dir: 'desc' }, openId: null, detail: null },
     trips: { q: '', status: 'all', sort: { key: 'created', dir: 'desc' }, focusId: null },
     activity: { level: 'all', category: 'all', source: 'all', q: '', logs: [], count: 0, status: 'idle', error: '', openId: null, auto: false, loadingMore: false, copiedId: null },
+    glasses: glassesState(),
     logSerial: 0,
+    glassesSerial: 0,
+    glassesPending: 0,
     autoTimer: null,
+    glassesTimer: null,
     searchTimer: null,
     copiedTimer: null,
   };
@@ -69,6 +76,7 @@ function teardown(page) {
   page.alive = false;
   page.abort.abort();
   clearInterval(page.autoTimer);
+  clearInterval(page.glassesTimer);
   clearTimeout(page.searchTimer);
   clearTimeout(page.copiedTimer);
   page.offLeave?.();
@@ -77,7 +85,7 @@ function teardown(page) {
 
 /** What the section builders read: the state of the page with the clock of this draw. */
 function viewModel(page) {
-  return { now: new Date(), meId: page.meId, data: page.data, busyTrips: page.busyTrips, people: page.people, trips: page.trips, activity: page.activity };
+  return { now: new Date(), meId: page.meId, data: page.data, busyTrips: page.busyTrips, people: page.people, trips: page.trips, activity: page.activity, glasses: page.glasses };
 }
 
 function pageInner(page) {
@@ -167,7 +175,50 @@ async function loadPersonLogs(page, personId) {
   if (page.section === 'people') patch(page, ['people-results']);
 }
 
-function setAuto(page, on) {
+/** Reads the batches of the glasses plugin and groups them into launches. `quiet` keeps the page as it is meanwhile. */
+async function loadGlasses(page, { quiet = false } = {}) {
+  if (!page.alive) return;
+  const serial = ++page.glassesSerial;
+  page.glassesPending += 1;
+  if (!quiet || page.glasses.status !== 'ready') {
+    page.glasses = { ...page.glasses, status: 'loading', error: '' };
+    if (page.section === 'glasses') patch(page, GLASSES_REGIONS);
+  }
+  let result;
+  try {
+    result = await fetchGlassesDiag();
+  } catch (err) {
+    result = { data: [], error: err?.message || 'The request failed.' };
+  }
+  page.glassesPending -= 1;
+  if (!page.alive || serial !== page.glassesSerial) return;
+  const held = page.glasses;
+  if (result.error) {
+    logger.warn('data', 'Admin glasses diagnostics could not be loaded', { error: result.error });
+    if (quiet && held.status === 'ready') return;
+    page.glasses = { ...held, status: result.refused ? 'refused' : result.missing ? 'missing' : 'error', error: 'Check your connection, then try again.', launches: [], batches: 0 };
+  } else {
+    const launches = groupLaunches(result.data);
+    const openId = launches.some((launch) => launch.id === held.openId) ? held.openId : null;
+    page.glasses = { ...held, status: 'ready', error: '', launches, batches: result.data.length, truncated: result.truncated === true, limit: result.limit ?? LIMITS.glasses, openId };
+  }
+  if (page.section === 'glasses') patch(page, GLASSES_REGIONS);
+}
+
+function setGlassesAuto(page, on) {
+  clearInterval(page.glassesTimer);
+  page.glassesTimer = null;
+  page.glasses = { ...page.glasses, auto: on };
+  if (!on) return;
+  page.glassesTimer = setInterval(() => {
+    // A read still under way is left to finish: on a slow line a new one each tick would supersede it for ever.
+    if (page.section !== 'glasses' || document.hidden || !isOnline() || page.glassesPending > 0) return;
+    loadGlasses(page, { quiet: true });
+  }, GLASSES_REFRESH_MS);
+}
+
+function setAuto(page, on, section = 'activity') {
+  if (section === 'glasses') { setGlassesAuto(page, on); return; }
   clearInterval(page.autoTimer);
   page.autoTimer = null;
   page.activity = { ...page.activity, auto: on };
@@ -184,6 +235,7 @@ function setSection(page, key) {
   storeSection(key);
   redraw(page);
   if (key === 'activity' && page.activity.status === 'idle') loadLogs(page);
+  if (key === 'glasses' && page.glasses.status === 'idle') loadGlasses(page);
 }
 
 /** Reads everything the page shows. False when nothing at all could be read. */
@@ -225,6 +277,7 @@ async function refresh(page) {
   }
   if (page.activity.status !== 'idle') loadLogs(page, { reset: true, quiet: page.activity.logs.length > 0 });
   if (page.people.openId) loadPersonLogs(page, page.people.openId);
+  if (page.glasses.status !== 'idle') loadGlasses(page, { quiet: true });
 }
 
 function showStatic(page, html) {
@@ -262,9 +315,11 @@ export async function renderAdminDashboard() {
   page.loadLogs = (opts) => loadLogs(page, opts);
   page.loadPersonLogs = (id) => loadPersonLogs(page, id);
   page.setSection = (key) => setSection(page, key);
-  page.setAuto = (on) => setAuto(page, on);
+  page.setAuto = (on, section) => setAuto(page, on, section);
+  page.reloadGlasses = () => loadGlasses(page);
   page.refresh = () => refresh(page);
   redraw(page);
   bindEvents(page);
   if (page.section === 'activity') loadLogs(page);
+  if (page.section === 'glasses') loadGlasses(page);
 }

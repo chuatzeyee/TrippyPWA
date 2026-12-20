@@ -37,11 +37,12 @@ describe('page frame', () => {
     expect(html).toMatch(/data-adm-action="reload"[^>]* disabled/);
   });
 
-  it('draws four tabs with one selected and reachable', () => {
+  it('draws five tabs with one selected and reachable', () => {
     const html = tabsHtml('trips', { people: 4, trips: 6 });
-    expect(count(html, 'role="tab"')).toBe(4);
+    expect(count(html, 'role="tab"')).toBe(5);
+    expect(html).toContain('id="adm-tab-glasses"');
     expect(html).toMatch(/id="adm-tab-trips" aria-selected="true" aria-controls="adm-panel" tabindex="0"/);
-    expect(count(html, 'tabindex="-1"')).toBe(3);
+    expect(count(html, 'tabindex="-1"')).toBe(4);
     expect(tabsHtml('nope')).not.toContain('aria-selected="true"');
   });
 
