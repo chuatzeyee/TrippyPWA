@@ -92,11 +92,15 @@ async function main() {
     deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     backup: ownStorage(),
     version: typeof __PLUGIN_VERSION__ === 'string' ? __PLUGIN_VERSION__ : '',
+    // For Diagnostics alone, and only once it is switched on (diag.js): what the WebView says of itself.
+    nav: window.navigator, sdk: typeof __SDK_VERSION__ === 'string' ? __SDK_VERSION__ : '',
+    // Whether this page is in front of the phone: the Even app gives a position only then (app-sight.js).
+    sight: { visible: () => document.visibilityState === 'visible', listen: (heard) => { document.addEventListener('visibilitychange', heard); } },
     onChange: (status) => draw(status),
   });
   draw = bindPhone(app);
   // Opened again from the phone or the glasses menu while this page was kept alive.
-  bridge.onLaunch(() => { app.reopen(); });
+  bridge.onLaunch((source) => { app.reopen(source); });
   // Known before the first picture is painted: a page is never drawn in one face and then the other
   // unless the font was slower than its limit.
   app.setFace((await face) || lateFace);
@@ -105,10 +109,10 @@ async function main() {
   setInterval(() => { app.tick(); }, TICK_MS);
   if (import.meta.env.DEV) {
     // Development only, for the simulator's automation, which cannot press the phone page:
-    // ?link=<code> links without typing, ?rail= ?tapGap= ?dim= ?location= ?directions= set a setting, ?probe starts the
+    // ?link=<code> links without typing, ?rail= ?tapGap= ?dim= ?location= ?directions= ?diagnostics= set a setting, ?probe starts the
     // Display test, ?show=<id> scrolls the phone page to a part. A built plugin has no such door.
     const seed = new URLSearchParams(window.location.search);
-    for (const name of ['rail', 'tapGap', 'dim', 'location', 'directions']) if (seed.has(name)) await app.setSetting(name, seed.get(name));
+    for (const name of ['rail', 'tapGap', 'dim', 'location', 'directions', 'diagnostics']) if (seed.has(name)) await app.setSetting(name, seed.get(name));
     if (seed.get('link')) await app.link(seed.get('link'));
     if (seed.has('probe')) await app.startProbe();
     if (seed.has('show')) document.getElementById(seed.get('show'))?.scrollIntoView();

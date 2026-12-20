@@ -14,6 +14,8 @@
 //     under the rule Board, Toward and Alight with their station codes (To, Then, At for a walk or
 //     a change).
 // The header of these pages has no plane: the page word stands at the far left, as on the Menu.
+// No position or Weak signal while the phone page is out of sight and no reading is held
+// (transit.phone, from app-route.js) says first where one comes from: Phone, Open Even app.
 // Every time is the timetable's, and the footer says so. Labelled facts only; every text is fitted
 // here, a line of facts by whole facts (facts-fit.js): a time that does not fit in its long form
 // stands in its short one ("1:05 h"), and a fact that still has no room is left out whole.
@@ -56,7 +58,8 @@ function stateRows(view) {
   if (transit.state === 'ready' || transit.state === 'asking') return [...away, ...SENDS];
   if (transit.state === 'far') return [...away, { label: R.limit, value: R.limitDrive }];
   if (transit.state === 'busy') return [{ label: R.limit, value: transit.busy?.limit ?? '' }, { label: R.again, value: transit.busy?.again ?? '' }, ...wait].filter((pair) => pair.value);
-  const lead = transit.state === 'failed' ? [{ label: R.service, value: R.noAnswer }] : [];
+  const blind = transit.phone === true && (transit.state === 'no-position' || transit.state === 'weak');
+  const lead = transit.state === 'failed' ? [{ label: R.service, value: R.noAnswer }] : blind ? [{ label: WORDS.phone, value: WORDS.openEven }] : [];
   const plan = PLANNED.has(transit.state) ? planRows(view.plan) : [];
   return [...lead, ...plan.slice(0, Math.max(0, GRID.lines - lead.length - wait.length)), ...wait];
 }

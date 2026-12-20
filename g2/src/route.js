@@ -15,6 +15,8 @@
 // along it the wearer is. It reaches no storage, no status, no phone page and no log. It is dropped
 // after an hour, by an Ask (for this or another stop), on arrival and by `drop` (the page closed,
 // Unlink, Location or Directions switched off, another trip), and when the stop moved in the plan.
+// A page that says No position or Weak signal is judged again when a reading comes (`rejudge`, 1.1.9):
+// on the phone alone. It sends nothing: the page offers Ask again, and the tap is still the one way.
 // Progress along the route is worked out here from each reading (hud-route-progress.js); no
 // reading is sent for it.
 import { ROUTE_LIMITS as L, buildRoute, askCheck } from '../../js/lib/hud-route.js';
@@ -45,8 +47,9 @@ const targetOf = (given) => ({ tripId: given.tripId, key: given.key, opt: given.
  * @param {(codePoint: number) => boolean} given.hasGlyph  the glyph test of the glasses font
  * @param {() => void} [given.onChange]    the state changed: draw again
  * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
+ * @param {(kind: string, data: object) => void} [given.note]  Diagnostics (diag.js): the state said and the facts behind it, never a place
  */
-export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute, hasGlyph, onChange = () => {}, onUnlinked = () => {} }) {
+export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute, hasGlyph, onChange = () => {}, onUnlinked = () => {}, note = () => {} }) {
   let held = null;        // { tripId, key, to, askedAt, route, prog, progAt }
   let view = null;        // the stop of the Route page now up: { tripId, key, to, state }
   let flying = null;      // the stop an answer is on its way for
@@ -63,7 +66,10 @@ export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute,
   };
   // A state for the stop asked for, when the Route page still shows that stop.
   // `againAt`: when a busy function said it may be asked again and which limit it reached ({ at: epoch ms, limit }), else null.
-  const say = (target, state, againAt = null) => { if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
+  const say = (target, state, againAt = null) => { note('route.state', { state }); if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
+
+  // Whether a route to a target may be asked for from a reading, decided on the phone. A stop with no planned way is walked to only when it is a sane walk from there.
+  const judgeFor = (target) => (from, nowAge) => askCheck({ fix: from, to: target.to, nowAge, byName: Boolean(target.board), roughM: L.fixRoughFarM, maxM: target.maxM ?? (target.opt === null ? WALK_SANE_M : target.mode === 'drive' ? L.driveMaxM : L.walkMaxM) });
 
   // Where a route starts when the phone has no reading good enough: the last good one of the hour,
   // else the stop before in the plan (which sends no position of the phone at all). As in transit.js.
@@ -103,12 +109,12 @@ export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute,
       if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
       // The reading may come late: nothing is sent once the page that was tapped is no longer up.
       if (mine !== epoch || !view || !sameStop(view, target)) return false;
-      const judge = (from, nowAge) => askCheck({ fix: from, to: target.to, nowAge, byName: Boolean(target.board), roughM: L.fixRoughFarM, maxM: target.maxM ?? (target.opt === null ? WALK_SANE_M : target.mode === 'drive' ? L.driveMaxM : L.walkMaxM) });
-      // A stop with no planned way is walked to only when it is a sane walk from here.
+      const judge = judgeFor(target);
       const check = judge(at, at?.ageMs ?? Infinity);
       // A phone too far from the stop (the plan looked at from home) starts from the stop before as well.
       const others = ['no-position', 'weak', 'far'].includes(check) ? elsewhere(target) : [];
       const usable = others.find((other) => judge({ ...other.point, accuracy: null }, 0) === 'ok') ?? null;
+      note('route.check', { check, fix: Boolean(at), ageMs: at?.ageMs ?? null, accM: at?.accuracy ?? null, lastAgeMs: last()?.ageMs ?? null, prior: Boolean(target.prior), used: usable ? usable.origin.kind : check === 'ok' ? 'fix' : 'none' });
       // A refusal on the phone shows as itself, also over a route that was held for this stop.
       if (check !== 'ok' && !usable) { if (held && sameStop(held, target)) held = null; say(target, check); return false; }
       const from = usable ? { ...usable.point, accuracy: null, heading: null, ageMs: 0 } : at;
@@ -116,9 +122,11 @@ export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute,
       lastAskAt = now();
       sent = true;
       const answer = await fetchRoute({ from: { lat: from.lat, lng: from.lng }, to: target.board ? null : { lat: target.to.lat, lng: target.to.lng }, board: target.board, mode: target.mode });
+      note('route.answer', { out: answer?.kind ?? 'none', reason: answer?.reason ?? null });
       if (mine === epoch) take(target, answer, from, usable?.origin ?? null);
       return true;
-    } catch {
+    } catch (error) {
+      note('route.answer', { out: 'threw', error });
       if (mine === epoch) say(target, 'failed');
       return sent;
     } finally {
@@ -145,6 +153,18 @@ export function createRoute({ now, fix, last = () => null, readOnce, fetchRoute,
       const prog = progress(held.route, at, held.prog);
       if (prog.state === 'arrived') { held = null; view = { ...view, state: 'arrived' }; return; }
       held = { ...held, prog, progAt: now() - at.ageMs };
+    },
+    /**
+     * A reading came. A page that said No position or Weak signal for want of one is judged again,
+     * on the phone alone: it reads Ready (the tap asks), or Here, Too far or Weak signal. Nothing is sent.
+     */
+    rejudge() {
+      if (!view || flying || !['no-position', 'weak'].includes(view.state)) return;
+      const at = fix();
+      const check = judgeFor(view)(at, at?.ageMs ?? Infinity);
+      if (check === 'no-position' || check === view.state) return;
+      view = { ...view, state: check === 'ok' ? 'ready' : check, againAt: null };
+      note('route.state', { state: view.state });
     },
     /** Another trip is shown: a route of the trip before is dropped. */
     keepTrip(tripId) { if (held && held.tripId !== tripId) held = null; },

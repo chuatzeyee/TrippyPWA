@@ -2,7 +2,7 @@
 // trips go in, the trip to show comes out. Automatic unless the owner chose one: a pin (kept in
 // storage) lasts until that trip ends or leaves the list; a trip that has already ended can only be
 // looked at for the session (kept in memory), since a pin on it would end at once.
-import { autoTripId, tripEnded } from '../../js/lib/hud-trips.js';
+import { autoTripId, tripEnded, tripRows } from '../../js/lib/hud-trips.js';
 import { tripZone } from '../../js/lib/trip-status.js';
 
 const SLOT_KEYS = Object.freeze(['a', 'b']);
@@ -48,6 +48,24 @@ export function knownTrips(list, slots) {
   const listed = entriesOf(list);
   const ids = new Set(listed.map((entry) => entry.id));
   return [...listed, ...SLOT_KEYS.map((key) => slots[key]).filter((record) => record && !ids.has(record.id)).map(entryOfTrip)];
+}
+
+/**
+ * The rows of the Trips list on the glasses. Offline (the last read failed) a trip that is not
+ * stored cannot be opened; without a link, or with one refused, there are none.
+ * @param {object} st    the state of data.js: link, refused, list, slots, syncFailed
+ * @param {{ now: number, deviceZone: string }} when
+ * @param {string|null} shownId  the trip on the glasses
+ */
+export function listRows(st, when, shownId) {
+  if (!st.link || st.refused) return [];
+  return tripRows({ trips: knownTrips(st.list, st.slots), ...when, shownId, storedIds: storedIds(st.slots), offline: st.syncFailed });
+}
+
+/** The same rows for the picker of the phone page, always by date: no row moves under the finger. */
+export function pickerRows(st, when, rows) {
+  const order = tripRows({ trips: knownTrips(st.list, st.slots), ...when }).map((row) => row.id);
+  return [...rows].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 
 /** Whether a pin still stands: its trip is in the list and has not ended in its own zone. */

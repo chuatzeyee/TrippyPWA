@@ -8,7 +8,8 @@
 // such a screen stays up (app.js says when that is). One request at a time, single readings only.
 // The one stream: while the Route page is up (app-route.js says when), the host is asked for a
 // reading every few seconds, and the stream is stopped the moment that page is left. Nothing runs
-// on any other screen, in the background or after the page closes. A stream that falls silent is
+// on any other screen, in the background or after the page closes (but for the held stream of
+// Diagnostics, below). A stream that falls silent is
 // looked after from the tick of the plugin (watchdog), never by a timer of this file. A phone that
 // stands still may give no stream reading at all: the single reading the watchdog asks for then
 // counts as heard, so a still stream is asked about every half minute and never started anew.
@@ -20,6 +21,15 @@
 // An answer that comes after the guard is still kept (the wearer may take longer than that over the
 // phone's permission prompt). The gap to the next request counts from the end of the last one, so
 // a slow reading is never followed by another at once.
+// Whether the phone page is in front comes in as `hidden` (1.1.9). A host may give nothing to a page
+// that is not in front (iOS answers null after two seconds): a request that began hidden and gave
+// nothing does not hold back the next one asked while the page is in front.
+// A second stream may be wished for (`hold`, an experiment of Diagnostics, app-sight.js). One stream
+// runs at a time: the wish of the Route page wins while it stands, and the held one comes back after
+// it. The watchdog leaves a held stream alone and counts its readings instead, once a minute.
+// Diagnostics: `note` (optional, handed in: this file still imports nothing) is told what was
+// asked, skipped, kept or thrown away and why. It is never told a reading: a reason, a count, a
+// time and the accuracy in metres are all it hears.
 export const ASK_GAP_MS = 60000;
 export const QUICK_GAP_MS = 5000;          // the Display test page, and the moment Location is switched on
 export const LOCATE_TIMEOUT_MS = 10000;
@@ -30,11 +40,20 @@ const numberOr = (value, ok) => (typeof value === 'number' && Number.isFinite(va
 // What a reading of the host holds that is used: the point, and how good it is. null for no point
 // (0,0 is the host's or the plan's "unset", never a place).
 function readingOf(answer) {
-  if (!answer || typeof answer !== 'object') return null;
+  if (flawOf(answer) === 'not-object') return null;
   const lat = numberOr(answer.latitude, (value) => Math.abs(value) <= 90);
   const lng = numberOr(answer.longitude, (value) => Math.abs(value) <= 180);
   if (lat === null || lng === null || (lat === 0 && lng === 0)) return null;
   return { lat, lng, accuracy: numberOr(answer.accuracy, (value) => value >= 0), heading: numberOr(answer.heading, () => true) };
+}
+
+// Why an answer is no point, for Diagnostics: '' when it is one.
+function flawOf(answer) {
+  if (!answer || typeof answer !== 'object') return 'not-object';
+  const { latitude, longitude } = answer;
+  if (![latitude, longitude].every((value) => typeof value === 'number' && Number.isFinite(value))) return 'not-number';
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return 'range';
+  return latitude === 0 && longitude === 0 ? 'zero' : '';
 }
 
 /**
@@ -45,11 +64,14 @@ function readingOf(answer) {
  * @param {(kept: boolean) => void} [given.onFix]  called when a request ended, with whether a reading was kept
  * @param {(listener: Function, options: object) => void} [given.watch]  start the stream of the host (bridge.js)
  * @param {() => void} [given.unwatch]  stop it
+ * @param {(kind: string, data: object) => void} [given.note]  Diagnostics (diag.js): what happened, never a reading
+ * @param {() => boolean} [given.hidden]  whether the phone page is known to be out of sight
  */
 // The roughest reading a drive or a journey by public transport starts from (ROUTE_LIMITS.fixRoughFarM; this file imports nothing).
 const GOOD_M = 500;
+const COUNT_MS = 60000;   // a held stream says how many readings it heard, this often at most
 
-export function createPosition({ locate, now, wait, onFix = () => {}, watch = null, unwatch = null }) {
+export function createPosition({ locate, now, wait, onFix = () => {}, watch = null, unwatch = null, note = () => {}, hidden = () => false }) {
   let on = false;
   let held = null;           // { lat, lng, accuracy, heading, at }
   let good = null;           // the last reading good to GOOD_M, kept when later ones are rougher (indoors)
@@ -60,9 +82,20 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
   let asking = null;
   let ended = false;         // a request has ended since switching on (or a drop)
   let round = 0;             // a drop or a switch starts a new round: an answer of an older one is thrown away
-  let streaming = null;      // the options of the stream while it runs
+  let streaming = null;      // the options of the stream while it runs: the wish of the Route page, else the held one
+  let routeWish = null;      // what the Route page wishes for (stream)
+  let holdWish = null;       // what is wished for beside it (hold)
+  let gentle = false;        // the stream that runs is the held one
+  let started = null;        // whether the host said the stream started; null until it answers
+  let visN = 0;              // readings of the stream heard with the phone page in front, and out of sight
+  let hidN = 0;
+  let countedAt = 0;
+  let vain = false;          // the last request began out of sight and gave nothing
   let heardAt = null;        // when the stream started or last gave a reading
   let listening = 0;         // raised by every start and stop: a listener of an older stream is deaf
+  let skipped = '';          // why the last ask was skipped: the same reason is noted once
+  let heardN = 0;            // readings the stream gave since it started, and how many were kept
+  let keptN = 0;
 
   function drop() {
     held = null;
@@ -71,6 +104,7 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
     firstAskAt = null;
     firstFixMs = null;
     ended = false;
+    vain = false;
     round += 1;
   }
 
@@ -90,7 +124,13 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
   function take(answer) {
     if (!on || !streaming) return false;
     firstAskAt ??= now();
-    if (!keep(answer, round)) return false;
+    const kept = keep(answer, round);
+    // The first reading of a stream is noted, the rest are counted (stream.stop says how many).
+    if (heardN === 0) note('stream.first', { kept, why: flawOf(answer), ms: now() - heardAt });
+    heardN += 1;
+    if (hidden()) hidN += 1; else visN += 1;
+    if (!kept) return false;
+    keptN += 1;
     heardAt = now();
     onFix(true);
     return true;
@@ -99,17 +139,41 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
     listening += 1;
     const mine = listening;
     heardAt = now();
-    try { watch((answer) => { if (mine === listening) take(answer); }, streaming); } catch { /* a host without a stream */ }
+    heardN = 0;
+    keptN = 0;
+    visN = 0;
+    hidN = 0;
+    started = null;
+    countedAt = heardAt;
+    const tell = (kind, data) => { if (mine === listening && kind === 'stream.start') started = data?.started === true; note(kind, data); };
+    try { watch((answer) => { if (mine === listening) take(answer); }, streaming, tell); } catch (error) { note('stream.start', { error }); }
   }
+  const count = () => { countedAt = now(); note('stream.count', { heard: heardN, visN, hidN }); };
   function stopStream() {
     listening += 1;
+    if (gentle) count();
+    note('stream.stop', { heard: heardN, kept: keptN });
     try { unwatch?.(); } catch { /* nothing to stop */ }
   }
+  // One stream at a time: the wish of the Route page, else the held one. A change of wish stops the one and starts the other.
+  function arrange() {
+    const next = routeWish ?? holdWish;
+    if (next === streaming) return;
+    if (streaming) stopStream();
+    streaming = next;
+    gentle = next !== null && next === holdWish;
+    if (next) startStream();
+  }
+  const wishOf = (flag, options) => (on && flag === true && typeof watch === 'function' ? { ...options } : null);
   function stream(flag, options = {}) {
-    const want = on && flag === true && typeof watch === 'function';
-    if (want === Boolean(streaming)) return;
-    streaming = want ? { ...options } : null;
-    if (want) startStream(); else stopStream();
+    if ((flag === true) === Boolean(routeWish)) return;
+    routeWish = wishOf(flag, options);
+    arrange();
+  }
+  function hold(flag, options = {}) {
+    if ((flag === true) === Boolean(holdWish)) return;
+    holdWish = wishOf(flag, options);
+    arrange();
   }
 
   // A single reading kept while the stream runs: the phone answers, so the stream is only still.
@@ -117,8 +181,10 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
 
   async function request() {
     const mine = round;
+    const startedAt = now();
+    const dark = hidden() === true;
     flying = true;
-    firstAskAt ??= now();
+    firstAskAt ??= startedAt;
     const LATE = {};
     let asked = null;
     let answer = null;
@@ -129,12 +195,17 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
       answer = null;
     }
     flying = false;
-    if (mine !== round) return true;
+    if (mine !== round) { note('pos.end', { kept: false, why: 'dropped' }); return true; }
     // The guard ended the wait: an answer that still comes is kept when it does.
-    if (answer === LATE) asked.then((late) => { if (keep(late, mine)) { heard(); onFix(true); } });
+    if (answer === LATE) {
+      note('pos.guard', { ms: GUARD_MS });
+      asked.then((late) => { const keptLate = keep(late, mine); note('pos.late', { kept: keptLate, why: mine === round ? flawOf(late) : 'dropped' }); if (keptLate) { heard(); onFix(true); } });
+    }
     endedAt = now();
     ended = true;
     const kept = keep(answer, mine);
+    vain = dark && !kept;
+    note('pos.end', { kept, why: answer === LATE ? 'late' : flawOf(answer), ms: endedAt - startedAt, accM: kept ? held.accuracy : null });
     if (kept) heard();
     onFix(kept);
     return true;
@@ -144,7 +215,7 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
     /** Switch Location on or off. Off forgets the reading. */
     enable(flag) {
       if (on === (flag === true)) return;
-      if (flag !== true) stream(false);
+      if (flag !== true) { routeWish = null; holdWish = null; arrange(); }
       on = flag === true;
       drop();
     },
@@ -153,6 +224,15 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
      * one; switching Location off stops it. `options` is { intervalMs, distanceFilter }.
      */
     stream,
+    /** Stop the stream of the Route page and start it again, when it runs (the plugin came back to the front). The held one is not let in between. */
+    restart() { if (streaming && !gentle) { stopStream(); startStream(); } },
+    /**
+     * Wish for a stream beside that of the Route page, or end the wish (app-sight.js, an experiment
+     * of Diagnostics). It runs only while the Route page wishes for none: one stream at a time.
+     */
+    hold,
+    /** How the stream stands, in counts alone: for the experiment that tries one. */
+    streamed: () => ({ running: Boolean(streaming), gentle, started, heard: heardN, kept: keptN }),
     /** One reading of the stream (the listener of the host calls it; so may a development door). */
     take,
     /**
@@ -161,7 +241,9 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
      */
     watchdog(askMs, restartMs) {
       if (!streaming) return;
+      if (gentle) { if (now() - countedAt >= COUNT_MS) count(); return; }
       const quiet = now() - heardAt;
+      if (quiet >= askMs) note(quiet >= restartMs ? 'stream.restart' : 'stream.quiet', { quietMs: quiet, heard: heardN });
       if (quiet >= restartMs) { stopStream(); startStream(); } else if (quiet >= askMs) this.ask(askMs);
     },
     /**
@@ -170,7 +252,12 @@ export function createPosition({ locate, now, wait, onFix = () => {}, watch = nu
      * @returns {Promise<boolean>} whether a request was made (resolved once it has ended)
      */
     ask(gapMs = ASK_GAP_MS) {
-      if (!on || flying || (endedAt !== null && now() - endedAt < gapMs)) return Promise.resolve(false);
+      // A request that began out of sight and gave nothing is no reason to wait, once the page is in front.
+      const waits = endedAt !== null && now() - endedAt < gapMs && !(vain && hidden() !== true);
+      const why = !on ? 'off' : flying ? 'flying' : waits ? 'gap' : '';
+      if (why) { if (why !== skipped) note('pos.skip', { why }); skipped = why; return Promise.resolve(false); }
+      skipped = '';
+      note('pos.ask', { gapMs });
       asking = request();
       return asking;
     },

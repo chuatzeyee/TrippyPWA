@@ -31,7 +31,7 @@ describe('the stored state', () => {
     expect(await saveTrip(bridge, null, 'a', record(), TODAY)).toBe('full');
     expect(await saveTrip(bridge, null, 'b', record(SEOUL_ID, 2000), TODAY)).toBe('full');
     expect(await loadState(bridge, null, TODAY)).toEqual({
-      link: TOKEN, refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: false, location: false, directions: false }, choice: { v: 1, tripId: SEOUL_ID },
+      link: TOKEN, refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: false, location: false, directions: false, diagnostics: false }, choice: { v: 1, tripId: SEOUL_ID },
       list: listRecord(), slots: { a: record(), b: record(SEOUL_ID, 2000) }, migrated: false,
     });
   });
@@ -93,7 +93,7 @@ describe('the stored state', () => {
     const backup = memory(stored);
     await clearState(bridge, backup);
     expect(await loadState(bridge, backup, TODAY)).toEqual({
-      link: '', refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: true, location: false, directions: false }, choice: { v: 1, tripId: null }, list: null, slots: { a: null, b: null }, migrated: false,
+      link: '', refused: false, settings: { v: 1, rail: 'dots', tapGap: 400, dim: true, location: false, directions: false, diagnostics: false }, choice: { v: 1, tripId: null }, list: null, slots: { a: null, b: null }, migrated: false,
     });
     expect([...bridge.items.values()].join('') + [...backup.items.values()].join('')).not.toContain(TOKEN);
   });

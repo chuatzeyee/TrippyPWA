@@ -1,5 +1,5 @@
 // What the phone page says about the plugin. Pure: the labelled rows and the summary made of them,
-// the trip picker, the five settings, the Display test and the buttons that make sense, and the
+// the trip picker, the six settings, the Display test and the buttons that make sense, and the
 // words for a link or a trip that was not taken. Labelled facts first; the long texts are shown on
 // a press, a sentence to a paragraph (sentencesOf).
 
@@ -15,7 +15,10 @@ export const PHONE_WORDS = Object.freeze({
   directions: 'Directions', needsLocation: 'Needs Location',
   directionsGist: 'A route or a journey when you ask on the glasses. Asking sends where this phone is.',
   sent: 'What leaves the phone',
-  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. With no position to read, a route or a journey starts from the last one read within the hour, else from the stop before in your plan. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',
+  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. With no position to read, a route or a journey starts from the last one read within the hour, else from the stop before in your plan. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none (by the last position read within the hour when there is none to read). Not stored by Trippy.',
+  diagnostics: 'Diagnostics', forTesters: 'For testers',
+  diagnosticsGist: 'For testers. Sends Trippy how this phone answers when the glasses ask where it is.',
+  diagnosticsHelp: 'For testers of a beta, to find out why the glasses cannot tell where this phone is. Sends to Trippy how this phone answers when asked where it is (which fields it gives, whether they are numbers, the accuracy in metres), how long each answer takes, which page was up and what it read, the app and system versions and the phone model, the time zone and language of this phone and the model of the glasses. Never the place you are at, a stop or a trip. Trippy keeps it with your account for 14 days, then deletes it. Keep the glasses page open for two minutes after switching it on. With Location on too, a reading that fails is asked for again in other ways, the browser of this page included, which may ask for its own permission. With Location on it also keeps asking this phone where it is, about every 15 seconds, once this page has been in front and for as long as the glasses page is open, to see whether the phone goes on answering in a pocket. Those readings are used like any other: never stored, and sent only when you ask for a route, a start or a journey. Switching it off drops what was not yet sent.',
   // The credit the routing service and the map data ask for, in the words Geoapify asks for. Plain
   // text with the host names: a link may not open in the Even app, or may open over the plugin page.
   credit: `Powered by Geoapify (geoapify.com). Public transport by Google, Transitous (transitous.org) and community timetables. Map data ${String.fromCodePoint(0xa9)} OpenStreetMap contributors (openstreetmap.org/copyright).`,
@@ -56,7 +59,8 @@ const option = (value, label, current, disabled = false) => ({ value: String(val
 // under its name (`gist`) says what switching it on does, and the whole of it (`help`) opens on a
 // press. Directions is a second consent, for
 // what a request for a walking route sends: it needs Location, and says so, its choices inert,
-// while Location is off (the stored choice still shows, and is not in force).
+// while Location is off (the stored choice still shows, and is not in force). Diagnostics is a
+// third consent, for testers, with a line that says what it sends and what it never sends.
 function settingsOf(settings, trouble) {
   if (!settings) return [];
   const note = TROUBLE[trouble] ?? '';
@@ -69,6 +73,7 @@ function settingsOf(settings, trouble) {
     { name: 'dim', label: P.dim, note: '', options: [option(true, P.on, settings.dim), option(false, P.off, settings.dim)] },
     { name: 'location', label: P.location, note: '', gist: P.locationGist, help: P.locationHelp, options: [option(false, P.off, locationOn), option(true, P.on, locationOn)] },
     { name: 'directions', label: P.directions, note: locationOn ? '' : P.needsLocation, gist: P.directionsGist, help: P.directionsHelp, options: [option(false, P.off, routesOn, !locationOn), option(true, P.on, routesOn, !locationOn)] },
+    { name: 'diagnostics', label: P.diagnostics, note: P.forTesters, gist: P.diagnosticsGist, help: P.diagnosticsHelp, options: [option(false, P.off, settings.diagnostics === true), option(true, P.on, settings.diagnostics === true)] },
   ];
 }
 

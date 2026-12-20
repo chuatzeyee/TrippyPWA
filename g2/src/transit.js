@@ -7,6 +7,8 @@
 // nothing is sent at all. A reading may take seconds to come: the request is made only while the
 // page that was tapped is still up on the same stop. A wearer who has gone back, or on to another
 // stop, or away and back again, sends nothing; the page they return to reads Ready.
+// A page that says No position or Weak signal is judged again when a reading comes (`rejudge`, 1.1.9),
+// on the phone alone: it sends nothing, and the page offers Ask again.
 // What is held, in memory only: the stop asked for, the journey that came back and when. It reaches
 // no storage, no status, no phone page and no log. It is dropped by an Ask, by `drop` (the page
 // closed, Unlink, Location or Directions switched off), when another trip is shown, when the stop
@@ -35,8 +37,9 @@ const sameStop = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key ===
  * @param {(points: { from: object, to: object }) => Promise<object>} given.fetchTransit  the request (route-fetch.js)
  * @param {() => void} [given.onChange]    the state changed: draw again
  * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
+ * @param {(kind: string, data: object) => void} [given.note]  Diagnostics (diag.js): the state said and the facts behind it, never a place
  */
-export function createTransit({ now, fix, last = () => null, readOnce, fetchTransit, onChange = () => {}, onUnlinked = () => {} }) {
+export function createTransit({ now, fix, last = () => null, readOnce, fetchTransit, onChange = () => {}, onUnlinked = () => {}, note = () => {} }) {
   let held = null;        // { tripId, key, to, journey, askedAt, origin }
   let view = null;        // the stop of the Transit page now up: { tripId, key, to, state, againAt }
   let flying = null;
@@ -50,7 +53,7 @@ export function createTransit({ now, fix, last = () => null, readOnce, fetchTran
     if (held && sameStop(held, view)) return 'up';
     return flying && sameStop(flying, view) ? 'asking' : view.state;
   };
-  const say = (target, state, againAt = null) => { if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
+  const say = (target, state, againAt = null) => { note('transit.state', { state }); if (view && sameStop(view, target)) view = { ...view, state, againAt }; };
 
   // Where a journey starts when the phone has no reading good enough: the last good one of the
   // hour, else the stop before in the plan (which sends no position of the phone at all).
@@ -87,14 +90,17 @@ export function createTransit({ now, fix, last = () => null, readOnce, fetchTran
       const check = askCheck({ fix: at, to: target.to, nowAge: at?.ageMs ?? Infinity, maxM: L.driveMaxM, roughM: L.fixRoughFarM });
       const others = ['no-position', 'weak', 'far'].includes(check) ? elsewhere(target) : [];
       const usable = others.find((other) => askCheck({ fix: { ...other.point, accuracy: null }, to: target.to, nowAge: 0, maxM: L.driveMaxM }) === 'ok') ?? null;
+      note('transit.check', { check, fix: Boolean(at), ageMs: at?.ageMs ?? null, accM: at?.accuracy ?? null, lastAgeMs: last()?.ageMs ?? null, prior: Boolean(target.prior), used: usable ? usable.origin.kind : check === 'ok' ? 'fix' : 'none' });
       if (check !== 'ok' && !usable) { say(target, check); return false; }
       const from = usable ? usable.point : { lat: at.lat, lng: at.lng };
       lastAskAt = now();
       sent = true;
       const answer = await fetchTransit({ from, to: { lat: target.to.lat, lng: target.to.lng } });
+      note('transit.answer', { out: answer?.kind ?? 'none', reason: answer?.reason ?? null });
       if (mine === epoch) take(target, answer, usable?.origin ?? null);
       return true;
-    } catch {
+    } catch (error) {
+      note('transit.answer', { out: 'threw', error });
       if (mine === epoch) say(target, 'failed');
       return sent;
     } finally {
@@ -114,6 +120,15 @@ export function createTransit({ now, fix, last = () => null, readOnce, fetchTran
     leave() { if (view) visit += 1; view = null; },
     /** The one way a position is sent: see the top of this file. Resolves to whether a request was made. */
     ask,
+    /** A reading came: a page that said No position or Weak signal is judged again on the phone. Nothing is sent; the tap still asks. */
+    rejudge() {
+      if (!view || flying || !['no-position', 'weak'].includes(view.state)) return;
+      const at = fix();
+      const check = askCheck({ fix: at, to: view.to, nowAge: at?.ageMs ?? Infinity, maxM: L.driveMaxM, roughM: L.fixRoughFarM });
+      if (check === 'no-position' || check === view.state) return;
+      view = { ...view, state: check === 'ok' ? 'ready' : check, againAt: null };
+      note('transit.state', { state: view.state });
+    },
     /** Another trip is shown: a journey of the trip before is dropped. */
     keepTrip(tripId) { if (held && held.tripId !== tripId) held = null; },
     /** Forget everything. An answer on its way is thrown away. */

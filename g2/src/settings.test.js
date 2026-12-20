@@ -4,20 +4,20 @@ import { DEFAULT_SETTINGS, SETTINGS_KEY, parseSettings, withSetting, lookOf, dir
 describe('the settings', () => {
   it('default to a drawn rail, a 250 ms tap gap, dim passed rows, Location off and Directions off', () => {
     expect(SETTINGS_KEY).toBe('trippy.g2.settings');
-    expect(DEFAULT_SETTINGS).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false, directions: false });
+    expect(DEFAULT_SETTINGS).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false, directions: false, diagnostics: false });
     expect(DEFAULT_SETTINGS.directions).toBe(false);
     expect(DEFAULT_SETTINGS.location).toBe(false);
     for (const text of ['', null, 'nonsense', '[]', '{"v":2,"rail":"dots"}', '{"v":2,"location":true}']) expect(parseSettings(text)).toEqual(DEFAULT_SETTINGS);
   });
 
   it('read each stored value, and any other value as the default', () => {
-    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false,"location":true}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: true, directions: false });
+    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false,"location":true}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: true, directions: false, diagnostics: false });
     expect(parseSettings('{"v":1,"rail":"lines","tapGap":300,"dim":"no","more":1}')).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('{"v":1,"tapGap":"400"}')).toEqual(DEFAULT_SETTINGS);
   });
 
   it('a record stored by version 0.3.1 reads as Location off, with its three settings kept', () => {
-    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: false, directions: false });
+    expect(parseSettings('{"v":1,"rail":"dots","tapGap":400,"dim":false}')).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: false, directions: false, diagnostics: false });
   });
 
   it('a record stored by version 0.4.1, with Location on, reads as Directions off: nothing new is switched on for it', () => {

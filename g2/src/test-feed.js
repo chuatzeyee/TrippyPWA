@@ -81,7 +81,7 @@ export function fakeFeed2({ trips = threeTrips(), now, version = 2 } = {}) {
  * here closes that Menu with one double press once the launch has drawn; `launch: true` leaves the
  * plugin as a launch leaves it.
  */
-export function setupApp({ launch = false, stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}), measure = fakeMeasure, plugin = '' } = {}) {
+export function setupApp({ launch = false, stored = {}, at = MORNING, trips, version, mode = 'ok', deviceZone = TOKYO, backup = null, bridgeOptions = {}, guard = () => new Promise(() => {}), measure = fakeMeasure, plugin = '', sight = null } = {}) {
   const clock = { ms: at };
   const time = fakeTime(0);
   const bridge = fakeBridge({ stored, time, ...bridgeOptions });
@@ -91,7 +91,7 @@ export function setupApp({ launch = false, stored = {}, at = MORNING, trips, ver
   const seen = [];
   const raw = createApp({
     bridge, measure, painter, fetchImpl: (...args) => server.fetch.call(server, ...args), origin: ORIGIN, now: () => clock.ms, deviceZone, backup,
-    pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status), guard, version: plugin,
+    pace: { wait: time.wait, clock: time.clock }, onChange: (status) => seen.push(status), guard, version: plugin, sight,
   });
   const start = async () => {
     const result = await raw.start();

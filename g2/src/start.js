@@ -8,6 +8,9 @@
 // route. That is so when the plan gives no place, and after a start was not found round the place
 // of the plan (the plan may have the traveller in the wrong part of town; a station of that name
 // near the wearer is a true start).
+// Round the wearer means round the fresh reading, else round the last good reading of the hour
+// (1.1.9, as a route and a journey start from it: a phone in a pocket may give none). The footer of
+// the page then says Sends last position before the tap (app-route.js says when).
 // Nothing is sent: within 15 seconds of the last find for the same way; while a busy function said
 // when it may be asked again; and round a wearer more than START_RULE.farM from the stop (at home
 // before the trip, no station of the plan is near: the page says how far off the stop lies).
@@ -43,13 +46,15 @@ const same = (a, b) => Boolean(a && b) && a.tripId === b.tripId && a.key === b.k
 /**
  * @param {object} given
  * @param {() => ({ lat: number, lng: number, accuracy: number|null, ageMs: number }|null)} given.fix  the reading held, or null
+ * @param {() => ({ lat: number, lng: number, ageMs: number }|null)} [given.lastGood]  the last good reading, or null
  * @param {() => Promise<unknown>} given.readOnce  asks the phone for one reading
  * @param {(asked: { find: { name: string, mode: string }, near: { lat: number, lng: number } }) => Promise<object>} given.fetchStart  route-fetch.js
  * @param {() => void} [given.onChange]    the state changed: draw again
  * @param {() => void} [given.onUnlinked]  the function says the link is no longer one
  * @param {() => number} [given.now]       epoch ms, for when a busy function may be asked again
+ * @param {(kind: string, data: object) => void} [given.note]  Diagnostics (diag.js): the state said and the facts behind it, never a place
  */
-export function createStart({ fix, readOnce, fetchStart, onChange = () => {}, onUnlinked = () => {}, now = () => Date.now() }) {
+export function createStart({ fix, lastGood = () => null, readOnce, fetchStart, onChange = () => {}, onUnlinked = () => {}, now = () => Date.now(), note = () => {} }) {
   const known = new Map();   // memoryKey: { state: 'found'|'unfound', to }
   let view = null;     // the way whose Start page is up: { tripId, key, opt, name, mode, near, place }
   let held = null;     // { ...target, state, to, againAt }
@@ -62,6 +67,7 @@ export function createStart({ fix, readOnce, fetchStart, onChange = () => {}, on
   const wideOf = (target) => !target.near || known.get(memoryKey(target))?.state === 'unfound';
   // Round a wearer this far from the stop (else from the place of the plan) nothing is looked for.
   const farOf = (target, at) => tooFarToFind(at, target.place ?? target.near ?? null);
+  const fresh = (at) => Boolean(at) && at.ageMs <= L.fixFreshMs;
   const busyNow = () => (busyUntil && busyUntil.at > now() ? busyUntil : null);
   const askable = (target) => !flying && !busyNow() && !(last && same(last.target, target) && now() - last.at < L.askGapMs);
 
@@ -72,7 +78,7 @@ export function createStart({ fix, readOnce, fetchStart, onChange = () => {}, on
     // The tap that opens a page never sends the position: only the tap on the page does.
     if ((round && !wide) || (same(held, target) && !mayRetry(held.state)) || (round && farOf(target, fix()))) return false;
     const mine = epoch;
-    const say = (state, to = null, againAt = null) => { if (mine === epoch) held = { ...target, state, to, againAt }; };
+    const say = (state, to = null, againAt = null) => { note('start.state', { state }); if (mine === epoch) held = { ...target, state, to, againAt }; };
     const keep = (state, to = null) => {
       if (mine !== epoch || (state === 'unfound' && round)) return;
       known.set(memoryKey(target), { state, to });
@@ -86,15 +92,20 @@ export function createStart({ fix, readOnce, fetchStart, onChange = () => {}, on
       let near = round ? null : target.near;
       if (!near) {
         let at = fix();
-        if (!at || at.ageMs > L.fixFreshMs) { await readOnce(); at = fix(); }
+        if (!fresh(at)) { await readOnce(); at = fix(); }
         if (mine !== epoch) return false;
-        if (!at || at.ageMs > L.fixFreshMs) { say('no-position'); return false; }
-        if (farOf(target, at)) return false;   // `current` says Away from the reading now held
-        near = { lat: at.lat, lng: at.lng };
+        // No fresh reading: the last good one of the hour, before the page says No position.
+        const kept = fresh(at) ? null : lastGood();
+        const spot = fresh(at) ? at : kept && kept.ageMs <= L.lastGoodMs ? kept : null;
+        note('start.check', { check: spot ? 'ok' : 'no-position', fix: Boolean(at), ageMs: at?.ageMs ?? null, accM: at?.accuracy ?? null, wide, lastAgeMs: kept?.ageMs ?? null, used: !spot ? 'none' : spot === at ? 'fix' : 'last' });
+        if (!spot) { say('no-position'); return false; }
+        if (farOf(target, spot)) return false;   // `current` says Away from the reading now held
+        near = { lat: spot.lat, lng: spot.lng };
       }
       last = { target, at: now() };
       sent = true;
       const answer = await fetchStart({ find: { name: target.name, mode: target.mode }, near });
+      note('start.answer', { out: answer?.kind ?? 'none', reason: answer?.reason ?? null, wide: round });
       if (mine !== epoch) return true;
       if (answer?.kind === 'found') { say('found', answer.to); keep('found', answer.to); } else if (answer?.kind === 'unlinked') { say('failed'); onUnlinked(); } else {
         const state = answer?.kind === 'refused' ? REFUSED[answer.reason] ?? 'failed' : answer?.kind === 'offline' ? 'offline' : 'failed';
@@ -104,7 +115,8 @@ export function createStart({ fix, readOnce, fetchStart, onChange = () => {}, on
         if (state === 'unfound') keep('unfound');
       }
       return true;
-    } catch {
+    } catch (error) {
+      note('start.answer', { out: 'threw', error });
       say('failed');
       return sent;
     } finally {
@@ -115,6 +127,8 @@ export function createStart({ fix, readOnce, fetchStart, onChange = () => {}, on
   return {
     /** The Start page of a way is up. Sends nothing; what was found for it shows again. */
     open(target) { view = target; },
+    /** A reading came: a page that said No position for want of one offers its find again (Find, or Retry). Nothing is sent. */
+    rejudge() { if (held?.state === 'no-position' && fresh(fix())) held = null; },
     /** No Start page is up: a find has no way to look for (what was found stays remembered). */
     leave() { view = null; },
     /**

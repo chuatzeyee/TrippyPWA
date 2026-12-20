@@ -147,10 +147,10 @@ describe('boundaries', () => {
     expect(FILES.filter((file) => /^src\/.*\.js$/.test(file.path) && file.text.split('\n').length > 400).map((file) => file.path)).toEqual([]);
   });
 
-  it('two files reach the network, the feed and the route request, and nothing logs', () => {
+  it('three files reach the network, the feed, the route request and Diagnostics, and nothing logs', () => {
     const calls = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
     expect(calls(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/)).toEqual(['src/main.js']);
-    expect(calls(/fetchImpl\(/)).toEqual(['src/route-fetch.js', 'src/sync.js']);
+    expect(calls(/fetchImpl\(/)).toEqual(['src/diag.js', 'src/route-fetch.js', 'src/sync.js']);
     expect(calls(/console\./)).toEqual([]);
     // One call each, and the route request goes to one fixed path of the one origin, as a POST.
     const fetcher = FILES.find((file) => file.path === 'src/route-fetch.js').text;
@@ -159,6 +159,12 @@ describe('boundaries', () => {
     expect(fetcher).toContain("fetchImpl(`${origin}${PATH}`, { method: 'POST', body, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal })");
     expect(fetcher).not.toMatch(/headers/);
     expect(FILES.find((file) => file.path === 'src/sync.js').text.match(/fetchImpl\(/g)).toHaveLength(1);
+    // Diagnostics (1.1.8): one call, a POST to its own fixed path of the same origin, with no header.
+    const diag = FILES.find((file) => file.path === 'src/diag.js').text;
+    expect(diag.match(/fetchImpl\(/g)).toHaveLength(1);
+    expect(diag).toContain("const PATH = '/functions/v1/trip-diag';");
+    expect(diag).toContain("fetchImpl(`${origin}${PATH}`, { method: 'POST', body, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', keepalive: true, signal })");
+    expect(diag).not.toMatch(/headers|setItem|getItem|localStorage|KEYS\.|console\./);
   });
 
   it('a route is fetched by route.js alone, and asked for by the one gesture', () => {
@@ -179,7 +185,7 @@ describe('boundaries', () => {
     expect(app.match(/routing\.transit\(/g)).toBeNull();
     expect(FILES.find((file) => file.path === 'src/nav.js').text.match(/\? 'transit' : null/g)).toHaveLength(1);
     expect(named(/\.ask\(\)/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app-route.js', 'src/app.js']);
-    expect(named(/'ask'/)).toEqual(['src/app.js', 'src/nav.js']);
+    expect(named(/'ask'/).filter((path) => path !== 'src/diag.js')).toEqual(['src/app.js', 'src/nav.js']);   // diag.js: the accuracy asked for is a field named ask
     // Nothing of the route or of a reading is stored: the route files name no storage.
     for (const name of ['route.js', 'route-fetch.js', 'app-route.js', 'screen-route.js', 'art-route.js']) {
       expect([name, /setItem|getItem|localStorage|KEYS\.|console\./.test(FILES.find((file) => file.path === `src/${name}`).text)]).toEqual([name, false]);
@@ -207,6 +213,7 @@ describe('boundaries', () => {
     // Location on; sent only for a walking route asked for with Directions on).
     expect(template.permissions).toEqual([{ name: 'network', desc: expect.any(String), whitelist: ['FEED_ORIGIN'] }, { name: 'location', desc: expect.any(String) }]);
     expect(template.permissions[0].desc).toMatch(/With Directions on, a walking route you ask for is fetched through the same server/);
+    expect(template.permissions[0].desc).toMatch(/Diagnostics, if on, go there\./);
     expect(template.permissions[1].desc).toMatch(/only after you switch Location on/);
     expect(template.permissions[1].desc).toMatch(/unless you also switch Directions on/);
     expect(template.permissions[1].desc).toMatch(/Trippy never stores it/);
@@ -219,26 +226,34 @@ describe('boundaries', () => {
     expect(template.package_id).toMatch(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/);
   });
 
-  it('the position of the phone: one reading and one stream, in bridge.js alone, and never the browser', () => {
+  it('the position of the phone: one reading and one stream, in bridge.js alone, and the browser only in the probe of Diagnostics', () => {
     const named = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
     expect(named(/getAppLocation|AppLocationAccuracy/)).toEqual(['src/bridge.js']);
     expect(named(/startAppLocationUpdates|stopAppLocationUpdates|onAppLocationChanged/)).toEqual(['src/bridge.js']);
-    expect(named(/geolocation|watchPosition|getCurrentPosition/i)).toEqual([]);
+    // The browser is asked in one place: the probe of Diagnostics, which keeps the accuracy alone (diag.test.js).
+    expect(named(/geolocation|watchPosition|getCurrentPosition/i)).toEqual(['src/diag.js']);
+    expect(named(/watchPosition/)).toEqual([]);
+    expect(FILES.find((file) => file.path === 'src/diag.js').text.match(/getCurrentPosition\(/g)).toHaveLength(1);
     const bridge = FILES.find((file) => file.path === 'src/bridge.js').text;
-    expect(bridge.match(/getAppLocation/g)).toHaveLength(1);
+    // Two calls: the reading of position.js, and the probe of Diagnostics (other accuracies, and the raw call).
+    expect(bridge.match(/even\.getAppLocation\(/g)).toHaveLength(2);
+    expect(bridge).toContain("probe: (accuracy, timeoutMs, raw = false) => (raw ? even.callEvenApp('getAppLocation', { accuracy, timeoutMs }) : even.getAppLocation({ accuracy, timeoutMs })),");
+    expect(named(/\.probe\(/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app.js', 'src/diag.js']);
     expect(bridge).toContain('even.getAppLocation({ accuracy: AppLocationAccuracy.High, timeoutMs })');
     // The stream: one start, with exactly these options, one stop and one listener.
     for (const call of ['startAppLocationUpdates', 'stopAppLocationUpdates', 'onAppLocationChanged']) expect([call, bridge.match(new RegExp(`even\\.${call}\\(`, 'g'))?.length]).toEqual([call, 1]);
     expect(bridge).toContain('even.startAppLocationUpdates({ accuracy: AppLocationAccuracy.High, intervalMs, distanceFilter })');
     // The reading is asked for by the plugin's own wiring alone (and by the dev door of main.js).
     const callers = named(/\.locate\(|\blocate:/).filter((path) => !path.startsWith('src/test-'));
-    expect(callers).toEqual(['src/app.js', 'src/bridge.js', 'src/main.js']);
+    expect(callers).toEqual(['src/app.js', 'src/bridge.js', 'src/diag.js', 'src/main.js']);   // diag.js hands the call of app.js to the bridge, and notes it when Diagnostics is on
     // The stream is started and stopped by position.js alone, when app-route.js says so, in one place.
     expect(named(/\bwatch\(|\bunwatch\??\.?\(/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/position.js']);
     expect(named(/\bposition\.stream\(/).filter((path) => !path.startsWith('src/test-'))).toEqual(['src/app-route.js']);
     const wiring = FILES.find((file) => file.path === 'src/app-route.js').text;
-    expect(wiring.match(/position\.stream\(/g)).toHaveLength(3);
-    expect(wiring.match(/position\.stream\(false\)/g)).toHaveLength(2);
+    expect(wiring.match(/position\.stream\(/g)).toHaveLength(2);
+    expect(wiring.match(/position\.stream\(false\)/g)).toHaveLength(1);
+    // Back at the front the stream of the Route page is started anew by position.js, in one place.
+    expect(wiring.match(/position\.restart\(/g)).toHaveLength(1);
     expect(wiring).toContain('position.stream(up && STREAM_STATES.includes(route.current().state), L.stream);');
     expect(wiring).toContain("export const STREAM_STATES = Object.freeze(['ready', 'asking', 'up', 'off', 'no-position', 'weak', 'offline', 'failed']);");
     expect(wiring).toContain('position.stream(false);');
@@ -261,7 +276,7 @@ describe('boundaries', () => {
     }
     // The phone page says the word in one place only: the line that tells what Directions sends.
     const view = FILES.find((file) => file.path === 'src/phone-view.js').text;
-    const help = "  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. With no position to read, a route or a journey starts from the last one read within the hour, else from the stop before in your plan. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none. Not stored by Trippy.',\n";
+    const help = "  directionsHelp: 'Route to a stop, or to where a planned ride begins (on foot or by car), or a journey to a stop by public transport, when you ask for one on the glasses. A route or a start sends the position of this phone and of the stop or the start, through Trippy to Geoapify. A journey by public transport sends them through Trippy to Google, and to Transitous when Google gives no route. With no position to read, a route or a journey starts from the last one read within the hour, else from the stop before in your plan. A start is looked up by its name near the stop before it in your plan, or near this phone when the plan has none (by the last position read within the hour when there is none to read). Not stored by Trippy.',\n";
     expect(view).toContain(help);
     expect(view.replace(help, '')).not.toMatch(/position|locate|latitude|longitude|\blat\b|\blng\b/i);
     // Where a reading may go: into the model (app.js), through route.js into the one request, and

@@ -210,7 +210,7 @@ describe('the three settings', () => {
     await press(TAP);
     expect(bridge.page.imageObject).toBeUndefined();
     expect(bridge.words().when).toBe('12:30\nIn 1h 30m');
-    expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 250, dim: true, location: false, directions: false });
+    expect(readItem(bridge, KEYS.settings)).toEqual({ v: 1, rail: 'dots', tapGap: 250, dim: true, location: false, directions: false, diagnostics: false });
     const again = setupApp({ stored: Object.fromEntries(bridge.items), mode: 'offline' });
     await again.app.start();
     await again.app.settled();
@@ -224,14 +224,14 @@ describe('the three settings', () => {
     expect(colour()).toBe(1);
     await app.setSetting('dim', 'false');
     expect(colour()).toBe(4);
-    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: false, location: false, directions: false });
+    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: false, location: false, directions: false, diagnostics: false });
   });
 
   it('an unknown setting or value changes nothing', async () => {
     const { app, bridge } = await readyApp();
     await app.setSetting('rail', 'neon');
     await app.setSetting('colour', 'red');
-    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false, directions: false });
+    expect(app.status().settings).toEqual({ v: 1, rail: 'drawn', tapGap: 250, dim: true, location: false, directions: false, diagnostics: false });
     expect(bridge.items.has(KEYS.settings)).toBe(false);
   });
 

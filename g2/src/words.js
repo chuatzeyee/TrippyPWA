@@ -52,7 +52,9 @@ export const WORDS = Object.freeze({
   locationOff: 'Location off', directionsOff: 'Directions off', noBoarding: 'No boarding point', noPlace: 'No place', pickUp: 'Pick up',
   switchLocation: 'Phone, this app, Location', switchDirections: 'Phone, this app, Directions',
   // The Start page (screen-start.js): what the tap on a way sends. Its other words are the model's (START_WORDS in js/lib/hud-start.js).
-  sendsPosition: 'Sends position',
+  sendsPosition: 'Sends position', sendsLast: 'Sends last position',
+  // A page with no reading while the phone page is out of sight (1.1.9): the host gives a position only to a page in front. One labelled fact.
+  phone: 'Phone', openEven: 'Open Even app',
   // The journey by public transport (screen-transit.js): its page words and labels are the model's (TRANSIT_WORDS in js/lib/hud-transit.js).
   tapTransit: tap('Transit'), tapStep: tap('Step'), tapJourney: tap('Journey'), swipePages: swipe('Pages'),
   // The tutorial (screen-tutorial.js) and its Menu item.

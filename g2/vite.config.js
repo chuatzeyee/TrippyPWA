@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs'
 import { feedOrigin } from './scripts/feed-origin.mjs'
 
 // The version of the plugin, for the tutorial (src/tutorial.js): a new release plays it once.
-const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+const pack = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+const version = pack.version
+// The version of the SDK the plugin was built with, for Diagnostics (src/diag.js).
+const sdk = pack.dependencies['@evenrealities/even_hub_sdk']
 
 // The plugin is its own small site: it is not part of the PWA build, its service worker or the
 // Pages deploy. The feed origin is the only value taken from the environment (see feed-origin.mjs).
@@ -14,7 +17,7 @@ export default defineConfig(({ command }) => {
     root: import.meta.dirname,
     base: './',
     envPrefix: 'G2_PUBLIC_',
-    define: { __FEED_ORIGIN__: JSON.stringify(origin), __PLUGIN_VERSION__: JSON.stringify(version) },
+    define: { __FEED_ORIGIN__: JSON.stringify(origin), __PLUGIN_VERSION__: JSON.stringify(version), __SDK_VERSION__: JSON.stringify(sdk) },
     // Bound to this machine alone; `npm run dev:phone` opens it to the network for the QR step.
     // The server may read this folder and the pure modules the plugin imports, nothing else of the
     // checkout (the folder above holds real trips and notes).

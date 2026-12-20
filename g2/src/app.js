@@ -10,14 +10,14 @@
 // Location: off until the wearer switches it on. Then the phone is asked where it is only while a
 // screen that shows a distance is up (position.js holds the reading and the rule). The reading goes
 // into the model and comes back as words; it reaches no storage, no address and no status.
+// With the phone page in front a reading is asked for at once, on any screen; out of sight the pages say when they have none (app-sight.js).
 // Directions (off too, and needing Location): a Stop or a planned way to it opens a Route page, and the
-// tap there asks for a walking route (app-route.js); the tap on the Transit page for a journey by public transport. Each carries a position.
+// tap there asks for a walking route (app-route.js); the tap on the Transit page for a journey by public transport. Each carries a position. Diagnostics (off too, for testers): how the phone answers is noted and sent, never a reading (diag.js).
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
-import { tripRows } from '../../js/lib/hud-trips.js';
 import { readEvent } from './events.js';
 import { parseLink, DEMO_LINK } from './link.js';
 import { createData } from './data.js';
-import { knownTrips, storedIds } from './choice.js';
+import { listRows, pickerRows } from './choice.js';
 import { lookOf } from './settings.js';
 import { startStack, launchStack, topOf, shownDate, shownPage, isListView, navStep, settle } from './nav.js';
 import { startGate, gate } from './gate.js';
@@ -28,21 +28,20 @@ import { createTutorial } from './tutorial.js';
 import { probeStart, probeStep, probeResults, PROBE_PAGES } from './probe.js';
 import { createPosition, QUICK_GAP_MS } from './position.js';
 import { createRouting } from './app-route.js';
+import { createDiag } from './diag.js';
+import { createSight } from './app-sight.js';
 import { imageTrouble } from './images.js';
 import { createRenderer } from './render.js';
 
 const EXIT_WITH_DIALOG = 1;   // the system asks before closing; never 0 (close at once)
-// Coming back to the front reads the feed again when the last read is older than this.
-const STALE_MS = 15 * 60000;
-// A swipe that moved the day view reads the feed again after the page is drawn, at most this
-// often: nothing else reads it while the plugin stays in front.
+const STALE_MS = 15 * 60000;   // coming back to the front reads the feed again when the last read is older than this
+// A swipe that moved the day view reads the feed again after the page is drawn, at most this often: nothing else reads it while the plugin stays in front.
 const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
 const SCREENS = Object.freeze({ day: dayScreen, select: selectScreen, menu: menuScreen, days: daysScreen, options: optionsScreen });
 // The frames that stand on one stop (nav.js): its page, a way to it, the route, the journey by public transport.
 const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options', 'start', 'transit']);
 const fixedRows = (key, label, value) => [{ key, label, value }];
-
 /**
  * @param {object} given
  * @param {object} given.bridge        create, rebuild, upgrade, image, exit, getItem, setItem, onEvent
@@ -56,22 +55,26 @@ const fixedRows = (key, label, value) => [{ key, label, value }];
  * @param {{ wait: Function, clock: Function }} [given.pace]  the timer that paces and times the pictures (tests)
  * @param {(status: object) => void} [given.onChange] called after every draw, for the phone page
  * @param {string} [given.version]  the version of the plugin: a new release plays the tutorial once (tutorial.js)
- * @param {(ms: number) => Promise<void>} [given.guard]  the wait that ends a reading of the position the host never answers (tests)
+ * @param {(ms: number) => Promise<void>} [given.guard]  the wait that ends a reading of the position the host never answers (tests); `nav` (the navigator of the WebView) and `sdk` (the version of the SDK) are for Diagnostics alone (diag.js)
+ * @param {{ visible: () => boolean, listen: Function }|null} [given.sight]  whether the phone page is in front, and a listener for when that changes (app-sight.js)
  */
-export function createApp({ bridge, measure, painter = null, fetchImpl, origin, now, deviceZone, backup = null, pace = null, onChange = () => {}, guard = null, version = '' }) {
+export function createApp({ bridge, measure, painter = null, fetchImpl, origin, now, deviceZone, backup = null, pace = null, onChange = () => {}, guard = null, version = '', nav = null, sdk = '', sight = null }) {
   const tour = createTutorial({ bridge, backup, version });
   const data = createData({ bridge, backup, fetchImpl, origin, now, deviceZone });
-  // A bridge without the call (an older host, a test) has no position: every screen is as without one.
+  const wait = guard ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
+  const redraw = () => { if (shown && !closed) render().catch(() => null); };
+  const diag = createDiag({ fetchImpl, origin, now, wait, bridge, nav, trial: (ms) => seeing.trial(ms), env: { ver: version, sdk, tz: deviceZone }, state: () => data.state, page: () => (closed ? 'closed' : probe ? `test-${PROBE_PAGES[probe.page]}` : topOf(stack).view) });
+  // A bridge without the call (an older host, a test) has no position: every screen is as without one (diag.js asks it, and says so when Diagnostics is on).
   const position = createPosition({
-    locate: (timeoutMs) => (typeof bridge.locate === 'function' ? bridge.locate(timeoutMs) : null), now,
-    wait: guard ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); })), watch: bridge.watch ?? null, unwatch: bridge.unwatch ?? null,
+    locate: (timeoutMs) => diag.locate(timeoutMs), now, wait, watch: bridge.watch ?? null, unwatch: bridge.unwatch ?? null, note: diag.note, hidden: () => seeing.hidden(),
     // A reading that lands once the page is closed (Location switched on from the phone page) is forgotten.
     onFix: (kept) => { if (closed) position.drop(); else if (shown) { routing.fix(kept); render().catch(() => null); } },
   });
   const routing = createRouting({
     position, settings: () => data.state.settings, token: () => data.state.link, fetchImpl, origin, measure, now, deviceZone,
-    redraw: () => { if (shown && !closed) render().catch(() => null); }, onUnlinked: () => { sync().catch(() => null); },
+    redraw, onUnlinked: () => { sync().catch(() => null); }, note: diag.note, hidden: () => seeing.hidden(),
   });
+  const seeing = createSight({ sight, position, ask: () => position.ask(QUICK_GAP_MS), settings: () => data.state.settings, closed: () => closed, wait, redraw, note: diag.note });
   let stack = startStack();
   let launching = true;        // a launch not yet drawn with a trip: the first such draw opens on the Menu
   let syncing = false, linking = 0;   // linking: a link is being saved and read (link below)
@@ -130,19 +133,8 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     return { model: buildHud({ ...base, feed, syncedAt, date: shownDate(stack), showEnded: want.source !== 'auto' }), syncedAt };
   }
 
-  // The rows of the Trips list and of the picker on the phone page. Offline (the last read
-  // failed) a trip that is not stored cannot be opened.
-  function tripsNow(want) {
-    const st = data.state;
-    if (!st.link || st.refused) return [];
-    return tripRows({ trips: knownTrips(st.list, st.slots), now: now(), deviceZone, shownId: want.id, storedIds: storedIds(st.slots), offline: st.syncFailed });
-  }
-  // The same rows for the picker of the phone page, always by date: no row moves under the finger.
-  function pickerRows(rows) {
-    const st = data.state;
-    const order = tripRows({ trips: knownTrips(st.list, st.slots), now: now(), deviceZone }).map((row) => row.id);
-    return [...rows].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  }
+  // The rows of the Trips list (choice.js says which).
+  const tripsNow = (want) => listRows(data.state, { now: now(), deviceZone }, want.id);
 
   // What is to be drawn now: the model, the screen of the top frame, and what the next input needs.
   function compose() {
@@ -202,7 +194,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     return {
       linked: Boolean(st.link), refused: st.refused, state: at.model.state, syncing, syncFailed: st.syncFailed,
       tripTitle: at.model.trip?.title ?? '', dayLine: at.model.trip?.dayLine ?? '', synced: at.synced, stored: st.stored,
-      trips: pickerRows(at.trips), choice: data.resolved().source, settings: st.settings, trouble: trouble.verdict,
+      trips: pickerRows(st, { now: now(), deviceZone }, at.trips), choice: data.resolved().source, settings: st.settings, trouble: trouble.verdict,
       probe: { running: Boolean(probe), rows: probe ? probeResults(probe) : found },
       card: st.card, demo: st.link === DEMO_LINK,
     };
@@ -281,7 +273,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   async function handle(event) {
     const input = readEvent(event);
     if (!input || !shown) return null;
-    if (input.type === 'closed') { closed = true; renderer.close(); position.drop(); routing.drop(); return null; }
+    if (input.type === 'closed') { closed = true; renderer.close(); position.drop(); routing.drop(); seeing.check(); diag.closing(); return null; }
     if (closed) return null;
     if (input.type === 'enter') {
       // The page may have been replaced while this one slept: draw it whole, not as a difference.
@@ -292,7 +284,8 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       return !probe && now() - data.state.lastReadAt > STALE_MS ? sync() : render();
     }
     if (probe) {
-      // The Display test sees every input as it arrives, with no tap gap.
+      // The Display test sees every input as it arrives, with no tap gap. A tap on its Location page runs the probe of Diagnostics, when that is on.
+      if (input.type === 'tap' && PROBE_PAGES[probe.page] === 'location') diag.probe();
       probe = probeStep(probe, input, now());
       if (probe.done) endProbe();
       return render();
@@ -322,7 +315,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   async function linkNow(input) {
     const parsed = parseLink(input, origin);
     if (!parsed.ok) return parsed;
-    closed = false;
+    if (closed) { closed = false; seeing.check(); }
     if (parsed.token !== data.state.link) {   // the link already held keeps its stored trips and is read again
       await data.link(parsed.token);
       stack = startStack();
@@ -334,14 +327,14 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
   }
   const link = (input) => { linking += 1; return linkNow(input).finally(() => { linking -= 1; }); };
   // An action of the phone page is an opening too: the page is drawn again if it had been closed.
-  const opened = (work) => (...args) => { closed = false; return work(...args); };
+  const opened = (work) => (...args) => { if (closed) { closed = false; seeing.check(); } return work(...args); };
 
   return {
     /** Draw from storage, then read the feed once. */
     async start() {
       bridge.onEvent((event) => handle(event).catch(() => null));
       await data.load();
-      position.enable(data.state.settings.location);
+      position.enable(data.state.settings.location); diag.switched(); seeing.start();
       await data.checkPin();
       await tour.launch();
       await render();
@@ -351,16 +344,16 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     event: handle,
     /** The minute tick: the clock, the countdown and what is next, from storage alone. */
     async tick() {
-      if (!shown || closed) return null;
+      if (!shown || closed) { diag.tick(); return null; }   // what Diagnostics still holds goes out after the page closed too
       await data.checkPin();
-      routing.tick();
+      routing.tick(); diag.tick();
       return render();
     },
-    /** Opened again (the launch signal of the Even app): a launch like the first, if the page had been closed. */
-    reopen() {
-      if (!closed || !shown) return null;
+    /** Opened again (the launch signal of the Even app, which says from where): a launch like the first, if the page had been closed. */
+    reopen(source = '') {
+      diag.launched(source); if (!closed || !shown) return null;   // from where it was opened is for Diagnostics alone
       closed = false;
-      position.drop();
+      position.drop(); seeing.check();
       launching = true;
       return render();
     },
@@ -384,8 +377,8 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
       const changed = await data.setSetting(name, value);
       if (name === 'rail' && data.state.settings.rail === 'drawn') trouble = NO_TROUBLE;
       position.enable(data.state.settings.location);
-      routing.settings(name);
-      if (name === 'location' && changed) position.ask(QUICK_GAP_MS);
+      routing.settings(name); diag.switched(changed ? name : ''); seeing.check();
+      if ((name === 'location' || name === 'diagnostics') && changed && data.state.settings[name] === true) position.ask(QUICK_GAP_MS);   // Diagnostics switched on: its first reading is asked for now
       return render();
     },
     /** The display face has loaded, or has not (main.js): what is on screen is drawn again in it. */

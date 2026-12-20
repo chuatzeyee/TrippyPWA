@@ -237,6 +237,7 @@ on the hardware has a switch on the phone page, kept in storage, applied at once
 | Dim passed rows | On, Off | the dim rows cannot be read outdoors |
 | Location | Off, On | you want the distance and direction to a stop (off until you switch it on; `LOCATION.md`) |
 | Directions | Off, On | you want a walking route to a stop when you ask for one (off until you switch it on, and it needs Location; `LOCATION.md`) |
+| Diagnostics | Off, On | you test a beta and a page reads No position: it sends how the phone answers, never a position (off until you switch it on; `LOCATION.md`) |
 
 The rail also turns to dots by itself for the session after one failed picture or two slower than a
 second. The Rail setting then shows Dots with "Dots, images failed" or "Dots, images slow" beside
@@ -351,7 +352,7 @@ A word with a letter outside the file (a macron vowel, kana) is drawn in the sys
 - `src/app.js` ties it together: which screen is up and what an input does. `src/nav.js` is the
   navigation as a pure stack of frames, `src/gate.js` says which inputs count; select mode is `src/select-rows.js` and `src/screen-select.js` (the lines of a day page in `src/day-lines.js`), the Menu `src/screen-menu.js` and `src/art-menu.js`; `src/choice.js` says which trip is shown; `src/data.js`
   holds the link, the list and the two stored trips and applies one read of the feed
-  (`src/sync.js`); `src/store.js` reads and writes storage; `src/settings.js` the five settings; `src/position.js` asks the phone where it is.
+  (`src/sync.js`); `src/store.js` reads and writes storage; `src/settings.js` the six settings; `src/diag.js` Diagnostics (what is noted, the one sanitiser, the POST); `src/position.js` asks the phone where it is; `src/app-sight.js` asks at once when the phone page is in front (1.1.9).
 - Directions: `../js/lib/hud-route.js` reads the answer of the route function and makes the route ready,
   `../js/lib/hud-route-progress.js` follows the walk along it; `src/route-fetch.js` is the one request,
   `src/route.js` the state of the Route page, `src/app-route.js` its place in the app (the stream, the

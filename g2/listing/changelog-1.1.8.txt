@@ -1,0 +1,1 @@
+1.1.8: For testers: a Diagnostics switch on the Trippy page in the Even app, off by default. When on, it sends Trippy how the phone answers a request for its position (timings, page states, the app and phone model), to find out why a page reads No position. Never a position, a stop or a trip.

@@ -20,22 +20,33 @@ export async function connectBridge() {
     onLaunch: (listener) => even.onLaunchSource(listener),
     // One reading of the phone's position: the best fix the host has within the time given (Here
     // needs better than block level). null when the host has none, was refused or does not know
-    // the call. Asked only by position.js, and only after Location is switched on.
-    locate: async (timeoutMs) => {
+    // the call. Asked only by position.js, and only after Location is switched on. A call that
+    // threw still answers null; with Diagnostics on `failed` is told why (diag.js).
+    locate: async (timeoutMs, failed = null) => {
       try {
         return await even.getAppLocation({ accuracy: AppLocationAccuracy.High, timeoutMs });
-      } catch {
+      } catch (error) {
+        failed?.(error);
         return null;
       }
     },
+    // Diagnostics only (the probe of diag.js, with Location and Diagnostics both on): one reading
+    // at another accuracy, or with `raw` what the host answers before the SDK reads it. Throws as
+    // the host does. What comes back is read for its shape and dropped.
+    probe: (accuracy, timeoutMs, raw = false) => (raw ? even.callEvenApp('getAppLocation', { accuracy, timeoutMs }) : even.getAppLocation({ accuracy, timeoutMs })),
+    // Diagnostics only: the model of the glasses (g1, g2), never the serial number beside it.
+    device: async () => (await even.getDeviceInfo())?.model ?? null,
     // A stream of readings, for following a walking route: started by position.js only while the
-    // Route page is up (Directions and Location both on) and stopped the moment it is left. Both
+    // Route page is up (Directions and Location both on) and stopped the moment it is left; with
+    // Diagnostics on also as the gentle stream of its experiments (app-sight.js). Both
     // calls swallow every error: a host without them leaves the route page with single readings.
-    watch: (listener, { intervalMs, distanceFilter }) => {
+    // `tell` (Diagnostics, through position.js) hears whether the host said the stream started.
+    watch: (listener, { intervalMs, distanceFilter }, tell = null) => {
       try {
         unsubscribe = even.onAppLocationChanged(listener);
-        Promise.resolve(even.startAppLocationUpdates({ accuracy: AppLocationAccuracy.High, intervalMs, distanceFilter })).catch(() => null);
-      } catch { /* no stream on this host */ }
+        Promise.resolve(even.startAppLocationUpdates({ accuracy: AppLocationAccuracy.High, intervalMs, distanceFilter }))
+          .then((started) => tell?.('stream.start', { started: started === true, type: typeof started, intervalMs, distanceFilter }), (error) => tell?.('stream.start', { error })).catch(() => null);
+      } catch (error) { tell?.('stream.start', { error }); }
     },
     unwatch: () => {
       try {

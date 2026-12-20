@@ -19,7 +19,7 @@ describe('Location off', () => {
     const fresh = await located({ location: null });
     expect(fresh.app.status().settings.location).toBe(false);
     const old = await located({ location: null, stored: linkedStore({ [KEYS.settings]: { v: 1, rail: 'dots', tapGap: 400, dim: false } }) });
-    expect(old.app.status().settings).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: false, directions: false });
+    expect(old.app.status().settings).toEqual({ v: 1, rail: 'dots', tapGap: 400, dim: false, location: false, directions: false, diagnostics: false });
     expect([...fresh.asks(), ...old.asks()]).toEqual([]);
   });
 

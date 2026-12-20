@@ -26,6 +26,20 @@ What the plugin does, and never does:
   `src/bridge.js`, only while the plugin is open and only on a screen that shows a distance: a Stop
   page whose stop has coordinates, Home when the next stop has them, the Location page of the
   Display test, and once when the switch goes on.
+- From 1.1.9 it also asks for one reading the moment the Trippy page in the Even app is in front
+  of the phone (the document turns visible), and at launch when it is in front: on any screen
+  (the `Not linked` page included: the reading stays in memory and there is nothing to send it with), at
+  once (five seconds after the last request at the earliest). The Even app on an iPhone gives a
+  position only to a page that is in front (the note of 20 December 2026 below), so a phone that
+  was looked at has a last good reading for the hour that follows. Whether the page is in front
+  comes from `src/main.js` into `src/app-sight.js`; `position.js` still imports nothing. A request
+  that began out of sight and gave nothing does not hold back the next one made in front, and one
+  still under way is waited for and then asked again. Out of sight nothing more is asked than
+  before: the minute rule stands.
+- A page that needs a reading and has none while the phone page is out of sight says so with one
+  fact, `Phone  Open Even app`: Route, Transit and Start on `No position`, and Route and Transit on
+  `Weak signal` once that reading has grown older than 30 seconds. In front, or on a host that does
+  not say whether the page is in front, the fact is not shown.
 - At most one request a minute, one at a time, counted from the end of the last one. On the test
   page and at the switch the pause is five seconds: the test page takes a new reading on the
   15 second tick or on a tap, never back to back.
@@ -41,6 +55,9 @@ What the plugin does, and never does:
 - A reading older than 3 minutes, or with an accuracy worse than 1000 m, is not used. "Here" is
   within 75 m, or within the accuracy when that is larger, up to 150 m.
 - No tracking while closed, no writes to the trip.
+- Nothing of 1.1.9 changes with Location off: no reading is asked for, in front or not.
+- Diagnostics (1.1.8, off until switched on) sends how the phone answered, never the reading: the
+  section below.
 
 Refused permission, no fix and Location off all look the same: the screens show no distance
 line. The SDK cannot say which of the three it was.
@@ -62,6 +79,13 @@ OpenStreetMap knows. A stop without coordinates gets no Route.
 | Steps | every step of the walk, eight a page, a mark at the one under way |
 | States | `Asking`, `Arrived`, `Here`, `Off route` (tap asks again), `Too far` (more than 100 km in a straight line for a planned walk, more than 3 km for a stop with no planned way), `No route`, `No position` (no reading, or one older than 30 s), `Weak signal` (a fresh reading rougher than 500 m, with no last good reading of the hour and no stop before to start from instead; a tap asks again; a route that starts from one of those says `From last position` or `From stop before` in its footer), `Busy`, `Not set up`, `Offline`, `Failed` |
 
+From 1.1.9 a Route, Transit or Start page that reads `No position` (or `Weak signal`) is judged
+again by itself when a reading comes, which is what happens when the wearer takes the phone out and
+the Trippy page is in front. The judging is done on the phone and sends nothing: the page reads
+`Ready` again with `Ask` in its footer (a Start page `Start` with `Find`, or `Not found` with
+`Retry`), or `Here`, `Too far` or `Weak signal` when the reading says that. The position is still
+sent only by the tap.
+
 What the plugin does, and never does:
 
 - Switching Directions on sends nothing. A position is sent only on a tap on Ask (or Retry, or Ask
@@ -78,6 +102,7 @@ What the plugin does, and never does:
 - While the Route page is open the plugin reads the position as a stream
   (`startAppLocationUpdates`, every 5 seconds or 5 metres, through `src/bridge.js`), to have a
   fresh reading for a request and to follow the walk. Those readings stay on the phone. The stream
+  (but for the gentle one of experiment a, which runs only with Diagnostics on: below)
   runs only while the Route or Steps page is up and a reading can change what is shown or sent:
   Ready, Asking, a route up or off it, No position, Weak signal, Offline, Failed. It does not run on Here, Too
   far, No route, Busy, Not set up or Arrived, and it stops on leaving the page, on closing the
@@ -142,7 +167,11 @@ The Start page (plugin 0.9.0), step by step:
    of the phone. When the plan gives no such place (the first stop with no stay, or the stop
    after a ride) the opening tap sends nothing: the page reads `Start` over the facts, its footer
    says `Find` and `Sends position`, and only the tap there finds, with `near` the position of
-   the phone, read as for a route.
+   the phone, read as for a route. From 1.1.9, when the phone gives no fresh reading for that tap
+   (one of the last 30 seconds), the find looks round the last good reading of the hour
+   (`position.js` `lastGood`, in memory only), as a route and a journey start from it; only with
+   neither does the page read `No position`. A last good reading more than 50 km from the stop
+   looks for nothing, as a fresh one would not.
 2. The function asks Geoapify Places (`api.geoapify.com/v2/places`, same key) for places of that
    kind within 3 km of `near` and takes the nearest one of the same name: every word asked for
    and no telling word more, so `Shinjuku` is never `Shinjuku-sanchome`; a number or letter more is
@@ -158,7 +187,15 @@ The Start page (plugin 0.9.0), step by step:
 3. How far off the start lies is worked out on the phone from one reading, and decides the ways
    listed (`START_RULE` in `js/lib/hud-start.js`): `Walk` up to 3 km, `Transit` and `Drive` from
    1 km on (a drive up to 300 km), all three in between and when the phone has no reading. With one way only there is no
-   list: the page says `Way  Walk` and the tap asks for it.
+   list: the page says `Way  Walk` and the tap asks for it. From 1.1.9 the reading is chosen by the
+   rule of the find itself: the one held while it is fresh (under 30 seconds old), else the last
+   good reading of the hour (good to 500 m). With neither, a reading held under three minutes
+   old (a rough one) still gives the distance, else there is none: the distance of a phone that
+   has been in a pocket for two hours is not shown. While the page goes by the last good reading
+   its footer says `Sends last position` in place of `Sends position`, on `Find` or `Retry` and
+   over the list of ways alike, and the distance is measured from that same reading; a walk or
+   drive asked for then starts from it and its Route page says `From last position`. (The tap
+   asks the phone once more first: a phone that answers then is sent as it is.)
 4. A tap on `Walk` or `Drive` asks for that route at once: this is the tap that sends the position
    of the phone, with the place of the start (the footer says `Sends position`). A walk is the
    request of 0.5.0; a drive is `{ "v": 2, "from", "to", "mode": "drive" }`. The route pages are
@@ -293,16 +330,214 @@ offers it and nothing is sent.
    - Tap goes from the Journey page to the step and back; swipe walks the steps; double tap goes
      back one page. No gesture on these pages sends anything.
 5. No journey: `No route` (neither service has one), `Offline`, `No position`, `Weak signal`, `Not set up` and
-   `Failed` say the plan's own way under `Plan`, `From` and `To` when the stop has one. `Busy`
+   `Failed` say the plan's own way under `Plan`, `From` and `To` when the stop has one. `No position`
+   and `Weak signal` with the phone page out of sight say `Phone  Open Even app` first (1.1.9), and
+   the plan gives up a row for it. `Busy`
    says the limit and the time to ask again, as a route does. In the 15 seconds after a request
    the page says `Retry  After 15 s` in its last row; on a full page the plan's `To` (the stop of
    the page) gives way to it.
 6. The journey is held in memory only and reaches no storage, status, phone page or log. It stays
    while its page is up, and until it has left when the page is opened again; after that the page
-   opens on `Ready` again. Nothing follows the wearer along it: no stream of readings runs, and the
+   opens on `Ready` again. Nothing follows the wearer along it: no stream of readings runs for it
+   (with Diagnostics on the gentle stream of experiment a may run, on any screen), and the
    steps do not move by themselves.
 7. Every time is the timetable's, in the clock of the place, and the footer says `Timetable`. A
    delay is not known to the page.
+
+## Diagnostics, off until switched on (1.1.8)
+
+The sixth switch of the phone page, for testers of a beta. It exists to answer one question from
+the server: why does a page read `No position` on a phone that has Location on? With it on the
+plugin writes down how the phone answers when asked where it is, and sends that to Trippy
+(`src/diag.js`). It is off by default, it is stored like the other switches, and with it off the
+plugin does what it does without the switch: nothing is noted, nothing is sent, no call is made that was not made
+before.
+
+What is never sent, whatever the switch says. The position is still never stored and never logged,
+by the plugin or by the server. No coordinate of the phone, of a stop or of a route is in an event;
+no name of a stop or a station; nothing of a trip (no title, no date, no id); no code of the link
+(it goes once in the body, as the credential, as for a route). One function holds this,
+`clean` of `src/diag.js`: an event is a flat map of the fields listed below and of nothing else, a
+number is rounded to a whole one, a text is cut to 200 characters, loses every character that is
+not plain ASCII, and has every decimal of three places or more and every run of 32 hex characters
+taken out. A reading is never handed to it: `shapeOf` reads the answer of the host on the phone and
+keeps its shape alone.
+
+A text the Even app wrote is trusted with nothing, because nobody here knows what it writes: the
+name, the message and the code of an error (`err`, `msg`, `errCode`, 120 characters each), the key
+names of an answer (`keys`) and the launch source (`src`). In these every figure becomes `#`, and
+every word that is not in `WORDS` of `src/diag.js` becomes `?`. `WORDS` is a fixed list of the words
+a fault is told in (`timeout`, `permission`, `denied`, `location`, `service`, `disabled`, and so on)
+and of the key names a reading has. So `no fix near 31.23, 121.47` is sent as `no fix ? #.#, #.#`,
+and a station name, in any script, as `?`. The price: a word of a fault that is not in the list is
+lost too; add it to `WORDS` when a `?` hides something that matters.
+
+The user agent is not sent as written either (an app may append an id to it): the system and its
+version, the model of the phone, the engine and the Even app are read out of it part by part, as
+`Android 14; V2309A; wv; Chrome 131; WebKit 537; EvenApp 2_5_0`.
+
+The server refuses a body that holds a key named like a coordinate, a number with a fraction or a
+text with a decimal of three places or more. That is a net, not a second proof: it cannot know a
+place name. `src/diag.test.js` and `src/diag-hostile.test.js` feed the function hostile data, and
+run what the plugin sends through the check of the server.
+
+What Trippy keeps. The plugin sends no user id, but the server looks up the account the link
+belongs to and files each batch under it (table `glasses_diag`, migration 032), with the time it
+came. A row is deleted after 14 days, and with the account when that is deleted. Only the owner of
+Trippy can read the table. The time zone and the language of the phone are in every batch: the
+time zone names a region (`Asia/Shanghai`), never a position.
+
+What is sent, to whom and when:
+
+- One POST to the `trip-diag` server function of the same origin as the feed, the body as text with
+  no header: `{ "v": 1, "t": <code of the link>, "ver": "1.1.9", "sid": <12 characters made anew at
+  each launch>, "seq": <the number of the batch>, "env": { the env }, "events": [ { "at": <ms since the
+  launch>, "k": <kind>, "d": { its fields } } ] }`. 100 events and 48000 bytes at most.
+- At most one POST in 20 seconds, on the tick of the plugin, while events wait. A page that reaches
+  `No position` or `Weak signal`, and each answer of the probe, sends at once (5 seconds after the
+  last POST at the earliest). Closing the glasses page sends what waits at once (the POST is marked
+  `keepalive`, so it may outlive the page), and the tick goes on sending what is left after that.
+- A POST that fails waits twice as long each time, two minutes at most. A server that is not there
+  (404, or the answer `setup`) is not asked again in this launch: that is the kill switch of the
+  server (`flush.fail` with `out` `stopped`).
+- 300 events are held in memory, the oldest dropped first. A POST that fails keeps its events for
+  the next one. Events the server will never take (a link it does not know, a body it refuses) are
+  dropped. Switching Diagnostics off drops everything not yet sent. Nothing is written to storage.
+- Without a link nothing is sent.
+
+The env, in every POST: `ver` (the plugin), `sdk` (the Even Hub SDK it was built with), `ua` (the
+named parts of the user agent of the WebView: system, phone model, engine, Even app), `lang`, `tz` (the time
+zone of the phone), `online`, `src` (the launch source the Even app gave: the app menu or the
+glasses menu), `geo` (whether the WebView has a geolocation call at all) and `device` (the model of
+the glasses, `g1` or `g2`). The plugin sends no user id, no name and no
+serial number; the server files the batch under the account of the link (above).
+
+Every event holds `pg`, the name of the page that was up (`day`, `detail`, `route`, `transit`,
+`start`, `test-location`, `closed`, and so on). The kinds and their fields, exactly:
+
+| Kind | When | Fields |
+|---|---|---|
+| `diag.on` | Diagnostics found on at launch, or switched on | `location`, `directions`, `linked` (true or false each) |
+| `setting` | another switch changed | `which` (its name), `value` |
+| `launch` | the launch signal of the Even app | `src` |
+| `flush.fail` | a POST of events did not get through (noted once) | `out` (`offline`, `failed`, `busy`, `stopped`), `status` |
+| `locate` | each single reading asked of the Even app, when it answers | `ask` (`high`), `timeoutMs`, `ms` (how long it took), `probing` (a step of the probe was asking the host when this began), `vis` (`visible` or `hidden`: was the phone page in front), `out` (`object`, `null`, `threw`), then the shape below, or what was thrown: `err` (its name, or its type when it is no object), `msg` (its message), and `errCode` (its code as text) or `code` (as a number) |
+| `pos.ask` | position.js asks for a reading | `gapMs` |
+| `pos.skip` | it does not ask (noted once for each reason in a row) | `why` (`off`, `flying`, `gap`) |
+| `pos.guard` | the host gave no answer in 12 seconds | `ms` |
+| `pos.late` | an answer that came after those 12 seconds | `kept`, `why` |
+| `pos.end` | a request ended | `kept`, `why` (`not-object`, `not-number`, `range`, `zero`, `late`, `dropped`, or empty when kept), `ms`, `accM` |
+| `stream.start` | the host answered the start of the stream | `started` (true only for exactly `true`), `type` (the type of what it answered), `intervalMs`, `distanceFilter`, or `err` and `msg` |
+| `stream.first` | the first reading of a stream | `kept`, `why`, `ms` |
+| `stream.quiet` | the watchdog asks for a single reading | `quietMs`, `heard` (readings so far) |
+| `stream.restart` | the watchdog starts the stream again | `quietMs`, `heard` |
+| `stream.stop` | the stream is stopped | `heard`, `kept` (how many readings came, how many were kept) |
+| `stream.count` | the held stream of experiment a, once a minute at most, and when it stops | `heard`, `visN` and `hidN` (how many of them came with the phone page in front, and out of sight) |
+| `vis.change` | the phone page came to the front or went out of sight | `vis` |
+| `route.check`, `transit.check` | an Ask judged on the phone | `check` (`ok`, `no-position`, `weak`, `far`, `here`), `fix` (was there a reading), `ageMs`, `accM`, `lastAgeMs` (the age of the last good reading, when one is held), `prior` (does the plan give a stop before), `used` (`fix`, `last`, `prior`, `none`) |
+| `start.check` | a find round the wearer judged on the phone | `check`, `fix`, `ageMs`, `accM`, `wide`, `lastAgeMs`, `used` (`fix`, `last`, `none`) |
+| `route.state`, `transit.state`, `start.state` | a page says a state | `state` |
+| `route.answer`, `transit.answer`, `start.answer` | a request came back | `out` (`route`, `transit`, `found`, `refused`, `offline`, `failed`, `unlinked`, `threw`), `reason` (of a refusal), `wide` (a find), never its content |
+| `probe.start` | the probe begins | `why` (`null`, `threw`, `guard`, `tap`) |
+| `probe.raw` | the first step: the answer of the host before the SDK reads it | `ask`, `timeoutMs`, `ms`, `out` (`object`, `null`, `threw`, `late`, `none`), the shape, or `err` and `msg` |
+| `probe.medium`, `probe.low`, `probe.high` | one reading at that accuracy (`high` with 20 seconds) | the same |
+| `probe.permission` | the permission state the WebView reports | `ms`, `out` (`granted`, `denied`, `prompt`, `none`, `late`, `threw`) |
+| `probe.browser` | one reading asked of the WebView itself, 15 seconds | `timeoutMs`, `ms`, `out` (`fix`, `error`, `late`, `none`), `accM`, or `code` and `msg` of its error |
+| `probe.stream` | experiment b, the last step: the stream tried out of sight for 30 seconds | `timeoutMs`, `ms`, `out` (`ran`, or `replaced` with no counts when a Route page took the stream), `started` (the host answered the start with exactly `true`; null when it did not answer), `heard`, `kept` |
+| `probe.end` | the probe is over | `ms` |
+
+The shape of an answer: `type` (`object`, `null`, `string`, and so on), `n` (how many keys), `keys`
+(the names of its keys with the type of each, as `latitude:number,accuracy:number`; one level into
+an object), `latOk` and `lngOk` (a number, in range), `zero` (both are 0), `accM` (the accuracy in
+whole metres), `head` (a heading is there), `tsAgeMs` (the age of its timestamp), and for a host
+that answers text `len` and `json` (whether the text is JSON, which is then read for its keys).
+
+The probe. The first single reading of a launch that gives nothing (null, a throw, or no answer in
+12 seconds), and every tap on the Location page of the Display test, asks the same question in
+every way the phone has, one after the other, each ended after 25 seconds: the raw call under the
+SDK first (it alone tells an answer the SDK threw away from no answer), then the Even app at
+medium, low and high accuracy, the permission state of the WebView, and one reading of the
+WebView's own geolocation. A request of `position.js` never waits for a step: it is asked of the
+host at once, as with Diagnostics off, and its `locate` row says `probing` when a step was asking
+at that moment. A step waits for a request under way before it begins, 12 seconds at most. It runs
+only with Location on too, and only while the glasses page is open. The WebView may show its own
+permission prompt for the last step; the phone page says so. What a step reads is used for its
+shape and dropped: it is not handed to `position.js` in this build (the note at `probe` in
+`src/diag.js` names the next step). The one exception is the stream of experiment b below.
+
+Two experiments (1.1.9), only while Diagnostics and Location are both on and the glasses page is
+open. With Diagnostics off neither runs, and no stream is started outside the Route page. Their
+readings are readings like any other: held in memory by `position.js`, never stored, never logged,
+never in an event, and sent only by a tap of the wearer. Both are marked in the code as experiments
+with one way on: make it the Location rule if the rows show that the host goes on giving readings
+out of sight, delete it if they show it does not (`src/app-sight.js`, `src/diag.js`).
+
+- a. A stream held from a moment in front. When the Trippy page is in front the stream of the Even
+  app is started (`startAppLocationUpdates`, high accuracy, every 15 seconds or 25 metres) and left
+  running when the page goes out of sight, until the glasses page closes or either switch goes
+  off. One stream runs at a time: while a Route page is up its own stream (5 seconds, 5 metres)
+  takes its place, and the held one is started again after it, which may then be out of sight
+  (its `stream.start` row and the `vis.change` rows tell). When the plugin comes back to the front
+  on a Route page that page's stream alone is started anew. The stream is held again when the
+  glasses page is opened again, from the Even app or by an action of the phone page. The watchdog
+  of the Route stream leaves it alone. `stream.count` says once a minute at most, and at its stop, how many readings came
+  in front and how many out of sight.
+- b. A launch that was never in front. As the last step of the probe, when the page is out of
+  sight and no stream runs, the stream is started for 30 seconds and stopped again; `probe.stream`
+  says whether the host answered the start with `true` and how many readings came. When the page
+  is in front or a stream runs the step is left out and leaves no row. If the page comes to the
+  front during the 30 seconds the stream goes on as the one of experiment a. If a Route page is
+  opened during the 30 seconds its stream takes the place of the trial: the row then reads `out`
+  `replaced` and tells no counts.
+
+What the rows of 20 December 2026 showed (plugin 1.1.8, a tester's iPhone on iOS 18.7, in Shanghai):
+
+- With the Trippy page in front (`vis` `visible`) `getAppLocation` answered in 12 to 20 ms with a
+  reading good to 12 m.
+- With the page out of sight (the plugin opened from the glasses menu, the phone in a pocket)
+  every `getAppLocation` answered null after almost exactly 2010 ms: 23 of 23, at high, medium and
+  low accuracy, with a time limit of 10 and of 20 seconds, and through the raw call. The WebView
+  said `prompt` for its own permission and its own geolocation never answered while out of sight.
+- So it was neither the country nor the signal: with the permission While Using, iOS gives the
+  Even app no position for a page that is not in front. A launch from the glasses with the phone
+  locked has never been in front, and because the position is never stored there is no earlier
+  reading to fall back on. The tester reached a Start page whose plan gave no place to look round,
+  and it read `No position`.
+- What 1.1.9 does about it stands above: a reading whenever the page is in front, the fact
+  `Phone  Open Even app`, the Start page from the last good reading, and the two experiments, which
+  ask whether a stream is treated differently from a single reading. Not known yet: the same on
+  Android, and with the permission Always.
+
+What the SDK (0.0.16) does with the answer of the host, read from its code: `getAppLocation` sends
+`{ "type": "call_even_app_method", "method": "getAppLocation", "data": { accuracy, timeoutMs } }`
+and hands what comes back to `appLocationFromJson`. That answers null for anything that is no
+object (null, nothing, a text, also JSON as text), for an object without a latitude and a
+longitude at its top level (it reads `latitude` or `lat`, `longitude`, `lng` or `lon`, numbers or
+numbers as text; nothing nested), and for figures out of range. It lets 0,0 through (`position.js`
+drops that). It answers null too when the WebView has no handler of the Even app, and throws only
+when the handler itself rejects. A reading of the stream that it reads as null is never handed to
+the plugin, and `startAppLocationUpdates` is true only when the host answers exactly `true`.
+
+Reading the rows, and what they cannot tell:
+
+- A true null: `locate` has `out` `null`, and `probe.raw` has `type` `null`. No handler of the Even
+  app in the WebView: `probe.raw` has `type` `undefined`. An answer the SDK threw away: `probe.raw`
+  has `keys` (or `type` `string` with `json` true). A throw: `out` `threw` with `err`, `msg` and
+  `errCode`. No answer at all: `pos.guard`, no `locate` row, and steps with `out` `late`.
+- Permission refused, no fix and location services off all read as null when the host answers null
+  for each. The one hint is `ms`: near 0 is a host that did not try (refused, or switched off),
+  near `timeoutMs` is one that tried and found nothing. `probe.permission` and `probe.browser` tell
+  the WebView's own geolocation, not the permission of the Even app: ask the tester what the
+  phone's settings say for the Even app. `vis` `hidden` is a page that was not in front.
+- A stream that never fires and one whose readings the SDK drops both show `stream.start` with
+  `started` true and then `stream.quiet` with `heard` 0. This build cannot tell them apart.
+- A tester should keep the glasses page open for two minutes after switching Diagnostics on: the
+  probe needs up to that long when the host answers nothing, and half a minute more for the
+  stream of experiment b.
+- Experiment a works when `stream.count` shows `hidN` growing after a `vis.change` to `hidden`;
+  experiment b when `probe.stream` has `started` true and `heard` above 0. `started` true with
+  `heard` 0 is a host that takes the call and gives nothing out of sight. `out` `replaced` says
+  nothing either way: run the probe again away from a Route page.
 
 ## Checks only the phone and the glasses can answer
 

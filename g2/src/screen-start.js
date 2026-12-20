@@ -15,6 +15,9 @@
 //     says them; Failed says Service, No answer. Both offer Retry, as does Not found (that find
 //     looks round the wearer); within 15 seconds of a find the page says Retry, After 15 s and
 //     the tap does nothing.
+//     No position while the phone page is out of sight and no reading is held (start.phone) says
+//     where one comes from: Phone, Open Even app. Where the footer says Sends position and the tap
+//     would go by the last good reading, not a fresh one (start.last), it says Sends last position.
 //   Too far to look (the wearer is more than 50 km from the stop and the plan gives no place): how
 //     far off the stop lies in large figures, the facts of the way, and no tap.
 //   Transit in the list opens the journey by public transport to the stop itself (screen-transit.js).
@@ -71,7 +74,7 @@ export function startScreen(model, view, measure, look) {
       : start.state === 'busy' ? [[R.limit, start.busy?.limit], [R.again, start.busy?.again], [H.to, option.to]]
         : start.state === 'failed' ? [[R.service, R.noAnswer], [H.to, option.to]]
           : far ? [[S.away, start.away?.words], [H.to, option.to]]
-            : [[H.to, option.to], [WORDS.routeLabel, start.why?.route], [WORDS.switchLabel, start.why?.how]];
+            : [[WORDS.phone, start.phone === true && start.state === 'no-position' ? WORDS.openEven : ''], [H.to, option.to], [WORDS.routeLabel, start.why?.route], [WORDS.switchLabel, start.why?.how]];
   // No start of that name: the tap opens the journey to the stop itself (from here, else from the stop before), where the stop has a place.
   const lost = start.state === 'unfound' && start.journey === true;
   const waits = start.wait === true && !found && !lost ? [[R.retry, R.retryAfter]] : [];
@@ -80,7 +83,7 @@ export function startScreen(model, view, measure, look) {
   const picks = found ? start.ways : lost ? ['transit'] : start.retry || start.again ? ['find'] : [];
   const tap = !picks.length ? '' : picks[focus] === 'find' ? (!start.retry ? '' : start.state === 'idle' ? WORDS.tapFind : WORDS.tapRetry) : picks[focus] === 'transit' ? (lost ? WORDS.tapTransit : WORDS.tapOpen) : WORDS.tapRoute;
   const top = header(t, model, look, [S.start, facts.title], { withPips: false });
-  const bottom = foot(t, [[listed ? WORDS.swipeMove : '', RANK.keep], [tap, RANK.keep], [WORDS.back, RANK.keep], [(found && start.ways.some((way) => way !== 'transit')) || (picks[0] === 'find' && start.retry === true && start.sends === true) ? WORDS.sendsPosition : '', RANK.page]]);
+  const bottom = foot(t, [[listed ? WORDS.swipeMove : '', RANK.keep], [tap, RANK.keep], [WORDS.back, RANK.keep], [(found && start.ways.some((way) => way !== 'transit')) || (picks[0] === 'find' && start.retry === true && start.sends === true) ? (start.last === true ? WORDS.sendsLast : WORDS.sendsPosition) : '', RANK.page]]);
   const edge = drawn ? GRID.edge : DOTS_GRID.edge;
   const under = listed ? wayBoxes(start.ways, focus, drawn ? GRID.gutter : DOTS_GRID.edge) : tableBoxes(rows, edge);
   const more = { picks, focus };

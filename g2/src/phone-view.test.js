@@ -30,7 +30,7 @@ describe('phoneView', () => {
     expect([view.canRefresh, view.canUnlink, view.trips]).toEqual([false, false, []]);
     // The one thing to press there: the demo trip.
     expect(view.canDemo).toBe(true);
-    expect(view.settings.map((group) => group.name)).toEqual(['rail', 'tapGap', 'dim', 'location', 'directions']);
+    expect(view.settings.map((group) => group.name)).toEqual(['rail', 'tapGap', 'dim', 'location', 'directions', 'diagnostics']);
   });
 
   it('a link the server no longer knows, no trip, a trip not stored, a failed sync and a trimmed copy', () => {
@@ -103,7 +103,7 @@ describe('phoneView', () => {
     expect(`${LOCATION_GIST} ${DIRECTIONS_GIST}`).not.toMatch(/never sent/i);
   });
 
-  it('the five settings, each a pair with the stored value checked; Location and Directions have Off first and one plain line', () => {
+  it('the six settings, each a pair with the stored value checked; Location, Directions and Diagnostics have Off first and one plain line', () => {
     expect(phoneView(status()).settings).toEqual([
       { name: 'rail', label: 'Rail', note: '', options: [{ value: 'drawn', label: 'Drawn', checked: true }, { value: 'dots', label: 'Dots', checked: false }] },
       { name: 'tapGap', label: 'Tap gap', note: '', options: [{ value: '250', label: '250 ms', checked: true }, { value: '400', label: '400 ms', checked: false }] },
@@ -113,13 +113,17 @@ describe('phoneView', () => {
         name: 'directions', label: 'Directions', note: 'Needs Location', gist: DIRECTIONS_GIST, help: DIRECTIONS_HELP,
         options: [{ value: 'false', label: 'Off', checked: true, disabled: true }, { value: 'true', label: 'On', checked: false, disabled: true }],
       },
+      {
+        name: 'diagnostics', label: 'Diagnostics', note: 'For testers', gist: PHONE_WORDS.diagnosticsGist, help: PHONE_WORDS.diagnosticsHelp,
+        options: [{ value: 'false', label: 'Off', checked: true }, { value: 'true', label: 'On', checked: false }],
+      },
     ]);
     const changed = phoneView(status({ settings: { v: 1, rail: 'dots', tapGap: 400, dim: false, location: true, directions: true } })).settings;
-    expect(changed.map((group) => group.options.find((entry) => entry.checked).label)).toEqual(['Dots', '400 ms', 'Off', 'On', 'On']);
+    expect(changed.map((group) => group.options.find((entry) => entry.checked).label)).toEqual(['Dots', '400 ms', 'Off', 'On', 'On', 'Off']);
     // A record of 0.3.1 has no such keys: Off is the checked one of both.
     const old = phoneView(status({ settings: { v: 1, rail: 'dots', tapGap: 400, dim: false } })).settings;
     expect([old[3], old[4]].map((group) => group.options.map((entry) => entry.checked))).toEqual([[true, false], [true, false]]);
-    expect(changed.filter((group) => group.help).map((group) => group.name)).toEqual(['location', 'directions']);
+    expect(changed.filter((group) => group.help).map((group) => group.name)).toEqual(['location', 'directions', 'diagnostics']);
   });
 
   it('Directions needs Location: with Location on its choices can be pressed and the note is gone', () => {

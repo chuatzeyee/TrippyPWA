@@ -1,0 +1,1 @@
+1.1.9: For a phone in a pocket that read No position. The position is now read whenever the Trippy page in the Even app is open in front, and that reading serves for the hour after. A page with none says Phone, Open Even app, and recovers when you open it. For testers with Diagnostics on: two tests of reading in a pocket.

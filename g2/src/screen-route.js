@@ -12,6 +12,8 @@
 // A route to the boarding point of a planned way (view.way, from app-route.js) is headed by the
 // name of that point, the name the service found once a route is up, with the facts of the way
 // where the distance to the stop would stand; they stay on the page in every state.
+// A page that reads No position or Weak signal while the phone page is out of sight and no reading
+// is held (route.phone, from app-route.js) says where one comes from: Phone, Open Even app.
 // Labelled facts only. A street name the font cannot draw is left out by the model, never shown as
 // question marks. Every text is fitted here, and the box that takes the input always holds the
 // same number of lines, so the firmware never scrolls it.
@@ -43,6 +45,9 @@ const QUIET = new Set(['asking', 'here', 'far', 'arrived']);
 // The states a tap asks again in: the footer says Retry, or the page says how long to wait for it.
 const RETRY = new Set(['busy', 'failed', 'offline', 'no-position', 'weak', 'none', 'setup', 'unfound']);
 
+// The states that want a reading: out of sight the page says where one comes from.
+const NO_FIX = new Set(['no-position', 'weak']);
+
 const padded = (lines, count) => column(Array.from({ length: count }, (unused, i) => lines[i] ?? ''));
 
 // Up to three labelled rows in two columns; the values take the input and always hold three lines.
@@ -65,7 +70,8 @@ function stateRows(view, sends) {
   if (route.state === 'far') return [...away, { label: R.limit, value: way ? way.limit ?? R.limitValue : R.limitPlain }];
   if (route.state === 'busy') return [{ label: R.limit, value: route.busy?.limit ?? '' }, { label: R.again, value: route.busy?.again ?? '' }, ...wait].filter((pair) => pair.value);
   if (route.state === 'failed') return [{ label: R.service, value: R.noAnswer }, ...wait];
-  return wait;
+  const phone = route.phone === true && NO_FIX.has(route.state) ? [{ label: WORDS.phone, value: WORDS.openEven }] : [];
+  return [...phone, ...wait];
 }
 
 const stopTitle = (t, view) => t.one(view.way?.title ?? view.facts.title) || WORDS.stop;
