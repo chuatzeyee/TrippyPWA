@@ -203,6 +203,18 @@ describe('elders and souvenirs in the prompt', () => {
     expect(buildExtras({ souvenirs: [{ name: 'Kaya' }] }, 'gemini').souvenirs).toEqual([{ name: 'Kaya' }]);
   });
 
+  it('plans for children by age when asked, and says nothing of them otherwise', async () => {
+    const { buildPromptAndSchema } = await import('./generation.ts');
+    const withKids = buildPromptAndSchema({ ...ws, children: true, childAges: ['under5', 'teens', 'made-up'] }, { includeExtras: true }).prompt;
+    expect(withKids).toContain('TRAVELLING WITH CHILDREN (ages under 5, 13 to 17)');
+    expect(withKids).toContain('nap after lunch');
+    expect(withKids).toContain('For teenagers');
+    expect(withKids).not.toContain('made-up');
+    const noAges = buildPromptAndSchema({ ...ws, children: true }, { includeExtras: true }).prompt;
+    expect(noAges).toContain('TRAVELLING WITH CHILDREN:');
+    expect(buildPromptAndSchema({ ...ws, childAges: ['under5'] }, { includeExtras: true }).prompt).not.toContain('CHILDREN');
+  });
+
   it('leaves elders out when not asked, and asks for a range of prices without a budget', async () => {
     const { buildPromptAndSchema } = await import('./generation.ts');
     const { prompt } = buildPromptAndSchema(ws, { includeExtras: true });

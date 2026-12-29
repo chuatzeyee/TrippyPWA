@@ -183,6 +183,14 @@ export function buildPromptAndSchema(wizardState: any, opts: { dayFrom?: number;
   const budget = wizardState.budget?.dailyAmount || 100;
   const travelers = wizardState.travelers || 1;
   const elders = wizardState.elders === true;
+  const children = wizardState.children === true;
+  // Only the three bands the wizard offers reach the prompt.
+  const CHILD_BANDS: Record<string, string> = { under5: "under 5", "5to12": "5 to 12", teens: "13 to 17" };
+  const childBands = (Array.isArray(wizardState.childAges) ? wizardState.childAges : [])
+    .map((key: unknown) => (typeof key === "string" && Object.hasOwn(CHILD_BANDS, key) ? CHILD_BANDS[key] : ""))
+    .filter(Boolean);
+  const childrenLine = children ? `
+- TRAVELLING WITH CHILDREN${childBands.length ? ` (ages ${childBands.join(", ")})` : ""}: plan every day so the children enjoy it too. Each day has at least one thing chosen for them, right for their age (a playground, a zoo or aquarium, a hands-on museum, a beach, a park with space to run, a boat or cable car ride), and no more than one long quiet indoor visit. Keep days shorter with an unhurried start, a break in the middle of the day, dinner by 18:30 and no late evenings; no bars or nightlife. Choose restaurants that welcome children. Keep single journeys short and say when a place is not suited to a pushchair or has a minimum age or height.${childBands.includes("under 5") ? " With a child under 5: leave time for a nap after lunch, prefer step-free and pushchair-friendly places, and avoid long queues." : ""}${childBands.includes("13 to 17") ? " For teenagers: include something active or adventurous and some free time to choose for themselves." : ""}` : "";
   const souvenirBudget = Math.max(0, Math.round(Number(wizardState.budget?.souvenirs) || 0));
 
   const homeCity = wizardState.profile?.homeCity || "";
@@ -332,7 +340,7 @@ ${isSameCity
   ? `${bookedLines}${booked.inbound ? "" : "\n- The return flight is not booked yet: suggest a realistic one from the same airline."}`
   : `- Flights: ${fareClass} class, ${connectionPref} connections`}${startsAtHome ? `\n- The trip starts in the traveller's home city (${departureCity}): the outbound journey is from ${departureCity} to the next city on the route, and the return is from the last city back to ${departureCity}.` : ""}
 - Travel pace: ${pace} — plan ${activityGuidance}${brevityNote}${elders ? `
-- TRAVELLING WITH ELDERS (someone 65 or older): whatever the pace above, keep each day gentle. At most 3 or 4 main activities a day, a sit-down rest break every afternoon (a cafe or back at the hotel), and early dinners. Prefer step-free places with lifts, seating and toilets; avoid long walks, steep climbs, many stairs and long queues in the sun. Between venues, prefer taxi, ride-share or a direct ride over any walk longer than 10 minutes. In tips, mention senior concessions, wheelchair or buggy hire and priority entry where the venue really offers them.` : ""}
+- TRAVELLING WITH ELDERS (someone 65 or older): whatever the pace above, keep each day gentle. At most 3 or 4 main activities a day, a sit-down rest break every afternoon (a cafe or back at the hotel), and early dinners. Prefer step-free places with lifts, seating and toilets; avoid long walks, steep climbs, many stairs and long queues in the sun. Between venues, prefer taxi, ride-share or a direct ride over any walk longer than 10 minutes. In tips, mention senior concessions, wheelchair or buggy hire and priority entry where the venue really offers them.` : ""}${childrenLine}
 - Interests: ${interests}
 ${/unesco/i.test(interests) ? "- UNESCO World Heritage: the traveller wants UNESCO World Heritage Sites. Include the inscribed sites in and within day-trip reach of the destination (at least one, and more on a longer trip), give each enough time, and say in its description that it is a UNESCO World Heritage Site and why. Only call a place a UNESCO site when it really is inscribed on the World Heritage List; if there is none within reach, say so in the day theme instead of inventing one.\n" : ""}- ${foodStyle}
 - ${exploration}

@@ -16,7 +16,9 @@ export function defaultState() {
     style: { nightlife: 3, pace: 3, food: 3, exploration: 3, activities: [] },
     summary: { freeText: '', mustDo: '', dietary: '', prebooked: '', avoid: '' },
     travelers: 2,
-    elders: false
+    elders: false,
+    children: false,
+    childAges: []
   };
 }
 

@@ -15,6 +15,7 @@ import { bookedFlightsHtml, bindBookedFlights } from './booked-flights.js';
 import { renderPassportPicker, isTripAbroad } from './passport-picker.js';
 import { mergeProfileSummary } from '../data/profile-cache.js';
 import { signInConsentHtml } from '../auth/signin-consent.js';
+import { optionArt } from './option-art.js';
 
 const TOTAL_STEPS = 8;
 
@@ -114,6 +115,17 @@ const INTERESTS = [
   'Photography', 'Cooking Classes', 'Live Music', 'Sports',
   'Wellness', 'Architecture', 'Street Art', 'Local Workshops',
   'Coffee & Cafes', 'Wine & Bars', 'Vinyl Records'
+];
+
+// Who comes along: each switches a rule of the plan on (generation.ts reads the same keys).
+const COMPANIONS = [
+  { key: 'elders', title: 'Elders', sub: '65 or older' },
+  { key: 'children', title: 'Children', sub: 'Under 18' },
+];
+const CHILD_AGES = [
+  { key: 'under5', label: 'Under 5' },
+  { key: '5to12', label: '5 to 12' },
+  { key: 'teens', label: '13 to 17' },
 ];
 
 const NEARBY_THRESHOLD_KM = 500;
@@ -874,8 +886,19 @@ function bindDropdownClicks(container, searchInput, dropdown) {
   });
 }
 
+// The age bands of the children, shown only while Children is on.
+function childAgesHtml(ages) {
+  if (!state.children) return '';
+  const picked = Array.isArray(ages) ? ages : [];
+  return `<div class="child-ages" role="group" aria-label="Ages of the children">
+      <span class="child-ages-label">Ages</span>
+      ${CHILD_AGES.map(age => `<button type="button" class="chip ${picked.includes(age.key) ? 'chip--active' : ''}" data-child-age="${age.key}" aria-pressed="${picked.includes(age.key)}">${age.label}</button>`).join('')}
+    </div>`;
+}
+
 function renderTravelerStepper(el) {
   const count = state.travelers || 2;
+  const ages = Array.isArray(state.childAges) ? state.childAges : [];
   el.innerHTML = `
     <div class="wizard-section-label">Travelers</div>
     <div class="traveler-stepper">
@@ -886,19 +909,40 @@ function renderTravelerStepper(el) {
       </div>
       <button class="budget-stepper-btn" data-traveler-step="1" ${count >= 20 ? 'disabled' : ''} aria-label="More travelers">+</button>
     </div>
-    <div class="wizard-section-label">Travelling with elders?</div>
-    <div class="elders-toggle" role="group" aria-label="Travelling with elders">
-      <button type="button" class="chip ${!state.elders ? 'chip--active' : ''}" data-elders="no" aria-pressed="${!state.elders}">No</button>
-      <button type="button" class="chip ${state.elders ? 'chip--active' : ''}" data-elders="yes" aria-pressed="${Boolean(state.elders)}">Yes, someone 65 or older</button>
+    <div class="wizard-section-label">Who is coming</div>
+    <div class="opt-grid opt-grid--pair" role="group" aria-label="Who is coming">
+      ${COMPANIONS.map(c => `
+        <button type="button" class="opt-tile opt-tile--wide ${state[c.key] ? 'opt-tile--active' : ''}" data-companion="${c.key}" aria-pressed="${Boolean(state[c.key])}">
+          ${optionArt(c.key)}
+          <span class="opt-label">${c.title}</span>
+          <span class="opt-sub">${c.sub}</span>
+        </button>
+      `).join('')}
     </div>
-    ${state.elders ? '<p class="elders-hint">We will plan a gentler pace with rest breaks, short walks, fewer stairs and step-free places where we can.</p>' : ''}
+    <div id="child-ages-slot">${childAgesHtml(ages)}</div>
   `;
 
-  el.querySelectorAll('[data-elders]').forEach(btn => {
+  el.querySelectorAll('[data-companion]').forEach(btn => {
     btn.addEventListener('click', () => {
-      state = updateWizardField(state, 'elders', btn.dataset.elders === 'yes');
-      renderTravelerStepper(el);
+      const key = btn.dataset.companion;
+      state = updateWizardField(state, key, !state[key]);
+      if (key === 'children' && !state.children) state = updateWizardField(state, 'childAges', []);
+      // Changed in place: drawing the section again would drop the focus from the card.
+      btn.classList.toggle('opt-tile--active', Boolean(state[key]));
+      btn.setAttribute('aria-pressed', String(Boolean(state[key])));
+      if (key === 'children') el.querySelector('#child-ages-slot').innerHTML = childAgesHtml(state.childAges);
     });
+  });
+
+  el.querySelector('#child-ages-slot').addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-child-age]');
+    if (!btn) return;
+    const key = btn.dataset.childAge;
+    const now = Array.isArray(state.childAges) ? state.childAges : [];
+    const next = now.includes(key) ? now.filter(a => a !== key) : [...now, key];
+    state = updateWizardField(state, 'childAges', next);
+    btn.classList.toggle('chip--active', next.includes(key));
+    btn.setAttribute('aria-pressed', String(next.includes(key)));
   });
 
   el.querySelectorAll('[data-traveler-step]').forEach(btn => {
@@ -1537,10 +1581,11 @@ function renderStep5(el) {
     <p class="text-small" style="margin-bottom: var(--sp-2); margin-top: var(--sp-4);">
       Pick your interests (at least 1)
     </p>
-    <div class="interest-grid">
+    <div class="interest-grid opt-grid">
       ${INTERESTS.map(interest => `
-        <button class="chip ${state.style.activities.includes(interest) ? 'chip--active' : ''}" data-interest="${escapeHtml(interest)}">
-          ${escapeHtml(interest)}
+        <button type="button" class="opt-tile ${state.style.activities.includes(interest) ? 'opt-tile--active' : ''}" data-interest="${escapeHtml(interest)}" aria-pressed="${state.style.activities.includes(interest)}">
+          ${optionArt(interest)}
+          <span class="opt-label">${escapeHtml(interest)}</span>
         </button>
       `).join('')}
     </div>
@@ -1573,7 +1618,8 @@ function renderStep5(el) {
           : state.style.activities;
       state.style = { ...state.style, activities };
       state = updateWizardField(state, 'style', state.style);
-      chip.classList.toggle('chip--active', activities.includes(interest));
+      chip.classList.toggle('opt-tile--active', activities.includes(interest));
+      chip.setAttribute('aria-pressed', String(activities.includes(interest)));
       updateNextButton();
       refreshPreview();
     });

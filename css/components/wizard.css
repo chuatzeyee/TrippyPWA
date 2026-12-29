@@ -2536,3 +2536,146 @@
   outline: none;
   border-bottom: 2px solid var(--terracotta);
 }
+
+/* ===== Illustrated options: interests, and who is coming ===== */
+.opt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+@media (min-width: 640px) {
+  .opt-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+.opt-grid--pair {
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+
+.opt-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-1) var(--sp-2);
+  border-radius: var(--r-lg);
+  border: 1px solid rgba(229, 225, 216, 0.14);
+  background: rgba(229, 225, 216, 0.05);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+  transition: var(--transition-interactive);
+}
+
+[data-theme="light"] .opt-tile {
+  border-color: rgba(44, 42, 37, 0.14);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.opt-tile:hover {
+  border-color: rgba(229, 225, 216, 0.32);
+}
+
+[data-theme="light"] .opt-tile:hover {
+  border-color: rgba(44, 42, 37, 0.35);
+}
+
+.opt-tile:focus-visible {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.opt-tile--active,
+.opt-tile--active:hover,
+[data-theme="light"] .opt-tile--active,
+[data-theme="light"] .opt-tile--active:hover {
+  border-color: var(--terracotta);
+  background: rgba(234, 88, 12, 0.12);
+  box-shadow: inset 0 0 0 1px var(--terracotta);
+}
+
+.opt-art {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  fill: none;
+  stroke: var(--ink-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.opt-art .oa {
+  fill: var(--terracotta);
+  fill-opacity: 0.5;
+  stroke: none;
+}
+
+.opt-art .os {
+  stroke: var(--terracotta);
+}
+
+.opt-tile--active .opt-art {
+  stroke: var(--ink);
+}
+
+.opt-tile--active .opt-art .oa {
+  fill-opacity: 1;
+}
+
+/* Two lines are kept for every label, so the drawings of a row stand level. */
+.opt-label {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 2.5em;
+  font: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.opt-sub {
+  font: var(--text-caption);
+  color: var(--ink-secondary);
+}
+
+.opt-tile--wide {
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-3);
+}
+
+.opt-tile--wide .opt-art {
+  width: 64px;
+  height: 64px;
+}
+
+.opt-tile--wide .opt-label {
+  min-height: 0;
+  font: var(--text-small);
+  font-weight: 600;
+}
+
+.child-ages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.child-ages-label {
+  font: var(--text-caption);
+  color: var(--ink-secondary);
+  margin-right: var(--sp-1);
+}
+
+.child-ages .chip {
+  min-height: 44px;
+}
+
+[data-theme="light"] .child-ages .chip--active {
+  background: rgba(234, 88, 12, 0.12);
+}
