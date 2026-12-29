@@ -15,7 +15,8 @@ import { bookedFlightsHtml, bindBookedFlights } from './booked-flights.js';
 import { renderPassportPicker, isTripAbroad } from './passport-picker.js';
 import { mergeProfileSummary } from '../data/profile-cache.js';
 import { signInConsentHtml } from '../auth/signin-consent.js';
-import { optionArt } from './option-art.js';
+import { optionArt, glyph } from './option-art.js';
+import { icon } from '../views/shared/icons.js';
 
 const TOTAL_STEPS = 8;
 
@@ -131,10 +132,10 @@ const CHILD_AGES = [
 const NEARBY_THRESHOLD_KM = 500;
 
 const TRANSPORT_MODES = [
-  { key: 'ferry', icon: '⛴️', title: 'Ferry', desc: 'By sea' },
-  { key: 'bus', icon: '🚌', title: 'Bus', desc: 'Coach / express' },
-  { key: 'train', icon: '🚂', title: 'Train', desc: 'Rail / high-speed' },
-  { key: 'drive', icon: '🚗', title: 'Drive', desc: 'Self-drive / rental' },
+  { key: 'ferry', mark: 'ferry', title: 'Ferry', desc: 'By sea' },
+  { key: 'bus', mark: 'bus', title: 'Bus', desc: 'Coach / express' },
+  { key: 'train', mark: 'train', title: 'Train', desc: 'Rail / high-speed' },
+  { key: 'drive', mark: 'car', title: 'Drive', desc: 'Self-drive / rental' },
 ];
 
 let _homeCoords = null;
@@ -217,7 +218,7 @@ function renderFreeDayChips(container, el) {
       value = String(i + 1);
     }
     const active = freeDays.includes(value);
-    chips.push(`<button class="free-day-chip ${active ? 'free-day-chip--active' : ''}" data-free-day="${value}">${active ? '💼 ' : ''}${escapeHtml(label)}</button>`);
+    chips.push(`<button class="free-day-chip ${active ? 'free-day-chip--active' : ''}" data-free-day="${value}">${active ? glyph('briefcase', 14) : ''}${escapeHtml(label)}</button>`);
   }
 
   container.innerHTML = `
@@ -278,32 +279,32 @@ function renderFooterPills() {
     pills.push(`<span class="wizard-footer-pill">${flagImg(state.destination.flag, 14)} <strong>${escapeHtml(state.destination.name)}</strong></span>`);
   }
   if (state.dates.start && state.dates.end) {
-    pills.push(`<span class="wizard-footer-pill">📅 ${formatDateShort(state.dates.start)} to ${formatDateShort(state.dates.end)}</span>`);
+    pills.push(`<span class="wizard-footer-pill">${icon('calendar', 14)} ${formatDateShort(state.dates.start)} to ${formatDateShort(state.dates.end)}</span>`);
   } else if (state.dates.duration && state.dates.season) {
-    pills.push(`<span class="wizard-footer-pill">📅 ~${state.dates.duration}d, ${state.dates.season}</span>`);
+    pills.push(`<span class="wizard-footer-pill">${icon('calendar', 14)} ~${state.dates.duration}d, ${state.dates.season}</span>`);
   }
   if (state.budget.dailyAmount > 0) {
     const sym = state.destination?.currencySymbol || '$';
-    pills.push(`<span class="wizard-footer-pill">💰 ${sym}${formatNumber(state.budget.dailyAmount)}/day</span>`);
+    pills.push(`<span class="wizard-footer-pill">${icon('wallet', 14)} ${sym}${formatNumber(state.budget.dailyAmount)}/day</span>`);
   }
   if (state.accommodation.type) {
     const accom = ACCOM_TYPES.find(a => a.key === state.accommodation.type);
-    if (accom) pills.push(`<span class="wizard-footer-pill">${accom.icon} ${accom.title}</span>`);
+    if (accom) pills.push(`<span class="wizard-footer-pill">${icon('bed', 14)} ${accom.title}</span>`);
   }
   if (isNearbyTrip() && state.transport?.mode) {
     const tm = TRANSPORT_MODES.find(t => t.key === state.transport.mode);
-    if (tm) pills.push(`<span class="wizard-footer-pill">${tm.icon} ${tm.title}</span>`);
+    if (tm) pills.push(`<span class="wizard-footer-pill">${icon(tm.mark, 14)} ${tm.title}</span>`);
   } else if (!isSameCityTrip() && state.flights.fareClass && state.flights.fareClass !== 'economy') {
-    pills.push(`<span class="wizard-footer-pill">✈️ ${state.flights.fareClass}</span>`);
+    pills.push(`<span class="wizard-footer-pill">${icon('plane', 14)} ${state.flights.fareClass}</span>`);
   }
   if (state.style.activities.length > 0) {
     const label = state.style.activities.length <= 3
       ? state.style.activities.join(', ')
       : state.style.activities.slice(0, 2).join(', ') + ` +${state.style.activities.length - 2}`;
-    pills.push(`<span class="wizard-footer-pill">🎯 ${escapeHtml(label)}</span>`);
+    pills.push(`<span class="wizard-footer-pill">${glyph('target', 14)} ${escapeHtml(label)}</span>`);
   }
   if (state.travelers > 1) {
-    pills.push(`<span class="wizard-footer-pill">👥 ${state.travelers}</span>`);
+    pills.push(`<span class="wizard-footer-pill">${icon('people', 14)} ${state.travelers}</span>`);
   }
   if (pills.length === 0) return '';
   return `<div class="wizard-footer"><div class="wizard-footer-pills">${pills.join('')}</div></div>`;
@@ -320,7 +321,7 @@ function shellChrome() {
     stepNum,
     visibleTotal,
     displayStep,
-    ctaLabel: stepNum === 7 ? 'Generate My Trip ✨' : 'Continue',
+    ctaLabel: stepNum === 7 ? 'Generate My Trip' : 'Continue',
   };
 }
 
@@ -344,7 +345,7 @@ function renderShell() {
             }).join('')}
           </div>
         </div>
-        <button class="wizard-close" data-wizard="close" aria-label="Close wizard">✕</button>
+        <button class="wizard-close" data-wizard="close" aria-label="Close wizard">${icon('close', 18)}</button>
       </div>
       <div class="wizard-body">
         <div class="wizard-step" id="wizard-step-content"></div>
@@ -757,7 +758,7 @@ function renderStep1(el) {
       const custom = makeCustomDestination(q);
       html += `
         <div class="dest-dropdown-item dest-dropdown-item--custom" data-dest='${JSON.stringify(custom).replace(/'/g, "&#39;")}'>
-          <span class="dest-dropdown-flag">📍</span>
+          <span class="dest-dropdown-flag">${icon('pin', 18)}</span>
           <div>
             <span class="dest-dropdown-name">Use &ldquo;${escapeHtml(custom.name)}&rdquo;</span>
             <span class="dest-dropdown-country">We'll check the spelling &amp; fill in the details</span>
@@ -1002,12 +1003,12 @@ function renderStep2(el) {
 
     <div class="date-mode-cards" style="margin-top: var(--sp-6);">
       <div class="date-mode-card ${state.dates.mode === 'fixed' ? 'date-mode-card--active' : ''}" data-date-mode="fixed" role="button" tabindex="0" aria-pressed="${state.dates.mode === 'fixed'}">
-        <span class="date-mode-card-icon">📅</span>
+        <span class="date-mode-card-icon">${optionArt('dates')}</span>
         <span class="date-mode-card-title">I know my dates</span>
         <span class="date-mode-card-desc">Pick exact start & end</span>
       </div>
       <div class="date-mode-card ${state.dates.mode === 'flexible' ? 'date-mode-card--active' : ''}" data-date-mode="flexible" role="button" tabindex="0" aria-pressed="${state.dates.mode === 'flexible'}">
-        <span class="date-mode-card-icon">🎲</span>
+        <span class="date-mode-card-icon">${optionArt('surprise')}</span>
         <span class="date-mode-card-title">Surprise me</span>
         <span class="date-mode-card-desc">Choose duration & vibe</span>
       </div>
@@ -1068,9 +1069,9 @@ function renderStep2(el) {
       { label: 'Epic', days: 14 }
     ];
     const seasons = [
-      { icon: '💰', value: 'off-peak', title: 'Off-peak', desc: 'Fewer crowds, lower prices' },
-      { icon: '☀️', value: 'peak', title: 'Peak season', desc: 'Best weather, buzzing energy' },
-      { icon: '🍃', value: 'sweet-spot', title: 'Sweet spot', desc: 'Best of both worlds' }
+      { value: 'off-peak', title: 'Off-peak', desc: 'Fewer crowds, lower prices' },
+      { value: 'peak', title: 'Peak season', desc: 'Best weather, buzzing energy' },
+      { value: 'sweet-spot', title: 'Sweet spot', desc: 'Best of both worlds' }
     ];
     dateContent.innerHTML = `
       <div class="wizard-section-label">Duration</div>
@@ -1087,7 +1088,7 @@ function renderStep2(el) {
       <div class="season-cards">
         ${seasons.map(s => `
           <div class="season-card ${state.dates.season === s.value ? 'season-card--active' : ''}" data-season="${s.value}" role="button" tabindex="0" aria-pressed="${state.dates.season === s.value}">
-            <span class="season-card-icon">${s.icon}</span>
+            <span class="season-card-icon">${optionArt(s.value)}</span>
             <span class="season-card-title">${s.title}</span>
             <span class="season-card-desc">${s.desc}</span>
           </div>
@@ -1171,12 +1172,12 @@ function renderStep3(el) {
     <p class="wizard-step-subtitle">Daily budget per person in ${escapeHtml(dest?.name || 'your destination')}</p>
     <div class="budget-presets">
       ${[
-        { key: 'backpacker', icon: '🎒', label: 'Backpacker', amount: budgets.backpacker },
-        { key: 'comfortable', icon: '🧳', label: 'Comfortable', amount: budgets.comfortable },
-        { key: 'luxury', icon: '👑', label: 'Luxury', amount: budgets.luxury }
+        { key: 'backpacker', label: 'Backpacker', amount: budgets.backpacker },
+        { key: 'comfortable', label: 'Comfortable', amount: budgets.comfortable },
+        { key: 'luxury', label: 'Luxury', amount: budgets.luxury }
       ].map(p => `
         <div class="budget-preset ${state.budget.preset === p.key ? 'budget-preset--selected' : ''}" data-preset="${p.key}" data-amount="${p.amount}" role="button" tabindex="0" aria-pressed="${state.budget.preset === p.key}">
-          <div class="budget-preset-icon">${p.icon}</div>
+          <div class="budget-preset-icon">${optionArt(p.key)}</div>
           <div class="budget-preset-label">${p.label}</div>
           <div class="budget-preset-range">~${destSym}${formatNumber(p.amount)}/day</div>
         </div>
@@ -1266,12 +1267,12 @@ function renderStep3(el) {
 }
 
 const ACCOM_TYPES = [
-  { key: 'hostel', icon: '🛏️', title: 'Hostel', desc: 'Social & budget-friendly', vibe: 'Meet fellow travelers' },
-  { key: 'hotel', icon: '🏨', title: 'Hotel', desc: 'Reliable & comfortable', vibe: 'Concierge, room service' },
-  { key: 'boutique', icon: '🏛️', title: 'Boutique', desc: 'Unique & curated', vibe: 'Design-forward, local charm' },
-  { key: 'apartment', icon: '🏠', title: 'Apartment', desc: 'Live like a local', vibe: 'Kitchen, space, privacy' },
-  { key: 'resort', icon: '🌴', title: 'Resort', desc: 'All-inclusive luxury', vibe: 'Pool, spa, dining' },
-  { key: 'ryokan', icon: '🏯', title: 'Traditional', desc: 'Riads, ryokans, villas', vibe: 'Cultural immersion' },
+  { key: 'hostel', title: 'Hostel', desc: 'Social & budget-friendly', vibe: 'Meet fellow travelers' },
+  { key: 'hotel', title: 'Hotel', desc: 'Reliable & comfortable', vibe: 'Concierge, room service' },
+  { key: 'boutique', title: 'Boutique', desc: 'Unique & curated', vibe: 'Design-forward, local charm' },
+  { key: 'apartment', title: 'Apartment', desc: 'Live like a local', vibe: 'Kitchen, space, privacy' },
+  { key: 'resort', title: 'Resort', desc: 'All-inclusive luxury', vibe: 'Pool, spa, dining' },
+  { key: 'ryokan', title: 'Traditional', desc: 'Riads, ryokans, villas', vibe: 'Cultural immersion' },
 ];
 
 const ACCOM_PRIORITIES = [
@@ -1291,7 +1292,7 @@ function renderStepAccommodation(el) {
     <p class="wizard-step-subtitle">${settled ? 'Already booked. Share details if you like' : 'Pick your style, then what matters most'}</p>
 
     <button class="settled-toggle ${settled ? 'settled-toggle--active' : ''}" data-settled-accom>
-      <span class="settled-toggle-icon">${settled ? '✓' : '✈️'}</span>
+      <span class="settled-toggle-icon">${settled ? icon('check', 18) : icon('bed', 18)}</span>
       ${settled ? 'Already Settled' : 'Already booked?'}
     </button>
 
@@ -1313,7 +1314,7 @@ function renderStepAccommodation(el) {
       <div class="accom-grid">
         ${ACCOM_TYPES.map(a => `
           <div class="accom-card ${state.accommodation.type === a.key ? 'accom-card--active' : ''}" data-accom="${a.key}" role="button" tabindex="0" aria-pressed="${state.accommodation.type === a.key}">
-            <span class="accom-card-icon">${a.icon}</span>
+            <span class="accom-card-icon">${optionArt(a.key)}</span>
             <span class="accom-card-title">${a.title}</span>
             <span class="accom-card-desc">${a.desc}</span>
             <span class="accom-card-vibe">${a.vibe}</span>
@@ -1409,21 +1410,21 @@ function renderStepAccommodation(el) {
 function renderStep4(el) {
   const settled = !!state.flights.settled;
   const fares = [
-    { key: 'economy', seat: '💺', title: 'Economy', desc: 'Get me there' },
-    { key: 'premium', seat: '🛋️', title: 'Premium', desc: 'Extra legroom' },
-    { key: 'business', seat: '🥂', title: 'Business', desc: 'Flat-bed vibes' }
+    { key: 'economy', title: 'Economy', desc: 'Get me there' },
+    { key: 'premium', title: 'Premium', desc: 'Extra legroom' },
+    { key: 'business', title: 'Business', desc: 'Flat-bed vibes' }
   ];
   const times = [
-    { icon: '🌅', value: 'morning', label: 'Morning', range: '6am to 12pm' },
-    { icon: '☀️', value: 'afternoon', label: 'Afternoon', range: '12 to 5pm' },
-    { icon: '🌆', value: 'evening', label: 'Evening', range: '5 to 10pm' },
-    { icon: '🌙', value: 'redeye', label: 'Red-eye', range: '10pm to 6am' },
-    { icon: '🤷', value: 'any', label: 'Any', range: 'Whatever\'s cheapest' }
+    { value: 'morning', label: 'Morning', range: '6am to 12pm' },
+    { value: 'afternoon', label: 'Afternoon', range: '12 to 5pm' },
+    { value: 'evening', label: 'Evening', range: '5 to 10pm' },
+    { value: 'redeye', label: 'Red-eye', range: '10pm to 6am' },
+    { value: 'any', label: 'Any', range: 'Whatever\'s cheapest' }
   ];
   const connections = [
-    { key: 'direct', icon: '✈️→', label: 'Direct' },
-    { key: '1 stop', icon: '✈️✈️', label: '1 Stop' },
-    { key: 'any', icon: '🔀', label: 'Any Route' }
+    { key: 'direct', label: 'Direct' },
+    { key: '1 stop', label: '1 Stop' },
+    { key: 'any', label: 'Any Route' }
   ];
 
   el.innerHTML = `
@@ -1431,7 +1432,7 @@ function renderStep4(el) {
     <p class="wizard-step-subtitle">${settled ? 'Already booked. Share details if you like' : 'All optional. We\'ll find the best fit'}</p>
 
     <button class="settled-toggle ${settled ? 'settled-toggle--active' : ''}" data-settled-flights>
-      <span class="settled-toggle-icon">${settled ? '✓' : '✈️'}</span>
+      <span class="settled-toggle-icon">${settled ? icon('check', 18) : icon('plane', 18)}</span>
       ${settled ? 'Already Settled' : 'Already booked?'}
     </button>
 
@@ -1440,7 +1441,7 @@ function renderStep4(el) {
       <div class="fare-cards">
         ${fares.map(f => `
           <div class="fare-card ${state.flights.fareClass === f.key ? 'fare-card--active' : ''}" data-fare="${f.key}" role="button" tabindex="0" aria-pressed="${state.flights.fareClass === f.key}">
-            <span class="fare-card-seat">${f.seat}</span>
+            <span class="fare-card-seat">${optionArt(f.key)}</span>
             <span class="fare-card-title">${f.title}</span>
             <span class="fare-card-desc">${f.desc}</span>
           </div>
@@ -1456,7 +1457,7 @@ function renderStep4(el) {
             : state.flights.departureTimePref.includes(t.value);
           return `
             <div class="departure-time-card ${active ? 'departure-time-card--active' : ''}" data-time="${t.value}" role="button" tabindex="0" aria-pressed="${active}">
-              <span class="departure-time-icon">${t.icon}</span>
+              <span class="departure-time-icon">${optionArt(t.value === 'any' ? 'any-time' : t.value)}</span>
               <span class="departure-time-label">${t.label}</span>
               <span class="departure-time-range">${t.range}</span>
             </div>
@@ -1468,7 +1469,7 @@ function renderStep4(el) {
       <div class="connection-cards">
         ${connections.map(c => `
           <div class="connection-card ${state.flights.connectionPref === c.key ? 'connection-card--active' : ''}" data-conn="${c.key}" role="button" tabindex="0" aria-pressed="${state.flights.connectionPref === c.key}">
-            <span class="connection-card-icon">${c.icon}</span>
+            <span class="connection-card-icon">${optionArt(c.key === 'any' ? 'any-route' : c.key)}</span>
             <span class="connection-card-label">${c.label}</span>
           </div>
         `).join('')}
@@ -1537,7 +1538,7 @@ function renderStepTransport(el) {
     <div class="fare-cards">
       ${TRANSPORT_MODES.map(t => `
         <div class="fare-card ${selected === t.key ? 'fare-card--active' : ''}" data-transport="${t.key}" role="button" tabindex="0" aria-pressed="${selected === t.key}">
-          <span class="fare-card-seat">${t.icon}</span>
+          <span class="fare-card-seat">${optionArt(t.key)}</span>
           <span class="fare-card-title">${t.title}</span>
           <span class="fare-card-desc">${t.desc}</span>
         </div>
@@ -1558,10 +1559,10 @@ function renderStepTransport(el) {
 
 function renderStep5(el) {
   const sliders = [
-    { key: 'nightlife', left: '🐓 Early bird', right: '🦉 Night owl' },
-    { key: 'pace', left: '🦥 Slow & relaxed', right: '🚀 Every hour planned' },
-    { key: 'food', left: '🍜 Street food', right: '🍽️ Fine dining' },
-    { key: 'exploration', left: '📸 Tourist classics', right: '🧭 Hidden gems' }
+    { key: 'nightlife', left: 'Early bird', leftMark: glyph('sunrise'), right: 'Night owl', rightMark: icon('moon', 18) },
+    { key: 'pace', left: 'Slow & relaxed', leftMark: glyph('lounger'), right: 'Every hour planned', rightMark: glyph('bolt') },
+    { key: 'food', left: 'Street food', leftMark: glyph('bowl'), right: 'Fine dining', rightMark: glyph('cloche') },
+    { key: 'exploration', left: 'Tourist classics', leftMark: glyph('camera'), right: 'Hidden gems', rightMark: glyph('compass') }
   ];
 
   el.innerHTML = `
@@ -1571,8 +1572,8 @@ function renderStep5(el) {
     ${sliders.map(s => `
       <div class="style-slider">
         <div class="style-slider-header">
-          <span class="style-slider-label">${s.left}</span>
-          <span class="style-slider-label">${s.right}</span>
+          <span class="style-slider-label">${s.leftMark}${s.left}</span>
+          <span class="style-slider-label">${s.right}${s.rightMark}</span>
         </div>
         <input type="range" min="1" max="5" value="${state.style[s.key]}" data-slider="${s.key}">
       </div>
@@ -1645,7 +1646,7 @@ function renderStylePreview() {
   return `
     <div class="wizard-preview-card">
       <div class="wizard-preview-thumb" ${thumb ? `style="background-image:url('${escapeHtml(thumb)}')"` : ''}>
-        ${!thumb ? '🧭' : ''}
+        ${!thumb ? glyph('compass', 24) : ''}
       </div>
       <div class="wizard-preview-body">
         <span class="wizard-preview-dest">${escapeHtml(destName)}${dayCount ? `, ${dayCount} days` : ''}</span>
@@ -1677,10 +1678,10 @@ function renderStep6(el) {
   const starLabel = state.accommodation.stars ? `${state.accommodation.stars}-star ` : '';
 
   const extras = [
-    { key: 'mustDo', label: 'Must-do activities', icon: '📌', placeholder: 'e.g. Visit Sagrada Familia' },
-    { key: 'research', label: 'Paste your research', icon: '📋', placeholder: 'Paste any notes, rough plans, or venue lists you already have, in any format. We\'ll build the itinerary around them.', textarea: true },
-    { key: 'dietary', label: 'Dietary needs', icon: '🥗', placeholder: 'e.g. Vegetarian, nut allergy' },
-    { key: 'avoid', label: 'Things to avoid', icon: '🚫', placeholder: 'e.g. Touristy restaurants, long bus rides' },
+    { key: 'mustDo', label: 'Must-do activities', icon: icon('pin', 16), placeholder: 'e.g. Visit Sagrada Familia' },
+    { key: 'research', label: 'Paste your research', icon: glyph('clipboard', 16), placeholder: 'Paste any notes, rough plans, or venue lists you already have, in any format. We\'ll build the itinerary around them.', textarea: true },
+    { key: 'dietary', label: 'Dietary needs', icon: glyph('leaf', 16), placeholder: 'e.g. Vegetarian, nut allergy' },
+    { key: 'avoid', label: 'Things to avoid', icon: glyph('ban', 16), placeholder: 'e.g. Touristy restaurants, long bus rides' },
   ];
 
   el.innerHTML = `
@@ -1694,53 +1695,54 @@ function renderStep6(el) {
         <span class="summary-tile-value">${escapeHtml(destName)}</span>
       </div>
       <div class="summary-tile">
-        <span class="summary-tile-icon">📅</span>
+        <span class="summary-tile-icon">${optionArt('dates')}</span>
         <span class="summary-tile-label">Dates</span>
         <span class="summary-tile-value">${dateLabel}</span>
         ${dateYear ? `<span class="summary-tile-sub">${dateYear}</span>` : ''}
       </div>
       <div class="summary-tile">
-        <span class="summary-tile-icon">👥</span>
+        <span class="summary-tile-icon">${optionArt('travelers')}</span>
         <span class="summary-tile-label">Travelers</span>
         <span class="summary-tile-value">${travelers}</span>
+        ${state.elders || state.children ? `<span class="summary-tile-sub">${[state.elders ? 'Elders' : '', state.children ? 'Children' : ''].filter(Boolean).join(', ')}</span>` : ''}
       </div>
       <div class="summary-tile">
-        <span class="summary-tile-icon">💰</span>
+        <span class="summary-tile-icon">${optionArt(state.budget.preset) || optionArt('wallet')}</span>
         <span class="summary-tile-label">Daily budget</span>
         <span class="summary-tile-value">${sym}${formatNumber(state.budget.dailyAmount || 0)}</span>
         <span class="summary-tile-sub">${sym}${formatNumber(totalBudget)} total</span>
       </div>
       ${isSameCityTrip() ? '<div class="summary-pair">' : ''}
       <div class="summary-tile">
-        <span class="summary-tile-icon">${accomType?.icon || '🏨'}</span>
+        <span class="summary-tile-icon">${optionArt(state.accommodation.type) || optionArt('hotel')}</span>
         <span class="summary-tile-label">Stay</span>
         <span class="summary-tile-value">${starLabel}${accomType?.title || 'Not set'}</span>
       </div>
       ${isNearbyTrip() ? `
       <div class="summary-tile">
-        <span class="summary-tile-icon">${(TRANSPORT_MODES.find(t => t.key === state.transport?.mode) || {}).icon || '🚌'}</span>
+        <span class="summary-tile-icon">${optionArt(state.transport?.mode) || optionArt('bus')}</span>
         <span class="summary-tile-label">Transport</span>
         <span class="summary-tile-value">${(TRANSPORT_MODES.find(t => t.key === state.transport?.mode) || {}).title || 'Not set'}</span>
       </div>` : isSameCityTrip() ? '' : `
       <div class="summary-tile">
-        <span class="summary-tile-icon">✈️</span>
+        <span class="summary-tile-icon">${optionArt(state.flights.fareClass) || optionArt('economy')}</span>
         <span class="summary-tile-label">Flight</span>
         <span class="summary-tile-value">${state.flights.fareClass}${state.flights.connectionPref !== 'any' ? ', ' + state.flights.connectionPref : ''}</span>
       </div>`}
       <div class="summary-tile">
-        <span class="summary-tile-icon">📐</span>
+        <span class="summary-tile-icon">${optionArt('gauge')}</span>
         <span class="summary-tile-label">Pace</span>
         <span class="summary-tile-value">${['Chill', 'Easy', 'Balanced', 'Active', 'Packed'][state.style.pace - 1] || 'Balanced'}</span>
       </div>
       ${isSameCityTrip() ? '</div>' : ''}
       <div class="summary-tile summary-tile--wide">
-        <span class="summary-tile-icon">🎯</span>
+        <span class="summary-tile-icon">${optionArt(state.style.activities[0]) || optionArt('target')}</span>
         <span class="summary-tile-label">Interests</span>
         <span class="summary-tile-value">${escapeHtml(state.style.activities.join(', ') || 'None selected')}</span>
       </div>
       ${(state.dates.freeDays?.length > 0) ? `
       <div class="summary-tile summary-tile--wide">
-        <span class="summary-tile-icon">💼</span>
+        <span class="summary-tile-icon">${optionArt('briefcase')}</span>
         <span class="summary-tile-label">Free / Work Days</span>
         <span class="summary-tile-value">${escapeHtml(state.dates.freeDays.join(', '))}</span>
         <span class="summary-tile-sub">Lighter itinerary on these days</span>
@@ -1759,7 +1761,7 @@ function renderStep6(el) {
         return `
           <div class="summary-extra ${isOpen ? 'summary-extra--open' : ''}" data-extra-key="${e.key}">
             <button class="summary-extra-toggle" data-toggle-extra="${e.key}">
-              <span>${e.icon} ${e.label}</span>
+              <span class="summary-extra-name">${e.icon}${e.label}</span>
               <span class="summary-extra-plus">${isOpen ? '−' : '+'}</span>
             </button>
             <div class="summary-extra-field" ${isOpen ? '' : 'style="display:none"'}>
