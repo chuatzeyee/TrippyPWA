@@ -215,6 +215,14 @@ describe('elders and souvenirs in the prompt', () => {
     expect(buildPromptAndSchema({ ...ws, childAges: ['under5'] }, { includeExtras: true }).prompt).not.toContain('CHILDREN');
   });
 
+  it('asks for a theme park day by its official name only when Theme Parks is an interest', async () => {
+    const { buildPromptAndSchema } = await import('./generation.ts');
+    const withParks = buildPromptAndSchema({ ...ws, style: { activities: ['Theme Parks', 'Markets'] } }, { includeExtras: true }).prompt;
+    expect(withParks).toContain('THEME PARKS: the traveller wants theme parks');
+    expect(withParks).toContain('official name');
+    expect(buildPromptAndSchema({ ...ws, style: { activities: ['Markets', 'Nature'] } }, { includeExtras: true }).prompt).not.toContain('THEME PARKS');
+  });
+
   it('leaves elders out when not asked, and asks for a range of prices without a budget', async () => {
     const { buildPromptAndSchema } = await import('./generation.ts');
     const { prompt } = buildPromptAndSchema(ws, { includeExtras: true });
