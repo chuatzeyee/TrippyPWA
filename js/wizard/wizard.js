@@ -1024,6 +1024,9 @@ function renderStep2(el) {
       state.dates = { ...state.dates, mode: card.dataset.dateMode };
       state = updateWizardField(state, 'dates', state.dates);
       renderStep2(el);
+      // What the choice opens (the calendar, or duration and season) lies below the fold on a
+      // phone: bring the two cards to the top so it shows under them.
+      requestAnimationFrame(() => el.querySelector('.date-mode-cards')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }));
     });
   });
 
