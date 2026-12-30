@@ -75,8 +75,9 @@ function stateRows(view, sends) {
 }
 
 const stopTitle = (t, view) => t.one(view.way?.title ?? view.facts.title) || WORDS.stop;
-// A route to a planned way closes to the ways, one step back; any other to the day page under it.
-const backWords = (model, view) => (!view.way && placeOf(model, view.under).home ? WORDS.toHome : WORDS.back);
+// A route to a planned way closes to the ways, one step back, and so does one opened from a list
+// (the walk of a park stop, the route to a ride); any other to the day page under it.
+const backWords = (model, view) => (!view.way && view.frame?.list !== true && placeOf(model, view.under).home ? WORDS.toHome : WORDS.back);
 
 // The state page: nothing has been asked yet, an answer is on its way, or there is no route to show.
 // One frame for every state: seven boxes and three pictures drawn, eight boxes in text alone.

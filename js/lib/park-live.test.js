@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { liveModel, nameTokens, parkCandidates, pickPark, readEntity, NEAR_KM } from './park-live.js';
+import { liveModel, nameTokens, parkCandidates, pickPark, readEntity, NEAR_KM } from '../../supabase/functions/_shared/park-live.mjs';
 
 const load = (name) => JSON.parse(readFileSync(new URL(`./fixtures-park/${name}.json`, import.meta.url), 'utf8'));
 const { destinations } = load('destinations');   // real answers of api.themeparks.wiki, 30 Dec 2026

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { panelHtml, panelModel } from './park-map.js';
-import { rideList } from '../lib/park-nav.js';
+import { rideList } from '../../supabase/functions/_shared/park-nav.mjs';
 import { buildRoute } from '../lib/hud-route.js';
 import { progress } from '../lib/hud-route-progress.js';
 

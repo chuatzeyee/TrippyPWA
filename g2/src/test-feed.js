@@ -118,11 +118,13 @@ export function screenOf(bridge) {
   if (words.snames !== undefined) return 'select';
   if (words.vals !== undefined) return 'tutorial';
   if (words.cardValues !== undefined) return 'menu';
-  if (words.col0 !== undefined) return { Days: 'days', Trips: 'trips', Options: 'options' }[['Days', 'Trips', 'Options'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
+  if (words.col0 !== undefined) return { Days: 'days', Trips: 'trips', Options: 'options', Rides: 'rides' }[['Days', 'Trips', 'Options', 'Rides'].find((name) => words.head.startsWith(`${name} `))] ?? 'other';
   if (bridge.page?.listObject || words.head?.startsWith('Test ')) return 'probe';
   // The Stop look (a rule under the top block): a stop or the state page of its route by the page
   // word, else a fixed page.
   if (words.rule !== undefined && /^(Trippy\s+)?Option\b/.test(words.head ?? '')) return 'option';
+  // The rides of a theme park stop: the state page of the list, and one ride as facts.
+  if (words.rule !== undefined && /^(Trippy\s+)?Rides?\b/.test(words.head ?? '')) return /^(Trippy\s+)?Rides\b/.test(words.head) ? 'rides' : 'ride';
   // The journey by public transport: its state page, the Journey page and a Step page.
   if (words.rule !== undefined && /^(Trippy\s+)?(Transit|Journey|Step \d)/.test(words.head ?? '')) return 'transit';
   if (words.rule !== undefined) return /^(Trippy\s+)?(Stop|Route)\b/.test(words.head ?? '') ? 'detail' : 'fixed';

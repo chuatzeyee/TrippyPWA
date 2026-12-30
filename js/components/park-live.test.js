@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { findPark, parkLiveHtml, parkLiveSlotHtml, resetParkLive } from './park-live.js';
-import { liveModel } from '../lib/park-live.js';
+import { liveModel } from '../../supabase/functions/_shared/park-live.mjs';
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../lib/fixtures-park/${name}.json`, import.meta.url), 'utf8'));
 const USS = 'f95d7f76-2024-4510-b799-26e122d0e448';

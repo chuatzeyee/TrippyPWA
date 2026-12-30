@@ -42,6 +42,8 @@
 // Even app. When a reading comes (the page came to the front: app-sight.js asks at once) such a page
 // is judged again on the phone and offers its tap again; that sends nothing. A find round the wearer
 // goes by the last good reading of the hour when there is no fresh one, and the page says so.
+// A stop at a theme park lists its rides (app-park.js): that feed is asked for with trip data alone
+// and with any switch on or off. A ride opens the Route page here as a stop does, its place the target.
 // The map is drawn again only when the wearer's mark has moved 4 px or more, and not within ten
 // seconds of the last map: it is the largest picture the plugin sends. Two map sends slower than a
 // second switch the map alone off for the session; the arrow and the words stay.
@@ -49,6 +51,8 @@ import { createRoute } from './route.js';
 import { createStart, mayRetry } from './start.js';
 import { createTransit } from './transit.js';
 import { fetchRoute, fetchStart, fetchTransit } from './route-fetch.js';
+import { fetchPark } from './park-fetch.js';
+import { createParking } from './app-park.js';
 import { directionsOn } from './settings.js';
 import { routeScreen, startScreen, transitScreen, stepsPageOf } from './views.js';
 import { journeyRows, TRANSIT_LIMITS } from '../../js/lib/hud-transit.js';
@@ -159,12 +163,20 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
   const awayOf = (point) => (inForce() && point ? startAway(position.current(), point)?.words ?? '' : '');
   // A stop with no planned way that the reading held puts past a sane walk: its tap is Next, not a
   // Route page that could only read Too far. Without a reading the page is offered and judges.
+  // A stop a straight walk may be asked for: both switches on, a place, and a sane walk from the stop before and from the reading held.
+  const walkTo = (facts) => inForce() && Boolean(facts?.point) && facts?.walkable !== false && !tooFar(facts);
   const tooFar = (facts) => { const metres = facts?.point ? distanceMetres(position.current(), facts.point) : null; return metres !== null && metres > WALK_SANE_M; };
   // A stop a journey by public transport is offered for on its own tap: it has a place and no planned
   // way, and no straight walk leads to it (it is itself a journey, or lies beyond a sane walk from
   // the stop before or from the reading held).
   const rideTo = (facts) => inForce() && Boolean(facts?.point) && !facts?.options?.length && (facts?.walkable === false || tooFar(facts));
   const offWhy = () => (settings()?.location === true ? { route: WORDS.directionsOff, how: WORDS.switchDirections } : { route: WORDS.locationOff, how: WORDS.switchLocation });
+  // The rides of a park stop. The reading goes in for the distance to each ride alone (Location on, three minutes at most, as on a Stop page).
+  const parking = createParking({
+    now, measure, redraw, onUnlinked, note, routed: inForce, offWhy, awayOf, clockOf: (ms) => clockOf(ms, deviceZone),
+    fetchPark: (stop) => fetchPark({ origin, token: token(), stop, fetchImpl }),
+    spot: () => { const at = settings()?.location === true ? position.current() : null; return at && at.ageMs <= SPOT_MS ? at : null; },
+  });
 
   // The Start page of a way: what is looked for, what was found and the ways there from the wearer.
   function startOfWay(model, facts, opt) {
@@ -218,19 +230,23 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     return offWhy();
   }
 
-  function drop() {
+  // What needs both switches is forgotten when one goes off; the rides of a park need neither.
+  function forget() {
     route.drop();
     transit.drop();
     starts.drop();
     position.stream(false);
     map = null;
   }
+  const drop = () => { forget(); parking.drop(); };
 
   return {
     /** What the navigation needs to know of the stop or route on screen (nav.js, ctx.routable and ctx.route). */
     context(top, facts) {
-      if (top.view === 'detail') return { here: inForce() && Boolean(facts?.point), routable: inForce() && Boolean(facts?.point) && facts?.walkable !== false && !tooFar(facts), transitable: rideTo(facts), options: facts?.options?.length ?? 0, routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts) };
-      if (top.view === 'options') return { routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts), here: inForce() && Boolean(facts?.point) };
+      if (top.view === 'detail') return { here: inForce() && Boolean(facts?.point), routable: walkTo(facts), transitable: rideTo(facts), options: facts?.options?.length ?? 0, routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts), park: Boolean(facts?.park) };
+      // The list of a park stop with no planned way holds the walk its tap led to before (walk).
+      if (top.view === 'options') return { routeOpts: waysOf(facts), startOpts: startsOf(facts), findOpts: findsOf(facts), here: inForce() && Boolean(facts?.point), park: Boolean(facts?.park), walk: Boolean(facts?.park) && !facts?.options?.length && walkTo(facts) };
+      if (top.view === 'rides' || top.view === 'ride') return parking.context(top);
       if (top.view === 'transit') {
         const held = transit.current();
         const rows = held.journey ? journeyRows(held.journey, measure.hasGlyph).rows.length : 0;
@@ -245,6 +261,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     settleContext(model) {
       const stops = model.rows.filter((row) => row.options?.length);
       return {
+        ...parking.settleContext(model),
         routeKeys: inForce() ? model.rows.filter((row) => row.point && row.walkable !== false).map((row) => row.key) : [],
         optionCounts: Object.fromEntries(stops.map((row) => [row.key, row.options.length])),
         routeOpts: Object.fromEntries(stops.map((row) => [row.key, waysOf(row)])),
@@ -256,10 +273,12 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     /**
      * The Route page of the stop in `view.facts`, or of its way `view.opt`; for a frame on the start
      * of a way (`view.frame`, nav.js) its Start page or the route to the start; for a transit frame
-     * the journey by public transport to the stop. Drawing sends nothing.
+     * the journey by public transport to the stop; for a rides frame the rides of its park, and for
+     * a route frame that names a ride the route to that ride. Drawing sends nothing.
      */
     screen(model, view, look) {
       const frame = view.frame ?? {};
+      if (frame.view === 'rides' || frame.view === 'ride') return parking.screen(model, view, look);
       if (frame.view === 'transit') {
         transit.open({ tripId: model.trip.id, key: view.facts.key, to: view.facts.point, prior: view.facts.prior ?? null });
         const held = transit.current();
@@ -273,7 +292,7 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
         // Not found: the journey by public transport to the stop itself is offered in place of another find.
         return startScreen(model, { ...view, start: { ...start, journey: inForce() && Boolean(view.facts.point) } }, measure, look);
       }
-      const { target, way } = targetOf(model, view.facts, view.opt, frame.way);
+      const { target, way } = (frame.ride === undefined ? null : parking.route(model, view.facts, frame.ride)) ?? targetOf(model, view.facts, view.opt, frame.way);
       route.open(target);
       const shown = route.current();
       const up = Boolean(shown.route);
@@ -296,7 +315,9 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
       const up = !closed && top.view === 'route' && inForce();
       if (!up) route.leave();
       // The Start page says how far off the start lies: one reading is asked for, as a Stop page does.
-      if (!closed && top.view === 'start' && inForce()) position.ask();
+      // So does the Rides page with Location on, for the distance to each ride; that reading is sent nowhere.
+      if (!closed && ((top.view === 'start' && inForce()) || (top.view === 'rides' && settings()?.location === true))) position.ask();
+      parking.attend(top, closed, tripId);
       position.stream(up && STREAM_STATES.includes(route.current().state), L.stream);
     },
     /** The plugin came back to the front: the stream of the Route page is started anew (the draw that follows stops it when it should not run). */
@@ -307,17 +328,19 @@ export function createRouting({ position, settings, token, fetchImpl, origin, me
     transit: () => (inForce() ? transit.ask() : Promise.resolve(false)),
     /** The tap that opens a Start page whose place the plan knows: a find that sends no position. */
     find: () => (inForce() ? starts.find() : Promise.resolve(false)),
+    /** The tap on a Rides page that has no list: the rides are asked for again. No position goes with it, so no switch is needed. */
+    rides: () => parking.load(),
     /** The tap on a Start page (Find, Retry): a find that may look round the wearer. */
     seek: () => (inForce() ? starts.find({ wide: true }) : Promise.resolve(false)),
     /** A request for a reading ended, or the stream gave one: a page that said it had none is judged again, on the phone alone. */
     fix(kept) { if (kept) { route.update(); route.rejudge(); transit.rejudge(); starts.rejudge(); } },
     /** The tick of the plugin: a stream that fell silent is asked once, then started anew. */
     tick() { position.watchdog(L.watchdogAskMs, L.watchdogRestartMs); },
-    /** The glasses page closed, or the link went: forget the route and stop the stream. */
+    /** The glasses page closed, or the link went: forget the route and the rides, and stop the stream. */
     drop,
     /** A setting changed: with Directions or Location off everything is forgotten; Rail set again tries the map again. */
     settings(name) {
-      if (!inForce()) drop();
+      if (!inForce()) forget();
       if (name === 'rail') { slowMaps = 0; mapOff = false; }
     },
     /**

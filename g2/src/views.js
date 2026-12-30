@@ -15,4 +15,5 @@ export { routeScreen, stepsPageOf } from './screen-route.js';
 export { optionsScreen, optionScreen } from './screen-options.js';
 export { startScreen } from './screen-start.js';
 export { transitScreen } from './screen-transit.js';
+export { ridesScreen, rideScreen } from './screen-rides.js';
 export { tutorialScreen } from './screen-tutorial.js';

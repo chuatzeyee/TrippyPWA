@@ -357,6 +357,10 @@ A word with a letter outside the file (a macron vowel, kana) is drawn in the sys
   `../js/lib/hud-route-progress.js` follows the walk along it; `src/route-fetch.js` is the one request,
   `src/route.js` the state of the Route page, `src/app-route.js` its place in the app (the stream, the
   map throttle), `src/screen-route.js` and `src/art-route.js` the pages, the arrows and the map.
+- Rides of a theme park stop (1.2.0, `LOCATION.md`): `../js/lib/hud-park.js` reads the answer of the park
+  function and makes the rows, `src/park-fetch.js` is the one request (the stop and the link, no
+  position), `src/rides.js` the state of the Rides page, `src/app-park.js` its place in the app,
+  `src/screen-rides.js` the pages. A ride opens the Route page of Directions.
 - `src/views.js` names the screens (`screen-*.js`), laid out from the model in
   `../js/lib/hud-model.js`; `src/render.js` draws them, text first, then the pictures
   (`src/images.js`). `src/probe.js` and `src/screen-probe.js` are the Display test.

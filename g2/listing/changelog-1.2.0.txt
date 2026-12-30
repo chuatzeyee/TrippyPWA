@@ -1,0 +1,1 @@
+1.2.0: Rides of a theme park. A stop at a theme park now lists Rides first in its Options: every ride with its queue time, the shortest queue first, from ThemeParks.wiki. It sends the stop of your plan, never your position. With Location on the list says how far off each ride is. Tap a ride for the walking route to it, asked as any route is, with Location and Directions on.

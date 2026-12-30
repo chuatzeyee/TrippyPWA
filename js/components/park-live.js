@@ -6,7 +6,7 @@
 import { escapeHtml as esc } from '../data/day-builder.js';
 import { formatClock } from '../lib/locale.js';
 import { logger } from '../lib/logger.js';
-import { liveModel, parkCandidates, pickPark, readEntity } from '../lib/park-live.js';
+import { liveModel, parkCandidates, pickPark, readEntity } from '../../supabase/functions/_shared/park-live.mjs';
 
 const API = 'https://api.themeparks.wiki/v1';
 const SITE = 'https://www.themeparks.wiki';

@@ -25,7 +25,8 @@ What the plugin does, and never does:
 - It asks the Even app for one position (`getAppLocation`, high accuracy, 10 seconds) through
   `src/bridge.js`, only while the plugin is open and only on a screen that shows a distance: a Stop
   page whose stop has coordinates, Home when the next stop has them, the Location page of the
-  Display test, and once when the switch goes on.
+  Display test, the Rides page of a theme park stop (1.2.0: for the distance to each ride, which is
+  worked out on the phone and sent nowhere), and once when the switch goes on.
 - From 1.1.9 it also asks for one reading the moment the Trippy page in the Even app is in front
   of the phone (the document turns visible), and at launch when it is in front: on any screen
   (the `Not linked` page included: the reading stays in memory and there is nothing to send it with), at
@@ -140,7 +141,8 @@ What the plugin does, and never does:
 Trippy plans how to get to a stop (walk, bus, train, taxi; at most three ways, each a mode, a
 line, a time and a cost). They are trip data: the tap on a Stop page opens them as `Options` (the
 one way of a stop at once) with Location and Directions on or off, and that sends nothing. A stop
-with no planned way keeps the tap it had (the direct walk above, or Next).
+with no planned way keeps the tap it had (the direct walk above, or Next), but for a stop at a
+theme park (1.2.0), whose tap always opens the list: the section on rides below.
 
 Every way has a start. A walk has none of its own: it is the walk to the stop. A public way starts
 at its boarding point, as the plan names it ("Train from Elm Park Station"). A ride (taxi, car)
@@ -344,6 +346,90 @@ offers it and nothing is sent.
 7. Every time is the timetable's, in the clock of the place, and the footer says `Timetable`. A
    delay is not known to the page.
 
+## Rides of a theme park (1.2.0)
+
+The rides of a park with their queue times, the shortest queue first, and the walk to the one
+picked. It needs no switch: the list is trip data and a public feed. Only the walk to a ride needs
+Location and Directions, exactly as the walk to a stop does.
+
+1. Which stops. A stop whose title or venue names a theme, water or amusement park, by the one list
+   of names the app and the server share (`isThemePark` of
+   `supabase/functions/_shared/park-guide.mjs`, read through `js/lib/hud-rows.js`; a stop filed as
+   transport is never one). No other stop has any of what follows.
+2. How it is reached. The tap on the Stop page of such a stop always opens its `Options` list, and
+   the first row of that list is `Rides  Queue times`. Nothing that the tap led to before is taken
+   away:
+   - with planned ways the list is as it was under that row (`Transit  From here` when both
+     switches are on, then the ways), and it still opens with the focus on the recommended way, so
+     tap, tap leads where it led. Rides is one or two swipes up;
+   - with no planned way the list holds what the tap did before as a row: `Walk  From here` where
+     the tap opened the Route page (in focus, so tap, tap is still that Route page), and
+     `Transit  From here` whenever both switches are on and the stop has a place (in focus where
+     the tap opened Transit). Where the tap was Next the list is the one row Rides, and the swipe
+     is the way on, as its footer says.
+   The header of that list counts the planned ways alone (`Options 0` with none). The gestures are
+   those of every list: swipe moves the focus, tap opens the row, double tap goes back. The first
+   page of the plugin is untouched: a double tap on Home or on the Menu of a launch still asks to
+   exit.
+3. Opening the Rides page asks Trippy's server once. No tap on a Ready page comes first, because
+   nothing of the wearer is in the request: one POST to the `trip-park` server function of the same
+   origin, the body as text with no header (`src/park-fetch.js`):
+   `{ "v": 1, "t": <code of the link>, "stop": { "title", "venue", "lat", "lng" } }`. That is the
+   stop as the plan has it (its title and venue, 120 characters each at most, and the place the
+   plan stores for it, or null for both) and the code of the link, the only credential. It holds no
+   position of the phone, no reading and nothing else of the trip. While it is on its way the page
+   reads `Asking` over `Sends  Stop name and place`, `To  Trippy`, `Times  ThemeParks.wiki`.
+4. Who answers. Trippy's server finds which park of ThemeParks.wiki the stop is and reads that
+   park's public feed there (api.themeparks.wiki), keeping a feed for a minute. ThemeParks.wiki is
+   asked by the server for a park by its id: it is sent neither the link nor the stop, and never
+   anything of the phone. The function logs no link, name or coordinate.
+5. The list. Header: `Rides 12`, `Open` or `Closed`, the name of the park. A row: the name of the
+   ride, then its queue as `15 min`, or `Down` or `Closed`; a ride whose state the feed does not
+   say has no second word. Eight rows a page, thirty rides at most, in the order of the answer: the
+   first row is the shortest queue. A name is shown only when the font of the glasses has every
+   character of it (the rule of a street name on the Route page); one it cannot draw reads `Ride`,
+   and a long one is cut at a whole word, never shown as question marks. With Location on and a
+   reading held that is under three minutes old (the rule of the distance on a Stop page), a third
+   column says the straight line from the phone to each ride (`120 m`, `1.2 km`). It is worked out
+   on the phone from the place the feed gives each ride, and is sent nowhere. Without such a
+   reading the column is not there. The Rides page asks the phone for a reading by the rule of the
+   Location section (one a minute at most), only with Location on.
+6. Asked again. The list is asked for again when its page is opened, or stands open, and what is
+   held is a minute old or more: the check rides the draws of the page, which the tick of the
+   plugin makes every 15 seconds, so at most one request a minute, no timer of its own, and none
+   once the page is left. The order may change with a new answer; the focus stays on the ride it
+   stood on. A request that fails leaves a list under ten minutes old standing, and from three
+   minutes on its footer says from when its figures are (`As of 14:02`); an older one gives way to
+   the failure.
+7. No list: `No rides` (the service knows no park for this stop), `Offline` (no answer came),
+   `Failed` (`Service  No answer`: an answer that is not the agreed one, or a fault of the service)
+   and `Not set up`. Each offers `Retry` on a tap; in the 15 seconds after a request the footer
+   offers none and the page reads `Retry  After 15 s`, the pause of a Route page (`askGapMs`). A
+   page opened again within those seconds shows the same failure and asks nothing.
+8. A tap on a ride, both switches on: the Route page of 0.5.0 with the ride as its target, the
+   place the feed gives it where the place of a stop goes and its name where the title goes, the
+   queue under it (`Queue   15 min`). It differs in nothing else from the walk to a stop with no
+   planned way: the same `Ready` page (`Sends  Position and stop`, `To  Trippy, then Geoapify`,
+   `Map data  OpenStreetMap`), the same tap on `Ask` as the one gesture that sends the position of
+   the phone (with the place of the ride, to `trip-route`, on to Geoapify), the same 15 seconds
+   between asks, the same limits, the same 3 km in a straight line, the same states, the same
+   stream of readings while that page is up, the same start from the last good reading or the stop
+   before. Opening it sends nothing. Nothing of the Rides page itself sends a position, ever.
+9. A tap on a ride with Location or Directions off opens `Ride`: its queue in large words, its
+   name, and `Route  Location off` (or `Directions off`) with where it is switched on, as a Start
+   page says it. Nothing is sent.
+10. Back. A double tap goes from the Route page (or from `Ride`) to the Rides list, with the list
+   where it was, and from the list to the Stop page. `Walk  From here` and `Transit  From here` of
+   the Options list go back to that list.
+11. What is kept. The rides are held in memory only, for the stop they were asked for: they reach
+   no storage, status, phone page or log. They go when the glasses page closes, on Unlink, with a
+   new link, when another trip is shown, when another park stop is opened and when the stop
+   changes in the plan. A switch going off does not drop them (they need none); it closes the
+   Route page of a ride, as it closes any. The route to a ride is held and dropped as any route.
+12. Against a server where `trip-park` is not deployed the page shows no list: `Failed`, or
+    `Offline` when the WebView is not let read the answer of a function that is not there (not
+    seen on a phone). Nothing else changes. Without the owner's setup it reads `Not set up`.
+
 ## Diagnostics, off until switched on (1.1.8)
 
 The sixth switch of the phone page, for testers of a beta. It exists to answer one question from
@@ -390,7 +476,7 @@ time zone names a region (`Asia/Shanghai`), never a position.
 What is sent, to whom and when:
 
 - One POST to the `trip-diag` server function of the same origin as the feed, the body as text with
-  no header: `{ "v": 1, "t": <code of the link>, "ver": "1.1.9", "sid": <12 characters made anew at
+  no header: `{ "v": 1, "t": <code of the link>, "ver": "1.2.0", "sid": <12 characters made anew at
   each launch>, "seq": <the number of the batch>, "env": { the env }, "events": [ { "at": <ms since the
   launch>, "k": <kind>, "d": { its fields } } ] }`. 100 events and 48000 bytes at most.
 - At most one POST in 20 seconds, on the tick of the plugin, while events wait. A page that reaches
@@ -413,7 +499,7 @@ the glasses, `g1` or `g2`). The plugin sends no user id, no name and no
 serial number; the server files the batch under the account of the link (above).
 
 Every event holds `pg`, the name of the page that was up (`day`, `detail`, `route`, `transit`,
-`start`, `test-location`, `closed`, and so on). The kinds and their fields, exactly:
+`start`, `rides`, `ride`, `test-location`, `closed`, and so on). The kinds and their fields, exactly:
 
 | Kind | When | Fields |
 |---|---|---|
@@ -438,6 +524,8 @@ Every event holds `pg`, the name of the page that was up (`day`, `detail`, `rout
 | `start.check` | a find round the wearer judged on the phone | `check`, `fix`, `ageMs`, `accM`, `wide`, `lastAgeMs`, `used` (`fix`, `last`, `none`) |
 | `route.state`, `transit.state`, `start.state` | a page says a state | `state` |
 | `route.answer`, `transit.answer`, `start.answer` | a request came back | `out` (`route`, `transit`, `found`, `refused`, `offline`, `failed`, `unlinked`, `threw`), `reason` (of a refusal), `wide` (a find), never its content |
+| `rides.state` | the Rides page of a theme park stop says a state (1.2.0) | `state` (`asking`, `up`, `none`, `offline`, `failed`, `setup`) |
+| `rides.answer` | the request for the rides came back | `out` (`rides`, `refused`, `offline`, `failed`, `unlinked`, `threw`), `reason` (of a refusal: `none`, `service`, `setup`), `count` (how many rides came), never a name of a ride or a park, never a place |
 | `probe.start` | the probe begins | `why` (`null`, `threw`, `guard`, `tap`) |
 | `probe.raw` | the first step: the answer of the host before the SDK reads it | `ask`, `timeoutMs`, `ms`, `out` (`object`, `null`, `threw`, `late`, `none`), the shape, or `err` and `msg` |
 | `probe.medium`, `probe.low`, `probe.high` | one reading at that accuracy (`high` with 20 seconds) | the same |
@@ -570,13 +658,25 @@ Directions (the simulator showed every page, on an invented route from a develop
     the firmware font as the metrics say? Does the request of version 3 leave the WebView, and is
     the first reading there in time for Ask?
 
+Rides (1.2.0; every page was drawn under the fakes of the tests alone, and the live function was never called while this was built):
+
+15. Does the `trip-park` request leave the WebView, and what does a real park answer: are the names
+    drawable, do thirty rows of real names fit their column, is the order right at a glance?
+16. The list is three or four text boxes of eight lines: does it land fast enough, and does a new
+    answer each minute redraw without a flicker when the order changes?
+17. The distance column inside a park: is a straight line useful between rides, and does the
+    reading of a phone in a pocket (the note of 20 December 2026) leave the column empty most of
+    the time?
+18. The walk to a ride: does Geoapify route on the paths inside a park, or only to its gate?
+
 ## Develop
 
 `npm run mock` serves weather and coordinates on its invented trips: 64 times the digit 2 is a trip
 of 14 days (no pips, so the header shows the range), 64 times the digit 9 answers in Fahrenheit.
 In the dev server `&location=true` switches Location on and `&fix=<lat>,<lng>,<accuracy>,<heading>`
 stands in for the phone's position. `&directions=true` switches Directions on and
-`&walk=<lat>,<lng>;<lat>,<lng>` feeds the stream one point every five seconds. The mock answers
+`&walk=<lat>,<lng>;<lat>,<lng>` feeds the stream one point every five seconds. The mock has no
+park function: a Rides page shows no list against it (`Offline` or `Failed`). The mock answers
 the route request with an invented walk of three streets (one with a Japanese name) between the
 two points sent; the first character of the code picks a refusal: `3` too far, `5` no route, `6`
 busy, `0` not set up, `b` not linked, `c` a failing server. None of these doors is in a built plugin.

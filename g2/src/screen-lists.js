@@ -41,15 +41,17 @@ function tripColumns(t, rows) {
 
 // A list page: the header, the focus line, the columns and the footer. A list with no row reads
 // None in its first line (the header says which list; the first column still takes the input).
-// `tapOf` says the tap hint for the row in focus (the ways to a stop: Route or Open).
-export function listPage(t, name, model, look, { title, columns, rows, picks, focus, withPips = true, closed = [], tapOf = () => WORDS.tapOpen }) {
-  const top = header(t, model, look, title, { withPips });
+// `tapOf` says the tap hint for the row in focus (the ways to a stop: Route or Open). `said` is a
+// fact of the footer that gives way first (when a list of rides was read); `head` the columns of
+// the header, where a list has its own.
+export function listPage(t, name, model, look, { title, columns, rows, picks, focus, withPips = true, closed = [], tapOf = () => WORDS.tapOpen, said = '', head = null }) {
+  const top = header(t, model, look, title, { withPips, columns: head });
   const made = listLines(t, { columns, rows, focus, none: WORDS.none });
   const frame = (col) => ({ x: col.x, y: LIST.y, w: col.w, h: LIST.h });
   // The same three hints on every list, and they stay: the facts give way, the counts first.
   const hints = [
     [WORDS.swipeMove, RANK.keep], [closed.includes(picks[made.focus]) ? '' : tapOf(picks[made.focus]), RANK.keep], [WORDS.back, RANK.keep],
-    [pageWords(made.page, made.pages), RANK.page],
+    [pageWords(made.page, made.pages), RANK.page], [said, RANK.extra],
   ];
   const containers = [
     ...top.boxes,

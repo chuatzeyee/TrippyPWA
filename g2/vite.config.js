@@ -20,8 +20,9 @@ export default defineConfig(({ command }) => {
     define: { __FEED_ORIGIN__: JSON.stringify(origin), __PLUGIN_VERSION__: JSON.stringify(version), __SDK_VERSION__: JSON.stringify(sdk) },
     // Bound to this machine alone; `npm run dev:phone` opens it to the network for the QR step.
     // The server may read this folder and the pure modules the plugin imports, nothing else of the
-    // checkout (the folder above holds real trips and notes).
-    server: { port: 5174, strictPort: true, fs: { strict: true, allow: ['.', '../js/lib'] } },
+    // checkout (the folder above holds real trips and notes). Two files of the server's shared code
+    // are among those modules: the list of theme park names (js/lib/hud-rows.js reads it) and the one it imports.
+    server: { port: 5174, strictPort: true, fs: { strict: true, allow: ['.', '../js/lib', '../supabase/functions/_shared/park-guide.mjs', '../supabase/functions/_shared/chat-plan.mjs'] } },
     // trains.js and trip-extras.js use regex lookbehind, which Safari reads from 16.4 on.
     build: { outDir: 'dist', emptyOutDir: true, target: ['safari16.4', 'chrome111'] },
   }

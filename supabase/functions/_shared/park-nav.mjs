@@ -1,7 +1,7 @@
 // The Rides map of a theme park: its rides with a place and a queue time, which one to walk to,
 // and how far each is. Pure: the children and the live feed of ThemeParks.wiki and a reading of
 // the phone are handed in. The fetching, the map and the drawing are js/components/park-map.js.
-import { distanceKm } from './park-live.js';
+import { distanceKm } from './park-live.mjs';
 
 /** Beyond this straight line to a ride no walking route is asked for: the visitor is not at the park. */
 export const PARK_NEAR_M = 5000;

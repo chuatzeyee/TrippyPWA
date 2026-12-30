@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { rankRides, rideBounds, rideList, shortestWait, waitText, withinPark, PARK_NEAR_M } from './park-nav.js';
+import { rankRides, rideBounds, rideList, shortestWait, waitText, withinPark, PARK_NEAR_M } from '../../supabase/functions/_shared/park-nav.mjs';
 
 const load = (name) => JSON.parse(readFileSync(new URL(`./fixtures-park/${name}.json`, import.meta.url), 'utf8'));
 const rides = rideList(load('uss-children'), load('uss-live'));   // real answers of 30 Dec 2026

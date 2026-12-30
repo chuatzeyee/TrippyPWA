@@ -45,6 +45,14 @@
 // that list too, also when the way opens a Start page: a start not found offers no Transit), Transit on a
 // Start page (pushed, with `opt`), and the tap on a stop with a place and no planned way that lies beyond a sane walk
 // (ctx.transitable; the frame takes the place of the stop, as its route would).
+// A stop at a theme park (ctx.park) always has the list, its first row Rides (the pick 'rides'), also
+// with no planned way: then the walk its tap led to before stands in the list (the pick 'walk', a
+// route frame pushed with `list`). Rides opens { view: 'rides', stop, focus, key } in place of the
+// list, so a double tap there lands on the stop: a list of the rides of the park, its key the ride
+// in focus. The tap on a ride pushes its route, { view: 'route', key, ride, page } (ctx.rides.routed:
+// both switches on), which asks on its own tap as any route does; with a switch off it pushes
+// { view: 'ride', stop, ride }, its facts. A double tap there goes back to the rides. On a Rides
+// page with no list the tap asks for the rides again (the effect 'rides': it sends no position).
 // Select mode is { view: 'select', key }: the key of the selected row, or MENU_KEY for the Menu
 // row (select-rows.js says which rows there are, in ctx.picks). A day of no rows has nothing to
 // select: the tap opens the Menu there.
@@ -71,7 +79,7 @@ import { moveFocus } from './list-focus.js';
 import { MENU_KEY } from './select-rows.js';
 
 export const ROOT = Object.freeze({ view: 'day', date: null, page: null });
-const LIST_VIEWS = new Set(['menu', 'days', 'trips', 'options', 'start']);
+const LIST_VIEWS = new Set(['menu', 'days', 'trips', 'options', 'start', 'rides']);
 const MENU = Object.freeze({ view: 'menu' });
 
 export const startStack = () => [ROOT];
@@ -139,9 +147,10 @@ function tapStart(stack, ctx) {
 /**
  * Whether the tap on a stop opens the list of its ways: with two or more always; with one when the
  * list has From here to offer (ctx.here). Else the one way opens at once, and no page would lead to Transit.
- * @param {{ options?: number, here?: boolean, startOpts?: number[] }} ctx
+ * A stop at a theme park always has the list: its first row is Rides.
+ * @param {{ options?: number, here?: boolean, startOpts?: number[], park?: boolean }} ctx
  */
-export const listsWays = (ctx) => ctx.options > 1 || (ctx.options === 1 && ctx.here === true);
+export const listsWays = (ctx) => ctx.park === true || ctx.options > 1 || (ctx.options === 1 && ctx.here === true);
 
 // A tap on a stop: its ways when the plan has any (the list, or the one way at once: listsWays);
 // else the direct walk when that may be asked for, the journey by public transport when the stop
@@ -181,6 +190,23 @@ function tapTransit(stack, ctx) {
   const state = ctx.transit?.state;
   if (state === 'up') return moved(replaceTop(stack, { ...top, over: top.over === false }));
   return moved(stack, state && !NO_ASK.has(state) && ctx.transit?.askable !== false ? 'transit' : null);
+}
+
+// A tap on the rows of a stop's list that are no way of the plan: the rides of its park, which take
+// the place of the list; the journey from here; the straight walk of a park stop with no planned way.
+function tapLead(stack, pick) {
+  const { stop } = topOf(stack);
+  if (pick === 'rides') return moved(replaceTop(stack, { view: 'rides', stop }));
+  return moved([...stack, pick === 'here' ? journey(stop, { list: true }) : { view: 'route', key: stop, page: 0, list: true }]);
+}
+
+// A tap on the Rides page: the ride in focus, as its route when both switches are on (which sends
+// nothing until its own tap), else as its facts. With no list the rides are asked for again.
+function tapRides(stack, ctx) {
+  const top = topOf(stack);
+  const ride = ctx.picks?.[ctx.focus ?? 0];
+  if (ride === undefined) return moved(stack, ctx.rides?.askable === true ? 'rides' : null);
+  return moved([...stack, ctx.rides?.routed === true ? { view: 'route', key: top.stop, ride, page: 0 } : { view: 'ride', stop: top.stop, ride }]);
 }
 
 // A swipe on the transit frame, with a journey up: the pages of the Journey rows, or the steps one
@@ -229,12 +255,13 @@ function tap(stack, ctx) {
   if (top.view === 'route') return tapRoute(stack, ctx);
   if (top.view === 'transit') return tapTransit(stack, ctx);
   if (top.view === 'start') return tapStart(stack, ctx);
+  if (top.view === 'rides') return tapRides(stack, ctx);
   // On a list the tap opens the row in focus, whatever container or system event reports it (the
   // firmware has no list here, so the event names no item).
   const pick = ctx.picks?.[ctx.focus ?? 0];
   if (pick === undefined) return moved(stack);
   if (top.view === 'menu') return pick === 'tutorial' ? moved(stack, 'tutorial') : moved(menuPick(stack, pick));
-  if (top.view === 'options') return pick === 'here' ? moved([...stack, journey(top.stop, { list: true })]) : openWay(stack, top.stop, pick, ctx);
+  if (top.view === 'options') return typeof pick === 'string' ? tapLead(stack, pick) : openWay(stack, top.stop, pick, ctx);
   if (top.view === 'days') return moved(pick === ctx.homeDate ? startStack() : dayStack(pick, 0));
   if (top.view === 'trips') return ctx.openable?.includes(pick) ? moved(startStack(), { trip: pick }) : moved(stack);
   return moved(stack);
@@ -264,7 +291,9 @@ function hold(stack) {
  *   ({ state, pages, page, open } of the route frame on screen; open: the Steps page that holds
  *   the step being walked), transitable (the tap on the stop in detail opens its journey by public
  *   transport) and transit ({ state, steps, pages, askable } of the transit frame on screen)
- * @returns {{ stack: object[], effect: null|'exit'|'sync'|'refresh'|'ask'|'transit'|'find'|'seek'|'tutorial'|{ trip: string } }}
+ *   park (the stop in detail is at a theme park: its list has the row Rides) and rides ({ askable,
+ *   routed } of the Rides page on screen: a tap asks again; a ride opens its route)
+ * @returns {{ stack: object[], effect: null|'exit'|'sync'|'refresh'|'ask'|'transit'|'find'|'seek'|'rides'|'tutorial'|{ trip: string } }}
  *   'sync' reads the feed now, 'refresh' at most once a minute and after the page is drawn; the
  *   stack given is never changed, and an input that does nothing returns that same stack
  */
@@ -294,8 +323,8 @@ const isWay = (frame) => frame.view === 'options' || frame.view === 'option' || 
 function wayGone(frame, ctx) {
   const key = frame.stop ?? frame.key;
   const count = ctx.rowKeys.includes(key) ? ctx.optionCounts?.[key] ?? 0 : 0;
-  // The list of one way stands on its row From here (transitGone says when that is gone).
-  if (frame.view === 'options') return count < 2 && !(count === 1 && ctx.transitKeys?.includes(key));
+  // The list of one way stands on its row From here (transitGone says when that is gone); the list of a park stop on its row Rides.
+  if (frame.view === 'options') return count < 2 && !(count === 1 && ctx.transitKeys?.includes(key)) && !(ctx.rowKeys.includes(key) && ctx.parkKeys?.includes(key));
   if (frame.opt >= count) return true;
   // What stands on a start goes with it; a route to one also when a switch went off (ctx.wayOn).
   const onStart = frame.view === 'start' || frame.way !== undefined;
@@ -307,8 +336,18 @@ function wayGone(frame, ctx) {
 // the list it was picked from, or the start it was opened from.
 function transitGone(frame, ctx) {
   if (!ctx.rowKeys.includes(frame.key) || !ctx.transitKeys?.includes(frame.key)) return true;
-  if (frame.list === true) return (ctx.optionCounts?.[frame.key] ?? 0) < 1;
+  if (frame.list === true) return (ctx.optionCounts?.[frame.key] ?? 0) < 1 && !ctx.parkKeys?.includes(frame.key);
   return frame.opt !== undefined && !ctx.startOpts?.[frame.key]?.includes(frame.opt);
+}
+
+// The frames that stand on the rides of a park stop (the list, a ride as facts, the route to a ride),
+// and whether one has lost what it stood on: the stop, a ride that is no longer held, or the
+// switches (a route needs both on; the facts of a ride stand only while one is off).
+const isRide = (frame) => frame.view === 'rides' || frame.view === 'ride' || frame.ride !== undefined;
+function rideGone(frame, ctx) {
+  const key = frame.stop ?? frame.key;
+  if (!ctx.rowKeys.includes(key) || !ctx.parkKeys?.includes(key)) return true;
+  return frame.view !== 'rides' && (!ctx.rideIds?.[key]?.includes(frame.ride) || (frame.view === 'route') !== (ctx.wayOn === true));
 }
 
 /**
@@ -326,18 +365,19 @@ function transitGone(frame, ctx) {
  *   optionCounts and routeOpts, by row key: how many ways a stop has and which may be routed to;
  *   startOpts, by row key: the ways that name where they start; wayOn: Location and Directions are on;
  *   transitKeys: the rows a journey by public transport may be asked for (none with a switch off);
- *   lostStarts: "key|opt" of the ways whose start was looked for and not found, of stops with a place
+ *   lostStarts: "key|opt" of the ways whose start was looked for and not found, of stops with a place;
+ *   parkKeys: the rows at a theme park; rideIds, by row key: the rides held for one
  */
 export function settle(stack, ctx) {
   if (!ctx.ready || !ctx.sameTrip) return startStack();
   const date = shownDate(stack);
   if (date !== null && (date < ctx.start || date > ctx.end)) return startStack();
   let kept = placed(stack, ctx);
-  while ((isWay(topOf(kept)) && wayGone(topOf(kept), ctx)) || (topOf(kept).view === 'transit' && transitGone(topOf(kept), ctx))) kept = pop(kept);
+  while ((isWay(topOf(kept)) && wayGone(topOf(kept), ctx)) || (topOf(kept).view === 'transit' && transitGone(topOf(kept), ctx)) || (isRide(topOf(kept)) && rideGone(topOf(kept), ctx))) kept = pop(kept);
   // A start no one finds, of a stop with a place: the journey to the stop stands in place of a page that says Not found.
   if (topOf(kept).view === 'start' && ctx.transitKeys?.includes(topOf(kept).stop) && ctx.lostStarts?.includes(`${topOf(kept).stop}|${topOf(kept).opt}`)) kept = replaceTop(kept, journey(topOf(kept).stop, { opt: topOf(kept).opt }));
   while (topOf(kept).view === 'detail' && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
   if (topOf(kept).view === 'select' && topOf(kept).key !== MENU_KEY && !ctx.rowKeys.includes(topOf(kept).key)) kept = pop(kept);
-  if (topOf(kept).view === 'route' && topOf(kept).opt === undefined && !(ctx.rowKeys.includes(topOf(kept).key) && ctx.routeKeys?.includes(topOf(kept).key))) kept = pop(kept);
+  if (topOf(kept).view === 'route' && topOf(kept).opt === undefined && topOf(kept).ride === undefined && !(ctx.rowKeys.includes(topOf(kept).key) && ctx.routeKeys?.includes(topOf(kept).key))) kept = pop(kept);
   return kept;
 }

@@ -11,7 +11,7 @@ import { icon } from '../views/shared/icons.js';
 import { TILE_PROVIDER, importLeaflet } from '../views/shared/trip-map.js';
 import { buildRoute, readRouteAnswer, routeDistance, routeTime, ROUTE_LIMITS } from '../lib/hud-route.js';
 import { progress, stepRows } from '../lib/hud-route-progress.js';
-import { rankRides, rideBounds, rideList, shortestWait, waitText, withinPark } from '../lib/park-nav.js';
+import { rankRides, rideBounds, rideList, shortestWait, waitText, withinPark } from '../../supabase/functions/_shared/park-nav.mjs';
 
 const REFRESH_MS = 60000;
 const REASON_WORDS = Object.freeze({ far: 'Too far', none: 'No route', busy: 'Busy', setup: 'Not set up', service: 'No answer', unfound: 'No route' });

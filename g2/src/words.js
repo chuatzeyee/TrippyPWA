@@ -57,6 +57,8 @@ export const WORDS = Object.freeze({
   phone: 'Phone', openEven: 'Open Even app',
   // The journey by public transport (screen-transit.js): its page words and labels are the model's (TRANSIT_WORDS in js/lib/hud-transit.js).
   tapTransit: tap('Transit'), tapStep: tap('Step'), tapJourney: tap('Journey'), swipePages: swipe('Pages'),
+  // The rides of a theme park (screen-rides.js): its other words are the model's (PARK_WORDS in js/lib/hud-park.js).
+  tapRides: tap('Rides'),
   // The tutorial (screen-tutorial.js) and its Menu item.
   tutorial: 'Tutorial', tapStart: tap('Start'), skip: double('Skip'),
 });

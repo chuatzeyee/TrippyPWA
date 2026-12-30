@@ -12,7 +12,7 @@
 // into the model and comes back as words; it reaches no storage, no address and no status.
 // With the phone page in front a reading is asked for at once, on any screen; out of sight the pages say when they have none (app-sight.js).
 // Directions (off too, and needing Location): a Stop or a planned way to it opens a Route page, and the
-// tap there asks for a walking route (app-route.js); the tap on the Transit page for a journey by public transport. Each carries a position. Diagnostics (off too, for testers): how the phone answers is noted and sent, never a reading (diag.js).
+// tap there asks for a walking route (app-route.js); the tap on the Transit page for a journey by public transport. Each carries a position. A stop at a theme park lists its rides and their queues (app-park.js), asked for with the stop alone. Diagnostics (off too, for testers): how the phone answers is noted and sent, never a reading (diag.js).
 import { buildHud, stopFacts, HUD_WORDS as W } from '../../js/lib/hud-model.js';
 import { readEvent } from './events.js';
 import { parseLink, DEMO_LINK } from './link.js';
@@ -40,7 +40,8 @@ const REFRESH_MS = 60000;
 const NO_TROUBLE = Object.freeze({ slow: 0, verdict: '' });
 const SCREENS = Object.freeze({ day: dayScreen, select: selectScreen, menu: menuScreen, days: daysScreen, options: optionsScreen });
 // The frames that stand on one stop (nav.js): its page, a way to it, the route, the journey by public transport.
-const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options', 'start', 'transit']);
+const STOP_VIEWS = new Set(['detail', 'route', 'option', 'options', 'start', 'transit', 'rides', 'ride']);
+const ROUTED = new Set(['route', 'start', 'transit', 'rides', 'ride']);   // drawn by app-route.js
 const fixedRows = (key, label, value) => [{ key, label, value }];
 /**
  * @param {object} given
@@ -170,8 +171,9 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     const about = { ...view, facts, opt: top.opt, ...routing.context(top, facts) };
     if (facts && top.view !== 'options') {
       const stop = { ...about, page: top.page, under: view.page, frame: top };
-      const spec = top.view === 'route' || top.view === 'start' || top.view === 'transit' ? routing.screen(model, stop, look()) : (top.view === 'option' ? optionScreen : detailScreen)(model, stop, measure, look());
-      stack = [...stack.slice(0, -1), { ...top, page: spec.page }];
+      const spec = ROUTED.has(top.view) ? routing.screen(model, stop, look()) : (top.view === 'option' ? optionScreen : detailScreen)(model, stop, measure, look());
+      // The Rides list says which ride is in focus, so the focus stays on it when a new answer orders the rides anew.
+      stack = [...stack.slice(0, -1), { ...top, page: spec.page, ...(top.view === 'rides' ? { focus: spec.focus, key: spec.picks[spec.focus] } : {}) }];
       return { model, trips, facts, synced, spec };
     }
     const screenAt = (focus) => (top.view === 'trips' ? tripsScreen(model, { ...view, trips, focus }, measure, look()) : SCREENS[top.view](model, { ...about, focus }, measure, look()));
@@ -303,6 +305,7 @@ export function createApp({ bridge, measure, painter = null, fetchImpl, origin, 
     if (step.effect === 'sync') return shown.model.state !== 'not-linked' ? sync() : linking ? null : link(DEMO_LINK);   // Not linked: the press takes the demo trip, never over a link being saved
     if (step.effect === 'tutorial') tour.replay();
     if (step.effect === 'ask' || step.effect === 'transit' || step.effect === 'find' || step.effect === 'seek') { await render(); return routing[step.effect](); }
+    if (step.effect === 'rides') { await render(); return routing.rides(); }   // the rides of a park asked for again: trip data alone, no position
     if (step.effect === 'refresh') {
       await render();
       return now() - data.state.lastReadAt < REFRESH_MS ? null : sync();

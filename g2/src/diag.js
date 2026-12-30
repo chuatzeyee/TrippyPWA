@@ -26,7 +26,7 @@ export const FIELDS = Object.freeze([
   'pg', 'ms', 'out', 'err', 'msg', 'errCode', 'probing', 'vis', 'why', 'state', 'check', 'reason', 'kept', 'ask', 'timeoutMs',
   'type', 'n', 'keys', 'latOk', 'lngOk', 'zero', 'accM', 'head', 'tsAgeMs', 'len', 'json',
   'started', 'intervalMs', 'distanceFilter', 'heard', 'quietMs', 'gapMs', 'visN', 'hidN',
-  'fix', 'ageMs', 'lastAgeMs', 'prior', 'used', 'wide', 'code', 'status',
+  'fix', 'ageMs', 'lastAgeMs', 'prior', 'used', 'wide', 'code', 'status', 'count',
   'location', 'directions', 'linked', 'which', 'value', 'src',
   'ver', 'sdk', 'ua', 'lang', 'tz', 'online', 'geo', 'device',
 ]);

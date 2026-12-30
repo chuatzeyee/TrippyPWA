@@ -382,7 +382,7 @@ describe('what is written down', () => {
   const KINDS = [
     'diag.on', 'setting', 'launch', 'flush.fail', 'locate',
     'pos.ask', 'pos.skip', 'pos.guard', 'pos.late', 'pos.end', 'stream.start', 'stream.first', 'stream.quiet', 'stream.restart', 'stream.stop', 'stream.count', 'vis.change',
-    'route.check', 'route.state', 'route.answer', 'transit.check', 'transit.state', 'transit.answer', 'start.check', 'start.state', 'start.answer',
+    'route.check', 'route.state', 'route.answer', 'transit.check', 'transit.state', 'transit.answer', 'start.check', 'start.state', 'start.answer', 'rides.state', 'rides.answer',
     'probe.start', 'probe.medium', 'probe.low', 'probe.high', 'probe.raw', 'probe.permission', 'probe.browser', 'probe.stream', 'probe.end',
   ];
 

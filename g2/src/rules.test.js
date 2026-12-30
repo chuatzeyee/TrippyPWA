@@ -8,6 +8,7 @@ import { originOf, supabaseUrlIn, feedOrigin } from '../scripts/feed-origin.mjs'
 import { WORDS, PROBE_WORDS, ICON, SEP } from './words.js';
 import { HUD_WORDS } from '../../js/lib/hud-rows.js';
 import { ROUTE_WORDS } from '../../js/lib/hud-route.js';
+import { PARK_WORDS } from '../../js/lib/hud-park.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 // app.json and public/widget/manifest.json are written at build time and name the project address.
@@ -59,13 +60,15 @@ describe('copy rules', () => {
 describe('the words on the glasses', () => {
   const CHROME = Object.entries({ ...WORDS, ...Object.fromEntries(Object.entries(PROBE_WORDS).map(([key, value]) => [`probe.${key}`, value])) });
   // The words of the route pages (js/lib/hud-route.js) are held to the same rule as the model's.
-  const MODEL = [...Object.entries(HUD_WORDS), ...Object.entries(ROUTE_WORDS).map(([key, words]) => [`route.${key}`, words])];
+  // So are those of the Rides pages (js/lib/hud-park.js), but for the name of the feed, which is written as the feed writes it.
+  const MODEL = [...Object.entries(HUD_WORDS), ...Object.entries(ROUTE_WORDS).map(([key, words]) => [`route.${key}`, words]), ...Object.entries(PARK_WORDS).filter(([key]) => key !== 'source').map(([key, words]) => [`park.${key}`, words])];
 
   it('are labelled facts and hints, never a sentence: a few words, no full stop, no question, no banned glyph', () => {
     const bad = [...CHROME, ...MODEL].filter(([, words]) => typeof words !== 'string' || !words || hasBanned(withoutIcons(words)) || /[.!?;:]|\s{2,}|^\s|\s$/.test(words) || words.split(' ').length > 5);
     // A model word never holds an icon: only the hints of the chrome do.
     expect(MODEL.filter(([, words]) => withoutIcons(words) !== words)).toEqual([]);
     expect(bad).toEqual([]);
+    expect(PARK_WORDS.source).toBe('ThemeParks.wiki');
     expect(CHROME.length).toBeGreaterThan(40);
   });
 
@@ -147,10 +150,10 @@ describe('boundaries', () => {
     expect(FILES.filter((file) => /^src\/.*\.js$/.test(file.path) && file.text.split('\n').length > 400).map((file) => file.path)).toEqual([]);
   });
 
-  it('three files reach the network, the feed, the route request and Diagnostics, and nothing logs', () => {
+  it('four files reach the network, the feed, the route request, the park request and Diagnostics, and nothing logs', () => {
     const calls = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
     expect(calls(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/)).toEqual(['src/main.js']);
-    expect(calls(/fetchImpl\(/)).toEqual(['src/diag.js', 'src/route-fetch.js', 'src/sync.js']);
+    expect(calls(/fetchImpl\(/)).toEqual(['src/diag.js', 'src/park-fetch.js', 'src/route-fetch.js', 'src/sync.js']);
     expect(calls(/console\./)).toEqual([]);
     // One call each, and the route request goes to one fixed path of the one origin, as a POST.
     const fetcher = FILES.find((file) => file.path === 'src/route-fetch.js').text;
@@ -165,6 +168,33 @@ describe('boundaries', () => {
     expect(diag).toContain("const PATH = '/functions/v1/trip-diag';");
     expect(diag).toContain("fetchImpl(`${origin}${PATH}`, { method: 'POST', body, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', keepalive: true, signal })");
     expect(diag).not.toMatch(/headers|setItem|getItem|localStorage|KEYS\.|console\./);
+    // The rides of a theme park (1.2.0): one call, a POST to its own fixed path of the same origin, with no header.
+    const park = FILES.find((file) => file.path === 'src/park-fetch.js').text;
+    expect(park.match(/fetchImpl\(/g)).toHaveLength(1);
+    expect(park).toContain("const PATH = '/functions/v1/trip-park';");
+    expect(park).toContain("fetchImpl(`${origin}${PATH}`, { method: 'POST', body, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal })");
+    expect(park).not.toMatch(/headers|setItem|getItem|localStorage|KEYS\.|console\./);
+  });
+
+  it('the rides of a park are fetched by rides.js alone, with the stop and the link and nothing of the phone', () => {
+    const named = (pattern) => SOURCES.filter((file) => pattern.test(file.text)).map((file) => file.path).sort();
+    expect(SOURCES.filter((file) => importsOf(file.text).some((spec) => /\/park-fetch\.js$/.test(spec))).map((file) => file.path)).toEqual(['src/app-route.js']);
+    expect(named(/\bfetchPark\(/)).toEqual(['src/app-route.js', 'src/park-fetch.js', 'src/rides.js']);
+    expect(FILES.find((file) => file.path === 'src/rides.js').text.match(/await fetchPark\(/g)).toHaveLength(1);
+    // The body is the version, the link and the stop: four fields of the plan, and no other key.
+    expect(FILES.find((file) => file.path === 'src/park-fetch.js').text).toContain('JSON.stringify({ v: 1, t: token, stop: { title: String(stop.title), venue: String(stop.venue), lat: stop.lat ?? null, lng: stop.lng ?? null } })');
+    // It is asked for after a draw of its page and by its own tap: the effect 'rides', which is no ask of a route.
+    const app = FILES.find((file) => file.path === 'src/app.js').text;
+    expect(app).toContain("if (step.effect === 'rides') { await render(); return routing.rides(); }");
+    expect(app.match(/routing\.rides\(/g)).toHaveLength(1);
+    expect(FILES.find((file) => file.path === 'src/nav.js').text.match(/\? 'rides' : null/g)).toHaveLength(1);
+    // None of the files of the rides reads the position, a switch or storage: a reading comes in
+    // as `spot` from app-route.js, for the distance column alone, and the request is built without it.
+    for (const name of ['rides.js', 'park-fetch.js', 'app-park.js', 'screen-rides.js']) {
+      const code = FILES.find((file) => file.path === `src/${name}`).text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect([name, /position|locate|getAppLocation|\bfix\b|settings|setItem|getItem|localStorage|KEYS\.|console\./.test(code)]).toEqual([name, false]);
+    }
+    expect(FILES.find((file) => file.path === 'src/rides.js').text).not.toMatch(/spot/);
   });
 
   it('a route is fetched by route.js alone, and asked for by the one gesture', () => {
@@ -192,12 +222,25 @@ describe('boundaries', () => {
     }
   });
 
+  it('the documents of 1.2.0 say what the rides send, to whom and what is kept', () => {
+    const doc = FILES.find((file) => file.path === 'LOCATION.md').text;
+    const section = doc.slice(doc.indexOf('## Rides of a theme park (1.2.0)'), doc.indexOf('## Diagnostics, off until switched on (1.1.8)')).replace(/\s+/g, ' ');
+    expect(section.length).toBeGreaterThan(2000);
+    for (const fact of ['`{ "v": 1, "t": <code of the link>, "stop": { "title", "venue", "lat", "lng" } }`', 'It holds no position of the phone', 'reads that park\'s public feed there (api.themeparks.wiki)', 'at most one request a minute', 'held in memory only', 'It differs in nothing else from the walk to a stop with no planned way', 'still asks to exit', '`Retry After 15 s`']) expect(section, fact).toContain(fact);
+    const changes = readFileSync(`${ROOT}listing/changelog-1.2.0.txt`, 'utf8');
+    expect(changes.length).toBeLessThanOrEqual(500);
+    expect([hasBanned(changes), changes.startsWith('1.2.0: ')]).toEqual([false, true]);
+    const release = readFileSync(`${ROOT}listing/RELEASE.md`, 'utf8').replace(/\s+/g, ' ');
+    expect(release).toContain('the `trip-park` server function must be deployed, with `--no-verify-jwt`');
+    expect(release).toContain(`the file is ${changes.length}.`);
+  });
+
   it('the code of the link is never logged, shown or sent anywhere but the feed', () => {
     const all = FILES.filter((file) => /\.m?js$/.test(file.path) && !file.path.endsWith('.test.js'));
     expect(all.filter((file) => file.path.startsWith('src/') && /console\.|\balert\(|debugger/.test(file.text)).map((file) => file.path)).toEqual([]);
     // Only the files that keep, read or send the link name its code at all.
     const holders = SOURCES.filter((file) => !file.path.startsWith('src/test-') && /\btoken\b/i.test(file.text)).map((file) => file.path).sort();
-    expect(holders).toEqual(['src/app-route.js', 'src/app.js', 'src/data.js', 'src/link.js', 'src/route-fetch.js']);
+    expect(holders).toEqual(['src/app-route.js', 'src/app.js', 'src/data.js', 'src/link.js', 'src/park-fetch.js', 'src/route-fetch.js']);
     // The route request carries it in the body alone: the address is the origin and one fixed path.
     expect(FILES.find((file) => file.path === 'src/route-fetch.js').text).toContain('JSON.stringify({ v: 1, t: token, from: pointOf(from), ');
   });
@@ -212,7 +255,7 @@ describe('boundaries', () => {
     // origin: no second host), and the position of the phone (asked only after the wearer switches
     // Location on; sent only for a walking route asked for with Directions on).
     expect(template.permissions).toEqual([{ name: 'network', desc: expect.any(String), whitelist: ['FEED_ORIGIN'] }, { name: 'location', desc: expect.any(String) }]);
-    expect(template.permissions[0].desc).toMatch(/With Directions on, a walking route you ask for is fetched through the same server/);
+    expect(template.permissions[0].desc).toMatch(/The same server gives a route you ask for with Directions on, and ride queues at a theme park stop\./);
     expect(template.permissions[0].desc).toMatch(/Diagnostics, if on, go there\./);
     expect(template.permissions[1].desc).toMatch(/only after you switch Location on/);
     expect(template.permissions[1].desc).toMatch(/unless you also switch Directions on/);
@@ -297,10 +340,13 @@ describe('boundaries', () => {
 
   it('the dev server stays on this machine and serves only what the plugin imports', () => {
     const config = FILES.find((file) => file.path === 'vite.config.js').text;
-    expect(config).toContain("fs: { strict: true, allow: ['.', '../js/lib'] }");
+    // Beside the pure modules, two files of the server's shared code: the list of theme park names and the one it imports.
+    expect(config).toContain("fs: { strict: true, allow: ['.', '../js/lib', '../supabase/functions/_shared/park-guide.mjs', '../supabase/functions/_shared/chat-plan.mjs'] }");
     expect(config).not.toMatch(/host\s*:/);
     const imports = SOURCES.flatMap((file) => importsOf(file.text)).filter((spec) => spec.startsWith('../'));
-    expect(imports.filter((spec) => !spec.startsWith('../../js/lib/'))).toEqual([]);
+    // One import beyond the pure modules, in one file: the server's list of theme park names (app-park.js hands it to the rows).
+    expect(imports.filter((spec) => !spec.startsWith('../../js/lib/'))).toEqual(['../../supabase/functions/_shared/park-guide.mjs']);
+    expect(SOURCES.filter((file) => file.text.includes('_shared/park-guide.mjs')).map((file) => file.path)).toEqual(['src/app-park.js']);
   });
 
   it('exact versions are pinned', () => {

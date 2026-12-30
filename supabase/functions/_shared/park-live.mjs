@@ -1,6 +1,7 @@
 // Live theme park facts from ThemeParks.wiki (api.themeparks.wiki, free with attribution): which of
 // its parks a stop of a trip is, and what its live feed and schedule say. Pure: no network, no clock
-// of its own. The fetching and the drawing are js/components/park-live.js.
+// of its own. The fetching and the drawing are js/components/park-live.js in the app and
+// ./park-answer.mjs for the glasses. Runs in Deno and in the browser.
 
 const STOP_WORDS = new Set(['the', 'park', 'parks', 'resort', 'theme', 'of', 'at', 'and', 'a', 'to', 'in', 'visit', 'day', 'tour', 'trip', 'full', 'explore', 'fun']);
 /** The roughest fit of a stop's place to a park's: a park is a point, a stop may be its gate or its station. */

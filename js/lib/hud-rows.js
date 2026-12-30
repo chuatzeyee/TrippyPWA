@@ -10,6 +10,8 @@ import { checklistKey, legacyChecklistKey } from './tick-keys.js';
 import { clock } from './hud-text.js';
 import { validPoint, distanceMetres } from './hud-geo.js';
 import { stopOptions, isJourneyStop, isFlightStop, WALK_SANE_M } from './hud-options.js';
+// Which stops are theme parks is a rule handed in (hud-park.js says by whom).
+import { isParkStop } from './hud-park.js';
 
 /** Every fixed English word the glasses show, in one place. */
 export const HUD_WORDS = Object.freeze({
@@ -152,7 +154,10 @@ function stopRow(stop, id, minutes, passed, refs) {
   // `options`: the planned ways to the stop (hud-options.js), on a stop alone.
   // `ride`: the stop is itself a journey (a flight, a taxi), so never a straight walk (withWalkable).
   // An errand filed under transport (a case stored, a check-out) is a place: isJourneyStop.
-  return { options: stopOptions(stop), ride: isJourneyStop(stop), flight: isFlightStop(stop), said: Boolean(clean(stop.getting_there)) || isFlightStop(stop), ...row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
+  // `park`: the stop is at a theme park (the server's list of names): its title and venue as the
+  // plan has them, which is what the rides of the park are asked for with (hud-park.js).
+  const park = isParkStop(stop) ? { park: { title, venue } } : {};
+  return { ...park, options: stopOptions(stop), ride: isJourneyStop(stop), flight: isFlightStop(stop), said: Boolean(clean(stop.getting_there)) || isFlightStop(stop), ...row(`stop:${id}`, 'stop', stopMark(stop), minutes, title, [booked], passed, [
     ['time', [clock(minutes), lasts]],
     ['booking', booked],
     ['reference', refs && booked ? stop.booking.ref : ''],
