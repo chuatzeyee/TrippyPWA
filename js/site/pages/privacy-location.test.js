@@ -30,7 +30,7 @@ describe('privacy policy, Location and Directions in the glasses plugin', () => 
   it('English says who asks, when the position leaves the phone, who receives it and what is kept', () => {
     const collect = pageText(section(en, 'what-we-collect'));
     for (const fact of [
-      'The Trippy website never asks your device where you are',
+      'The Trippy website asks your device where you are in one place only: the Rides map of a theme park stop', 'Your browser asks your permission first', 'neither stores nor logs them', 'Closing the map ends the reading',
       'only after you switch Location on in the plugin', 'through the Even app', 'works out the distance on the phone',
       'The position leaves the phone only when you have also switched Directions on in the plugin and you press on the glasses for a route, for the start of a planned ride or for public transport directions',
       'For a walking or driving route, and to look a place up, the function passes them to Geoapify', 'OpenStreetMap',

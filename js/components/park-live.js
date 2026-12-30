@@ -1,7 +1,7 @@
 // Live queue times, show times and opening hours on a theme park stop, from ThemeParks.wiki (the
 // free tier: read from the browser with no key, credit shown). The stop is matched to one of its
 // parks by name and checked by distance (js/lib/park-live.js). Asked for when a trip with such a
-// stop is opened and again on the Refresh button, never in the background: the feed changes once a
+// stop is opened, on the Refresh button and once a minute while the Rides map is open, never otherwise: the feed changes once a
 // minute and answers are kept for that long. Nothing of the trip is sent: only the id of the park.
 import { escapeHtml as esc } from '../data/day-builder.js';
 import { formatClock } from '../lib/locale.js';
@@ -15,7 +15,7 @@ const LIST_MS = 24 * 3600 * 1000;
 const LIVE_MS = 60 * 1000;
 const FETCH_MS = 12000;
 
-const memory = { list: null, places: new Map(), live: new Map() };
+const memory = { list: null, places: new Map(), live: new Map(), children: new Map() };
 
 async function getJson(path, fetchImpl) {
   const signal = typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(FETCH_MS) : undefined;
@@ -65,6 +65,13 @@ async function liveOf(park, { fetchImpl, now, fresh }) {
   return entry;
 }
 
+/** The rides of a park with their places (kept for the sitting) and its live feed (kept a minute), for the Rides map. */
+export async function parkRides(park, { fetchImpl = fetch } = {}) {
+  if (!memory.children.has(park.id)) memory.children.set(park.id, getJson(`/entity/${park.id}/children`, fetchImpl).catch((error) => { memory.children.delete(park.id); throw error; }));
+  const [children, entry] = await Promise.all([memory.children.get(park.id), liveOf(park, { fetchImpl, now: Date.now(), fresh: false })]);
+  return { children, live: entry.live };
+}
+
 const dayIn = (ms, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
 const clockIn = (ms, timeZone) => formatClock(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms));
 const hoursText = (hours, timeZone) => `${clockIn(hours.open, timeZone)} to ${clockIn(hours.close, timeZone)}`;
@@ -90,12 +97,13 @@ export function parkLiveHtml(park, model, { date = '', today, now }) {
   const rideRows = model.rides.map((ride) => `<li class="td-parklive-row"><span class="td-parklive-name">${esc(ride.name)}</span><span class="td-parklive-val${ride.wait !== null && ride.wait >= 45 ? ' td-parklive-val--long' : ''}">${ride.wait !== null ? `${ride.wait} min` : esc(ride.status)}</span></li>`).join('');
   const showRows = model.shows.map((show) => `<li class="td-parklive-row"><span class="td-parklive-name">${esc(show.name)}</span><span class="td-parklive-val">${clockIn(show.next, tz)}</span></li>`).join('');
   return `
-    <details class="td-park td-parklive-panel" data-park-id="${esc(park.id)}"${model.openNow ? ' open' : ''}>
+    <details class="td-park td-parklive-panel" data-park-id="${esc(park.id)}" data-park-name="${esc(park.name)}" data-park-tz="${esc(park.timezone)}"${model.openNow ? ' open' : ''}>
       <summary class="td-park-summary">Live at the park: ${esc(summary)}</summary>
       <dl class="td-parklive-facts">${facts.map(([key, value]) => `<div><dt>${esc(key)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
       ${rideRows && model.openNow ? `<h4 class="td-park-head">Queue times</h4><ul class="td-parklive-list">${rideRows}</ul>` : ''}
       ${showRows ? `<h4 class="td-park-head">Next shows</h4><ul class="td-parklive-list">${showRows}</ul>` : ''}
       <p class="td-parklive-foot">
+        <button type="button" class="btn btn--sm btn--pill btn--primary" data-park-map-open>Rides map</button>
         <button type="button" class="btn btn--sm btn--pill" data-park-live-refresh>Refresh</button>
         <span class="td-park-credit">${model.updated ? `Updated ${clockIn(model.updated, tz)}. ` : ''}Live data from <a href="${SITE}" target="_blank" rel="noopener noreferrer">ThemeParks.wiki</a></span>
       </p>
@@ -131,6 +139,13 @@ export function mountParkLive(root, { fetchImpl = fetch } = {}) {
   if (root.dataset.parkLiveBound) return;
   root.dataset.parkLiveBound = '1';
   root.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-park-map-open]');
+    if (opener) {
+      const panel = opener.closest('[data-park-id]');
+      const park = { id: panel.dataset.parkId, name: panel.dataset.parkName, timezone: panel.dataset.parkTz };
+      import('./park-map.js').then(({ openParkMap }) => openParkMap(park, { load: () => parkRides(park, { fetchImpl }) })).catch((error) => logger.warn('data', 'Rides map failed', { error: error?.message }));
+      return;
+    }
     const button = event.target.closest('[data-park-live-refresh]');
     const slot = button?.closest('[data-park-live]');
     if (!slot) return;
@@ -140,4 +155,4 @@ export function mountParkLive(root, { fetchImpl = fetch } = {}) {
 }
 
 /** For tests: forget everything kept. */
-export function resetParkLive() { memory.list = null; memory.places.clear(); memory.live.clear(); }
+export function resetParkLive() { memory.list = null; memory.places.clear(); memory.live.clear(); memory.children.clear(); }

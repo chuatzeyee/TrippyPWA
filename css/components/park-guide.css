@@ -141,3 +141,182 @@
 .td-parklive-foot .td-park-credit {
   margin-top: 0;
 }
+
+/* The Rides map (js/components/park-map.js): a full-screen dialog, the map above, the panel below. */
+.pm-dialog {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--surface-solid);
+  color: var(--ink);
+}
+
+.pm-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 42dvh);
+}
+
+.pm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: calc(var(--sp-2) + env(safe-area-inset-top)) var(--sp-4) var(--sp-2);
+}
+
+.pm-title {
+  font: var(--text-small);
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+  background: var(--surface-inset);
+  cursor: pointer;
+}
+
+.pm-stage {
+  min-height: 0;
+  background: var(--surface-inset);
+  isolation: isolate;
+}
+
+.pm-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-3) var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 900px) {
+  .pm-dialog[open] {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+  .pm-bar { grid-column: 1 / -1; }
+}
+
+.pm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.pm-best {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+}
+
+.pm-btn {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+.pm-rides,
+.pm-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pm-ride,
+.pm-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 64px;
+  align-items: baseline;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.16);
+  color: inherit;
+  text-align: left;
+  font: var(--text-small);
+}
+
+.pm-ride { cursor: pointer; background: none; border: 0; border-top: 1px solid rgba(128, 128, 128, 0.16); border-radius: 0; }
+.pm-ride:hover .pm-ride-name { color: var(--terracotta); }
+.pm-ride:focus-visible, .pm-close:focus-visible { outline: 2px solid var(--terracotta); outline-offset: -2px; }
+li:first-child > .pm-ride,
+.pm-step:first-child { border-top: 0; }
+
+.pm-ride-name,
+.pm-step-name { min-width: 0; overflow-wrap: anywhere; }
+
+.pm-ride-away,
+.pm-ride-wait,
+.pm-step-m {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+}
+
+.pm-ride-wait { font-weight: 600; }
+.pm-ride-wait--long { color: var(--terracotta); }
+
+.pm-step { grid-template-columns: 92px minmax(0, 1fr) 64px; }
+.pm-step-word { font-weight: 600; }
+.pm-step--here { color: var(--terracotta); }
+
+.pm-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2) var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+
+.pm-facts dt { font-size: 0.72rem; color: var(--ink-secondary); }
+.pm-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.pm-credit {
+  margin-top: var(--sp-3);
+  font-size: 0.72rem;
+  color: var(--ink-ghost);
+}
+
+.pm-credit a { color: inherit; }
+
+.pm-pin-wrap { background: none; border: 0; }
+
+.pm-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 13px;
+  border: 2px solid #fff;
+  background: #2c2a25;
+  color: #fff;
+  font: 600 12px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pm-pin--quiet { background: #8a857a; }
+.pm-pin--picked { background: var(--terracotta); transform: scale(1.15); }
+
+.pm-me { fill: #1d6fe0; fill-opacity: 1; stroke: #fff; stroke-width: 3; }
+.pm-me-ring { fill: #1d6fe0; fill-opacity: 0.12; stroke: #1d6fe0; stroke-opacity: 0.3; stroke-width: 1; }
+.pm-line { stroke: var(--terracotta); stroke-width: 5; stroke-opacity: 0.9; fill: none; }

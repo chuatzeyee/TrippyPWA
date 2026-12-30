@@ -287,7 +287,7 @@ export function tripMapHtml(map, { captionId, label = 'Trip map', fullButton = t
 // --- Behaviour ----------------------------------------------------------------------------------------
 
 // Leaflet's main build also sets window.L; noConflict() takes that back, so nothing global is left behind.
-const importLeaflet = () => Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([module]) => {
+export const importLeaflet = () => Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([module]) => {
   const library = module.default ?? module;
   return typeof library.noConflict === 'function' ? library.noConflict() : library;
 });

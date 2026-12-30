@@ -1,0 +1,704 @@
+{
+  "id": "f95d7f76-2024-4510-b799-26e122d0e448",
+  "name": "Universal Studios Singapore",
+  "entityType": "PARK",
+  "timezone": "Asia/Singapore",
+  "children": [
+    {
+      "id": "3679966d-3348-4bd3-a745-8126ed7771f3",
+      "name": "Illumination's Minions",
+      "entityType": "SHOW",
+      "externalId": "341",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8228,
+        "latitude": 1.2557
+      }
+    },
+    {
+      "id": "7e68487b-1e1c-4b90-be83-dc78ce8cfc6d",
+      "name": "Despicable Me Minion Mayhem",
+      "entityType": "ATTRACTION",
+      "externalId": "1501",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8236,
+        "latitude": 1.2553
+      }
+    },
+    {
+      "id": "addb6c1d-b1f2-4f28-ae02-5e163559705c",
+      "name": "Silly Swirly",
+      "entityType": "ATTRACTION",
+      "externalId": "1503",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.823,
+        "latitude": 1.2553
+      }
+    },
+    {
+      "id": "5802d768-9d8e-405d-a6dd-e22dc5450425",
+      "name": "Gru's Girls",
+      "entityType": "SHOW",
+      "externalId": "1459",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8236,
+        "latitude": 1.2552
+      }
+    },
+    {
+      "id": "734901a5-3319-4279-8259-fa85a69294e1",
+      "name": "Happily Ever After",
+      "entityType": "SHOW",
+      "externalId": "424",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8239,
+        "latitude": 1.2551
+      }
+    },
+    {
+      "id": "2e8372cb-8c1a-417b-87a1-6ade55fec7ab",
+      "name": "Lights, Camera, Action!™ Hosted by Steven Spielberg",
+      "entityType": "ATTRACTION",
+      "externalId": "28",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8217,
+        "latitude": 1.2548
+      }
+    },
+    {
+      "id": "3beb3629-aa85-44d4-93f1-139e736e57f4",
+      "name": "Sesame Street Spaghetti Space Chase",
+      "entityType": "ATTRACTION",
+      "externalId": "30",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8216,
+        "latitude": 1.255
+      }
+    },
+    {
+      "id": "723c05c0-acbd-4349-b155-445721bc9611",
+      "name": "Revenge of the Mummy™",
+      "entityType": "ATTRACTION",
+      "externalId": "34",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82327,
+        "latitude": 1.25312
+      }
+    },
+    {
+      "id": "afdbc8da-c4bd-42bf-9aa6-1180e4535c04",
+      "name": "Puss In Boots’ Giant Journey",
+      "entityType": "ATTRACTION",
+      "externalId": "40",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8246,
+        "latitude": 1.2545
+      }
+    },
+    {
+      "id": "03fa4f1d-6e4e-4117-91da-9a1e1c43c28b",
+      "name": "Shrek 4-D Adventure",
+      "entityType": "ATTRACTION",
+      "externalId": "25",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.824,
+        "latitude": 1.255
+      }
+    },
+    {
+      "id": "ccab7e24-6848-4f71-9b2e-459bba5831a0",
+      "name": "Battlestar Galactica: CYLON™",
+      "entityType": "ATTRACTION",
+      "externalId": "32",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82199,
+        "latitude": 1.25369
+      }
+    },
+    {
+      "id": "39d7d964-4ff7-4803-ba95-83a48c49a4b4",
+      "name": "Accelerator™",
+      "entityType": "ATTRACTION",
+      "externalId": "33",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82179,
+        "latitude": 1.25383
+      }
+    },
+    {
+      "id": "2014ed10-907c-426c-9a69-71b28420fb96",
+      "name": "Canopy Flyer™",
+      "entityType": "ATTRACTION",
+      "externalId": "37",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8243,
+        "latitude": 1.2539
+      }
+    },
+    {
+      "id": "21921461-3184-496e-9987-2efb8bce4464",
+      "name": "Enchanted Airways",
+      "entityType": "ATTRACTION",
+      "externalId": "42",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8235,
+        "latitude": 1.2549
+      }
+    },
+    {
+      "id": "7b8c7a5b-a4fa-4c74-ac85-6ba72fd653bb",
+      "name": "Battlestar Galactica: HUMAN™",
+      "entityType": "ATTRACTION",
+      "externalId": "31",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82222,
+        "latitude": 1.25358
+      }
+    },
+    {
+      "id": "392eb505-ec76-4718-8de3-2603b2392d45",
+      "name": "Dino-Soarin™",
+      "entityType": "ATTRACTION",
+      "externalId": "38",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8243,
+        "latitude": 1.2536
+      }
+    },
+    {
+      "id": "64e694d0-521a-4ac9-9c00-6687b630f1fd",
+      "name": "TRANSFORMERS The Ride: The Ultimate 3D Battle",
+      "entityType": "ATTRACTION",
+      "externalId": "61",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8215,
+        "latitude": 1.2539
+      }
+    },
+    {
+      "id": "a9ec697f-3224-452b-8402-f446228776a2",
+      "name": "Treasure Hunters™",
+      "entityType": "ATTRACTION",
+      "externalId": "35",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82312,
+        "latitude": 1.25395
+      }
+    },
+    {
+      "id": "fe5a953a-12c2-4c78-b1a3-1ed37bf554a2",
+      "name": "Magic Potion Spin",
+      "entityType": "ATTRACTION",
+      "externalId": "41",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8241,
+        "latitude": 1.2548
+      }
+    },
+    {
+      "id": "5b7c1c7a-ec7d-46a4-93c2-aeb56af2684e",
+      "name": "Fortune Favours The Furry",
+      "entityType": "SHOW",
+      "externalId": "1431",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8242,
+        "latitude": 1.2548
+      }
+    },
+    {
+      "id": "980ecb1a-e0ee-475d-91a5-487c9a550927",
+      "name": "WaterWorld™",
+      "entityType": "SHOW",
+      "externalId": "27",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82486,
+        "latitude": 1.25339
+      }
+    },
+    {
+      "id": "a78ce78c-e774-402b-9cba-d6bb3f16be1e",
+      "name": "Mel's Mixtape",
+      "entityType": "SHOW",
+      "externalId": "386",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8221399,
+        "latitude": 1.2553772
+      }
+    },
+    {
+      "id": "74626398-1bc1-46c0-ab7f-cbfd3addc89f",
+      "name": "Trolls Hug Time Jubilee!",
+      "entityType": "SHOW",
+      "externalId": "394",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8219,
+        "latitude": 1.2554
+      }
+    },
+    {
+      "id": "e5bd8752-b340-4b58-8da5-08b9554f04fa",
+      "name": "Donkey LIVE",
+      "entityType": "SHOW",
+      "externalId": "26",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.824157,
+        "latitude": 1.254713
+      }
+    },
+    {
+      "id": "d92efaf1-84b9-4d62-ada1-9b527ac569bb",
+      "name": "Hatched! Featuring Dr. Rodney",
+      "entityType": "SHOW",
+      "externalId": "20",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82385,
+        "latitude": 1.25424
+      }
+    },
+    {
+      "id": "34ead472-e9a0-4a2d-9775-b0cf68693d4a",
+      "name": "How To Train Your Dragon",
+      "entityType": "SHOW",
+      "externalId": "1532",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8244,
+        "latitude": 1.2547
+      }
+    },
+    {
+      "id": "bd69caf3-e8f3-4ef5-a4a9-abbd14c62669",
+      "name": "Egyptian Legends",
+      "entityType": "SHOW",
+      "externalId": "22",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82289,
+        "latitude": 1.25357
+      }
+    },
+    {
+      "id": "0c2c5c9d-53bc-4176-be2c-c6e5dca7c326",
+      "name": "Puss in Boots and Kitty Softpaws",
+      "entityType": "SHOW",
+      "externalId": "343",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8243,
+        "latitude": 1.2548
+      }
+    },
+    {
+      "id": "d493adba-598f-42f9-8d7c-a36911cb6f08",
+      "name": "Baby Kilo’s Naptime Tango",
+      "entityType": "SHOW",
+      "externalId": "384",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8238,
+        "latitude": 1.2539
+      }
+    },
+    {
+      "id": "e18e5e44-bec1-41f7-93a1-de937d0fafd8",
+      "name": "Sanrio characters",
+      "entityType": "SHOW",
+      "externalId": "1648",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8221,
+        "latitude": 1.2556
+      }
+    },
+    {
+      "id": "bd76e284-7e18-4c65-9e38-a928c033ab8e",
+      "name": "BTS THE CITY ARIRANG Fireworks",
+      "entityType": "SHOW",
+      "externalId": "1924",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.822448,
+        "latitude": 1.25518
+      }
+    },
+    {
+      "id": "7d193c23-bb43-4288-a761-709b2f242619",
+      "name": "The Universal Jingle Jam",
+      "entityType": "SHOW",
+      "externalId": "1914",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.821226,
+        "latitude": 1.25446
+      }
+    },
+    {
+      "id": "7ff74304-0e10-4ee6-a0d7-cb05ff8cae06",
+      "name": "Sanrio characters - Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1918",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.822142,
+        "latitude": 1.255676
+      }
+    },
+    {
+      "id": "5f02af4b-4640-4a1a-bfe7-f71af9425689",
+      "name": "DreamWorks Trolls – Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1915",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.821154,
+        "latitude": 1.254524
+      }
+    },
+    {
+      "id": "ca1686c5-90af-41fd-817d-07435e2d1ef2",
+      "name": "Gru & Lucy – Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1920",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8235,
+        "latitude": 1.2552
+      }
+    },
+    {
+      "id": "47417cfa-e784-4b55-b0c7-5d2e870a51bd",
+      "name": "Happily Ever After - Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1923",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.823673,
+        "latitude": 1.254839
+      }
+    },
+    {
+      "id": "256111a1-e559-4baf-b7c2-54d204d3328a",
+      "name": "Sesame Street - Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1916",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.821288,
+        "latitude": 1.254406
+      }
+    },
+    {
+      "id": "5a2b97a3-bf5a-4aa8-9be0-4322df77af80",
+      "name": "Santa Meet & Greet",
+      "entityType": "SHOW",
+      "externalId": "1927",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.822305,
+        "latitude": 1.255469
+      }
+    },
+    {
+      "id": "54eaeb0c-a886-4f6d-989a-bb070bd8d70d",
+      "name": "Minions - Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1917",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.821302,
+        "latitude": 1.254498
+      }
+    },
+    {
+      "id": "df2814bc-423b-4757-8b13-bcac5f253f44",
+      "name": "Mrs Claus Meet & Greet",
+      "entityType": "SHOW",
+      "externalId": "1928",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.822227,
+        "latitude": 1.255451
+      }
+    },
+    {
+      "id": "0c0c3297-123d-4b3d-a0e2-0ddb29b469d0",
+      "name": "Let It Snow",
+      "entityType": "SHOW",
+      "externalId": "410",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.821486,
+        "latitude": 1.254783
+      }
+    },
+    {
+      "id": "5419a1df-be54-4de1-af45-0d4ff09bca64",
+      "name": "Dazzling Dessert Studios",
+      "entityType": "SHOW",
+      "externalId": "1919",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.822355,
+        "latitude": 1.255522
+      }
+    },
+    {
+      "id": "71a1c905-2269-42ae-bec4-3a85dcf77964",
+      "name": "Despicable Me Family Portrait – Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1922",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.823533,
+        "latitude": 1.255158
+      }
+    },
+    {
+      "id": "c53af763-6ce2-4e8b-935c-2cac97cd2582",
+      "name": "Gru’s Girls – Christmas Edition",
+      "entityType": "SHOW",
+      "externalId": "1921",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8236,
+        "latitude": 1.2552
+      }
+    },
+    {
+      "id": "374ce5f1-41b4-42a9-a3d2-fa42279b5abe",
+      "name": "BTS THE CITY ARIRANG Lightscape",
+      "entityType": "SHOW",
+      "externalId": "1925",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.822854,
+        "latitude": 1.2537
+      }
+    },
+    {
+      "id": "c3a78eb9-0001-4075-9f24-c4684298deca",
+      "name": "Bumble Beats",
+      "entityType": "SHOW",
+      "externalId": "1651",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8219,
+        "latitude": 1.2541
+      }
+    },
+    {
+      "id": "9c0b561a-33b5-4730-93a2-b4b17f7324d1",
+      "name": "Dolores the Aquilops",
+      "entityType": "SHOW",
+      "externalId": "1536",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8237,
+        "latitude": 1.2539
+      }
+    },
+    {
+      "id": "13eb38c8-ff64-4548-b277-50aba0f9bdea",
+      "name": "Buggie Boogie",
+      "entityType": "ATTRACTION",
+      "externalId": "1502",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.822983,
+        "latitude": 1.255182
+      }
+    },
+    {
+      "id": "82d69910-ec8e-4de2-8798-8f2b0e9bd332",
+      "name": "Gru & Lucy",
+      "entityType": "SHOW",
+      "externalId": "1509",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8227,
+        "latitude": 1.2557
+      }
+    },
+    {
+      "id": "7d34404a-608e-42f2-a83d-3282ce2659d0",
+      "name": "Minion Dance Party",
+      "entityType": "SHOW",
+      "externalId": "1508",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8235,
+        "latitude": 1.2556
+      }
+    },
+    {
+      "id": "45ecc1ad-03c8-45ab-b5ea-409e9ce7722d",
+      "name": "Po & Master Tigress",
+      "entityType": "SHOW",
+      "externalId": "425",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8224,
+        "latitude": 1.2556
+      }
+    },
+    {
+      "id": "0d159795-6101-425d-a6bd-9e2b909f599b",
+      "name": "Sesame Street",
+      "entityType": "SHOW",
+      "externalId": "1458",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.821271,
+        "latitude": 1.25441
+      }
+    },
+    {
+      "id": "5ff52c24-fc33-4d53-8cdd-7bae2759fe10",
+      "name": "Shrek and Princess Fiona",
+      "entityType": "SHOW",
+      "externalId": "1491",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8236,
+        "latitude": 1.2549
+      }
+    },
+    {
+      "id": "e51a0f1a-3796-4b82-b650-904f5927a358",
+      "name": "Despicable Me Family Portrait",
+      "entityType": "SHOW",
+      "externalId": "1510",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8227,
+        "latitude": 1.2556
+      }
+    },
+    {
+      "id": "c6e64813-5e37-42dd-87f3-63e9119b3c55",
+      "name": "Raptor Encounter with Blue",
+      "entityType": "SHOW",
+      "externalId": "21",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82384,
+        "latitude": 1.25433
+      }
+    },
+    {
+      "id": "812f9686-f4aa-4352-8520-e9084b61d97f",
+      "name": "Raptor Encounter: Generations",
+      "entityType": "SHOW",
+      "externalId": "385",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8238,
+        "latitude": 1.2542
+      }
+    },
+    {
+      "id": "eb4e5014-f24f-4864-bc47-59c0b7c1a850",
+      "name": "Jurassic Park Rapids Adventure™",
+      "entityType": "ATTRACTION",
+      "externalId": "39",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.82397,
+        "latitude": 1.25322
+      }
+    },
+    {
+      "id": "816d1985-cac4-4340-87b8-64085d9a8dbb",
+      "name": "Transformers: Voices of Cybertron",
+      "entityType": "SHOW",
+      "externalId": "1492",
+      "parentId": "f95d7f76-2024-4510-b799-26e122d0e448",
+      "slug": null,
+      "location": {
+        "longitude": 103.8218,
+        "latitude": 1.254
+      }
+    }
+  ]
+}
