@@ -24,6 +24,7 @@ import {
 } from '../services/trip-photos.js';
 import { souvenirsHtml } from './souvenirs.js';
 import { parkGuideHtml, parkBlockHtml, bindParkMapImages, needsParkGuides, fetchParkGuides } from './park-guide.js';
+import { parkLiveSlotHtml, mountParkLive } from './park-live.js';
 import { heroCover, coverNeedsPick } from '../lib/trip-cover.js';
 import { requestTripCover } from '../services/trip-cover.js';
 import { heroHtml, swapHeroCover } from './trip-hero.js';
@@ -726,6 +727,7 @@ function renderActivity(activity, currencySymbol, isFirst, tripCode = '') {
         ${activity.notes ? `<div class="td-activity-note"><span class="td-note-label">Your note</span> ${esc(to12h(activity.notes))}</div>` : ''}
         ${wantsActivityPhoto(activity) ? `<div class="td-activity-photo" data-venue="${esc(activity.venue_name)}" data-category="${esc(activity.category || '')}" ${activity.photo_url ? `data-photo="${esc(activity.photo_url)}"` : ''} ${activity.photo_source ? `data-photo-source="${esc(activity.photo_source)}"` : ''} ${credit ? `data-photo-credit="${esc(credit)}"` : ''} ${safeUrl(_photoCredits[activity.id]?.link || '') ? `data-photo-link="${esc(safeUrl(_photoCredits[activity.id].link))}"` : ''} ${lat ? `data-lat="${lat}"` : ''} ${lng ? `data-lng="${lng}"` : ''}${areaPhotoAttrs(_areaPhotos[activity.id])}></div>` : ''}
         ${parkGuideHtml(activity, _parkGuides)}
+        ${parkLiveSlotHtml(activity)}
         ${activity.id ? `<button type="button" class="td-alt-btn" data-alt-for="${esc(activity.id)}" title="Suggest alternatives" aria-expanded="false">${mdIcon(MD.travelExplore, 13)} Alternatives</button>` : ''}
         ${bookedFlightOf(activity) ? (_canBook ? bookingActionHtml({ kind: 'flight', way: bookedFlightOf(activity).way, booked: true, look: 'td-alt-btn', icon: EDIT_ICON, words: 'Edit booking' }) : '') : _canBook && activity.id ? bookingActionHtml({ kind: 'stop', activityId: activity.id, booked: Boolean(activity.booking?.booked), look: 'td-alt-btn', icon: (activity.booking?.booked ? EDIT_ICON : BOOK_ICON), words: activity.booking?.booked ? 'Edit booking' : 'I booked this' }) : ''}
       </div>
@@ -2897,6 +2899,7 @@ function renderDayPicker(app, loaded, opts = {}) {
   bindCoverUpdates(view);
   if (!restore) maybeRequestCover(trip, { stale });
   bindParkMapImages(app);
+  mountParkLive(app);
   if (!restore) maybeLoadParkGuides(view, app, { stale });
 
   // Square mode: render the no-scroll, one-stop-per-card itinerary into its

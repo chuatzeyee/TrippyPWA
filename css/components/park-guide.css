@@ -75,3 +75,69 @@
 .td-park-line + .td-park-line {
   margin-top: var(--sp-1);
 }
+
+/* Live at the park (js/components/park-live.js): labelled facts, then names with one aligned column of figures. */
+.td-parklive-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: var(--sp-2) var(--sp-4);
+  margin-top: var(--sp-1);
+  margin-bottom: var(--sp-2);
+}
+
+.td-parklive-facts dt {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.td-parklive-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.td-parklive-list {
+  list-style: none;
+  padding: 0;
+}
+
+.td-parklive-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 6px 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.16);
+}
+
+.td-parklive-row:first-child {
+  border-top: 0;
+}
+
+.td-parklive-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.td-parklive-val {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+}
+
+.td-parklive-val--long {
+  color: var(--terracotta);
+}
+
+.td-parklive-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.td-parklive-foot .td-park-credit {
+  margin-top: 0;
+}

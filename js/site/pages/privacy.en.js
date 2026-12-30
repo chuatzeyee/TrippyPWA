@@ -367,6 +367,7 @@ export default {
         facts(['Sees:'], [
             ['Google Fonts', 'The typefaces of the app', 'Your IP address and browser type'],
             ['OpenStreetMap tile servers', 'The map on a trip page', 'Your IP address, browser type and the map areas you look at'],
+            ['ThemeParks.wiki', 'Live queue times, show times and opening hours on a theme park stop of a trip', 'Your IP address, browser type and which park the stop is'],
             ['Photon by Komoot, Open-Meteo and Wikipedia', 'City search, the time zone and a header photo when you type a city in the trip planner', 'The city name you type and your IP address.'],
             ['flagcdn.com', 'Flag images', 'Your IP address and which flags are shown'],
             ['Wikimedia image servers', 'Destination photos', 'Your IP address and which photos are shown'],

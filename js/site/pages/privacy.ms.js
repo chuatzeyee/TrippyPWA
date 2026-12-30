@@ -355,6 +355,7 @@ export default {
         facts(['Melihat:'], [
             ['Google Fonts', 'Muka taip aplikasi', 'Alamat IP dan jenis pelayar anda'],
             ['Pelayan jubin OpenStreetMap', 'Peta pada halaman perjalanan', 'Alamat IP, jenis pelayar dan kawasan peta yang anda lihat'],
+            ['ThemeParks.wiki', 'Masa beratur, waktu persembahan dan waktu buka secara langsung pada hentian taman tema dalam perjalanan', 'Alamat IP, jenis pelayar dan taman yang mana hentian itu'],
             ['Photon oleh Komoot, Open-Meteo dan Wikipedia', 'Carian bandar, zon waktu dan foto pengepala apabila anda menaip nama bandar dalam perancang perjalanan', 'Nama bandar yang anda taip dan alamat IP anda.'],
             ['flagcdn.com', 'Imej bendera', 'Alamat IP anda dan bendera yang dipaparkan'],
             ['Pelayan imej Wikimedia', 'Foto destinasi', 'Alamat IP anda dan foto yang dipaparkan'],

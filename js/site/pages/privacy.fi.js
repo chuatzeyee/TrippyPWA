@@ -355,6 +355,7 @@ export default {
         facts(['Näkee:'], [
             ['Google Fonts', 'Sovelluksen kirjasimet', 'IP-osoitteesi ja selaimesi tyypin'],
             ['OpenStreetMapin karttalaattapalvelimet', 'Matkan sivun kartta', 'IP-osoitteesi, selaimesi tyypin ja kartta-alueet, joita katsot'],
+            ['ThemeParks.wiki', 'Matkan huvipuistokohteen reaaliaikaiset jonotusajat, esitysajat ja aukioloajat', 'IP-osoitteesi, selaimesi tyypin ja sen, mikä puisto kohde on'],
             ['Photon by Komoot, Open-Meteo ja Wikipedia', 'Kaupunkihaku, aikavyöhyke ja otsikkokuva, kun kirjoitat kaupungin suunnittelutyökaluun', 'Kirjoittamasi kaupungin nimen ja IP-osoitteesi.'],
             ['flagcdn.com', 'Lippukuvat', 'IP-osoitteesi ja sen, mitä lippuja näytetään'],
             ['Wikimedian kuvapalvelimet', 'Matkakohteiden kuvat', 'IP-osoitteesi ja sen, mitä kuvia näytetään'],
